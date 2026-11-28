@@ -1,15 +1,70 @@
 <template>
-	<demo-section title="number-box">
-		<text class="demo-number-box__text">demo-number-box 示例</text>
-	</demo-section>
+	<view class="demo-number-box">
+		<demo-section title="基础用法" description="v-model 绑定数值，min / max 限制范围">
+			<view class="demo-number-box__row">
+				<xq-number-box v-model="value1" custom-style="margin-right: 16px" />
+				<xq-text :text="'当前：' + value1" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="步长" description="step 控制每次增减的数量">
+			<view class="demo-number-box__row">
+				<xq-number-box v-model="value2" :step="5" :max="100" custom-style="margin-right: 16px" />
+				<xq-text :text="'每次 +5，当前：' + value2" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="范围与边界" description="到边界继续点会触发 overlimit，按钮同时置灰">
+			<view class="demo-number-box__row">
+				<xq-number-box v-model="value3" :min="0" :max="3" @overlimit="onOverlimit" />
+			</view>
+			<view class="demo-number-box__tip">
+				<xq-text :text="limitText" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="尺寸与禁用" description="size 可选 normal / small；disabled 整体禁用">
+			<view class="demo-number-box__row">
+				<xq-number-box v-model="value4" custom-style="margin-right: 16px" />
+				<xq-number-box v-model="value4" size="small" custom-style="margin-right: 16px" />
+				<xq-number-box v-model="value4" disabled />
+			</view>
+		</demo-section>
+
+		<demo-api name="number-box" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+
+	const value1 = ref(1)
+	const value2 = ref(0)
+	const value3 = ref(0)
+	const value4 = ref(2)
+	const limitText = ref('')
+
+	const onOverlimit = (type: 'minus' | 'plus') => {
+		limitText.value = type === 'minus' ? '已经到最小值 0 了' : '已经到最大值 3 了'
+	}
 </script>
 
 <style lang="scss">
-	.demo-number-box__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-number-box {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-number-box__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+	}
+
+	.demo-number-box__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
 	}
 </style>

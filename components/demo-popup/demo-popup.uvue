@@ -1,15 +1,147 @@
 <template>
-	<demo-section title="popup">
-		<text class="demo-popup__text">demo-popup 示例</text>
-	</demo-section>
+	<view class="demo-popup">
+		<demo-section title="弹出方向" description="position 可选 bottom / top / left / right / center">
+			<view class="demo-popup__row">
+				<xq-button size="small" custom-style="margin-right: 8px" @click="open('bottom')">底部</xq-button>
+				<xq-button size="small" custom-style="margin-right: 8px" @click="open('top')">顶部</xq-button>
+				<xq-button size="small" custom-style="margin-right: 8px" @click="open('left')">左侧</xq-button>
+				<xq-button size="small" custom-style="margin-right: 8px" @click="open('right')">右侧</xq-button>
+				<xq-button size="small" @click="open('center')">中部</xq-button>
+			</view>
+			<view class="demo-popup__tip">
+				<xq-text :text="'当前方向：' + position" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="关闭方式" description="点遮罩关闭（maskClosable）、右上角关闭按钮（closeable）">
+			<view class="demo-popup__row">
+				<xq-button size="small" custom-style="margin-right: 8px" @click="openRound">带关闭按钮</xq-button>
+				<xq-button size="small" @click="openHalf">点遮罩不关闭</xq-button>
+			</view>
+			<view class="demo-popup__tip">
+				<xq-text :text="lastClose" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="遮罩与圆角" description="mask 控制遮罩，round 控制圆角">
+			<view class="demo-popup__row">
+				<xq-button size="small" custom-style="margin-right: 8px" @click="openNoMask">无遮罩</xq-button>
+				<xq-button size="small" @click="openSquare">直角面板</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-api name="popup" />
+
+		<xq-popup v-model:show="visible" :position="position" :mask="withMask" :mask-closable="maskClosable" :closeable="withClose" :round="withRound" :max-height="480" @close="onClose">
+			<view class="demo-popup__panel">
+				<text class="demo-popup__panel-title">弹层内容</text>
+				<text class="demo-popup__panel-desc">这是 position = {{ position }} 的示例内容，可以放表单、菜单或说明信息。</text>
+				<view class="demo-popup__panel-actions">
+					<xq-button type="primary" size="small" @click="close">知道了</xq-button>
+				</view>
+			</view>
+		</xq-popup>
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import type { XqPopupPosition } from '@/uni_modules/xq-ui/components/xq-popup/types'
+
+	const visible = ref(false)
+	const position = ref<XqPopupPosition>('bottom')
+	const withMask = ref(true)
+	const maskClosable = ref(true)
+	const withClose = ref(false)
+	const withRound = ref(true)
+	const lastClose = ref('')
+
+	const open = (pos: XqPopupPosition) => {
+		position.value = pos
+		withMask.value = true
+		maskClosable.value = true
+		withClose.value = false
+		withRound.value = true
+		visible.value = true
+	}
+
+	const openRound = () => {
+		position.value = 'bottom'
+		withClose.value = true
+		maskClosable.value = true
+		visible.value = true
+	}
+
+	const openHalf = () => {
+		position.value = 'center'
+		withClose.value = true
+		maskClosable.value = false
+		visible.value = true
+	}
+
+	const openNoMask = () => {
+		position.value = 'right'
+		withMask.value = false
+		visible.value = true
+	}
+
+	const openSquare = () => {
+		position.value = 'bottom'
+		withRound.value = false
+		visible.value = true
+	}
+
+	const close = () => {
+		visible.value = false
+	}
+
+	const onClose = () => {
+		lastClose.value = '上一次关闭方式：' + (maskClosable.value ? '点遮罩或按钮' : '点按钮')
+	}
 </script>
 
 <style lang="scss">
-	.demo-popup__text {
-		font-size: var(--xq-font-size-base, 14px);
+	.demo-popup {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-popup__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+	}
+
+	.demo-popup__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 8px;
+	}
+
+	.demo-popup__panel {
+		display: flex;
+		flex-direction: column;
+		padding: 16px;
+	}
+
+	.demo-popup__panel-title {
+		font-size: 15px;
+		font-weight: bold;
 		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-popup__panel-desc {
+		margin-top: 8px;
+		font-size: 13px;
+		line-height: 1.6;
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.demo-popup__panel-actions {
+		display: flex;
+		flex-direction: row;
+		justify-content: flex-end;
+		margin-top: 16px;
 	}
 </style>

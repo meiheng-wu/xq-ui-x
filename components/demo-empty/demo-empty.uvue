@@ -1,15 +1,64 @@
 <template>
-	<demo-section title="empty">
-		<text class="demo-empty__text">demo-empty 示例</text>
-	</demo-section>
+	<view class="demo-empty">
+		<demo-section title="基础用法" description="默认 data 模式，展示主文案">
+			<xq-empty />
+		</demo-section>
+
+		<demo-section title="预设图标" description="mode 可选 data / search / network / order / message">
+			<xq-empty mode="search" text="没有搜到相关内容" custom-style="padding-top: 8px;" />
+			<xq-empty mode="network" text="网络开小差了" description="请检查网络后重试" custom-style="padding-top: 8px;" />
+		</demo-section>
+
+		<demo-section title="操作按钮" description="action 插槽放按钮，引导用户下一步">
+			<xq-empty text="购物车还是空的" description="去挑几件喜欢的商品吧">
+				<template #action>
+					<xq-button type="primary" size="small" @click="onGo">去逛逛</xq-button>
+				</template>
+			</xq-empty>
+		</demo-section>
+
+		<demo-section title="自定义内容" description="默认插槽可以换成自己的插画">
+			<xq-empty text="自定义插画">
+				<view class="demo-empty__illustration">
+					<text class="demo-empty__illustration-text">插画区</text>
+				</view>
+			</xq-empty>
+		</demo-section>
+
+		<demo-api name="empty" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const onGo = () => {
+		show('示例：跳转商品列表由业务页面处理')
+	}
 </script>
 
 <style lang="scss">
-	.demo-empty__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-empty {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-empty__illustration {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 96px;
+		height: 64px;
+		margin-bottom: 12px;
+		border-radius: 8px;
+		background-color: var(--xq-color-primary-light, #eaf2ff);
+	}
+
+	.demo-empty__illustration-text {
+		font-size: 12px;
+		color: var(--xq-color-primary, #4080ff);
 	}
 </style>

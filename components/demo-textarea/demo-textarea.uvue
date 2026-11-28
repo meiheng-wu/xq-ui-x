@@ -1,15 +1,52 @@
 <template>
-	<demo-section title="textarea">
-		<text class="demo-textarea__text">demo-textarea 示例</text>
-	</demo-section>
+	<view class="demo-textarea">
+		<demo-section title="基础用法" description="v-model 双向绑定，placeholder 占位提示">
+			<xq-textarea v-model="value1" placeholder="请输入多行文本" />
+			<view class="demo-textarea__tip">
+				<xq-text :text="'已输入 ' + value1.length + ' 个字'" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="字数统计" description="count 打开右下角计数；maxlength 限制最大长度">
+			<xq-textarea v-model="value2" :maxlength="100" count placeholder="最多 100 字" />
+		</demo-section>
+
+		<demo-section title="自动增高" description="autoHeight 打开后高度随内容增长，height 失效">
+			<xq-textarea v-model="value3" auto-height placeholder="输入换行试试，高度会跟着变" />
+		</demo-section>
+
+		<demo-section title="高度与边框" description="height 控制固定高度；border 可选 surround / bottom / none">
+			<xq-textarea v-model="value4" :height="120" placeholder="高 120px" custom-style="margin-bottom: 8px" />
+			<xq-textarea v-model="value4" border="bottom" placeholder="下划线边框" custom-style="margin-bottom: 8px" />
+			<xq-textarea v-model="value4" border="none" placeholder="无边框" />
+		</demo-section>
+
+		<demo-section title="禁用" description="disabled 时不可编辑">
+			<xq-textarea :model-value="'这是禁用状态的文本内容'" disabled count />
+		</demo-section>
+
+		<demo-api name="textarea" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+
+	const value1 = ref('')
+	const value2 = ref('')
+	const value3 = ref('')
+	const value4 = ref('')
 </script>
 
 <style lang="scss">
-	.demo-textarea__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-textarea {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-textarea__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
 	}
 </style>

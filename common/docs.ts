@@ -64,6 +64,79 @@ const docs: Record<string, ComponentDoc> = {
 		slots: [],
 	},
 
+	textarea: {
+		summary: '多行文本输入，支持字数统计、自动增高与多种边框。',
+		props: [
+			r('modelValue', 'string', "''", '输入内容（v-model）'),
+			r('placeholder', 'string', "''", '占位文字'),
+			r('height', 'string | number', '80', '固定高度；autoHeight 为 true 时失效'),
+			r('maxlength', 'number', '-1', '最大长度，-1 不限制'),
+			r('count', 'boolean', 'false', '右下角显示字数统计'),
+			r('autoHeight', 'boolean', 'false', '随内容自动增高'),
+			r('border', 'surround | bottom | none', 'surround', '边框样式'),
+			r('disabled', 'boolean', 'false', '禁用'),
+		],
+		events: [
+			r('update:modelValue', '(value: string) => void', '', '输入变化'),
+			r('input', '(value: string) => void', '', '输入事件'),
+			r('focus', '(event: UniInputEvent) => void', '', '获得焦点'),
+			r('blur', '(event: UniInputEvent) => void', '', '失去焦点'),
+		],
+		slots: [],
+	},
+	'number-box': {
+		summary: '数字步进器，点击加减按钮按步长调整，超出范围时触发 overlimit。',
+		props: [
+			r('modelValue', 'number', '0', '当前数值（v-model）'),
+			r('min', 'number', '1', '最小值'),
+			r('max', 'number', '99', '最大值'),
+			r('step', 'number', '1', '每次增减的步长'),
+			r('size', 'normal | small', 'normal', '尺寸'),
+			r('valueWidth', 'number', '44', '中间数值区宽度（px）'),
+			r('disabled', 'boolean', 'false', '禁用'),
+		],
+		events: [
+			r('update:modelValue', '(value: number) => void', '', '数值变化'),
+			r('change', '(value: number) => void', '', '数值变化后的值'),
+			r('overlimit', "(type: 'minus' | 'plus') => void", '', '到达边界仍继续点击'),
+		],
+		slots: [],
+	},
+	empty: {
+		summary: '空状态占位，支持预设图标、自定义图片与操作按钮插槽。',
+		props: [
+			r('mode', 'data | search | network | order | message', 'data', '预设图标类型'),
+			r('image', 'string', "''", '自定义图片地址，优先于 mode'),
+			r('text', 'string', "'暂无数据'", '主文案'),
+			r('description', 'string', "''", '副文案'),
+		],
+		events: [],
+		slots: [
+			r('default', '—', '', '替换图标区域'),
+			r('action', '—', '', '底部操作区，一般放按钮'),
+		],
+	},
+	popup: {
+		summary: '弹出层，支持上 / 下 / 左 / 右 / 中部五种方向，自带遮罩与关闭逻辑。',
+		props: [
+			r('show', 'boolean', 'false', '是否显示（v-model:show）'),
+			r('position', 'bottom | top | left | right | center', 'bottom', '弹出方向'),
+			r('mask', 'boolean', 'true', '是否显示遮罩'),
+			r('maskClosable', 'boolean', 'true', '点击遮罩是否关闭'),
+			r('closeable', 'boolean', 'false', '右上角关闭按钮'),
+			r('round', 'boolean', 'true', '是否圆角'),
+			r('safeAreaInsetBottom', 'boolean', 'true', '底部安全区留白'),
+			r('zIndex', 'number', '999', '层级'),
+			r('width', 'string | number', '320', '中部弹窗宽度'),
+			r('maxHeight', 'string | number', "''", '面板最大高度'),
+		],
+		events: [
+			r('update:show', '(value: boolean) => void', '', '显示状态变化'),
+			r('close', '() => void', '', '关闭（点击遮罩或关闭按钮）'),
+			r('maskClick', '() => void', '', '点击遮罩'),
+		],
+		slots: [r('default', '—', '', '弹层内容')],
+	},
 	button: {
 		summary: '基础按钮，支持类型、尺寸、形状、镂空、块级、禁用与加载态。',
 		props: [
