@@ -1,15 +1,77 @@
 <template>
-	<demo-section title="image">
-		<text class="demo-image__text">demo-image 示例</text>
-	</demo-section>
+	<view class="demo-image">
+		<demo-section title="基础用法" description="默认 aspectFill 填充，加载中显示占位动画">
+			<xq-image src="/static/logo.png" :height="180" mode="aspectFit" />
+		</demo-section>
+
+		<demo-section title="不同填充模式" description="aspectFit 完整显示 / aspectFill 裁剪填充 / widthFix 宽度固定高度自适应">
+			<view class="demo-image__row">
+				<view class="demo-image__col">
+					<xq-image src="/static/logo.png" :height="100" mode="aspectFit" />
+					<text class="demo-image__label">aspectFit</text>
+				</view>
+				<view class="demo-image__col">
+					<xq-image src="/static/logo.png" :height="100" mode="aspectFill" />
+					<text class="demo-image__label">aspectFill</text>
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="圆角与尺寸" description="radius 圆角，width/height 支持数字与字符串">
+			<xq-image src="/static/logo.png" :height="120" :radius="12" mode="aspectFit" custom-class="demo-image__half" />
+		</demo-section>
+
+		<demo-section title="加载失败与重试" description="src 404 时显示失败占位，点击重试">
+			<xq-image src="/static/not-exist.png" :height="120" mode="aspectFit" @loaded="onLoaded" @error="onError" />
+			<text class="demo-image__label">事件记录：{{ lastEvent }}</text>
+		</demo-section>
+
+		<demo-section title="关闭加载动画" description="show-loading=false 时仅灰色占位">
+			<xq-image src="/static/logo.png" :height="120" mode="aspectFit" :show-loading="false" />
+		</demo-section>
+
+		<demo-api name="image" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+
+	const lastEvent = ref('无')
+
+	const onLoaded = (): void => {
+		lastEvent.value = 'loaded'
+	}
+
+	const onError = (): void => {
+		lastEvent.value = 'error'
+	}
 </script>
 
 <style lang="scss">
-	.demo-image__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-image {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-image__row {
+		display: flex;
+		flex-direction: row;
+	}
+
+	.demo-image__col {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+	}
+
+	.demo-image__label {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+		margin-top: 6px;
+	}
+
+	.demo-image__half {
+		width: 50%;
 	}
 </style>

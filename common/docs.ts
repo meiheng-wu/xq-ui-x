@@ -1247,6 +1247,28 @@ const docs: Record<string, ComponentDoc> = {
 			r('close', '() => void', '', '收起'),
 		],
 	},
+	image: {
+		summary: '图片：带加载占位/失败重试/点击预览的增强 image。',
+		props: [
+			r('src', 'string', "''", '图片地址'),
+			r('mode', 'string', "'aspectFill'", '填充模式'),
+			r('width', 'number | string', "'100%'", '宽度，数字按 px'),
+			r('height', 'number | string', '200', '高度，数字按 px，auto 由内容撑开'),
+			r('radius', 'number', '0', '圆角 px'),
+			r('showLoading', 'boolean', 'true', '显示加载中动画'),
+			r('retry', 'boolean', 'true', '失败后点击可重试'),
+			r('preview', 'boolean', 'false', '点击全屏预览'),
+			r('previews', 'string[]', '[]', '预览图片列表，默认 [src]'),
+			r('customClass', 'string', "''", '追加到根节点的类名'),
+		],
+		events: [
+			r('loading', '', '', '开始加载'),
+			r('loaded', '(e) => void', '', '加载完成'),
+			r('error', '(e) => void', '', '加载失败'),
+			r('click', '', '', '点击（preview=false 时）'),
+		],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
