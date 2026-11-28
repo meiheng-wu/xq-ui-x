@@ -1,15 +1,72 @@
 <template>
-	<demo-section title="calendar">
-		<text class="demo-calendar__text">demo-calendar 示例</text>
-	</demo-section>
+	<view class="demo-calendar">
+		<demo-section title="基础用法" description="点击字段框弹出日历，选择后确认回填">
+			<xq-calendar v-model="date1" />
+			<view class="demo-calendar__tip">
+				<xq-text :text="'当前日期：' + (date1 === '' ? '未选择' : date1)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="默认选中" description="初始值直接回显，打开时定位到该月">
+			<xq-calendar v-model="date2" />
+		</demo-section>
+
+		<demo-section title="可选范围" description="minDate / maxDate 限制可选日期，范围外置灰不可点">
+			<xq-calendar v-model="date3" min-date="2026-11-01" max-date="2026-12-31" title="选择入住日期" />
+		</demo-section>
+
+		<demo-section title="自定义文案" description="title / cancelText / confirmText / weekLabels">
+			<xq-calendar
+				v-model="date4"
+				title="预约日期"
+				cancel-text="关闭"
+				confirm-text="确定"
+				:week-labels="['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']"
+			/>
+		</demo-section>
+
+		<demo-section title="禁用" description="disabled 禁止打开日历">
+			<xq-calendar model-value="2026-11-28" disabled />
+		</demo-section>
+
+		<demo-section title="事件" description="confirm 返回选中日期">
+			<xq-calendar v-model="date5" title="事件演示" @confirm="onConfirm" @cancel="onCancel" />
+		</demo-section>
+
+		<demo-api name="calendar" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const date1 = ref('')
+	const date2 = ref('2026-11-15')
+	const date3 = ref('')
+	const date4 = ref('')
+	const date5 = ref('')
+
+	const onConfirm = (result: { date: string }) => {
+		show(`确认日期：${result.date}`)
+	}
+
+	const onCancel = () => {
+		show('已取消')
+	}
 </script>
 
 <style lang="scss">
-	.demo-calendar__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-calendar {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-calendar__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
 	}
 </style>

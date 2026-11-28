@@ -486,6 +486,29 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	calendar: {
+		summary: '日历选择器，底部弹出月视图，支持翻月、今天标记、可选范围限制与跨月补位。',
+		props: [
+			r('modelValue', 'string', "''", '选中日期，格式 YYYY-MM-DD（v-model），空为未选择'),
+			r('placeholder', 'string', "'请选择日期'", '未选择时的占位文字'),
+			r('title', 'string', "'选择日期'", '弹层标题'),
+			r('cancelText', 'string', "'取消'", '取消按钮文字'),
+			r('confirmText', 'string', "'确认'", '确认按钮文字'),
+			r('weekLabels', 'string[]', "['一','二','三','四','五','六','日']", '星期表头，从周一开始'),
+			r('minDate', 'string', "''", '可选最小日期，YYYY-MM-DD'),
+			r('maxDate', 'string', "''", '可选最大日期，YYYY-MM-DD'),
+			r('disabled', 'boolean', 'false', '禁用'),
+		],
+		events: [
+			r('update:modelValue', '(value: string) => void', '', '确认后更新选中日期'),
+			r('change', '(value: string) => void', '', '确认后触发'),
+			r('confirm', "(result: { date: string }) => void", '', '点击确认'),
+			r('cancel', '() => void', '', '点击取消'),
+			r('open', '() => void', '', '弹层打开'),
+			r('close', '() => void', '', '弹层关闭'),
+		],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
