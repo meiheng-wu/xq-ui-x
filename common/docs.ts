@@ -527,6 +527,27 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	'verification-code': {
+		summary: '验证码输入，分格展示 + 隐藏 input 接键盘，内置发送倒计时。',
+		props: [
+			r('modelValue', 'string', "''", '当前输入的验证码（v-model）'),
+			r('length', 'number', '4', '验证码位数'),
+			r('mask', 'boolean', 'false', '掩码显示（•）'),
+			r('mode', 'box | line', 'box', '格子样式：边框盒 / 下划线'),
+			r('disabled', 'boolean', 'false', '禁用发送按钮'),
+			r('sendText', 'string', "'获取验证码'", '发送按钮初始文字'),
+			r('countdown', 'number', '60', '重发倒计时秒数'),
+			r('resendText', 'string', "'重新发送'", '倒计时文案后缀'),
+			r('autoFocus', 'boolean', 'false', '自动聚焦拉起键盘'),
+		],
+		events: [
+			r('update:modelValue', '(value: string) => void', '', '输入变化'),
+			r('change', '(value: string) => void', '', '输入变化'),
+			r('complete', '(value: string) => void', '', '输满 length 位时触发'),
+			r('send', '() => void', '', '点击发送，随后开始倒计时'),
+		],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */

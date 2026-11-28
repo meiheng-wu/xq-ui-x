@@ -1,15 +1,67 @@
 <template>
-	<demo-section title="verification-code">
-		<text class="demo-verification-code__text">demo-verification-code 示例</text>
-	</demo-section>
+	<view class="demo-verification-code">
+		<demo-section title="基础用法" description="4 位分格输入，输满触发 complete">
+			<xq-verification-code v-model="code1" @complete="onComplete1" @send="onSend" />
+			<view class="demo-verification-code__tip">
+				<xq-text :text="'当前值：' + (code1 === '' ? '（空）' : code1)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="下划线样式与 6 位" description="mode=line，length=6">
+			<xq-verification-code v-model="code2" mode="line" :length="6" @send="onSend" />
+		</demo-section>
+
+		<demo-section title="掩码显示" description="mask 为 true 时已输入的位显示 •">
+			<xq-verification-code v-model="code3" mask @send="onSend" />
+		</demo-section>
+
+		<demo-section title="自定义倒计时" description="countdown=10 秒，resendText 自定义文案">
+			<xq-verification-code
+				v-model="code4"
+				:countdown="10"
+				send-text="发送验证码"
+				resend-text="秒后重发"
+				@send="onSend"
+			/>
+		</demo-section>
+
+		<demo-section title="禁用" description="disabled 禁止发送">
+			<xq-verification-code model-value="1234" disabled />
+		</demo-section>
+
+		<demo-api name="verification-code" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const code1 = ref('')
+	const code2 = ref('')
+	const code3 = ref('')
+	const code4 = ref('')
+
+	const onComplete1 = (value: string) => {
+		show(`已输满：${value}`)
+	}
+
+	const onSend = () => {
+		show('验证码已发送')
+	}
 </script>
 
 <style lang="scss">
-	.demo-verification-code__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-verification-code {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-verification-code__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
 	}
 </style>
