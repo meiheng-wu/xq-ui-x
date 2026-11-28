@@ -1,0 +1,343 @@
+<template>
+	<view class="demo-util-doc">
+		<!-- 头部：说明 + 签名 + 引入方式 -->
+		<demo-section title="说明">
+			<text class="demo-util-doc__summary">{{ doc.summary }}</text>
+			<view class="demo-util-doc__meta">
+				<text class="demo-util-doc__meta-label">签名</text>
+				<text class="demo-util-doc__meta-value" user-select>{{ doc.signature }}</text>
+			</view>
+			<view class="demo-util-doc__meta">
+				<text class="demo-util-doc__meta-label">引入</text>
+				<text class="demo-util-doc__meta-value" user-select>{{ doc.importLine }}</text>
+			</view>
+		</demo-section>
+
+		<!-- 参数表 -->
+		<demo-section v-if="doc.params.length > 0" title="参数" :padding="false">
+			<view class="demo-util-doc__table">
+				<view class="demo-util-doc__row demo-util-doc__row--head">
+					<text class="demo-util-doc__cell demo-util-doc__cell--name demo-util-doc__cell--head">参数</text>
+					<text class="demo-util-doc__cell demo-util-doc__cell--type demo-util-doc__cell--head">类型</text>
+					<text class="demo-util-doc__cell demo-util-doc__cell--default demo-util-doc__cell--head">默认</text>
+					<text class="demo-util-doc__cell demo-util-doc__cell--desc demo-util-doc__cell--head">说明</text>
+				</view>
+				<view v-for="(p, idx) in doc.params" :key="idx" class="demo-util-doc__row">
+					<text class="demo-util-doc__cell demo-util-doc__cell--name">{{ p.name }}</text>
+					<text class="demo-util-doc__cell demo-util-doc__cell--type">{{ p.type }}</text>
+					<text class="demo-util-doc__cell demo-util-doc__cell--default">{{ p.defaultValue }}</text>
+					<text class="demo-util-doc__cell demo-util-doc__cell--desc">{{ p.desc }}</text>
+				</view>
+			</view>
+		</demo-section>
+		<demo-section v-else title="参数" :padding="false">
+			<view class="demo-util-doc__empty">
+				<text class="demo-util-doc__empty-text">无参数</text>
+			</view>
+		</demo-section>
+
+		<!-- 返回值 -->
+		<demo-section title="返回值">
+			<text class="demo-util-doc__summary" user-select>{{ doc.returns }}</text>
+		</demo-section>
+
+		<!-- 倒计时联动视图：useCountDown 页面专属 -->
+		<demo-section v-if="countdown !== null" title="实时倒计时">
+			<view class="demo-util-doc__countdown">
+				<text class="demo-util-doc__countdown-num">{{ countdown.formatted.value }}</text>
+				<view class="demo-util-doc__countdown-btns">
+					<xq-button size="small" type="primary" custom-style="margin-right: 8px" @click="onCountdownStart">启动</xq-button>
+					<xq-button size="small" custom-style="margin-right: 8px" @click="onCountdownPause">暂停</xq-button>
+					<xq-button size="small" @click="onCountdownReset">重置</xq-button>
+				</view>
+			</view>
+		</demo-section>
+
+		<!-- 用例列表 -->
+		<demo-section title="用例" :description="t('utils.tryNote')">
+			<view v-for="(c, idx) in doc.cases" :key="idx" class="demo-util-doc__case">
+				<view class="demo-util-doc__case-head">
+					<text class="demo-util-doc__case-title">{{ idx + 1 }}. {{ c.title }}</text>
+					<xq-button size="mini" type="primary" plain @click="runCase(c, idx)">{{ t('utils.run') }}</xq-button>
+				</view>
+				<text class="demo-util-doc__case-desc">{{ c.desc }}</text>
+				<view class="demo-util-doc__code">
+					<text class="demo-util-doc__code-text" user-select>{{ c.code }}</text>
+				</view>
+				<view v-if="results[idx] !== undefined" class="demo-util-doc__result">
+					<text class="demo-util-doc__result-label">{{ t('utils.result') }}</text>
+					<text class="demo-util-doc__result-text" user-select>{{ results[idx] }}</text>
+				</view>
+			</view>
+		</demo-section>
+
+		<!-- 节点测量演示盒 -->
+		<view id="util-rect-box" class="demo-util-doc__rect-box">
+			<text class="demo-util-doc__rect-text">演示节点 #util-rect-box</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, reactive } from 'vue'
+	import { useLang } from '../../common/useLang'
+	import { utilDocs, countdownCtl, type UtilCase } from '../../common/utilDocs'
+	import { useCountDown } from '@/uni_modules/xq-ui'
+
+	/**
+	 * 工具方法用法文档：按 name 从 common/utilDocs.ts 取数据，
+	 * 渲染说明 / 签名 / 参数表 / 返回值 / 可运行用例。
+	 */
+	interface Props {
+		/** 工具名，对应 utilDocs 的 key */
+		name: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		name: '',
+	})
+
+	const { t } = useLang()
+
+	const doc = computed(() => {
+		return (
+			utilDocs[props.name] || {
+				name: props.name,
+				summary: '暂无文档',
+				signature: '-',
+				importLine: `import { ${props.name} } from '@/uni_modules/xq-ui'`,
+				params: [],
+				returns: '-',
+				cases: [],
+			}
+		)
+	})
+
+	const results = reactive<Record<number, string>>({})
+
+	const runCase = async (c: UtilCase, idx: number) => {
+		try {
+			const out = await c.run()
+			results[idx] = String(out)
+		} catch (e) {
+			results[idx] = `出错：${JSON.stringify(e)}`
+		}
+	}
+
+	/** useCountDown 页面创建真实倒计时，并把它接到 utilDocs 里的用例控制器上 */
+	const countdown = props.name === 'useCountDown' ? useCountDown({ seconds: 10 }) : null
+
+	if (countdown !== null) {
+		countdownCtl.reset = (seconds: number) => countdown.reset(seconds)
+		countdownCtl.start = () => countdown.start()
+		countdownCtl.formatted = countdown.formatted
+	}
+
+	const onCountdownStart = () => countdown?.start()
+	const onCountdownPause = () => countdown?.pause()
+	const onCountdownReset = () => countdown?.reset(10)
+</script>
+
+<style lang="scss">
+	.demo-util-doc {
+		display: flex;
+		flex-direction: column;
+		padding: 12px 0 20px;
+	}
+
+	.demo-util-doc__summary {
+		font-size: 13px;
+		line-height: 1.6;
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.demo-util-doc__meta {
+		display: flex;
+		flex-direction: column;
+		margin-top: 8px;
+		padding: 8px;
+		border-radius: 6px;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.demo-util-doc__meta-label {
+		margin-bottom: 2px;
+		font-size: 10px;
+		line-height: 1.4;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-util-doc__meta-value {
+		font-size: 12px;
+		line-height: 1.5;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-util-doc__table {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-util-doc__row {
+		display: flex;
+		flex-direction: row;
+		align-items: flex-start;
+		padding: 8px 10px;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-divider-color, #e4e7ed);
+	}
+
+	.demo-util-doc__row--head {
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.demo-util-doc__cell {
+		font-size: 12px;
+		line-height: 1.5;
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.demo-util-doc__cell--head {
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-util-doc__cell--name {
+		width: 22%;
+		font-weight: bold;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-util-doc__cell--type {
+		width: 30%;
+	}
+
+	.demo-util-doc__cell--default {
+		width: 18%;
+	}
+
+	.demo-util-doc__cell--desc {
+		flex: 1;
+	}
+
+	.demo-util-doc__empty {
+		display: flex;
+		flex-direction: column;
+		padding: 12px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-util-doc__empty-text {
+		font-size: 12px;
+		line-height: 1.5;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-util-doc__case {
+		display: flex;
+		flex-direction: column;
+		margin-bottom: 12px;
+		padding: 12px;
+		border-radius: 8px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-util-doc__case-head {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 4px;
+	}
+
+	.demo-util-doc__case-title {
+		font-size: 14px;
+		line-height: 1.4;
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-util-doc__case-desc {
+		margin-bottom: 8px;
+		font-size: 12px;
+		line-height: 1.5;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-util-doc__code {
+		display: flex;
+		flex-direction: column;
+		margin-bottom: 8px;
+		padding: 8px 10px;
+		border-radius: 6px;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.demo-util-doc__code-text {
+		font-size: 11px;
+		line-height: 1.6;
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.demo-util-doc__result {
+		display: flex;
+		flex-direction: column;
+		padding: 8px 10px;
+		border-radius: 6px;
+		background-color: rgba(64, 128, 255, 0.08);
+	}
+
+	.demo-util-doc__result-label {
+		margin-bottom: 2px;
+		font-size: 10px;
+		line-height: 1.4;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-util-doc__result-text {
+		font-size: 12px;
+		line-height: 1.6;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-util-doc__rect-box {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		height: 48px;
+		margin: 0 16px;
+		border-radius: 8px;
+		border-width: 1px;
+		border-style: dashed;
+		border-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-util-doc__rect-text {
+		font-size: 11px;
+		line-height: 1.4;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-util-doc__countdown {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+
+	.demo-util-doc__countdown-num {
+		margin-bottom: 10px;
+		font-size: 28px;
+		line-height: 1.2;
+		font-weight: bold;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-util-doc__countdown-btns {
+		display: flex;
+		flex-direction: row;
+	}
+</style>

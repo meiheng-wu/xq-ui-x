@@ -25,6 +25,8 @@
 				<xq-button type="primary" @click="onIcon">自定义图片</xq-button>
 			</view>
 		</demo-section>
+
+		<demo-api name="toast" />
 	</view>
 </template>
 

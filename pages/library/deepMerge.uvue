@@ -1,7 +1,7 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="deepMerge">
-			<demo-util-runner name="deepMerge" kind="fn" />
+		<demo-page title="deepMerge" description="工具方法用法演示">
+			<demo-util-doc name="deepMerge" />
 		</demo-page>
 	</scroll-view>
 </template>

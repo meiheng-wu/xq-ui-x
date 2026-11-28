@@ -1,7 +1,7 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="toStyle">
-			<demo-util-runner name="toStyle" kind="fn" />
+		<demo-page title="toStyle" description="工具方法用法演示">
+			<demo-util-doc name="toStyle" />
 		</demo-page>
 	</scroll-view>
 </template>

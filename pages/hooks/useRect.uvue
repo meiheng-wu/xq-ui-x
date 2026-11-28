@@ -1,7 +1,7 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="useRect">
-			<demo-util-runner name="useRect" kind="hook" />
+		<demo-page title="useRect" description="组合式函数用法演示">
+			<demo-util-doc name="useRect" />
 		</demo-page>
 	</scroll-view>
 </template>

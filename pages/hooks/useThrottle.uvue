@@ -1,7 +1,7 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="useThrottle">
-			<demo-util-runner name="useThrottle" kind="hook" />
+		<demo-page title="useThrottle" description="组合式函数用法演示">
+			<demo-util-doc name="useThrottle" />
 		</demo-page>
 	</scroll-view>
 </template>

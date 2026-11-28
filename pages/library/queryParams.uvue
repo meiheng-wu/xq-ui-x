@@ -1,7 +1,7 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="queryParams">
-			<demo-util-runner name="queryParams" kind="fn" />
+		<demo-page title="queryParams" description="工具方法用法演示">
+			<demo-util-doc name="queryParams" />
 		</demo-page>
 	</scroll-view>
 </template>

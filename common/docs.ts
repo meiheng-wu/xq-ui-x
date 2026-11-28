@@ -1292,6 +1292,40 @@ const docs: Record<string, ComponentDoc> = {
 			r('useModal().clearLoading', '() => void', '', '清除 asyncClose 的确认按钮 loading'),
 		],
 	},
+	toast: {
+		summary: '轻提示：函数式 useToast + `<xq-toast global />` 实例承接，无实例时回退 uni.showToast。',
+		props: [
+			r('global', 'boolean', 'false', '监听全局事件（useToast 默认全局），页面级传 false'),
+			r('zIndex', 'number', '1000', '层级'),
+			r('customClass', 'string', "''", '追加到根节点的类名'),
+			r('customStyle', 'string', "''", '追加到根节点的内联样式'),
+		],
+		events: [],
+		slots: [],
+		expose: [
+			r('useToast().show', "(titleOrOptions) => void", '', '显示，options 含 title/type/duration/position/mask/icon'),
+			r('useToast().success', '(titleOrOptions) => void', '', '成功图标'),
+			r('useToast().error', '(titleOrOptions) => void', '', '失败图标'),
+			r('useToast().warning', '(titleOrOptions) => void', '', '警告图标'),
+			r('useToast().info', '(titleOrOptions) => void', '', '信息图标'),
+			r('useToast().loading', '(titleOrOptions) => void', '', '加载中，常驻需 close()'),
+			r('useToast().close', '() => void', '', '关闭'),
+		],
+	},
+	'config-provider': {
+		summary: '全局配置：把当前主题类名与运行时 CSS 变量打到根节点，建议每页根部包一层。',
+		props: [
+			r('customClass', 'string', "''", '追加到根节点的类名'),
+			r('customStyle', 'string', "''", '追加到根节点的内联样式'),
+		],
+		events: [],
+		slots: [
+			r('default', '', '', '页面内容'),
+		],
+		expose: [
+			r('configProvider', '状态对象', '', '响应式主题状态（setTheme/setColors），主题切换自动生效'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
