@@ -18,6 +18,16 @@
 			<xq-button size="small" plain @click="onStep">增加 10%</xq-button>
 		</demo-section>
 
+		<demo-section title="圆环进度" description="circle-progress 半弧拼接实现，支持自定义颜色与中心插槽">
+			<view class="demo-progress__circles">
+				<xq-circle-progress :percentage="25" :size="72" :stroke-width="7" />
+				<xq-circle-progress :percentage="60" :size="72" :stroke-width="7" color="success" />
+				<xq-circle-progress :percentage="90" :size="72" :stroke-width="7" color="warning">
+					<xq-text text="90" size="sm" bold color="#ff9f1a" />
+				</xq-circle-progress>
+			</view>
+		</demo-section>
+
 		<demo-api name="progress" />
 	</view>
 </template>
@@ -36,5 +46,13 @@
 	.demo-progress {
 		display: flex;
 		flex-direction: column;
+	}
+
+	.demo-progress__circles {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: 8px 8px 0 8px;
 	}
 </style>

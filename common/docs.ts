@@ -1048,6 +1048,21 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	'circle-progress': {
+		summary: '圆环进度：半弧旋转拼接实现（无 canvas/conic），支持颜色、粗细与中心插槽。',
+		props: [
+			r('percentage', 'number', '0', '进度百分比 0-100'),
+			r('color', 'string', "''", '填充色，主题色名或色值'),
+			r('trackColor', 'string', "''", '轨道颜色，任意色值'),
+			r('size', 'number', '80', '圆环直径（px）'),
+			r('strokeWidth', 'number', '8', '圆环线宽（px）'),
+			r('showText', 'boolean', 'true', '显示中心百分比'),
+		],
+		events: [],
+		slots: [
+			r('default', '—', '', '中心内容，默认百分比文字'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
