@@ -844,6 +844,29 @@ const docs: Record<string, ComponentDoc> = {
 			r('default', '—', '', '容器内放 xq-index-item；分组项内放列表内容'),
 		],
 	},
+	fab: {
+		summary: '悬浮操作按钮：主按钮可单独使用，传 actions 后点击展开子按钮组，选择后自动收起。',
+		props: [
+			r('actions', 'XqFabAction[]', '[]', '子按钮列表 icon/text/color，为空仅主按钮'),
+			r('triggerIcon', 'string', "'+'", '主按钮图标，展开后显示关闭符'),
+			r('triggerText', 'string', "''", '主按钮文字'),
+			r('bgColor', 'string', "''", '主按钮背景色，主题色名或色值'),
+			r('color', 'string', "''", '主按钮图标/文字颜色'),
+			r('direction', "'up' | 'down'", "'up'", '子按钮展开方向'),
+			r('right', 'number', '20', '距右侧距离（px）'),
+			r('bottom', 'number', '80', '距底部距离（px）'),
+		],
+		events: [
+			r('trigger', '() => void', '', '无子按钮时点击主按钮'),
+			r('select', '(action, index) => void', '', '选择子按钮'),
+			r('update:expanded', '(value: boolean) => void', '', '展开状态变化'),
+		],
+		slots: [],
+		expose: [
+			r('open', '() => void', '', '展开子按钮组'),
+			r('close', '() => void', '', '收起子按钮组'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */

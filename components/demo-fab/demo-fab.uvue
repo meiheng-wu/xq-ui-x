@@ -1,15 +1,88 @@
 <template>
-	<demo-section title="fab">
-		<text class="demo-fab__text">demo-fab 示例</text>
-	</demo-section>
+	<view class="demo-fab">
+		<demo-section title="基础用法" description="无子按钮时直接作为悬浮操作按钮，点击触发 trigger 事件">
+			<xq-fab trigger-icon="♡" :right="20" :bottom="0" @trigger="onTrigger('收藏')" />
+			<view class="demo-fab__placeholder">
+				<xq-text text="页面右下角出现悬浮按钮（演示区贴底展示）" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="展开菜单" description="传入 actions 后点击主按钮展开子按钮组，选择后自动收起">
+			<xq-fab :actions="actions" :right="20" :bottom="0" @select="onSelect" />
+			<view class="demo-fab__placeholder">
+				<xq-text :text="'最后操作：' + last" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义颜色与文字" description="bgColor / color / trigger-text 定制主按钮">
+			<xq-fab
+				:actions="actions2"
+				bg-color="success"
+				trigger-icon="✎"
+				trigger-text="记录"
+				:right="20"
+				:bottom="0"
+				@select="onSelect2"
+			/>
+			<view class="demo-fab__placeholder">
+				<xq-text :text="'记录类型：' + last2" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-api name="fab" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const actions = [
+		{ icon: '✎', text: '写笔记' },
+		{ icon: '📷', text: '拍照' },
+		{ icon: '⇪', text: '上传' },
+	]
+
+	const actions2 = [
+		{ icon: '☀', text: '晨间', color: '#ff9f1a' },
+		{ icon: '☾', text: '夜间', color: '#4080ff' },
+	]
+
+	const last = ref('无')
+	const last2 = ref('无')
+
+	const onTrigger = (label: string) => {
+		show(label)
+	}
+
+	const onSelect = (action: { text?: string }, _index: number) => {
+		last.value = action.text ?? '无'
+		show(action.text ?? '')
+	}
+
+	const onSelect2 = (action: { text?: string }, _index: number) => {
+		last2.value = action.text ?? '无'
+		show(action.text ?? '')
+	}
 </script>
 
 <style lang="scss">
-	.demo-fab__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-fab {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-fab__placeholder {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		height: 96px;
+		padding: 0 12px;
+		border-radius: var(--xq-border-radius-lg, 10px);
+		border-width: 1px;
+		border-style: dashed;
+		border-color: var(--xq-border-color, #dcdfe6);
 	}
 </style>
