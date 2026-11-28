@@ -1,15 +1,71 @@
 <template>
-	<demo-section title="keyboard">
-		<text class="demo-keyboard__text">demo-keyboard 示例</text>
-	</demo-section>
+	<view class="demo-keyboard">
+		<demo-section title="基础用法" description="配合 xq-popup 底部弹出，输入 / 删除 / 确认">
+			<xq-input v-model="amount1" placeholder="点击键盘输入金额" readonly custom-style="margin-bottom: 8px" />
+			<xq-button block @click="show1 = true">打开键盘</xq-button>
+			<xq-popup :show="show1" position="bottom" :safe-area-inset-bottom="true" @update:show="onPopup1">
+				<xq-keyboard
+					v-model:show="show1"
+					title="数字键盘"
+					@input="onInput1"
+					@delete="onDelete1"
+					@confirm="onConfirm1"
+				/>
+			</xq-popup>
+		</demo-section>
+
+		<demo-section title="不带小数点" description="showDot 为 false 时该位显示 0，适合整数场景">
+			<xq-input v-model="amount2" placeholder="整数键盘输入" readonly custom-style="margin-bottom: 8px" />
+			<xq-button block plain @click="show2 = true">打开整数键盘</xq-button>
+			<xq-popup :show="show2" position="bottom" :safe-area-inset-bottom="true" @update:show="onPopup2">
+				<xq-keyboard v-model:show="show2" :show-dot="false" title="整数键盘" @input="onInput2" @delete="onDelete2" />
+			</xq-popup>
+		</demo-section>
+
+		<demo-section title="乱序键盘" description="random 为 true 时每次打开数字顺序随机，适合安全场景">
+			<xq-input v-model="amount3" placeholder="乱序键盘输入" readonly custom-style="margin-bottom: 8px" />
+			<xq-button block plain @click="show3 = true">打开乱序键盘</xq-button>
+			<xq-popup :show="show3" position="bottom" :safe-area-inset-bottom="true" @update:show="onPopup3">
+				<xq-keyboard v-model:show="show3" random title="安全键盘" @input="onInput3" @delete="onDelete3" />
+			</xq-popup>
+		</demo-section>
+
+		<demo-api name="keyboard" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const show1 = ref(false)
+	const show2 = ref(false)
+	const show3 = ref(false)
+
+	const amount1 = ref('')
+	const amount2 = ref('')
+	const amount3 = ref('')
+
+	const onPopup1 = (v: boolean) => (show1.value = v)
+	const onPopup2 = (v: boolean) => (show2.value = v)
+	const onPopup3 = (v: boolean) => (show3.value = v)
+
+	const onInput1 = (key: string) => (amount1.value += key)
+	const onDelete1 = () => (amount1.value = amount1.value.slice(0, -1))
+	const onConfirm1 = () => show(`金额：${amount1.value}`)
+
+	const onInput2 = (key: string) => (amount2.value += key)
+	const onDelete2 = () => (amount2.value = amount2.value.slice(0, -1))
+
+	const onInput3 = (key: string) => (amount3.value += key)
+	const onDelete3 = () => (amount3.value = amount3.value.slice(0, -1))
 </script>
 
 <style lang="scss">
-	.demo-keyboard__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-keyboard {
+		display: flex;
+		flex-direction: column;
 	}
 </style>

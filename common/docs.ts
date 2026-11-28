@@ -509,6 +509,24 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	keyboard: {
+		summary: '数字键盘，配合 popup 使用，支持小数点、乱序与右侧删除 / 确认键。',
+		props: [
+			r('show', 'boolean', 'false', '是否显示（v-model:show）'),
+			r('title', 'string', "''", '顶部标题，为空不显示'),
+			r('confirmText', 'string', "'确认'", '确认键文字'),
+			r('showDot', 'boolean', 'true', '显示小数点键，关闭时该位显示 0'),
+			r('random', 'boolean', 'false', '乱序键盘，每次打开数字顺序随机'),
+		],
+		events: [
+			r('update:show', '(value: boolean) => void', '', '显示状态变化'),
+			r('input', '(value: string) => void', '', '点击数字 / 小数点键，参数为键值'),
+			r('delete', '() => void', '', '点击删除键'),
+			r('confirm', '() => void', '', '点击确认键，随后自动收起'),
+			r('close', '() => void', '', '键盘收起'),
+		],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
