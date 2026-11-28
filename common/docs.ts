@@ -725,6 +725,20 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	subsection: {
+		summary: '分段器，button 描边 / fill 填充两种形态，用于视图模式切换。',
+		props: [
+			r('modelValue', 'number', '0', '当前选中索引（v-model）'),
+			r('options', 'string[]', '[]', '选项文字列表'),
+			r('mode', 'button | fill', 'button', '形态：描边分段 / 灰底填充'),
+			r('activeColor', 'string', "''", '激活色，主题色名或色值'),
+		],
+		events: [
+			r('update:modelValue', '(index: number) => void', '', '选中变化'),
+			r('change', '(index: number) => void', '', '选中变化'),
+		],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */

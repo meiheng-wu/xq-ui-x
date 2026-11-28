@@ -1,15 +1,89 @@
 <template>
-	<demo-section title="subsection">
-		<text class="demo-subsection__text">demo-subsection 示例</text>
-	</demo-section>
+	<view class="demo-subsection">
+		<demo-section title="基础用法" description="v-model 绑定索引，button 描边形态">
+			<xq-subsection v-model="seg1" :options="options1" @change="onChange" />
+			<view class="demo-subsection__tip">
+				<xq-text :text="'当前：' + options1[seg1]" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="填充形态" description="mode=fill，灰底容器内选中项填白">
+			<xq-subsection v-model="seg2" :options="options1" mode="fill" />
+		</demo-section>
+
+		<demo-section title="自定义激活色" description="activeColor 传主题色名或色值">
+			<xq-subsection v-model="seg3" :options="options2" active-color="success" custom-style="margin-bottom: 8px" />
+			<xq-subsection v-model="seg3" :options="options2" mode="fill" active-color="#18b668" />
+		</demo-section>
+
+		<demo-section title="列表视图切换" description="配合列表模拟视图切换场景">
+			<xq-subsection v-model="view" :options="['列表', '网格']" mode="fill" custom-style="margin-bottom: 12px" />
+			<view v-if="view === 0" class="demo-subsection__list">
+				<xq-text v-for="n in 3" :key="n" :text="'列表项 ' + n" size="sm" color="#606266" />
+			</view>
+			<view v-else class="demo-subsection__grid">
+				<view v-for="n in 6" :key="n" class="demo-subsection__grid-item">
+					<xq-text :text="String(n)" size="sm" color="#606266" />
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-api name="subsection" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const options1 = ['日', '周', '月']
+	const options2 = ['全部', '进行中', '已完成']
+
+	const seg1 = ref(0)
+	const seg2 = ref(1)
+	const seg3 = ref(0)
+	const view = ref(0)
+
+	const onChange = (index: number) => {
+		show(`切换到索引 ${index}`)
+	}
 </script>
 
 <style lang="scss">
-	.demo-subsection__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-subsection {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-subsection__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
+	}
+
+	.demo-subsection__list {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-subsection__grid {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.demo-subsection__grid-item {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 30%;
+		height: 48px;
+		margin-bottom: 8px;
+		margin-right: 8px;
+		border-radius: 6px;
+		background-color: #f3f4f6;
 	}
 </style>
