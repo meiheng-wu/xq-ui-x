@@ -137,6 +137,30 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [r('default', '—', '', '弹层内容')],
 	},
+	form: {
+		summary:
+			'表单容器 + 表单项：xq-form 统一调度校验，xq-form-item 承载标签、规则与错误提示。校验规则支持必填、长度、正则与自定义函数。',
+		props: [
+			r('xq-form labelPosition', 'left | top', 'left', '标签位置：左侧或顶部'),
+			r('xq-form labelWidth', 'number', '80', '左侧标签宽度（px）'),
+			r('xq-form borderBottom', 'boolean', 'true', '表单项之间是否显示分割线'),
+			r('xq-form-item label', 'string', "''", '标签文字'),
+			r('xq-form-item value', 'string | number | boolean | string[]', "''", '被校验的值'),
+			r('xq-form-item rules', 'XqFormRule[]', '[]', '校验规则数组'),
+			r('xq-form-item required', 'boolean', 'false', '强制显示必填星号'),
+			r('xq-form-item showMessage', 'boolean', 'true', '是否显示错误提示文案'),
+			r('rule.required', 'boolean', 'false', '必填'),
+			r('rule.min / rule.max', 'number', '—', '长度范围（字符串长度 / 数组个数）'),
+			r('rule.pattern', 'string', "''", '正则字符串，如 ^1[3-9]\\d{9}$'),
+			r('rule.message', 'string', "''", '校验不通过时的提示'),
+			r('rule.validator', '(value) => string', '—', '自定义校验，返回错误文案表示失败'),
+		],
+		events: [r('validate', '(valid: boolean) => void', '', '调用 validate() 后的整体结果')],
+		slots: [
+			r('xq-form default', '—', '', '多个 xq-form-item'),
+			r('xq-form-item default', '—', '', '输入控件（xq-input / xq-textarea 等）'),
+		],
+	},
 	button: {
 		summary: '基础按钮，支持类型、尺寸、形状、镂空、块级、禁用与加载态。',
 		props: [

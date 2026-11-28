@@ -1,15 +1,142 @@
 <template>
-	<demo-section title="form">
-		<text class="demo-form__text">demo-form 示例</text>
-	</demo-section>
+	<view class="demo-form">
+		<demo-section title="基础表单" description="xq-form 统一调度校验，错误文案显示在对应表单项下方">
+			<xq-form ref="formRef" :label-width="72">
+				<xq-form-item label="用户名" :value="form.name" :rules="nameRules">
+					<xq-input v-model="form.name" placeholder="3-10 个字符" />
+				</xq-form-item>
+				<xq-form-item label="手机号" :value="form.phone" :rules="phoneRules">
+					<xq-input v-model="form.phone" type="number" placeholder="11 位手机号" />
+				</xq-form-item>
+				<xq-form-item label="密码" :value="form.password" :rules="passwordRules">
+					<xq-input v-model="form.password" password placeholder="至少 6 位" />
+				</xq-form-item>
+			</xq-form>
+
+			<view class="demo-form__actions">
+				<xq-button type="primary" custom-style="margin-right: 8px" @click="onSubmit">提交</xq-button>
+				<xq-button @click="onReset">重置</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="顶部标签" description="label-position 设为 top，标签在上、控件在下">
+			<xq-form label-position="top" :border-bottom="false">
+				<xq-form-item label="备注" :value="form.remark" :rules="remarkRules">
+					<xq-textarea v-model="form.remark" placeholder="选填，最多 50 字" :maxlength="50" count />
+				</xq-form-item>
+			</xq-form>
+		</demo-section>
+
+		<demo-section title="自定义校验" description="validator 返回错误文案即校验失败">
+			<xq-form ref="codeFormRef" :border-bottom="false">
+				<xq-form-item label="验证码" :value="form.code" :rules="codeRules">
+					<xq-input v-model="form.code" placeholder="输入 1234 试试" :maxlength="4" />
+				</xq-form-item>
+			</xq-form>
+			<view class="demo-form__actions">
+				<xq-button size="small" @click="onValidateCode">单独校验验证码</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-api name="form" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { reactive, ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqFormRule } from '@/uni_modules/xq-ui/components/xq-form/types'
+
+	interface FormModel {
+		name: string
+		phone: string
+		password: string
+		remark: string
+		code: string
+	}
+
+	interface XqFormInstance {
+		validate: () => boolean
+		validateField: (key: string) => boolean
+		resetFields: () => void
+		clearValidate: () => void
+	}
+
+	const { show } = useToast()
+	const formRef = ref<XqFormInstance | null>(null)
+	const codeFormRef = ref<XqFormInstance | null>(null)
+
+	const form = reactive<FormModel>({
+		name: '',
+		phone: '',
+		password: '',
+		remark: '',
+		code: '',
+	})
+
+	const nameRules: XqFormRule[] = [
+		{ required: true, message: '请填写用户名' },
+		{ min: 3, max: 10, message: '用户名需 3-10 个字符' },
+	]
+
+	const phoneRules: XqFormRule[] = [
+		{ required: true, message: '请填写手机号' },
+		{ pattern: '^1[3-9]\\d{9}$', message: '手机号格式不正确' },
+	]
+
+	const passwordRules: XqFormRule[] = [
+		{ required: true, message: '请填写密码' },
+		{ min: 6, message: '密码至少 6 位' },
+	]
+
+	const remarkRules: XqFormRule[] = [{ max: 50, message: '备注最多 50 字' }]
+
+	const codeRules: XqFormRule[] = [
+		{ required: true, message: '请填写验证码' },
+		{
+			validator: (value: string | number | boolean | string[]): string => {
+				return String(value) === '1234' ? '' : '验证码错误（试试 1234）'
+			},
+		},
+	]
+
+	const onSubmit = () => {
+		const instance = formRef.value
+		if (instance === null) return
+		if (instance.validate()) {
+			show('校验通过，可以提交了')
+			return
+		}
+		show('请先修正表单里的错误')
+	}
+
+	const onReset = () => {
+		const instance = formRef.value
+		if (instance === null) return
+		form.name = ''
+		form.phone = ''
+		form.password = ''
+		instance.resetFields()
+		show('已重置')
+	}
+
+	const onValidateCode = () => {
+		const instance = codeFormRef.value
+		if (instance === null) return
+		show(instance.validateField('验证码') ? '验证码正确' : '验证码不正确')
+	}
 </script>
 
 <style lang="scss">
-	.demo-form__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-form {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-form__actions {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-top: 16px;
 	}
 </style>
