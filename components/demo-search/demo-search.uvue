@@ -1,15 +1,77 @@
 <template>
-	<demo-section title="search">
-		<text class="demo-search__text">demo-search 示例</text>
-	</demo-section>
+	<view class="demo-search">
+		<demo-section title="基础用法" description="v-model 双向绑定，键盘搜索键触发 search">
+			<xq-search v-model="value1" placeholder="请输入关键词" @search="onSearch" />
+			<view class="demo-search__tip">
+				<xq-text :text="'当前值：' + (value1 === '' ? '（空）' : value1)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="背景样式" description="bg 可选 white / gray / transparent">
+			<xq-search v-model="value2" bg="white" placeholder="white 白底描边" custom-style="margin-bottom: 8px" />
+			<xq-search v-model="value2" bg="gray" placeholder="gray 灰底" custom-style="margin-bottom: 8px" />
+			<xq-search v-model="value2" bg="transparent" placeholder="transparent 透明底" />
+		</demo-section>
+
+		<demo-section title="形状与尺寸" description="shape 可选 round / square；size 可选 small / normal / large">
+			<xq-search v-model="value3" shape="round" placeholder="round 圆角" custom-style="margin-bottom: 8px" />
+			<xq-search v-model="value3" shape="square" placeholder="square 方角" custom-style="margin-bottom: 8px" />
+			<xq-search v-model="value3" size="small" placeholder="small 32px" custom-style="margin-bottom: 8px" />
+			<xq-search v-model="value3" size="large" placeholder="large 48px" />
+		</demo-section>
+
+		<demo-section title="清空与隐藏图标" description="clearable 显示清空按钮；hideIcon 隐藏放大镜">
+			<xq-search v-model="keyword" placeholder="输入后右侧出现清空" clearable @clear="onClear" custom-style="margin-bottom: 8px" />
+			<xq-search v-model="value4" hide-icon placeholder="无图标" />
+		</demo-section>
+
+		<demo-section title="右侧操作文字" description="actionText 显示右侧文字，点击触发 clickAction">
+			<xq-search v-model="value5" placeholder="请输入关键词" action-text="搜索" @click-action="onAction" />
+		</demo-section>
+
+		<demo-section title="禁用" description="disabled 禁用输入">
+			<xq-search :model-value="'禁用状态'" disabled placeholder="请输入关键词" />
+		</demo-section>
+
+		<demo-api name="search" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const value1 = ref('')
+	const value2 = ref('')
+	const value3 = ref('')
+	const value4 = ref('')
+	const value5 = ref('')
+	const keyword = ref('可清空的内容')
+
+	const onSearch = (value: string) => {
+		show(value === '' ? '请输入关键词' : `搜索：${value}`)
+	}
+
+	const onClear = () => {
+		show('已清空')
+	}
+
+	const onAction = () => {
+		show(value5.value === '' ? '请输入关键词' : `搜索：${value5.value}`)
+	}
 </script>
 
 <style lang="scss">
-	.demo-search__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-search {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-search__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
 	}
 </style>

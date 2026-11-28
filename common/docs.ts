@@ -391,6 +391,33 @@ const docs: Record<string, ComponentDoc> = {
 			r('xq-checkbox default', '—', '', '替代 label 的自定义内容'),
 		],
 	},
+	search: {
+		summary: '搜索框，内置放大镜图标与 search 确认键，支持形状、尺寸、背景与右侧操作文字。',
+		props: [
+			r('modelValue', 'string', "''", '搜索关键词（v-model）'),
+			r('placeholder', 'string', "''", '占位文字'),
+			r('placeholderClass', 'string', "'xq-search__placeholder'", '占位文字类名'),
+			r('hideIcon', 'boolean', 'false', '隐藏左侧放大镜图标'),
+			r('clearable', 'boolean', 'false', '有内容时显示清空按钮'),
+			r('actionText', 'string', "''", '右侧操作文字，为空不显示'),
+			r('shape', 'round | square', 'round', '形状'),
+			r('size', 'small | normal | large', 'normal', '尺寸：32 / 40 / 48px'),
+			r('bg', 'white | gray | transparent', 'white', '背景样式'),
+			r('disabled', 'boolean', 'false', '禁用'),
+			r('maxlength', 'number', '-1', '最大长度，-1 不限制'),
+			r('focus', 'boolean', 'false', '自动聚焦'),
+		],
+		events: [
+			r('update:modelValue', '(value: string) => void', '', '输入变化'),
+			r('input', '(value: string) => void', '', '输入事件'),
+			r('search', '(value: string) => void', '', '点击键盘搜索键'),
+			r('focus', '(event: UniInputEvent) => void', '', '获得焦点'),
+			r('blur', '(event: UniInputEvent) => void', '', '失去焦点'),
+			r('clear', '() => void', '', '点击清空按钮'),
+			r('clickAction', '() => void', '', '点击右侧操作文字'),
+		],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
