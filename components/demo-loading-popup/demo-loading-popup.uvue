@@ -1,15 +1,56 @@
 <template>
-	<demo-section title="loading-popup">
-		<text class="demo-loading-popup__text">demo-loading-popup 示例</text>
-	</demo-section>
+	<view class="demo-loading-popup">
+		<demo-section title="基础用法" description="点击按钮显示，2 秒后自动关闭">
+			<xq-button block @click="openDemo('demo1')">显示加载弹层</xq-button>
+			<xq-loading-popup :show="demo1 === 'demo1'" text="加载中..." />
+		</demo-section>
+
+		<demo-section title="图标类型" description="type 可选 ring / bars / dots">
+			<xq-button block plain custom-style="margin-bottom: 8px" @click="openDemo('ring')">ring 圆环</xq-button>
+			<xq-button block plain custom-style="margin-bottom: 8px" @click="openDemo('bars')">bars 柱条</xq-button>
+			<xq-button block plain @click="openDemo('dots')">dots 圆点</xq-button>
+			<xq-loading-popup :show="demo2 !== ''" :type="demo2" text="加载中..." />
+		</demo-section>
+
+		<demo-section title="横排文字" description="textPosition=right 时文字在图标右侧">
+			<xq-button block plain @click="openDemo('row')">横排加载弹层</xq-button>
+			<xq-loading-popup :show="demo3 === 'row'" text="提交中..." text-position="right" :width="180" />
+		</demo-section>
+
+		<demo-section title="仅图标" description="text 为空时不显示文字">
+			<xq-button block plain @click="openDemo('icon')">仅图标弹层</xq-button>
+			<xq-loading-popup :show="demo4 === 'icon'" type="dots" />
+		</demo-section>
+
+		<demo-api name="loading-popup" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+
+	const demo1 = ref('')
+	const demo2 = ref('')
+	const demo3 = ref('')
+	const demo4 = ref('')
+
+	const openDemo = (name: string) => {
+		if (name === 'demo1') demo1.value = name
+		else if (name === 'ring' || name === 'bars' || name === 'dots') demo2.value = name
+		else if (name === 'row') demo3.value = name
+		else if (name === 'icon') demo4.value = name
+		setTimeout(() => {
+			demo1.value = ''
+			demo2.value = ''
+			demo3.value = ''
+			demo4.value = ''
+		}, 2000)
+	}
 </script>
 
 <style lang="scss">
-	.demo-loading-popup__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-loading-popup {
+		display: flex;
+		flex-direction: column;
 	}
 </style>

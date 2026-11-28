@@ -560,6 +560,21 @@ const docs: Record<string, ComponentDoc> = {
 		events: [],
 		slots: [],
 	},
+	'loading-popup': {
+		summary: '加载弹层，居中弹窗 + 遮罩，内嵌 loading 图标与提示文字，不可点遮罩关闭。',
+		props: [
+			r('show', 'boolean', 'false', '是否显示（v-model:show）'),
+			r('type', 'ring | bars | dots', 'ring', '图标类型'),
+			r('color', 'string', "''", '图标颜色，主题色名或色值'),
+			r('size', 'number', '36', '图标尺寸（px）'),
+			r('text', 'string', "''", '提示文字，为空不显示'),
+			r('textPosition', 'bottom | right', 'bottom', '文字位置'),
+			r('mask', 'boolean', 'true', '是否显示遮罩'),
+			r('width', 'number', '140', '弹窗宽度（px）'),
+		],
+		events: [],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
