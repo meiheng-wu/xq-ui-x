@@ -1106,6 +1106,31 @@ const docs: Record<string, ComponentDoc> = {
 			r('footer', '—', '', '底部操作区'),
 		],
 	},
+	gap: {
+		summary: '间距块：占位一段固定高度，可带背景色，用于分组间隔。',
+		props: [
+			r('height', 'number', '12', '高度（px）'),
+			r('bgColor', 'string', "''", '背景色，主题色名或色值，为空透明'),
+		],
+		events: [],
+		slots: [],
+	},
+	'status-bar': {
+		summary: '状态栏占位：高度 = 系统状态栏，自定义导航栏场景使用，可带背景色。',
+		props: [
+			r('bgColor', 'string', "''", '背景色，主题色名或色值，为空透明'),
+		],
+		events: [],
+		slots: [],
+	},
+	'safe-bottom': {
+		summary: '安全区占位：高度 = 底部安全区，配合 fixed 底部操作条使用，可带背景色。',
+		props: [
+			r('bgColor', 'string', "''", '背景色，主题色名或色值，为空透明'),
+		],
+		events: [],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */

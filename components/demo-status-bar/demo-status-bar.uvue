@@ -1,15 +1,49 @@
 <template>
-	<demo-section title="status-bar">
-		<text class="demo-status-bar__text">demo-status-bar 示例</text>
-	</demo-section>
+	<view class="demo-status-bar">
+		<demo-section title="基础用法" description="自动占位系统状态栏高度，自定义导航栏场景使用">
+			<view class="demo-status-bar__stage">
+				<xq-status-bar bg-color="#4080ff" />
+				<view class="demo-status-bar__nav">
+					<xq-text text="模拟导航栏" size="sm" color="#ffffff" />
+				</view>
+			</view>
+			<view class="demo-status-bar__tip">
+				<xq-text text="上方蓝色区域 = 状态栏占位（真机上高度 = 系统状态栏）" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-api name="status-bar" />
+	</view>
 </template>
 
 <script setup lang="ts">
 </script>
 
 <style lang="scss">
-	.demo-status-bar__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-status-bar {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-status-bar__stage {
+		display: flex;
+		flex-direction: column;
+		border-radius: var(--xq-border-radius-md, 8px);
+		overflow: hidden;
+	}
+
+	.demo-status-bar__nav {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		height: 44px;
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-status-bar__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 8px;
 	}
 </style>

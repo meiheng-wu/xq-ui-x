@@ -1,15 +1,45 @@
 <template>
-	<demo-section title="safe-bottom">
-		<text class="demo-safe-bottom__text">demo-safe-bottom 示例</text>
-	</demo-section>
+	<view class="demo-safe-bottom">
+		<demo-section title="基础用法" description="占位底部安全区，配合 fixed 底部操作条使用">
+			<view class="demo-safe-bottom__bar">
+				<xq-button type="primary" block @click="onSubmit">提交订单</xq-button>
+			</view>
+			<xq-safe-bottom bg-color="#ffffff" />
+			<view class="demo-safe-bottom__tip">
+				<xq-text text="操作条下方灰色区域 = 安全区占位（全面屏真机可见效果）" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-api name="safe-bottom" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const onSubmit = () => {
+		show('提交订单')
+	}
 </script>
 
 <style lang="scss">
-	.demo-safe-bottom__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-safe-bottom {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-safe-bottom__bar {
+		display: flex;
+		flex-direction: row;
+		padding: 12px 16px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-safe-bottom__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 8px;
 	}
 </style>

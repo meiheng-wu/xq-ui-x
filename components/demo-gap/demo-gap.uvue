@@ -1,15 +1,44 @@
 <template>
-	<demo-section title="gap">
-		<text class="demo-gap__text">demo-gap 示例</text>
-	</demo-section>
+	<view class="demo-gap">
+		<demo-section title="基础用法" description="height 控制间距高度">
+			<view class="demo-gap__block"></view>
+			<xq-gap :height="16" />
+			<view class="demo-gap__block"></view>
+		</demo-section>
+
+		<demo-section title="带背景色的分隔" description="bg-color 传色值，模拟分组间隔条">
+			<view class="demo-gap__card">
+				<xq-text text="分组一" size="sm" color="#606266" custom-style="padding: 12px 16px" />
+			</view>
+			<xq-gap :height="10" bg-color="#f3f4f6" />
+			<view class="demo-gap__card">
+				<xq-text text="分组二" size="sm" color="#606266" custom-style="padding: 12px 16px" />
+			</view>
+		</demo-section>
+
+		<demo-api name="gap" />
+	</view>
 </template>
 
 <script setup lang="ts">
 </script>
 
 <style lang="scss">
-	.demo-gap__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-gap {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-gap__block {
+		height: 48px;
+		border-radius: var(--xq-border-radius-md, 8px);
+		background-color: var(--xq-color-primary-light, #eaf2ff);
+	}
+
+	.demo-gap__card {
+		display: flex;
+		flex-direction: column;
+		border-radius: var(--xq-border-radius-md, 8px);
+		background-color: var(--xq-bg-color-white, #ffffff);
 	}
 </style>
