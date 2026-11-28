@@ -1,15 +1,40 @@
 <template>
-	<demo-section title="notice-bar">
-		<text class="demo-notice-bar__text">demo-notice-bar 示例</text>
-	</demo-section>
+	<view class="demo-notice-bar">
+		<demo-section title="基础用法" description="默认橙底公告样式，配铃铛图标">
+			<xq-notice-bar text="系统将于今晚 23:00 - 24:00 进行维护升级，请提前保存数据。" icon-name="bell" />
+		</demo-section>
+
+		<demo-section title="主题色公告" description="color 传主题色名，背景与文字联动">
+			<xq-notice-bar text="欢迎使用 xq-ui 组件库！" icon-name="star" color="primary" custom-style="margin-bottom: 12px" />
+			<xq-notice-bar text="您的账户已在其它设备登录，请确认是否本人操作。" icon-name="info" color="error" />
+		</demo-section>
+
+		<demo-section title="可关闭公告" description="closeable 显示右侧关闭按钮">
+			<xq-notice-bar v-if="showClose" text="这条公告可以关闭，点击右侧 ✕ 试试。" icon-name="bell" closeable @close="showClose = false" />
+			<xq-button v-else size="small" plain @click="showClose = true">重新显示公告</xq-button>
+		</demo-section>
+
+		<demo-section title="多条垂直轮播" description="text 传数组 + direction=vertical，多条公告轮播">
+			<xq-notice-bar
+				:text="['第一条：新版本 v2.1 已发布。', '第二条：邀请好友得优惠券。', '第三条：会员日全场 8 折。']"
+				direction="vertical"
+				icon-name="volume"
+			/>
+		</demo-section>
+
+		<demo-api name="notice-bar" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+
+	const showClose = ref(true)
 </script>
 
 <style lang="scss">
-	.demo-notice-bar__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-notice-bar {
+		display: flex;
+		flex-direction: column;
 	}
 </style>

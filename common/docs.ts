@@ -1031,6 +1031,23 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	'notice-bar': {
+		summary: '公告栏：橙底公告样式，支持主题色、左侧图标、关闭按钮与多条垂直轮播。',
+		props: [
+			r('text', 'string | string[]', "''", '公告文字，多条配合 vertical 轮播'),
+			r('direction', "'horizontal' | 'vertical'", "'horizontal'", '滚动方向'),
+			r('iconName', 'string', "''", '左侧内置图标名，为空不显示'),
+			r('color', 'string', "''", '主题色，影响背景与文字'),
+			r('closeable', 'boolean', 'false', '右侧关闭按钮'),
+			r('clickable', 'boolean', 'false', '整条可点击'),
+			r('interval', 'number', '3000', '垂直轮播间隔（ms）'),
+		],
+		events: [
+			r('close', '() => void', '', '点击关闭'),
+			r('click', '() => void', '', '点击公告'),
+		],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
