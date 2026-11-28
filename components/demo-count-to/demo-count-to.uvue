@@ -44,6 +44,6 @@
 	.demo-count-to__row {
 		display: flex;
 		flex-direction: row;
-		align-items: baseline;
+		align-items: flex-end;
 	}
 </style>

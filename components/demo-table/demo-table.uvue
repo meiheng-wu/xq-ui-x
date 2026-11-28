@@ -1,15 +1,52 @@
 <template>
-	<demo-section title="table">
-		<text class="demo-table__text">demo-table 示例</text>
-	</demo-section>
+	<view class="demo-table">
+		<demo-section title="基础用法" description="columns 定义列，data 传行数据，默认斑马纹">
+			<xq-table :columns="columns" :data="data" />
+		</demo-section>
+
+		<demo-section title="自定义列宽与对齐" description="width 按百分比分配，align 控制文字对齐">
+			<xq-table :columns="columns2" :data="data2" />
+		</demo-section>
+
+		<demo-section title="关闭斑马纹" description="stripe=false 纯白行">
+			<xq-table :columns="columns" :data="data" :stripe="false" />
+		</demo-section>
+
+		<demo-api name="table" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import type { XqTableColumn, XqTableRow } from '@/uni_modules/xq-ui/components/xq-table/types'
+
+	const columns: XqTableColumn[] = [
+		{ title: '商品', key: 'name' },
+		{ title: '库存', key: 'stock' },
+		{ title: '销量', key: 'sales' },
+	]
+
+	const columns2: XqTableColumn[] = [
+		{ title: '订单号', key: 'order', width: 40 },
+		{ title: '金额', key: 'amount', width: 25, align: 'right' },
+		{ title: '状态', key: 'status', width: 35, align: 'center' },
+	]
+
+	const data: XqTableRow[] = [
+		{ name: 'iPhone 17', stock: 321, sales: 1024 },
+		{ name: 'Mate 80', stock: 208, sales: 869 },
+		{ name: 'Xiaomi 15', stock: 455, sales: 733 },
+	]
+
+	const data2: XqTableRow[] = [
+		{ order: 'SO2026112901', amount: '¥399.00', status: '已支付' },
+		{ order: 'SO2026112902', amount: '¥1299.00', status: '待发货' },
+		{ order: 'SO2026112903', amount: '¥59.00', status: '已取消' },
+	]
 </script>
 
 <style lang="scss">
-	.demo-table__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-table {
+		display: flex;
+		flex-direction: column;
 	}
 </style>

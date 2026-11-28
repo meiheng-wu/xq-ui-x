@@ -1173,6 +1173,16 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	table: {
+		summary: '表格：columns 定义列（宽度/对齐），data 传行数据，支持斑马纹。',
+		props: [
+			r('columns', 'XqTableColumn[]', '[]', '列定义 title/key/width/align'),
+			r('data', 'XqTableRow[]', '[]', '行数据'),
+			r('stripe', 'boolean', 'true', '斑马纹'),
+		],
+		events: [],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
