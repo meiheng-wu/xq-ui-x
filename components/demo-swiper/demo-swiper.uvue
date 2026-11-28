@@ -1,15 +1,77 @@
 <template>
-	<demo-section title="swiper">
-		<text class="demo-swiper__text">demo-swiper 示例</text>
-	</demo-section>
+	<view class="demo-swiper">
+		<demo-section title="基础用法" description="v-model 绑定索引，默认插槽渲染图片卡片，圆点指示器">
+			<xq-swiper v-model="cur1" :items="banners" :height="150" @change="onChange" />
+			<view class="demo-swiper__tip">
+				<xq-text :text="'当前第 ' + (cur1 + 1) + ' / ' + banners.length + ' 张'" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="指示器在顶部" description="indicator-position=top">
+			<xq-swiper v-model="cur2" :items="banners" :height="150" indicator-position="top" />
+		</demo-section>
+
+		<demo-section title="自定义面板" description="作用域插槽自定渲染任意内容">
+			<xq-swiper v-model="cur3" :items="cards" :height="120" :autoplay="false" indicator-color="success">
+				<template #default="{ item }">
+					<view class="demo-swiper__card">
+						<xq-text :text="item.text" size="base" bold color="#18b668" />
+						<xq-text text="左右滑动切换" size="sm" color="#909399" />
+					</view>
+				</template>
+			</xq-swiper>
+		</demo-section>
+
+		<demo-api name="swiper" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const banners = [
+		{ text: '新品首发', image: '/static/logo.png' },
+		{ text: '限时折扣', image: '/static/logo.png' },
+		{ text: '会员专享', image: '/static/logo.png' },
+	]
+
+	const cards = [
+		{ text: '卡片一' },
+		{ text: '卡片二' },
+		{ text: '卡片三' },
+	]
+
+	const cur1 = ref(0)
+	const cur2 = ref(0)
+	const cur3 = ref(0)
+
+	const onChange = (index: number) => {
+		show(`切换到第 ${index + 1} 张`)
+	}
 </script>
 
 <style lang="scss">
-	.demo-swiper__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-swiper {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-swiper__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 8px;
+	}
+
+	.demo-swiper__card {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		height: 100%;
+		background-color: var(--xq-color-success-light, #e6f7ef);
 	}
 </style>

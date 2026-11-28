@@ -1063,6 +1063,29 @@ const docs: Record<string, ComponentDoc> = {
 			r('default', '—', '', '中心内容，默认百分比文字'),
 		],
 	},
+	swiper: {
+		summary: '轮播：基于原生 swiper 封装，v-model 绑定索引，圆点指示器可配色/换位，支持作用域插槽自定义面板。',
+		props: [
+			r('modelValue', 'number', '0', '当前索引（v-model）'),
+			r('items', '{ image?, text? }[]', '[]', '轮播数据'),
+			r('autoplay', 'boolean', 'true', '自动轮播'),
+			r('interval', 'number', '3000', '轮播间隔（ms）'),
+			r('duration', 'number', '500', '切换动画时长（ms）'),
+			r('circular', 'boolean', 'true', '无缝循环'),
+			r('vertical', 'boolean', 'false', '垂直滚动'),
+			r('indicator', 'boolean', 'true', '显示指示器'),
+			r('indicatorColor', 'string', "''", '指示器激活色，主题色名或色值'),
+			r('indicatorPosition', "'bottom' | 'top'", "'bottom'", '指示器位置'),
+			r('height', 'number', '160', '轮播高度（px）'),
+		],
+		events: [
+			r('update:modelValue', '(value: number) => void', '', '索引变化'),
+			r('change', '(index: number) => void', '', '切换轮播'),
+		],
+		slots: [
+			r('default', '—', '', '作用域插槽 { item, index }，自定义面板内容'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
