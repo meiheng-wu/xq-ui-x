@@ -1,15 +1,104 @@
 <template>
-	<demo-section title="sticky">
-		<text class="demo-sticky__text">demo-sticky 示例</text>
-	</demo-section>
+	<view class="demo-sticky">
+		<demo-section title="基础用法" description="滚动到顶部后吸附，页面 onPageScroll 转发给组件">
+			<view class="demo-sticky__pad">
+				<xq-text text="↓ 向下滚动页面观察吸附效果" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<xq-sticky ref="sticky1" :offset-top="0" @stick="onStick">
+			<view class="demo-sticky__bar" :style="stickStyle">
+				<xq-text :text="stickText" size="sm" color="#4080ff" />
+			</view>
+		</xq-sticky>
+
+		<demo-section title="占位内容" description="以下内容撑出滚动空间">
+			<view v-for="n in 10" :key="n" class="demo-sticky__row">
+				<xq-text :text="'内容块 ' + n" size="sm" color="#606266" />
+			</view>
+		</demo-section>
+
+		<demo-section title="带偏移吸附" description="offsetTop=0，吸附后贴住导航栏下方">
+			<xq-sticky ref="sticky2" :offset-top="0">
+				<view class="demo-sticky__bar demo-sticky__bar--second">
+					<xq-text text="第二组吸附头" size="sm" color="#18b668" />
+				</view>
+			</xq-sticky>
+			<view v-for="n in 6" :key="'b' + n" class="demo-sticky__row">
+				<xq-text :text="'分组 B 内容 ' + n" size="sm" color="#606266" />
+			</view>
+		</demo-section>
+
+		<demo-api name="sticky" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { computed, ref } from 'vue'
+
+	const sticky1 = ref<{ touchScroll: (top: number) => void } | null>(null)
+	const sticky2 = ref<{ touchScroll: (top: number) => void } | null>(null)
+
+	const stuck = ref(false)
+	const stickText = computed(() => (stuck.value ? '已吸附' : '未吸附（滚动后吸附）'))
+	const stickStyle = computed(() => (stuck.value ? 'background-color: #eaf2ff;' : ''))
+
+	const onStick = (value: boolean) => {
+		stuck.value = value
+	}
+
+	// 页面级滚动转发给 sticky 组件
+	const onPageScroll = (event: { scrollTop: number }) => {
+		sticky1.value?.touchScroll(event.scrollTop)
+		sticky2.value?.touchScroll(event.scrollTop)
+	}
+
+	defineExpose({ onPageScroll })
 </script>
 
 <style lang="scss">
-	.demo-sticky__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-sticky {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-sticky__pad {
+		display: flex;
+		flex-direction: row;
+		padding: 12px 0;
+	}
+
+	.demo-sticky__bar {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		width: 100%;
+		height: 40px;
+		padding-left: 12px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		border-top-width: 1px;
+		border-top-style: solid;
+		border-top-color: var(--xq-border-color-light, #ebeef5);
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.demo-sticky__bar--second {
+		background-color: #e8f8f0;
+	}
+
+	.demo-sticky__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		width: 100%;
+		height: 56px;
+		padding-left: 12px;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color-light, #ebeef5);
 	}
 </style>

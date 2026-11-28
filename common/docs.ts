@@ -739,6 +739,24 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	sticky: {
+		summary: '吸顶容器，滚动到阈值后 fixed 吸附，可配 offsetTop 与占位，用于列表分组头等场景。',
+		props: [
+			r('offsetTop', 'number', '0', '吸附时距顶部的偏移（px）'),
+			r('zIndex', 'number', '880', '吸附时的层级'),
+			r('disabled', 'boolean', 'false', '禁用吸附'),
+		],
+		events: [
+			r('stick', '(value: boolean) => void', '', '吸附状态变化'),
+		],
+		slots: [
+			r('default', '—', '', '吸顶内容'),
+		],
+		expose: [
+			r('touchScroll', '(scrollTop: number) => void', '', '页面 onPageScroll 中转发滚动，实时刷新吸附状态'),
+			r('observe', '() => void', '', '手动触发一次位置检测'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
