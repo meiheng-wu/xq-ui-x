@@ -1,15 +1,154 @@
 <template>
-	<demo-section title="transition">
-		<text class="demo-transition__text">demo-transition 示例</text>
-	</demo-section>
+	<view class="demo-transition">
+		<demo-section title="淡入淡出" description="fade：透明度过渡">
+			<xq-button block @click="fade = !fade">{{ fade ? '隐藏' : '显示' }}（fade）</xq-button>
+			<view class="demo-transition__stage">
+				<xq-transition :show="fade" name="fade" :duration="400">
+					<view class="demo-transition__box demo-transition__box--primary">
+						<text class="demo-transition__box-text">fade 淡入淡出</text>
+					</view>
+				</xq-transition>
+			</view>
+		</demo-section>
+
+		<demo-section title="位移淡入" description="fade-up / fade-down / fade-left / fade-right">
+			<view class="demo-transition__grid">
+				<xq-button plain size="small" @click="dir = 'fade-up'">up</xq-button>
+				<xq-button plain size="small" @click="dir = 'fade-down'">down</xq-button>
+				<xq-button plain size="small" @click="dir = 'fade-left'">left</xq-button>
+				<xq-button plain size="small" @click="dir = 'fade-right'">right</xq-button>
+			</view>
+			<xq-button block plain custom-style="margin-top: 8px" @click="dirShow = !dirShow">{{ dirShow ? '隐藏' : '显示' }}（{{ dir }}）</xq-button>
+			<view class="demo-transition__stage">
+				<xq-transition :show="dirShow" :name="dir" :duration="400">
+					<view class="demo-transition__box demo-transition__box--success">
+						<text class="demo-transition__box-text">{{ dir }}</text>
+					</view>
+				</xq-transition>
+			</view>
+		</demo-section>
+
+		<demo-section title="滑动" description="slide-up / slide-down / slide-left / slide-right，整段位移">
+			<view class="demo-transition__grid">
+				<xq-button plain size="small" @click="slide = 'slide-up'">up</xq-button>
+				<xq-button plain size="small" @click="slide = 'slide-down'">down</xq-button>
+				<xq-button plain size="small" @click="slide = 'slide-left'">left</xq-button>
+				<xq-button plain size="small" @click="slide = 'slide-right'">right</xq-button>
+			</view>
+			<xq-button block plain custom-style="margin-top: 8px" @click="slideShow = !slideShow">{{ slideShow ? '隐藏' : '显示' }}（{{ slide }}）</xq-button>
+			<view class="demo-transition__stage demo-transition__stage--overflow">
+				<xq-transition :show="slideShow" :name="slide" :duration="400">
+					<view class="demo-transition__box demo-transition__box--warning">
+						<text class="demo-transition__box-text">{{ slide }}</text>
+					</view>
+				</xq-transition>
+			</view>
+		</demo-section>
+
+		<demo-section title="缩放" description="zoom：缩小淡入 / 放大淡出">
+			<xq-button block plain @click="zoom = !zoom">{{ zoom ? '隐藏' : '显示' }}（zoom）</xq-button>
+			<view class="demo-transition__stage">
+				<xq-transition :show="zoom" name="zoom" :duration="300">
+					<view class="demo-transition__box demo-transition__box--error">
+						<text class="demo-transition__box-text">zoom 缩放</text>
+					</view>
+				</xq-transition>
+			</view>
+		</demo-section>
+
+		<demo-section title="动画事件" description="六个生命周期回调">
+			<xq-button block plain @click="eventShow = !eventShow">{{ eventShow ? '隐藏' : '显示' }}（观察 toast）</xq-button>
+			<xq-transition :show="eventShow" name="zoom" :duration="300" @after-enter="onAfterEnter" @after-leave="onAfterLeave">
+				<view class="demo-transition__box demo-transition__box--info">
+					<text class="demo-transition__box-text">事件演示</text>
+				</view>
+			</xq-transition>
+		</demo-section>
+
+		<demo-api name="transition" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqTransitionName } from '@/uni_modules/xq-ui/components/xq-transition/types'
+
+	const { show } = useToast()
+
+	const fade = ref(false)
+	const dir = ref<XqTransitionName>('fade-up')
+	const dirShow = ref(false)
+	const slide = ref<XqTransitionName>('slide-up')
+	const slideShow = ref(false)
+	const zoom = ref(false)
+	const eventShow = ref(false)
+
+	const onAfterEnter = () => show('入场动画结束')
+	const onAfterLeave = () => show('出场动画结束')
 </script>
 
 <style lang="scss">
-	.demo-transition__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-transition {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-transition__stage {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		height: 120px;
+		margin-top: 12px;
+		border-width: 1px;
+		border-style: dashed;
+		border-color: #dcdfe6;
+		border-radius: 6px;
+	}
+
+	.demo-transition__stage--overflow {
+		overflow: hidden;
+	}
+
+	.demo-transition__grid {
+		display: flex;
+		flex-direction: row;
+		justify-content: space-between;
+	}
+
+	.demo-transition__box {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 200px;
+		height: 72px;
+		border-radius: 8px;
+	}
+
+	.demo-transition__box--primary {
+		background-color: #4080ff;
+	}
+
+	.demo-transition__box--success {
+		background-color: #18b668;
+	}
+
+	.demo-transition__box--warning {
+		background-color: #ff9f1a;
+	}
+
+	.demo-transition__box--error {
+		background-color: #fa5151;
+	}
+
+	.demo-transition__box--info {
+		background-color: #909399;
+	}
+
+	.demo-transition__box-text {
+		font-size: 14px;
+		color: #ffffff;
 	}
 </style>

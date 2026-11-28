@@ -641,6 +641,25 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	transition: {
+		summary: '过渡动画容器，包住内容后由 show 控制淡入淡出 / 滑动 / 缩放等进出场动画。',
+		props: [
+			r('show', 'boolean', 'false', '是否显示（驱动进出场动画）'),
+			r('name', 'fade | fade-up | fade-down | fade-left | fade-right | slide-up | slide-down | slide-left | slide-right | zoom', 'fade', '动画类型'),
+			r('duration', 'number', '300', '动画时长毫秒数'),
+		],
+		events: [
+			r('beforeEnter', '() => void', '', '入场动画前'),
+			r('enter', '() => void', '', '入场动画开始'),
+			r('afterEnter', '() => void', '', '入场动画结束'),
+			r('beforeLeave', '() => void', '', '出场动画前'),
+			r('leave', '() => void', '', '出场动画开始'),
+			r('afterLeave', '() => void', '', '出场动画结束，内容卸载'),
+		],
+		slots: [
+			r('default', '—', '', '需要动画的内容'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
