@@ -711,6 +711,20 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	steps: {
+		summary: '步骤条，横 / 竖两个方向，已完成打勾、当前步填色、连接线随进度着色。',
+		props: [
+			r('modelValue', 'number', '0', '当前完成到的步骤索引（v-model，含当前步）'),
+			r('items', 'string[]', '[]', '步骤标题列表'),
+			r('descriptions', 'string[]', '[]', '步骤描述列表，与 items 对齐，可缺省'),
+			r('direction', 'horizontal | vertical', 'horizontal', '方向'),
+			r('activeColor', 'string', "''", '激活色，主题色名或色值'),
+		],
+		events: [
+			r('update:modelValue', '(index: number) => void', '', '步骤变化'),
+		],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */

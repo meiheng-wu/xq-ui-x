@@ -1,15 +1,61 @@
 <template>
-	<demo-section title="steps">
-		<text class="demo-steps__text">demo-steps 示例</text>
-	</demo-section>
+	<view class="demo-steps">
+		<demo-section title="基础用法" description="v-model 指定当前步，之前的步骤打勾">
+			<xq-steps v-model="step1" :items="items1" />
+			<view class="demo-steps__btns">
+				<xq-button plain size="small" @click="prev">上一步</xq-button>
+				<xq-button size="small" @click="next">下一步</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="带描述" description="descriptions 与 items 对齐，显示副文案">
+			<xq-steps v-model="step2" :items="items1" :descriptions="descs1" />
+		</demo-section>
+
+		<demo-section title="竖向" description="direction=vertical，适合流程详情页">
+			<xq-steps v-model="step3" :items="items2" :descriptions="descs2" direction="vertical" />
+		</demo-section>
+
+		<demo-section title="自定义激活色" description="activeColor 传主题色名或色值">
+			<xq-steps v-model="step4" :items="items1" active-color="success" />
+		</demo-section>
+
+		<demo-api name="steps" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+
+	const items1 = ['下单', '支付', '发货', '签收']
+	const descs1 = ['2026-11-28 10:00', '2026-11-28 10:05', '等待中', '等待中']
+	const items2 = ['提交申请', '人工审核', '审核通过']
+	const descs2 = ['资料已提交', '预计 1 个工作日', '']
+
+	const step1 = ref(1)
+	const step2 = ref(2)
+	const step3 = ref(1)
+	const step4 = ref(3)
+
+	const prev = () => {
+		if (step1.value > 0) step1.value -= 1
+	}
+
+	const next = () => {
+		if (step1.value < items1.length - 1) step1.value += 1
+	}
 </script>
 
 <style lang="scss">
-	.demo-steps__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-steps {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-steps__btns {
+		display: flex;
+		flex-direction: row;
+		justify-content: space-between;
+		margin-top: 12px;
 	}
 </style>
