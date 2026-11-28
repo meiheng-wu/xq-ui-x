@@ -1160,6 +1160,19 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	grid: {
+		summary: '宫格：columns 控制每行列数，图标 + 文字 + 徽标格子，用于功能入口区。',
+		props: [
+			r('items', 'XqGridItemData[]', '[]', '宫格数据 icon/text/badge/disabled'),
+			r('columns', 'number', '4', '每行列数'),
+			r('border', 'boolean', 'true', '外边框'),
+			r('clickable', 'boolean', 'false', '点击态'),
+		],
+		events: [
+			r('click', '(item, index) => void', '', '点击格子'),
+		],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */

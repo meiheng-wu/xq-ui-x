@@ -1,15 +1,67 @@
 <template>
-	<demo-section title="grid">
-		<text class="demo-grid__text">demo-grid 示例</text>
-	</demo-section>
+	<view class="demo-grid">
+		<demo-section title="基础用法" description="columns 控制每行列数，点击格子触发 click">
+			<xq-grid :items="items4" :columns="4" @click="onClick" />
+			<view class="demo-grid__tip">
+				<xq-text :text="'最后点击：' + picked" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="三列宫格" description="columns=3 更大的格子">
+			<xq-grid :items="items3" :columns="3" />
+		</demo-section>
+
+		<demo-section title="徽标与禁用" description="badge 显示数字角标，disabled 置灰不可点">
+			<xq-grid :items="itemsBadge" :columns="4" />
+		</demo-section>
+
+		<demo-api name="grid" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const items4 = [
+		{ icon: 'home', text: '首页' },
+		{ icon: 'search', text: '发现' },
+		{ icon: 'cart', text: '购物车' },
+		{ icon: 'user', text: '我的' },
+	]
+
+	const items3 = [
+		{ icon: 'wallet', text: '钱包' },
+		{ icon: 'coupon', text: '优惠券' },
+		{ icon: 'star', text: '收藏' },
+	]
+
+	const itemsBadge = [
+		{ icon: 'message', text: '消息', badge: 8 },
+		{ icon: 'bell', text: '通知', badge: 120 },
+		{ icon: 'setting', text: '设置' },
+		{ icon: 'phone', text: '客服', disabled: true },
+	]
+
+	const picked = ref('无')
+
+	const onClick = (item: { text?: string }, index: number) => {
+		picked.value = `${item.text}（${index}）`
+		show(item.text ?? '')
+	}
 </script>
 
 <style lang="scss">
-	.demo-grid__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-grid {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-grid__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 8px;
 	}
 </style>
