@@ -1,15 +1,76 @@
 <template>
-	<demo-section title="count-down">
-		<text class="demo-count-down__text">demo-count-down 示例</text>
-	</demo-section>
+	<view class="demo-count-down">
+		<demo-section title="基础用法" description="time 传剩余毫秒数，盒子样式数字，结束时触发 finish">
+			<xq-count-down :time="remaining1" @finish="onFinish" />
+			<view class="demo-count-down__tip">
+				<xq-text :text="finished ? '已结束' : '倒计时进行中…'" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="仅分秒与纯文字" description="mode=ms 只显示分秒，box=false 不用盒子">
+			<xq-count-down :time="remaining2" mode="ms" :box="false" />
+		</demo-section>
+
+		<demo-section title="手动控制" description="通过 ref 暂停 / 恢复 / 重置">
+			<xq-count-down ref="cdRef" :time="remaining3" :autoplay="false" custom-style="margin-bottom: 12px" />
+			<view class="demo-count-down__row">
+				<xq-button size="small" plain custom-style="margin-right: 8px" @click="onStart">开始</xq-button>
+				<xq-button size="small" plain custom-style="margin-right: 8px" @click="onStop">暂停</xq-button>
+				<xq-button size="small" plain @click="onReset">重置</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-api name="count-down" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const remaining1 = ref(3600 * 1000)
+	const remaining2 = ref(95 * 1000)
+	const remaining3 = ref(10 * 1000)
+	const finished = ref(false)
+
+	const cdRef = ref<{ start: () => void; stop: () => void; reset: (t: number) => void } | null>(null)
+
+	const onFinish = () => {
+		finished.value = true
+		show('倒计时结束')
+	}
+
+	const onStart = () => {
+		cdRef.value?.start()
+	}
+
+	const onStop = () => {
+		cdRef.value?.stop()
+	}
+
+	const onReset = () => {
+		finished.value = false
+		cdRef.value?.reset(10 * 1000)
+	}
 </script>
 
 <style lang="scss">
-	.demo-count-down__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-count-down {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-count-down__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 8px;
+	}
+
+	.demo-count-down__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
 	}
 </style>

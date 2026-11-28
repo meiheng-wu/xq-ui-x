@@ -1,15 +1,49 @@
 <template>
-	<demo-section title="count-to">
-		<text class="demo-count-to__text">demo-count-to 示例</text>
-	</demo-section>
+	<view class="demo-count-to">
+		<demo-section title="基础用法" description="value 变化时数字缓动滚动到目标值">
+			<view class="demo-count-to__row">
+				<xq-count-to :value="value1" :font-size="28" bold color="primary" />
+			</view>
+			<xq-button size="small" plain custom-style="margin-top: 12px" @click="onRandom">随机换一个数</xq-button>
+		</demo-section>
+
+		<demo-section title="千分位与小数" description="thousands 千分位分隔，decimals 小数位">
+			<view class="demo-count-to__row">
+				<xq-count-to :value="value2" :decimals="2" thousands prefix="¥" :font-size="22" />
+			</view>
+		</demo-section>
+
+		<demo-section title="前缀后缀" description="prefix / suffix 拼接单位">
+			<view class="demo-count-to__row">
+				<xq-count-to :value="value3" suffix=" km" :duration="2000" :font-size="20" bold />
+			</view>
+		</demo-section>
+
+		<demo-api name="count-to" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+
+	const value1 = ref(1024)
+	const value2 = ref(9986.5)
+	const value3 = ref(42)
+
+	const onRandom = () => {
+		value1.value = Math.floor(Math.random() * 10000)
+	}
 </script>
 
 <style lang="scss">
-	.demo-count-to__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-count-to {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-count-to__row {
+		display: flex;
+		flex-direction: row;
+		align-items: baseline;
 	}
 </style>

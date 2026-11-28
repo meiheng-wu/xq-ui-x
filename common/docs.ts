@@ -994,6 +994,43 @@ const docs: Record<string, ComponentDoc> = {
 			r('default', '—', '', '加载完成后的实际内容'),
 		],
 	},
+	'count-down': {
+		summary: '倒计时：time 传剩余毫秒数，支持盒子/纯文字样式、时分秒或分秒制式，可手动暂停恢复。',
+		props: [
+			r('time', 'number', '0', '剩余毫秒数'),
+			r('autoplay', 'boolean', 'true', '自动开始'),
+			r('mode', "'hms' | 'ms' | 'dhms'", "'hms'", '时间制式'),
+			r('box', 'boolean', 'true', '数字用盒子包裹'),
+		],
+		events: [
+			r('finish', '() => void', '', '倒计时结束'),
+			r('change', '(remaining: number) => void', '', '每秒剩余变化'),
+		],
+		slots: [],
+		expose: [
+			r('start', '() => void', '', '开始倒计时'),
+			r('stop', '() => void', '', '暂停'),
+			r('reset', '(time: number) => void', '', '重置剩余时间'),
+		],
+	},
+	'count-to': {
+		summary: '数字滚动：value 变化时缓动滚动到目标值，支持千分位、小数位与前后缀。',
+		props: [
+			r('value', 'number', '0', '目标数值'),
+			r('duration', 'number', '1500', '动画时长（ms）'),
+			r('decimals', 'number', '0', '小数位数'),
+			r('thousands', 'boolean', 'false', '千分位分隔'),
+			r('prefix', 'string', "''", '前缀符号'),
+			r('suffix', 'string', "''", '后缀单位'),
+			r('color', 'string', "''", '文字颜色，主题色名或色值'),
+			r('fontSize', 'string | number', "'inherit'", '字号，数字按 px'),
+			r('bold', 'boolean', 'false', '加粗'),
+		],
+		events: [
+			r('finish', '() => void', '', '滚动到目标值'),
+		],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
