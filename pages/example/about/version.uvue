@@ -1,12 +1,43 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
 		<demo-page title="版本信息" experience-key="example-about-version">
-			<demo-placeholder />
+			<demo-section title="当前版本" description="库版本与编译器版本对照">
+				<view class="about-version__hero">
+					<image class="about-version__logo" src="/static/logo.png" mode="aspectFit" />
+					<text class="about-version__name">Xq UI X</text>
+					<text class="about-version__ver">v{{ version }}</text>
+				</view>
+			</demo-section>
+
+			<demo-section title="版本记录" description="各版本主要变更">
+				<view v-for="(item, index) in releases" :key="item.version" class="about-version__release">
+					<view class="about-version__release-head">
+						<xq-tag :type="index === 0 ? 'primary' : 'default'" size="small">v{{ item.version }}</xq-tag>
+						<text class="about-version__date">{{ item.date }}</text>
+					</view>
+					<text v-for="(line, i) in item.notes" :key="i" class="about-version__note">· {{ line }}</text>
+				</view>
+			</demo-section>
 		</demo-page>
 	</scroll-view>
 </template>
 
 <script setup lang="ts">
+	const version = '0.1.0'
+
+	const releases = [
+		{
+			version: '0.1.0',
+			date: '2026-11',
+			notes: [
+				'组件库重构：对齐 uView Pro 组件清单，xq- 前缀全量落地',
+				'80 个组件目录：数据展示 / 反馈 / 布局 / 导航 / 表单全覆盖',
+				'蒸汽模式（字节码）适配：全部样式通过双端编译零警告',
+				'主题系统：5 预设主题 + 暗黑模式 + 运行时 CSS 变量',
+				'i18n：zh-CN / en-US 双语言',
+			],
+		},
+	]
 </script>
 
 <style lang="scss">
@@ -15,5 +46,59 @@
 		flex-direction: column;
 		flex: 1;
 		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.about-version__hero {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 20px 0;
+	}
+
+	.about-version__logo {
+		width: 64px;
+		height: 64px;
+		border-radius: 14px;
+	}
+
+	.about-version__name {
+		font-size: var(--xq-font-size-lg, 16px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+		margin-top: 12px;
+	}
+
+	.about-version__ver {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-color-primary, #4080ff);
+		margin-top: 4px;
+	}
+
+	.about-version__release {
+		display: flex;
+		flex-direction: column;
+		padding: 12px;
+		margin-bottom: 10px;
+		border-radius: 8px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.about-version__release-head {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 8px;
+	}
+
+	.about-version__date {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.about-version__note {
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 20px;
+		color: var(--xq-text-color-regular, #606266);
 	}
 </style>

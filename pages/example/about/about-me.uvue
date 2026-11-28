@@ -1,7 +1,45 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
 		<demo-page title="关于我们" experience-key="example-about-about-me">
-			<demo-placeholder />
+			<demo-section title="项目介绍" description="跨端 uni-app x 组件库">
+				<view class="about-me__panel">
+					<text class="about-me__text">
+						Xq UI X 是一个面向 uni-app x 的组件库，API 设计借鉴 uView Pro 与 Element Plus 的成熟范式，代码全部原创。
+					</text>
+					<text class="about-me__text about-me__text--gap">
+						组件在 App 端（Android / iOS / HarmonyOS）以蒸汽模式字节码运行，Web 与小程序端走 VDOM，全部组件通过双端编译零 CSS 警告验证。
+					</text>
+				</view>
+			</demo-section>
+
+			<demo-section title="项目数据" description="截至当前版本">
+				<view class="about-me__stats">
+					<view class="about-me__stat">
+						<text class="about-me__stat-num">80</text>
+						<text class="about-me__stat-label">组件</text>
+					</view>
+					<view class="about-me__stat">
+						<text class="about-me__stat-num">5</text>
+						<text class="about-me__stat-label">预设主题</text>
+					</view>
+					<view class="about-me__stat">
+						<text class="about-me__stat-num">5</text>
+						<text class="about-me__stat-label">支持平台</text>
+					</view>
+					<view class="about-me__stat">
+						<text class="about-me__stat-num">2</text>
+						<text class="about-me__stat-label">语言</text>
+					</view>
+				</view>
+			</demo-section>
+
+			<demo-section title="联系我们" description="反馈渠道与资源入口">
+				<xq-cell-group>
+					<xq-cell title="问题反馈" label="提交 Issue 并附最小复现" value="GitHub" is-link />
+					<xq-cell title="讨论交流" label="使用疑问与最佳实践" value="Discussions" is-link />
+					<xq-cell title="更新日志" label="CHANGELOG 与版本说明" value="docs/" is-link />
+				</xq-cell-group>
+			</demo-section>
 		</demo-page>
 	</scroll-view>
 </template>
@@ -15,5 +53,51 @@
 		flex-direction: column;
 		flex: 1;
 		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.about-me__panel {
+		display: flex;
+		flex-direction: column;
+		padding: 14px;
+		border-radius: 8px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.about-me__text {
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 20px;
+		color: var(--xq-text-color-regular, #606266);
+	}
+
+	.about-me__text--gap {
+		margin-top: 8px;
+	}
+
+	.about-me__stats {
+		display: flex;
+		flex-direction: row;
+	}
+
+	.about-me__stat {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		flex: 1;
+		padding: 14px 0;
+		border-radius: 8px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		margin-right: 8px;
+	}
+
+	.about-me__stat-num {
+		font-size: 22px;
+		font-weight: bold;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.about-me__stat-label {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+		margin-top: 4px;
 	}
 </style>

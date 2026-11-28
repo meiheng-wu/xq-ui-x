@@ -1,12 +1,40 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="语言" experience-key="other-locale-index">
-			<demo-placeholder />
+		<demo-page title="多语言" experience-key="other-locale-index">
+			<demo-section title="切换语言" description="useLang().switchLang 切换 zh-CN / en-US，全站文案联动">
+				<view class="locale-demo__row">
+					<xq-button :type="lang === 'zh' ? 'primary' : 'default'" custom-style="margin-right: 12px" @click="switchLang('zh-CN')">
+						中文
+					</xq-button>
+					<xq-button :type="lang === 'en' ? 'primary' : 'default'" @click="switchLang('en-US')">English</xq-button>
+				</view>
+				<text class="locale-demo__current">当前：{{ locale.value === 'en-US' ? 'en-US' : 'zh-CN' }}</text>
+			</demo-section>
+
+			<demo-section title="文案联动示例" description="t() 取当前语言的文案，组件内置文案（modal 按钮等）同步切换">
+				<view class="locale-demo__panel">
+					<text class="locale-demo__title">{{ t('common.title') }}</text>
+					<text class="locale-demo__slogan">{{ t('common.slogan') }}</text>
+				</view>
+				<view class="locale-demo__row locale-demo__row--gap">
+					<xq-button type="primary" plain @click="onModal">{{ t('common.confirm') }}</xq-button>
+				</view>
+				<xq-modal global />
+			</demo-section>
 		</demo-page>
 	</scroll-view>
 </template>
 
 <script setup lang="ts">
+	import { useLang } from '@/common/useLang'
+	import { useModal } from '@/uni_modules/xq-ui'
+
+	const { t, locale, lang, switchLang } = useLang()
+	const modal = useModal()
+
+	const onModal = (): void => {
+		modal.alert({ content: lang.value === 'zh' ? '当前语言下的弹窗文案' : 'Modal copy in current locale' })
+	}
 </script>
 
 <style lang="scss">
@@ -15,5 +43,40 @@
 		flex-direction: column;
 		flex: 1;
 		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.locale-demo__row {
+		display: flex;
+		flex-direction: row;
+	}
+
+	.locale-demo__row--gap {
+		margin-top: 12px;
+	}
+
+	.locale-demo__current {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+		margin-top: 10px;
+	}
+
+	.locale-demo__panel {
+		display: flex;
+		flex-direction: column;
+		padding: 12px;
+		border-radius: 8px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.locale-demo__title {
+		font-size: var(--xq-font-size-lg, 16px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.locale-demo__slogan {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-regular, #606266);
+		margin-top: 6px;
 	}
 </style>

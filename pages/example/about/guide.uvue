@@ -1,12 +1,66 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
 		<demo-page title="使用指南" experience-key="example-about-guide">
-			<demo-placeholder />
+			<demo-section title="快速开始" description="三步接入组件库">
+				<view v-for="(step, i) in steps" :key="i" class="about-guide__step">
+					<view class="about-guide__step-no">
+						<text class="about-guide__step-no-text">{{ i + 1 }}</text>
+					</view>
+					<view class="about-guide__step-body">
+						<text class="about-guide__step-title">{{ step.title }}</text>
+						<text class="about-guide__step-code">{{ step.code }}</text>
+						<text class="about-guide__step-desc">{{ step.desc }}</text>
+					</view>
+				</view>
+			</demo-section>
+
+			<demo-section title="主题配置" description="入口处配置预设主题、语言与单位">
+				<view class="about-guide__code-block">
+					<text class="about-guide__code-line">// main.ts</text>
+					<text class="about-guide__code-line">app.use(xqUi, {</text>
+					<text class="about-guide__code-line">  theme: { themes, defaultTheme: 'xq', defaultDarkMode: 'auto' },</text>
+					<text class="about-guide__code-line">  locale: { defaultLocale: 'zh-CN' },</text>
+					<text class="about-guide__code-line">  config: { unit: 'px' },</text>
+					<text class="about-guide__code-line">})</text>
+				</view>
+			</demo-section>
+
+			<demo-section title="蒸汽模式约束" description="App 端视图层为字节码运行，样式需遵循以下规则">
+				<view v-for="(rule, i) in rules" :key="i" class="about-guide__rule">
+					<text class="about-guide__rule-dot">·</text>
+					<text class="about-guide__rule-text">{{ rule }}</text>
+				</view>
+			</demo-section>
 		</demo-page>
 	</scroll-view>
 </template>
 
 <script setup lang="ts">
+	const steps = [
+		{
+			title: '引入组件库',
+			code: "import { xqUi } from '@/uni_modules/xq-ui'",
+			desc: 'uni_modules 方式引入，HBuilderX 直接可用',
+		},
+		{
+			title: '安装插件',
+			code: 'app.use(xqUi, { theme, locale, config })',
+			desc: '在 main.ts 中安装并完成主题 / 多语言初始化',
+		},
+		{
+			title: '使用组件',
+			code: '<xq-button type="primary">主要按钮</xq-button>',
+			desc: 'xq- 前缀组件直接在模板中使用，无需逐个注册',
+		},
+	]
+
+	const rules = [
+		'仅支持类选择器：后代选择器、复合选择器、伪类伪元素均不可用',
+		'文本必须放在 <text> 内，view 直接包文字会编译告警',
+		'width 列布局用百分比，间距用 margin，填充用 flex: 1',
+		'滚动容器必须用 scroll-view（view 不产生滚动条）',
+		'CSS 变量需带后备值：var(--xq-color-primary, #4080ff)',
+	]
 </script>
 
 <style lang="scss">
@@ -15,5 +69,90 @@
 		flex-direction: column;
 		flex: 1;
 		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.about-guide__step {
+		display: flex;
+		flex-direction: row;
+		margin-bottom: 14px;
+	}
+
+	.about-guide__step-no {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 22px;
+		height: 22px;
+		border-radius: 999px;
+		background-color: var(--xq-color-primary, #4080ff);
+		margin-right: 10px;
+		margin-top: 2px;
+	}
+
+	.about-guide__step-no-text {
+		font-size: 12px;
+		color: #ffffff;
+		font-weight: bold;
+	}
+
+	.about-guide__step-body {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+	}
+
+	.about-guide__step-title {
+		font-size: var(--xq-font-size-base, 14px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.about-guide__step-code {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-color-primary, #4080ff);
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+		padding: 4px 8px;
+		border-radius: 4px;
+		margin-top: 6px;
+	}
+
+	.about-guide__step-desc {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+		margin-top: 4px;
+	}
+
+	.about-guide__code-block {
+		display: flex;
+		flex-direction: column;
+		padding: 12px;
+		border-radius: 8px;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.about-guide__code-line {
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 20px;
+		color: var(--xq-text-color-regular, #606266);
+	}
+
+	.about-guide__rule {
+		display: flex;
+		flex-direction: row;
+		margin-bottom: 8px;
+	}
+
+	.about-guide__rule-dot {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-color-primary, #4080ff);
+		margin-right: 8px;
+	}
+
+	.about-guide__rule-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 20px;
+		color: var(--xq-text-color-regular, #606266);
+		flex: 1;
 	}
 </style>

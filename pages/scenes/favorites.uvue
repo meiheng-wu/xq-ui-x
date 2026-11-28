@@ -1,12 +1,92 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
 		<demo-page title="我的收藏" experience-key="scenes-favorites">
-			<demo-placeholder />
+			<demo-section title="收藏列表" description="cell 划线删除项，标签筛选收藏分类">
+				<view class="scene-fav__tabs">
+					<xq-tabs v-model:model-value="activeTab" :tabs="tabItems" />
+				</view>
+				<view v-for="fav in filteredFavorites" :key="fav.id" class="scene-fav__item">
+					<view class="scene-fav__body" @click="onToggleLike(fav.id)">
+						<text class="scene-fav__title">{{ fav.title }}</text>
+						<text class="scene-fav__desc">{{ fav.desc }}</text>
+					</view>
+					<view class="scene-fav__like" @click.stop="onToggleLike(fav.id)">
+						<text :class="favClasses(fav)">♥ {{ fav.likes }}</text>
+					</view>
+				</view>
+				<view v-if="filteredFavorites.length === 0" class="scene-fav__empty">
+					<xq-empty text="该分类下暂无收藏" />
+				</view>
+			</demo-section>
+
+			<demo-section title="批量操作" description="选中数量统计，一键清空（modal 二次确认）">
+				<view class="scene-fav__bar">
+					<text class="scene-fav__count">已选 {{ likedCount }} 项</text>
+					<xq-button type="error" size="small" plain :disabled="likedCount === 0" @click="onClear">取消所有喜欢</xq-button>
+				</view>
+			</demo-section>
+
+			<xq-modal global />
 		</demo-page>
 	</scroll-view>
 </template>
 
 <script setup lang="ts">
+	import { computed, ref } from 'vue'
+	import { useModal } from '@/uni_modules/xq-ui'
+
+	interface Fav {
+		id: number
+		title: string
+		desc: string
+		category: string
+		likes: number
+	}
+
+	const modal = useModal()
+	const activeTab = ref(0)
+	const tabItems = [
+		{ label: '全部', value: 'all' },
+		{ label: '组件', value: 'comp' },
+		{ label: '文章', value: 'post' },
+	]
+
+	const favorites = ref<Fav[]>([
+		{ id: 1, title: 'xq-table 表格组件', desc: 'columns 配置列定义，data 传行数据', category: 'comp', likes: 12 },
+		{ id: 2, title: '蒸汽模式 CSS 备忘', desc: '类选择器唯一、后代选择器要扁平化', category: 'post', likes: 8 },
+		{ id: 3, title: 'xq-waterfall 瀑布流', desc: '短列优先 + 测量重排双模式', category: 'comp', likes: 5 },
+		{ id: 4, title: '五端编译流水线', desc: 'Web / Android / iOS / 鸿蒙 / 小程序', category: 'post', likes: 3 },
+	])
+
+	const filteredFavorites = computed<Fav[]>(() => {
+		const cat = tabItems[activeTab.value]?.value ?? 'all'
+		return cat === 'all' ? favorites.value : favorites.value.filter((f) => f.category === cat)
+	})
+
+	const likedCount = computed<number>(() => favorites.value.filter((f) => f.likes > 0).length)
+
+	const onToggleLike = (id: number): void => {
+		const fav = favorites.value.find((f) => f.id === id)
+		if (fav == null) return
+		fav.likes = fav.likes > 0 ? 0 : 1
+	}
+
+	const onClear = (): void => {
+		modal.confirm({
+			title: '提示',
+			content: `取消全部 ${likedCount.value} 项喜欢？`,
+			confirmColor: '#fa3534',
+			onConfirm: () => {
+				favorites.value.forEach((f) => {
+					f.likes = 0
+				})
+			},
+		})
+	}
+
+	const favClasses = (fav: Fav): string => {
+		return ['scene-fav__like-text', fav.likes > 0 ? 'scene-fav__like-text--on' : ''].filter(Boolean).join(' ')
+	}
 </script>
 
 <style lang="scss">
@@ -15,5 +95,66 @@
 		flex-direction: column;
 		flex: 1;
 		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.scene-fav__tabs {
+		margin-bottom: 12px;
+	}
+
+	.scene-fav__item {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 12px;
+		margin-bottom: 10px;
+		border-radius: 8px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.scene-fav__body {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+	}
+
+	.scene-fav__title {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+
+	.scene-fav__desc {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+		margin-top: 4px;
+	}
+
+	.scene-fav__like {
+		padding: 6px 10px;
+	}
+
+	.scene-fav__like-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.scene-fav__like-text--on {
+		color: var(--xq-color-error, #fa3534);
+		font-weight: bold;
+	}
+
+	.scene-fav__empty {
+		padding: 8px 0;
+	}
+
+	.scene-fav__bar {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.scene-fav__count {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-regular, #606266);
 	}
 </style>

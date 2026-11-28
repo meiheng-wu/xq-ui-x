@@ -1,12 +1,40 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
 		<demo-page title="常见问题" experience-key="example-about-faq">
-			<demo-placeholder />
+			<demo-section title="高频问答" description="点击展开查看答案">
+				<xq-collapse>
+					<xq-collapse-item v-for="(qa, i) in faqs" :key="i" :title="qa.q" :name="String(i)">
+						<text class="about-faq__answer">{{ qa.a }}</text>
+					</xq-collapse-item>
+				</xq-collapse>
+			</demo-section>
 		</demo-page>
 	</scroll-view>
 </template>
 
 <script setup lang="ts">
+	const faqs = [
+		{
+			q: '组件库支持哪些平台？',
+			a: 'App（Android / iOS / HarmonyOS 蒸汽模式字节码）与 Web / 微信小程序（VDOM）。所有组件在蒸汽模式约束下编写：仅类选择器、文本置于 text 标签、列宽百分比。',
+		},
+		{
+			q: '为什么样式写法与传统 uni-app 不同？',
+			a: '蒸汽模式仅支持类选择器（不支持后代/复合选择器、伪类、gap、CSS 动画部分属性）。组件库已全部扁平化为修饰符类名，业务侧建议遵循同样写法。',
+		},
+		{
+			q: '如何切换主题与暗黑模式？',
+			a: '通过 useTheme() 拿到 setTheme / toggleDarkMode；或在入口 app.use(xqUi, { theme }) 配置预设主题。页面根部包一层 xq-config-provider 承接运行时变量。',
+		},
+		{
+			q: 'useToast / useModal 没有弹出来？',
+			a: '函数式调用需要页面挂载承接实例：<xq-toast global /> 与 <xq-modal global />（demo-page 容器已内置 toast）。未挂载实例时自动回退官方 API。',
+		},
+		{
+			q: '组件上可以传自定义类名和样式吗？',
+			a: '可以。绝大多数组件提供 customClass（追加类名）与 customStyle（追加内联样式）两个通用属性。',
+		},
+	]
 </script>
 
 <style lang="scss">
@@ -15,5 +43,11 @@
 		flex-direction: column;
 		flex: 1;
 		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.about-faq__answer {
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 20px;
+		color: var(--xq-text-color-regular, #606266);
 	}
 </style>

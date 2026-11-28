@@ -1,12 +1,40 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
 		<demo-page title="贡献者" experience-key="example-about-contributors">
-			<demo-placeholder />
+			<demo-section title="核心贡献" description="感谢每一位参与建设的开发者">
+				<view v-for="dev in devs" :key="dev.name" class="about-contrib__row">
+					<xq-avatar :src="dev.avatar" size="middle" shape="circle" custom-style="margin-right: 12px" />
+					<view class="about-contrib__info">
+						<text class="about-contrib__name">{{ dev.name }}</text>
+						<text class="about-contrib__role">{{ dev.role }}</text>
+					</view>
+					<xq-tag :type="dev.tagType" size="small">{{ dev.count }} commits</xq-tag>
+				</view>
+			</demo-section>
+
+			<demo-section title="参与贡献" description="欢迎提交 Issue 与 Pull Request">
+				<view v-for="(item, i) in hows" :key="i" class="about-contrib__how">
+					<text class="about-contrib__how-dot">·</text>
+					<text class="about-contrib__how-text">{{ item }}</text>
+				</view>
+			</demo-section>
 		</demo-page>
 	</scroll-view>
 </template>
 
 <script setup lang="ts">
+	const devs = [
+		{ name: 'xq', role: '发起人 · 架构与核心组件', avatar: '/static/logo.png', count: 486, tagType: 'primary' as const },
+		{ name: 'contributor-1', role: '反馈组件 · 表单组件', avatar: '/static/logo.png', count: 64, tagType: 'success' as const },
+		{ name: 'contributor-2', role: '文档与示例页', avatar: '/static/logo.png', count: 38, tagType: 'warning' as const },
+	]
+
+	const hows = [
+		'Fork 仓库并创建特性分支：git checkout -b feature/xxx',
+		'提交前跑双端编译验证：publish web + publish app-android 零警告',
+		'每个组件一笔提交，附 types.ts / uvue / demo / docs 四件套',
+		'遵循蒸汽模式 CSS 约束：类选择器扁平化、文本置于 text 内',
+	]
 </script>
 
 <style lang="scss">
@@ -15,5 +43,52 @@
 		flex-direction: column;
 		flex: 1;
 		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.about-contrib__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 12px;
+		margin-bottom: 10px;
+		border-radius: 8px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.about-contrib__info {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+	}
+
+	.about-contrib__name {
+		font-size: var(--xq-font-size-base, 14px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.about-contrib__role {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+		margin-top: 4px;
+	}
+
+	.about-contrib__how {
+		display: flex;
+		flex-direction: row;
+		margin-bottom: 8px;
+	}
+
+	.about-contrib__how-dot {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-color-primary, #4080ff);
+		margin-right: 8px;
+	}
+
+	.about-contrib__how-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 20px;
+		color: var(--xq-text-color-regular, #606266);
+		flex: 1;
 	}
 </style>

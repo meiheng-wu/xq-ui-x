@@ -1,12 +1,83 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
 		<demo-page title="待办清单" experience-key="scenes-todo">
-			<demo-placeholder />
+			<demo-section title="新增待办" description="输入标题后回车或点击按钮添加">
+				<view class="scene-todo__input-row">
+					<xq-input v-model="draft" placeholder="要做什么？" clearable custom-class="scene-todo__input" @confirm="onAdd" />
+					<xq-button type="primary" size="small" @click="onAdd">添加</xq-button>
+				</view>
+			</demo-section>
+
+			<demo-section title="待办列表" description="点击行切换完成态，滑动到末列删除">
+				<view v-if="todos.length === 0" class="scene-todo__empty">
+					<text class="scene-todo__empty-text">暂无待办，先添加一条</text>
+				</view>
+				<view v-for="(todo, index) in todos" :key="todo.id" :class="todoClasses(todo)" @click="onToggle(todo.id)">
+					<view :class="todoCheckClasses(todo)">
+						<text v-if="todo.done" class="scene-todo__check-mark">✓</text>
+					</view>
+					<text :class="todoTextClasses(todo)">{{ todo.title }}</text>
+					<view class="scene-todo__del" @click.stop="onRemove(index)">
+						<text class="scene-todo__del-text">删除</text>
+					</view>
+				</view>
+			</demo-section>
+
+			<demo-section title="进度统计" description="完成进度条与剩余数量">
+				<xq-progress :percentage="progress" :show-text="true" custom-style="margin-bottom: 8px" />
+				<text class="scene-todo__stat">共 {{ todos.length }} 项 · 完成 {{ doneCount }} 项 · 剩余 {{ todos.length - doneCount }} 项</text>
+			</demo-section>
 		</demo-page>
 	</scroll-view>
 </template>
 
 <script setup lang="ts">
+	import { computed, ref } from 'vue'
+
+	interface Todo {
+		id: number
+		title: string
+		done: boolean
+	}
+
+	let nextId = 4
+	const draft = ref('')
+	const todos = ref<Todo[]>([
+		{ id: 1, title: '-review xq-ui 组件清单', done: true },
+		{ id: 2, title: '整理蒸汽模式 CSS 约束备忘', done: false },
+		{ id: 3, title: '跑一遍五端编译', done: false },
+	])
+
+	const doneCount = computed<number>(() => todos.value.filter((t) => t.done).length)
+	const progress = computed<number>(() => (todos.value.length === 0 ? 0 : Math.round((doneCount.value / todos.value.length) * 100)))
+
+	const onAdd = (): void => {
+		const title = draft.value.trim()
+		if (title === '') return
+		todos.value.unshift({ id: nextId++, title, done: false })
+		draft.value = ''
+	}
+
+	const onToggle = (id: number): void => {
+		const todo = todos.value.find((t) => t.id === id)
+		if (todo != null) todo.done = !todo.done
+	}
+
+	const onRemove = (index: number): void => {
+		todos.value.splice(index, 1)
+	}
+
+	const todoClasses = (todo: Todo): string => {
+		return ['scene-todo__item', todo.done ? 'scene-todo__item--done' : ''].filter(Boolean).join(' ')
+	}
+
+	const todoCheckClasses = (todo: Todo): string => {
+		return ['scene-todo__check', todo.done ? 'scene-todo__check--on' : ''].filter(Boolean).join(' ')
+	}
+
+	const todoTextClasses = (todo: Todo): string => {
+		return ['scene-todo__text', todo.done ? 'scene-todo__text--done' : ''].filter(Boolean).join(' ')
+	}
 </script>
 
 <style lang="scss">
@@ -15,5 +86,91 @@
 		flex-direction: column;
 		flex: 1;
 		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.scene-todo__input-row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.scene-todo__input {
+		flex: 1;
+		margin-right: 12px;
+	}
+
+	.scene-todo__empty {
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+		padding: 24px 0;
+	}
+
+	.scene-todo__empty-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.scene-todo__item {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 12px;
+		margin-bottom: 10px;
+		border-radius: 8px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.scene-todo__item--done {
+		opacity: 0.6;
+	}
+
+	.scene-todo__check {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 18px;
+		height: 18px;
+		border-radius: 999px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		margin-right: 10px;
+	}
+
+	.scene-todo__check--on {
+		background-color: var(--xq-color-primary, #4080ff);
+		border-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.scene-todo__check-mark {
+		font-size: 12px;
+		color: #ffffff;
+	}
+
+	.scene-todo__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+		flex: 1;
+	}
+
+	.scene-todo__text--done {
+		text-decoration-line: line-through;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.scene-todo__del {
+		padding: 4px 10px;
+	}
+
+	.scene-todo__del-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-color-error, #fa3534);
+	}
+
+	.scene-todo__stat {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
 	}
 </style>

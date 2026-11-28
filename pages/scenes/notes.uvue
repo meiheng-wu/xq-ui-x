@@ -1,12 +1,80 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
 		<demo-page title="笔记" experience-key="scenes-notes">
-			<demo-placeholder />
+			<demo-section title="快速记录" description="textarea 输入，字数统计与上限校验">
+				<xq-textarea v-model="draft" placeholder="记点什么…" :maxlength="120" count />
+				<view class="scene-notes__actions">
+					<xq-button type="primary" size="small" :disabled="draft.trim() === ''" @click="onSave">保存</xq-button>
+				</view>
+			</demo-section>
+
+			<demo-section title="笔记列表" description="瀑布流卡片布局，点击卡片预览全文">
+				<xq-waterfall v-if="notes.length > 0" :items="noteItems" :column="2" :gutter="10" :cell-gap="10">
+					<template #item="{ item }">
+						<view class="scene-notes__card" @click="onPreview(item as XqWaterfallItem)">
+							<text class="scene-notes__card-text">{{ item.title }}</text>
+							<text class="scene-notes__card-time">{{ String(item.extra?.time ?? '') }}</text>
+						</view>
+					</template>
+				</xq-waterfall>
+				<view v-else class="scene-notes__empty">
+					<text class="scene-notes__empty-text">还没有笔记</text>
+				</view>
+			</demo-section>
+
+			<xq-popup :show="previewVisible" position="bottom" :round="true" @close="previewVisible = false">
+				<view class="scene-notes__preview">
+					<text class="scene-notes__preview-title">笔记详情</text>
+					<text class="scene-notes__preview-content">{{ previewContent }}</text>
+					<xq-button type="primary" block custom-style="margin-top: 16px" @click="previewVisible = false">关闭</xq-button>
+				</view>
+			</xq-popup>
 		</demo-page>
 	</scroll-view>
 </template>
 
 <script setup lang="ts">
+	import { computed, ref } from 'vue'
+	import type { XqWaterfallItem } from '@/uni_modules/xq-ui/components/xq-waterfall/types'
+
+	interface Note {
+		id: number
+		content: string
+		time: string
+	}
+
+	const nowLabel = (): string => {
+		const d = new Date()
+		const pad = (n: number): string => (n < 10 ? `0${n}` : String(n))
+		return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+	}
+
+	let nextId = 4
+	const draft = ref('')
+	const previewVisible = ref(false)
+	const previewContent = ref('')
+
+	const notes = ref<Note[]>([
+		{ id: 1, content: '蒸汽模式只支持类选择器，后代选择器要写平。', time: nowLabel() },
+		{ id: 2, content: '文本必须放在 text 标签内，view 里直接写文字会告警。', time: nowLabel() },
+		{ id: 3, content: 'scroll-into-view 配合注册 id 可以做锚点定位，index-list 就是这么实现的。', time: nowLabel() },
+	])
+
+	const noteItems = computed<XqWaterfallItem[]>(() =>
+		notes.value.map((n) => ({ key: String(n.id), title: n.content, extra: { time: n.time } })),
+	)
+
+	const onSave = (): void => {
+		const content = draft.value.trim()
+		if (content === '') return
+		notes.value.unshift({ id: nextId++, content, time: nowLabel() })
+		draft.value = ''
+	}
+
+	const onPreview = (item: XqWaterfallItem): void => {
+		previewContent.value = String(item.title ?? '')
+		previewVisible.value = true
+	}
 </script>
 
 <style lang="scss">
@@ -15,5 +83,63 @@
 		flex-direction: column;
 		flex: 1;
 		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.scene-notes__actions {
+		display: flex;
+		flex-direction: row;
+		justify-content: flex-end;
+		margin-top: 10px;
+	}
+
+	.scene-notes__card {
+		display: flex;
+		flex-direction: column;
+		padding: 12px;
+		border-radius: 10px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.scene-notes__card-text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+		line-height: 20px;
+	}
+
+	.scene-notes__card-time {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+		margin-top: 8px;
+	}
+
+	.scene-notes__empty {
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+		padding: 24px 0;
+	}
+
+	.scene-notes__empty-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.scene-notes__preview {
+		display: flex;
+		flex-direction: column;
+		padding: 20px 16px 24px;
+	}
+
+	.scene-notes__preview-title {
+		font-size: var(--xq-font-size-lg, 16px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.scene-notes__preview-content {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color-regular, #606266);
+		line-height: 22px;
+		margin-top: 12px;
 	}
 </style>

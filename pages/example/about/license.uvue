@@ -1,12 +1,49 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
 		<demo-page title="开源协议" experience-key="example-about-license">
-			<demo-placeholder />
+			<demo-section title="MIT License" description="宽松开源协议，可自由使用于商业与非商业项目">
+				<view class="about-license__panel">
+					<text class="about-license__text">Copyright (c) 2026 Xq UI X</text>
+					<text class="about-license__text about-license__text--gap">
+						Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+						documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+						the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software.
+					</text>
+					<text class="about-license__text">
+						THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+						THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+					</text>
+				</view>
+			</demo-section>
+
+			<demo-section title="协议要点" description="使用本库即视为同意以下条款">
+				<view v-for="(item, i) in points" :key="i" class="about-license__point">
+					<text class="about-license__point-title">{{ item.title }}</text>
+					<text class="about-license__point-desc">{{ item.desc }}</text>
+				</view>
+			</demo-section>
+
+			<demo-section title="致谢" description="本项目的 API 设计参考了以下优秀开源项目">
+				<xq-cell-group>
+					<xq-cell v-for="(p, i) in refs" :key="i" :title="p.name" :label="p.desc" :value="p.license" />
+				</xq-cell-group>
+			</demo-section>
 		</demo-page>
 	</scroll-view>
 </template>
 
 <script setup lang="ts">
+	const points = [
+		{ title: '自由使用', desc: '可免费用于个人或商业项目，无需支付费用' },
+		{ title: '保留声明', desc: '分发时需在显著位置保留原版权声明与许可声明' },
+		{ title: '免责条款', desc: '软件按"现状"提供，作者不承担任何使用风险' },
+	]
+
+	const refs = [
+		{ name: 'uView Pro', desc: 'API 设计参考', license: 'MIT' },
+		{ name: 'Element Plus', desc: '组件交互范式参考', license: 'MIT' },
+		{ name: 'uni-app x', desc: '跨端框架基座', license: 'Apache-2.0' },
+	]
 </script>
 
 <style lang="scss">
@@ -15,5 +52,45 @@
 		flex-direction: column;
 		flex: 1;
 		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.about-license__panel {
+		display: flex;
+		flex-direction: column;
+		padding: 14px;
+		border-radius: 8px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.about-license__text {
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 20px;
+		color: var(--xq-text-color-regular, #606266);
+	}
+
+	.about-license__text--gap {
+		margin-top: 10px;
+		margin-bottom: 10px;
+	}
+
+	.about-license__point {
+		display: flex;
+		flex-direction: column;
+		padding: 10px 12px;
+		margin-bottom: 8px;
+		border-radius: 8px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.about-license__point-title {
+		font-size: var(--xq-font-size-base, 14px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.about-license__point-desc {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-regular, #606266);
+		margin-top: 4px;
 	}
 </style>
