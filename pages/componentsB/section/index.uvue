@@ -1,12 +1,78 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
 		<demo-page title="Section 章节标题" experience-key="section">
-			<demo-section />
+			<demo-section title="基础用法" description="竖条 + 标题，default 插槽放分组内容">
+				<xq-section title="热门推荐">
+					<view class="section-demo__card">
+						<xq-text text="内容区第一行" size="sm" color="#606266" />
+						<xq-text text="内容区第二行" size="sm" color="#606266" />
+					</view>
+				</xq-section>
+			</demo-section>
+
+			<demo-section title="副标题与更多" description="subtitle 显示在标题右侧，moreText 显示右侧入口">
+				<xq-section title="我的订单" subtitle="今日新增 12 单" more-text="查看全部" @click-more="onMore">
+					<view class="section-demo__card">
+						<xq-text text="订单 #1024 · 已完成" size="sm" color="#606266" />
+						<xq-text text="订单 #1025 · 进行中" size="sm" color="#606266" />
+					</view>
+				</xq-section>
+			</demo-section>
+
+			<demo-section title="隐藏竖条" description="showBar=false，纯文字标题">
+				<xq-section title="全部评论" :show-bar="false" more-text="更多" @click-more="onMore">
+					<view class="section-demo__card">
+						<xq-text text="共 86 条评论" size="sm" color="#606266" />
+					</view>
+				</xq-section>
+			</demo-section>
+
+			<demo-section title="自定义颜色" description="color 传主题色名或色值，作用于竖条与标题">
+				<xq-section title="系统通知" color="success" custom-style="margin-bottom: 12px">
+					<view class="section-demo__card">
+						<xq-text text="绿色竖条与标题" size="sm" color="#606266" />
+					</view>
+				</xq-section>
+				<xq-section title="账单提醒" color="#ff9f1a">
+					<view class="section-demo__card">
+						<xq-text text="橙色竖条与标题" size="sm" color="#606266" />
+					</view>
+				</xq-section>
+			</demo-section>
+
+			<demo-section title="居中对齐" description="align=center，标题副标题整体居中">
+				<xq-section title="账户与安全" subtitle="修改后下次登录生效" align="center">
+					<view class="section-demo__card">
+						<xq-text text="居中标题下的分组内容" size="sm" color="#606266" />
+					</view>
+				</xq-section>
+			</demo-section>
+
+			<demo-section title="点击标题区域" description="点击标题触发 clickTitle 事件">
+				<xq-section title="可点击的标题" @click-title="onTitle">
+					<view class="section-demo__card">
+						<xq-text text="点击上方标题区域试试" size="sm" color="#606266" />
+					</view>
+				</xq-section>
+			</demo-section>
+
+			<demo-api name="section" />
 		</demo-page>
 	</scroll-view>
 </template>
 
 <script setup lang="ts">
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const onMore = () => {
+		show('点击了更多')
+	}
+
+	const onTitle = () => {
+		show('点击了标题区域')
+	}
 </script>
 
 <style lang="scss">
@@ -15,5 +81,13 @@
 		flex-direction: column;
 		flex: 1;
 		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.section-demo__card {
+		display: flex;
+		flex-direction: column;
+		padding: 10px;
+		border-radius: var(--xq-border-radius-lg, 10px);
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
 	}
 </style>

@@ -783,6 +783,24 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	section: {
+		summary: '内容分组标题，竖条 + 标题 + 副标题 + 更多入口，下接 default 插槽内容。',
+		props: [
+			r('title', 'string', "''", '标题文字'),
+			r('subtitle', 'string', "''", '副标题，标题右侧'),
+			r('moreText', 'string', "''", '右侧更多文字，为空不显示'),
+			r('showBar', 'boolean', 'true', '标题左侧竖条'),
+			r('color', 'string', "''", '竖条与标题颜色，主题色名或色值'),
+			r('align', 'left | center', 'left', '标题对齐'),
+		],
+		events: [
+			r('clickMore', '() => void', '', '点击更多'),
+			r('clickTitle', '() => void', '', '点击标题区域'),
+		],
+		slots: [
+			r('default', '—', '', '分组内容'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
