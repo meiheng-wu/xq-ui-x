@@ -53,4 +53,17 @@
 	.uni-column {
 		flex-direction: column;
 	}
+
+	/* #ifdef H5 */
+	/*
+	 * 修复 tabbar 页内容与底部 tabbar 之间的空白条：
+	 * uni-app H5 给 tabbar 页 uni-page-body 追加 ::after 占位块（高度 = tabbar 高度），
+	 * 页面根节点是 flex:1 的 scroll-view 时，占位块会把滚动区压短一个 tabbar 高度，
+	 * 形成内容下方一条空白。页面自身已预留 tabbar 高度（uni-page-wrapper 扣减），
+	 * 该占位块冗余，这里全局关闭。
+	 */
+	.uni-app--showtabbar uni-page-body::after {
+		display: none;
+	}
+	/* #endif */
 </style>

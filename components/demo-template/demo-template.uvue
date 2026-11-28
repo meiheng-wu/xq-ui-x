@@ -1,15 +1,129 @@
 <template>
-	<demo-section title="template">
-		<text class="demo-template__text">demo-template 示例</text>
-	</demo-section>
+	<view class="demo-template">
+		<view class="demo-template__hero">
+			<text class="demo-template__hero-title">页面模板</text>
+			<text class="demo-template__hero-desc">整页级别的模板示例：布局、交互、数据都按真实业务组织，可以直接拿去改。</text>
+		</view>
+
+		<demo-section title="数据看板" description="统计卡片 + 趋势 + 快捷入口">
+			<view class="demo-template__item" @click="go('/pages/scenes/dashboard')">
+				<view class="demo-template__tag">
+					<text class="demo-template__tag-text">场景</text>
+				</view>
+				<text class="demo-template__title">仪表盘 Dashboard</text>
+				<text class="demo-template__desc">指标卡、进度条、列表组合的典型首页布局。</text>
+			</view>
+		</demo-section>
+
+		<demo-section title="任务管理" description="列表 + 勾选 + 计数">
+			<view class="demo-template__item" @click="go('/pages/scenes/todo')">
+				<view class="demo-template__tag">
+					<text class="demo-template__tag-text">场景</text>
+				</view>
+				<text class="demo-template__title">待办清单 Todo</text>
+				<text class="demo-template__desc">复选框、空状态、数量统计的组合用法。</text>
+			</view>
+		</demo-section>
+
+		<demo-section title="内容记录" description="卡片流 + 文本省略">
+			<view class="demo-template__item" @click="go('/pages/scenes/notes')">
+				<view class="demo-template__tag">
+					<text class="demo-template__tag-text">场景</text>
+				</view>
+				<text class="demo-template__title">笔记 Notes</text>
+				<text class="demo-template__desc">多行文本截断、标签、时间展示。</text>
+			</view>
+		</demo-section>
+
+		<demo-section title="收藏夹" description="空状态 + 列表">
+			<view class="demo-template__item" @click="go('/pages/scenes/favorites')">
+				<view class="demo-template__tag">
+					<text class="demo-template__tag-text">场景</text>
+				</view>
+				<text class="demo-template__title">收藏 Favorites</text>
+				<text class="demo-template__desc">空状态与列表两种形态的切换。</text>
+			</view>
+		</demo-section>
+	</view>
 </template>
 
 <script setup lang="ts">
+	const emit = defineEmits<{
+		(e: 'navigate', path: string): void
+	}>()
+
+	const go = (path: string) => {
+		emit('navigate', path)
+	}
 </script>
 
 <style lang="scss">
-	.demo-template__text {
-		font-size: var(--xq-font-size-base, 14px);
+	.demo-template {
+		display: flex;
+		flex-direction: column;
+		padding: 12px;
+	}
+
+	.demo-template__hero {
+		display: flex;
+		flex-direction: column;
+		padding: 16px;
+		margin-bottom: 12px;
+		border-radius: 10px;
+		background-color: #7c3aed;
+	}
+
+	.demo-template__hero-title {
+		font-size: 18px;
+		font-weight: bold;
+		line-height: 1.3;
+		color: #ffffff;
+	}
+
+	.demo-template__hero-desc {
+		margin-top: 6px;
+		font-size: 12px;
+		line-height: 1.6;
+		color: #f3e8ff;
+	}
+
+	.demo-template__item {
+		display: flex;
+		flex-direction: column;
+		padding: 14px;
+		margin-bottom: 10px;
+		border-radius: 10px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-template__tag {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		align-self: flex-start;
+		padding: 2px 6px;
+		margin-bottom: 8px;
+		border-radius: 4px;
+		background-color: var(--xq-color-primary-light, #eaf2ff);
+	}
+
+	.demo-template__tag-text {
+		font-size: 10px;
+		line-height: 1.4;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-template__title {
+		font-size: 15px;
+		font-weight: bold;
+		line-height: 1.4;
 		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-template__desc {
+		margin-top: 6px;
+		font-size: 12px;
+		line-height: 1.6;
+		color: var(--xq-text-color-tips, #909399);
 	}
 </style>

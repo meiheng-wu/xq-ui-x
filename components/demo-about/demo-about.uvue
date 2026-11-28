@@ -1,15 +1,123 @@
 <template>
-	<demo-section title="about">
-		<text class="demo-about__text">demo-about 示例</text>
-	</demo-section>
+	<view class="demo-about">
+		<view class="demo-about__hero">
+			<view class="demo-about__logo">
+				<text class="demo-about__logo-text">XQ</text>
+			</view>
+			<text class="demo-about__name">Xq UI X</text>
+			<text class="demo-about__version">{{ version }}</text>
+			<text class="demo-about__slogan">基于 Vue 3 + TypeScript 的 uni-app x 高质量组件库</text>
+		</view>
+
+		<demo-section title="技术栈" description="一份代码，多端运行">
+			<view class="demo-about__card">
+				<demo-list title="Vue 3.5+" description="组合式 API，`<script setup>` 写法" />
+				<demo-list title="TypeScript" description="全部源码 TS，类型声明随包提供" />
+				<demo-list title="uni-app x 蒸汽模式" description="Android / iOS / 鸿蒙走字节码渲染" />
+				<demo-list title="SCSS" description="主题与组件样式统一用 SCSS" />
+			</view>
+		</demo-section>
+
+		<demo-section title="支持平台" description="已编译验证">
+			<view class="demo-about__card">
+				<demo-list title="Android / iOS / 鸿蒙" description="蒸汽模式 · 字节码" dot />
+				<demo-list title="Web / 微信小程序" description="VDOM 模式" dot />
+			</view>
+		</demo-section>
+
+		<demo-section title="相关入口">
+			<view class="demo-about__card">
+				<demo-list title="主题设置" description="切换主题与暗黑模式" is-link @click="go('/pages/other/theme/index')" />
+				<demo-list title="语言设置" description="中英文切换" is-link @click="go('/pages/other/locale/index')" />
+				<demo-list title="色彩体系" description="色族与 CSS 变量" is-link @click="go('/pages/componentsC/color/index')" />
+			</view>
+		</demo-section>
+
+		<demo-section title="使用许可">
+			<text class="demo-about__license">示例工程与组件库代码可用于学习与商业项目，二次分发请保留出处。具体协议以仓库 LICENSE 为准。</text>
+		</demo-section>
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+
+	const emit = defineEmits<{
+		(e: 'navigate', path: string): void
+	}>()
+
+	const version = ref('v0.1.0')
+
+	const go = (path: string) => {
+		emit('navigate', path)
+	}
 </script>
 
 <style lang="scss">
-	.demo-about__text {
-		font-size: var(--xq-font-size-base, 14px);
+	.demo-about {
+		display: flex;
+		flex-direction: column;
+		padding: 12px;
+	}
+
+	.demo-about__hero {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 24px 16px;
+		margin-bottom: 12px;
+		border-radius: 10px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-about__logo {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 56px;
+		height: 56px;
+		margin-bottom: 10px;
+		border-radius: 14px;
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-about__logo-text {
+		font-size: 20px;
+		font-weight: bold;
+		color: #ffffff;
+	}
+
+	.demo-about__name {
+		font-size: 18px;
+		font-weight: bold;
+		line-height: 1.4;
 		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-about__version {
+		margin-top: 4px;
+		font-size: 12px;
+		line-height: 1.4;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-about__slogan {
+		margin-top: 8px;
+		font-size: 12px;
+		line-height: 1.6;
+		text-align: center;
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.demo-about__card {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-about__license {
+		font-size: 12px;
+		line-height: 1.7;
+		color: var(--xq-text-color-tips, #909399);
 	}
 </style>

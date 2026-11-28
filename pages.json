@@ -260,23 +260,33 @@
 		"list": [
 			{
 				"pagePath": "pages/example/components",
-				"text": "组件"
+				"text": "组件",
+				"iconPath": "static/tab/components.png",
+				"selectedIconPath": "static/tab/components-active.png"
 			},
 			{
 				"pagePath": "pages/example/js",
-				"text": "工具"
+				"text": "工具",
+				"iconPath": "static/tab/tools.png",
+				"selectedIconPath": "static/tab/tools-active.png"
 			},
 			{
 				"pagePath": "pages/example/experienceMap",
-				"text": "体验"
+				"text": "体验",
+				"iconPath": "static/tab/experience.png",
+				"selectedIconPath": "static/tab/experience-active.png"
 			},
 			{
 				"pagePath": "pages/example/template",
-				"text": "模板"
+				"text": "模板",
+				"iconPath": "static/tab/template.png",
+				"selectedIconPath": "static/tab/template-active.png"
 			},
 			{
 				"pagePath": "pages/example/about",
-				"text": "关于"
+				"text": "关于",
+				"iconPath": "static/tab/about.png",
+				"selectedIconPath": "static/tab/about-active.png"
 			}
 		]
 	},
