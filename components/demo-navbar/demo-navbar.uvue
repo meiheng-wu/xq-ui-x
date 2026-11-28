@@ -1,15 +1,65 @@
 <template>
-	<demo-section title="navbar">
-		<text class="demo-navbar__text">demo-navbar 示例</text>
-	</demo-section>
+	<view class="demo-navbar">
+		<demo-section title="基础用法" description="返回键 + 标题，点击返回触发 back 事件（组件不自动导航）">
+			<xq-navbar title="页面标题" :back="false" :fixed="false" @back="onBack" />
+			<view class="demo-navbar__tip">
+				<xq-text text="上方为非固定模式演示" size="xs" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义颜色" description="bgColor / titleColor 覆盖默认白底黑字">
+			<xq-navbar title="主题色导航" back bg-color="primary" title-color="#ffffff" :fixed="false" />
+		</demo-section>
+
+		<demo-section title="左右插槽" description="left / right 插槽放置操作按钮">
+			<xq-navbar title="消息中心" :back="false" :fixed="false">
+				<template #left>
+					<xq-text text="筛选" size="sm" color="#4080ff" />
+				</template>
+				<template #right>
+					<xq-text text="全部已读" size="sm" color="#4080ff" />
+				</template>
+			</xq-navbar>
+		</demo-section>
+
+		<demo-section title="无边框与无返回键" description="borderBottom=false、back=false">
+			<xq-navbar title="沉浸式头部" :back="false" :border-bottom="false" bg-color="#f3f4f6" :fixed="false" />
+		</demo-section>
+
+		<demo-section title="事件" description="点击返回键触发 back">
+			<xq-navbar title="返回事件" back :fixed="false" @back="onBack" />
+			<view class="demo-navbar__tip">
+				<xq-text :text="'状态：' + lastEvent" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-api name="navbar" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const lastEvent = ref('（未触发）')
+
+	const onBack = () => {
+		lastEvent.value = 'back 已触发'
+		show('点击了返回按钮')
+	}
 </script>
 
 <style lang="scss">
-	.demo-navbar__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-navbar {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-navbar__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
 	}
 </style>

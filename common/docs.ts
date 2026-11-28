@@ -675,6 +675,26 @@ const docs: Record<string, ComponentDoc> = {
 			r('default', '—', '', '追加到底部的自定义内容'),
 		],
 	},
+	navbar: {
+		summary: '顶部导航栏，自动适配状态栏高度，返回键 + 标题 + 左右插槽，可固定吸顶并占位。',
+		props: [
+			r('title', 'string', "''", '标题文字'),
+			r('back', 'boolean', 'true', '显示左侧返回按钮'),
+			r('bgColor', 'string', "''", '背景色，主题色名或色值'),
+			r('titleColor', 'string', "''", '标题颜色'),
+			r('borderBottom', 'boolean', 'true', '底部边框'),
+			r('placeholder', 'auto | none', 'auto', 'auto 时在文档流占位等高'),
+			r('fixed', 'boolean', 'true', '固定吸顶'),
+		],
+		events: [
+			r('back', '() => void', '', '点击返回按钮（不自动导航）'),
+		],
+		slots: [
+			r('left', '—', '', '返回键右侧区域'),
+			r('center', '—', '', '替代标题区域'),
+			r('right', '—', '', '右侧区域'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
