@@ -1,15 +1,84 @@
 <template>
-	<demo-section title="root-portal">
-		<text class="demo-root-portal__text">demo-root-portal 示例</text>
-	</demo-section>
+	<view class="demo-root-portal">
+		<demo-section title="基础用法" description="内容放在 overflow:hidden 的嵌套容器里，开启传送后提示条脱离裁剪固定到页面顶部">
+			<xq-button block @click="enabled = true">开启传送并显示提示条</xq-button>
+			<xq-button block plain custom-style="margin-top: 12px" @click="enabled = false">关闭传送（提示条回到文档流内）</xq-button>
+
+			<view class="demo-root-portal__clip">
+				<view class="demo-root-portal__nested">
+					<xq-root-portal :enable="enabled">
+						<view class="demo-root-portal__bar">
+							<xq-text text="我已脱离裁剪容器，固定在页面顶部" size="sm" color="#ffffff" />
+						</view>
+					</xq-root-portal>
+					<xq-text text="外层 overflow:hidden 容器" size="sm" color="#909399" />
+					<view class="demo-root-portal__inner-tip">
+						<xq-text text="传送开启时，上方提示条不受本容器裁剪影响" size="sm" color="#c0c4cc" />
+					</view>
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="关闭状态" description="enable=false 时内容留在原处，跟随文档流布局">
+			<view class="demo-root-portal__clip">
+				<view class="demo-root-portal__nested">
+					<xq-root-portal :enable="false">
+						<view class="demo-root-portal__bar demo-root-portal__bar--muted">
+							<xq-text text="未传送：我在容器内正常排布" size="sm" color="#ffffff" />
+						</view>
+					</xq-root-portal>
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-api name="root-portal" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+
+	const enabled = ref(false)
 </script>
 
 <style lang="scss">
-	.demo-root-portal__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-root-portal {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-root-portal__clip {
+		display: flex;
+		flex-direction: column;
+		margin-top: 16px;
+		height: 220px;
+		border-radius: var(--xq-border-radius-lg, 10px);
+		overflow: hidden;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.demo-root-portal__nested {
+		display: flex;
+		flex-direction: column;
+		padding: 16px;
+	}
+
+	.demo-root-portal__bar {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 10px 16px;
+		border-radius: var(--xq-border-radius-md, 8px);
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-root-portal__bar--muted {
+		background-color: var(--xq-color-info, #909399);
+	}
+
+	.demo-root-portal__inner-tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 12px;
 	}
 </style>
