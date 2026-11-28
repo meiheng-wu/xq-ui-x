@@ -660,6 +660,21 @@ const docs: Record<string, ComponentDoc> = {
 			r('default', '—', '', '需要动画的内容'),
 		],
 	},
+	'no-network': {
+		summary: '无网络提示，纯 view 绘制断网图形，带副文案与重试按钮。',
+		props: [
+			r('text', 'string', "'网络连接已断开'", '主文案'),
+			r('description', 'string', "'请检查网络设置后重试'", '副文案，为空不显示'),
+			r('retryText', 'string', "'重新连接'", '重试按钮文字，为空不显示'),
+			r('size', 'small | normal | large', 'normal', '尺寸'),
+		],
+		events: [
+			r('retry', '() => void', '', '点击重试按钮'),
+		],
+		slots: [
+			r('default', '—', '', '追加到底部的自定义内容'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */

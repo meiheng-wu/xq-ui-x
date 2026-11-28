@@ -1,15 +1,59 @@
 <template>
-	<demo-section title="no-network">
-		<text class="demo-no-network__text">demo-no-network 示例</text>
-	</demo-section>
+	<view class="demo-no-network">
+		<demo-section title="基础用法" description="默认文案与重试按钮">
+			<xq-no-network @retry="onRetry" />
+		</demo-section>
+
+		<demo-section title="自定义文案" description="text / description / retryText 均可覆盖">
+			<xq-no-network
+				text="视频加载失败"
+				description="可能是网络不稳定，稍后再试试"
+				retry-text="重新加载"
+				@retry="onRetry"
+			/>
+		</demo-section>
+
+		<demo-section title="不带按钮与副文案" description="retryText / description 置空即隐藏">
+			<xq-no-network text="离线模式" description="" retry-text="" />
+		</demo-section>
+
+		<demo-section title="尺寸" description="size 可选 small / normal / large">
+			<xq-no-network size="small" :description="''" retry-text="" custom-style="margin-bottom: 8px" />
+			<xq-no-network size="large" :description="''" retry-text="" />
+		</demo-section>
+
+		<demo-section title="插槽" description="default 插槽追加自定义内容">
+			<xq-no-network text="无法获取数据" :description="''" retry-text="">
+				<view class="demo-no-network__extra">
+					<xq-text text="客服电话：400-000-0000" size="sm" color="#909399" />
+				</view>
+			</xq-no-network>
+		</demo-section>
+
+		<demo-api name="no-network" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const onRetry = () => {
+		show('正在重新连接...')
+	}
 </script>
 
 <style lang="scss">
-	.demo-no-network__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-no-network {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-no-network__extra {
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+		margin-top: 16px;
 	}
 </style>
