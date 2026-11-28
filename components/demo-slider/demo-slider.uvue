@@ -1,15 +1,71 @@
 <template>
-	<demo-section title="slider">
-		<text class="demo-slider__text">demo-slider 示例</text>
-	</demo-section>
+	<view class="demo-slider">
+		<demo-section title="基础用法" description="v-model 双向绑定，右侧可显示当前值">
+			<xq-slider v-model="value1" show-value />
+			<view class="demo-slider__tip">
+				<xq-text :text="'当前值：' + value1" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="范围与步长" description="min / max 设定范围，step 设定步长">
+			<xq-slider v-model="value2" :min="-50" :max="50" :step="5" show-value custom-style="margin-bottom: 8px" />
+			<xq-slider v-model="value3" :min="0" :max="1" :step="0.1" show-value />
+		</demo-section>
+
+		<demo-section title="自定义颜色" description="activeColor 覆盖默认主题色">
+			<xq-slider v-model="value4" active-color="#18b668" show-value custom-style="margin-bottom: 8px" />
+			<xq-slider v-model="value5" active-color="#ff9f1a" show-value />
+		</demo-section>
+
+		<demo-section title="尺寸" description="size 可选 normal / small">
+			<xq-slider v-model="value6" size="small" show-value />
+		</demo-section>
+
+		<demo-section title="禁用" description="disabled 后无法拖动">
+			<xq-slider :model-value="40" disabled show-value />
+		</demo-section>
+
+		<demo-section title="事件" description="changing 拖动实时触发，change 松手触发">
+			<xq-slider v-model="value7" show-value @change="onChange" />
+			<view class="demo-slider__tip">
+				<xq-text :text="'change 最后一次值：' + lastChanged" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-api name="slider" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const value1 = ref(30)
+	const value2 = ref(0)
+	const value3 = ref(0.5)
+	const value4 = ref(60)
+	const value5 = ref(20)
+	const value6 = ref(45)
+	const value7 = ref(10)
+	const lastChanged = ref(10)
+
+	const onChange = (value: number) => {
+		lastChanged.value = value
+		show(`change：${value}`)
+	}
 </script>
 
 <style lang="scss">
-	.demo-slider__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-slider {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-slider__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
 	}
 </style>

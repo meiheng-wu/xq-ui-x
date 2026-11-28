@@ -418,6 +418,25 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	slider: {
+		summary: '滑块选择器，拖动滑块选择数值，支持步长、范围、禁用与当前值展示。',
+		props: [
+			r('modelValue', 'number', '0', '当前数值（v-model）'),
+			r('min', 'number', '0', '最小值'),
+			r('max', 'number', '100', '最大值'),
+			r('step', 'number', '1', '步长，拖动时按步长取整'),
+			r('disabled', 'boolean', 'false', '禁用'),
+			r('showValue', 'boolean', 'false', '右侧显示当前值'),
+			r('size', 'normal | small', 'normal', '尺寸'),
+			r('activeColor', 'string', "''", '已激活轨道颜色，默认取主题色'),
+		],
+		events: [
+			r('update:modelValue', '(value: number) => void', '', '数值变化'),
+			r('changing', '(value: number) => void', '', '拖动过程中的实时值'),
+			r('change', '(value: number) => void', '', '拖动结束（松手或点击）后的值'),
+		],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
