@@ -1,89 +1,72 @@
 <template>
-	<view :class="rootClasses">
-		<view
-			v-for="(option, index) in options"
-			:key="index"
-			:class="optionClasses(index)"
-			@click="onSelect(index)"
-		>
-			<text :class="textClasses(index)">{{ option }}</text>
-		</view>
+	<view class="demo-tabs">
+		<demo-section title="基础用法" description="v-model 绑定索引，line 下划线形态">
+			<xq-tabs v-model="tab1" :items="items1" @change="onChange1" />
+			<view class="demo-tabs__tip">
+				<xq-text :text="'当前：' + items1[tab1].label" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="卡片形态" description="type=card，灰底容器内白色浮起">
+			<xq-tabs v-model="tab2" :items="items1" type="card" />
+		</demo-section>
+
+		<demo-section title="按钮组形态" description="type=button，独立按钮，选中填色">
+			<xq-tabs v-model="tab3" :items="items1" type="button" />
+		</demo-section>
+
+		<demo-section title="角标与禁用" description="badge 显示角标（99+ 截断），disabled 置灰不可点">
+			<xq-tabs v-model="tab4" :items="items2" />
+		</demo-section>
+
+		<demo-section title="自定义激活色" description="activeColor 传主题色名或色值">
+			<xq-tabs v-model="tab5" :items="items1" active-color="success" />
+		</demo-section>
+
+		<demo-section title="隐藏下划线" description="line=false，仅文字变色">
+			<xq-tabs v-model="tab6" :items="items1" :line="false" />
+		</demo-section>
+
+		<demo-api name="tabs" />
 	</view>
 </template>
 
 <script setup lang="ts">
-	import { computed } from 'vue'
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqTabsItem } from '@/uni_modules/xq-ui/components/xq-tabs/types'
 
-	interface Props {
-		/** 选项文本列表 */
-		options: string[]
-		/** 当前选中下标 */
-		current: number
-	}
+	const { show } = useToast()
 
-	const props = withDefaults(defineProps<Props>(), {
-		current: 0,
-	})
+	const items1: XqTabsItem[] = [{ label: '关注' }, { label: '推荐' }, { label: '热榜' }]
+	const items2: XqTabsItem[] = [
+		{ label: '消息', badge: 8 },
+		{ label: '动态', badge: 120 },
+		{ label: '已归档', disabled: true },
+		{ label: '草稿' },
+	]
 
-	const emit = defineEmits<{
-		(e: 'change', index: number): void
-	}>()
+	const tab1 = ref(0)
+	const tab2 = ref(1)
+	const tab3 = ref(0)
+	const tab4 = ref(0)
+	const tab5 = ref(2)
+	const tab6 = ref(0)
 
-	const rootClasses = computed<string>(() => {
-		return 'demo-tabs'
-	})
-
-	const optionClasses = (index: number): string => {
-		const state = index === props.current ? 'demo-tabs__option--active' : ''
-		return `demo-tabs__option ${state}`.trim()
-	}
-
-	const textClasses = (index: number): string => {
-		const state = index === props.current ? 'demo-tabs__text--active' : ''
-		return `demo-tabs__text ${state}`.trim()
-	}
-
-	const onSelect = (index: number) => {
-		if (index !== props.current) {
-			emit('change', index)
-		}
+	const onChange1 = (index: number, item: XqTabsItem) => {
+		show(`切换到 ${item.label}（索引 ${index}）`)
 	}
 </script>
 
 <style lang="scss">
 	.demo-tabs {
 		display: flex;
-		flex-direction: row;
-		align-items: center;
-		box-sizing: border-box;
-		width: 100%;
-		padding: 3px;
-		border-radius: var(--xq-border-radius-round, 999px);
-		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+		flex-direction: column;
 	}
 
-	.demo-tabs__option {
+	.demo-tabs__tip {
 		display: flex;
 		flex-direction: row;
-		align-items: center;
-		justify-content: center;
-		flex: 1;
-		height: 30px;
-		border-radius: var(--xq-border-radius-round, 999px);
-	}
-
-	.demo-tabs__option--active {
-		background-color: var(--xq-bg-color-white, #ffffff);
-		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
-	}
-
-	.demo-tabs__text {
-		font-size: var(--xq-font-size-sm, 12px);
-		line-height: 1.3;
-		color: var(--xq-text-color-tips, #909399);
-	}
-
-	.demo-tabs__text--active {
-		color: var(--xq-color-primary, #4080ff);
+		margin-top: 6px;
 	}
 </style>

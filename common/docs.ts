@@ -695,6 +695,22 @@ const docs: Record<string, ComponentDoc> = {
 			r('right', '—', '', '右侧区域'),
 		],
 	},
+	tabs: {
+		summary: '标签页切换条，line 下划线 / card 卡片 / button 按钮组三种形态，支持角标与禁用。',
+		props: [
+			r('modelValue', 'number', '0', '当前选中索引（v-model）'),
+			r('items', 'XqTabsItem[]', '[]', '标签列表：label / value / disabled / badge'),
+			r('type', 'line | card | button', 'line', '形态'),
+			r('line', 'boolean', 'true', 'type=line 时是否显示下划线'),
+			r('equal', 'boolean', 'true', '标签平均分布'),
+			r('activeColor', 'string', "''", '激活色，主题色名或色值'),
+		],
+		events: [
+			r('update:modelValue', '(index: number) => void', '', '选中变化'),
+			r('change', '(index: number, item: XqTabsItem) => void', '', '选中变化，携带项'),
+		],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
