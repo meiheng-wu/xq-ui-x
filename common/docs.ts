@@ -969,6 +969,31 @@ const docs: Record<string, ComponentDoc> = {
 			r('default', '—', '', '容器内放面板项；面板项内放内容'),
 		],
 	},
+	progress: {
+		summary: '进度条：percentage 控制进度，支持主题色/色值、粗细与百分比文字。',
+		props: [
+			r('percentage', 'number', '0', '进度百分比 0-100'),
+			r('color', 'string', "''", '填充色，主题色名或色值'),
+			r('trackColor', 'string', "''", '轨道颜色，任意色值'),
+			r('strokeWidth', 'number', '6', '轨道高度（px）'),
+			r('showText', 'boolean', 'true', '显示右侧百分比'),
+		],
+		events: [],
+		slots: [],
+	},
+	skeleton: {
+		summary: '骨架屏：loading 切换骨架与实际内容，支持段落行数、头像块与呼吸动画。',
+		props: [
+			r('loading', 'boolean', 'true', 'true 显示骨架，false 显示插槽内容'),
+			r('rows', 'number', '3', '段落行数'),
+			r('avatar', 'boolean', 'false', '首行圆形头像块'),
+			r('animate', 'boolean', 'true', '呼吸透明度动画'),
+		],
+		events: [],
+		slots: [
+			r('default', '—', '', '加载完成后的实际内容'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */

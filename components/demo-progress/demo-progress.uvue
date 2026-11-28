@@ -1,15 +1,40 @@
 <template>
-	<demo-section title="progress">
-		<text class="demo-progress__text">demo-progress 示例</text>
-	</demo-section>
+	<view class="demo-progress">
+		<demo-section title="基础用法" description="percentage 控制进度，show-text 显示百分比">
+			<xq-progress :percentage="30" custom-style="margin-bottom: 16px" />
+			<xq-progress :percentage="60" custom-style="margin-bottom: 16px" />
+			<xq-progress :percentage="100" />
+		</demo-section>
+
+		<demo-section title="自定义颜色与粗细" description="color 传主题色名或色值，stroke-width 调粗细">
+			<xq-progress :percentage="45" color="success" custom-style="margin-bottom: 16px" />
+			<xq-progress :percentage="70" color="warning" custom-style="margin-bottom: 16px" />
+			<xq-progress :percentage="85" color="error" custom-style="margin-bottom: 16px" />
+			<xq-progress :percentage="50" :stroke-width="12" />
+		</demo-section>
+
+		<demo-section title="动态进度" description="点击按钮模拟进度推进">
+			<xq-progress :percentage="dynamic" color="primary" custom-style="margin-bottom: 12px" />
+			<xq-button size="small" plain @click="onStep">增加 10%</xq-button>
+		</demo-section>
+
+		<demo-api name="progress" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+
+	const dynamic = ref(20)
+
+	const onStep = () => {
+		dynamic.value = dynamic.value >= 100 ? 0 : dynamic.value + 10
+	}
 </script>
 
 <style lang="scss">
-	.demo-progress__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-progress {
+		display: flex;
+		flex-direction: column;
 	}
 </style>
