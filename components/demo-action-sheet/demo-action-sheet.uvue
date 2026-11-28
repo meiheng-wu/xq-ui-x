@@ -1,15 +1,101 @@
 <template>
-	<demo-section title="action-sheet">
-		<text class="demo-action-sheet__text">demo-action-sheet 示例</text>
-	</demo-section>
+	<view class="demo-action-sheet">
+		<demo-section title="基础用法" description="点击选项后自动关闭，select 返回选项与索引">
+			<xq-button block @click="show1 = true">打开动作面板</xq-button>
+			<xq-action-sheet v-model:show="show1" :items="items1" @select="onSelect1" />
+			<view class="demo-action-sheet__tip">
+				<xq-text :text="'上次选择：' + last1" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="带标题与描述" description="title / description 显示在顶部">
+			<xq-button block plain @click="show2 = true">带标题的面板</xq-button>
+			<xq-action-sheet
+				v-model:show="show2"
+				title="请选择操作"
+				description="删除后不可恢复，请谨慎操作"
+				:items="items2"
+				@select="onSelect2"
+			/>
+		</demo-section>
+
+		<demo-section title="禁用与标色" description="disabled 置灰不可点，color 标红危险项">
+			<xq-button block plain @click="show3 = true">含禁用与危险项</xq-button>
+			<xq-action-sheet v-model:show="show3" title="文件操作" :items="items3" @select="onSelect3" />
+		</demo-section>
+
+		<demo-section title="选项描述与自定义取消" description="选项带 description 副文案；cancelText 自定义">
+			<xq-button block plain @click="show4 = true">带描述的选项</xq-button>
+			<xq-action-sheet
+				v-model:show="show4"
+				title="分享到"
+				cancel-text="关闭面板"
+				:items="items4"
+				@select="onSelect4"
+			/>
+		</demo-section>
+
+		<demo-api name="action-sheet" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqActionSheetItem } from '@/uni_modules/xq-ui/components/xq-action-sheet/types'
+
+	const { show } = useToast()
+
+	const show1 = ref(false)
+	const show2 = ref(false)
+	const show3 = ref(false)
+	const show4 = ref(false)
+
+	const last1 = ref('（未选择）')
+
+	const items1: XqActionSheetItem[] = [{ label: '选项一' }, { label: '选项二' }, { label: '选项三' }]
+
+	const items2: XqActionSheetItem[] = [{ label: '保存草稿' }, { label: '直接发布' }]
+
+	const items3: XqActionSheetItem[] = [
+		{ label: '重命名' },
+		{ label: '移动到...' },
+		{ label: '已归档，不可操作', disabled: true },
+		{ label: '删除文件', color: 'error' },
+	]
+
+	const items4: XqActionSheetItem[] = [
+		{ label: '微信好友', description: '分享给单个好友' },
+		{ label: '朋友圈', description: '分享到朋友圈动态' },
+		{ label: '复制链接', description: '复制后自行粘贴' },
+	]
+
+	const onSelect1 = (item: XqActionSheetItem, index: number) => {
+		last1.value = `${item.label}（索引 ${index}）`
+	}
+
+	const onSelect2 = (item: XqActionSheetItem) => {
+		show(item.label)
+	}
+
+	const onSelect3 = (item: XqActionSheetItem) => {
+		show(item.label)
+	}
+
+	const onSelect4 = (item: XqActionSheetItem) => {
+		show(item.label)
+	}
 </script>
 
 <style lang="scss">
-	.demo-action-sheet__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-action-sheet {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-action-sheet__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
 	}
 </style>

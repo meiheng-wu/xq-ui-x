@@ -575,6 +575,23 @@ const docs: Record<string, ComponentDoc> = {
 		events: [],
 		slots: [],
 	},
+	'action-sheet': {
+		summary: '动作面板，底部弹出选项列表，带标题 / 描述 / 取消键，选项可禁用与标色。',
+		props: [
+			r('show', 'boolean', 'false', '是否显示（v-model:show）'),
+			r('title', 'string', "''", '顶部标题，为空不显示头部'),
+			r('description', 'string', "''", '标题下的描述文字'),
+			r('items', 'XqActionSheetItem[]', '[]', '选项列表：label / value / disabled / color / description'),
+			r('cancelText', 'string', "'取消'", '取消按钮文字'),
+		],
+		events: [
+			r('update:show', '(value: boolean) => void', '', '显示状态变化'),
+			r('select', '(item: XqActionSheetItem, index: number) => void', '', '点击选项，随后自动关闭'),
+			r('cancel', '() => void', '', '点击取消，随后自动关闭'),
+			r('close', '() => void', '', '面板关闭'),
+		],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
