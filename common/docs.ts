@@ -1131,6 +1131,19 @@ const docs: Record<string, ComponentDoc> = {
 		events: [],
 		slots: [],
 	},
+	'time-line': {
+		summary: '时间轴：xq-time-line 容器 + xq-time-line-item 节点，圆点 + 连接线，支持多色节点与内容插槽。',
+		props: [
+			r('title', 'string', "''", '节点标题（节点项）'),
+			r('time', 'string', "''", '节点时间（节点项）'),
+			r('color', 'string', "''", '节点颜色，主题色名或色值（节点项）'),
+			r('last', 'boolean', 'false', '是否最后一个节点，不画连接线（节点项）'),
+		],
+		events: [],
+		slots: [
+			r('default', '—', '', '容器内放节点项；节点项内放描述内容'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */

@@ -1,15 +1,40 @@
 <template>
-	<demo-section title="time-line">
-		<text class="demo-time-line__text">demo-time-line 示例</text>
-	</demo-section>
+	<view class="demo-time-line">
+		<demo-section title="基础用法" description="xq-time-line 容器 + xq-time-line-item 节点，末项传 last">
+			<xq-time-line>
+				<xq-time-line-item title="订单已提交" time="10:01" color="primary">
+					<xq-text text="您的订单已提交，等待商家确认。" size="sm" color="#606266" />
+				</xq-time-line-item>
+				<xq-time-line-item title="商家已接单" time="10:05" color="primary">
+					<xq-text text="商家已接单，正在为您备货。" size="sm" color="#606266" />
+				</xq-time-line-item>
+				<xq-time-line-item title="骑手配送中" time="10:20" color="primary">
+					<xq-text text="骑手已取货，预计 12:00 前送达。" size="sm" color="#606266" />
+				</xq-time-line-item>
+				<xq-time-line-item title="已送达" time="11:52" color="success" last>
+					<xq-text text="订单完成，感谢您的信任！" size="sm" color="#606266" />
+				</xq-time-line-item>
+			</xq-time-line>
+		</demo-section>
+
+		<demo-section title="多色节点" description="color 按节点状态区分">
+			<xq-time-line>
+				<xq-time-line-item title="问题提交" time="09:00" color="info" />
+				<xq-time-line-item title="处理中" time="09:30" color="warning" />
+				<xq-time-line-item title="已解决" time="10:10" color="success" last />
+			</xq-time-line>
+		</demo-section>
+
+		<demo-api name="time-line" />
+	</view>
 </template>
 
 <script setup lang="ts">
 </script>
 
 <style lang="scss">
-	.demo-time-line__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-time-line {
+		display: flex;
+		flex-direction: column;
 	}
 </style>
