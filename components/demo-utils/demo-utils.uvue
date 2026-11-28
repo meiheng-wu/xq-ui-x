@@ -1,0 +1,165 @@
+<template>
+	<view class="demo-utils">
+		<demo-section :title="t('utils.group.composable')" :padding="false">
+			<view class="demo-utils__list">
+				<demo-list
+					v-for="item in composables"
+					:key="item.name"
+					:title="item.name"
+					:description="t(item.descKey)"
+					is-link
+					@click="onSelect(item)"
+				/>
+			</view>
+		</demo-section>
+
+		<demo-section :title="t('utils.group.function')" :padding="false">
+			<view class="demo-utils__list">
+				<demo-list
+					v-for="item in functions"
+					:key="item.name"
+					:title="item.name"
+					:description="t(item.descKey)"
+					is-link
+					@click="onSelect(item)"
+				/>
+			</view>
+		</demo-section>
+
+		<demo-section v-if="activeName" :title="activeName" :description="t('utils.tryNote')">
+			<view class="demo-utils__row">
+				<xq-button v-if="activeName === 'useToast'" type="primary" @click="runToast">show()</xq-button>
+				<xq-button v-if="activeName === 'useModal'" type="primary" @click="runModal">confirm()</xq-button>
+				<xq-button v-if="activeName === 'debounce / throttle'" type="primary" custom-style="margin-right: 12px" @click="runDebounce">debounce</xq-button>
+				<xq-button v-if="activeName === 'debounce / throttle'" type="primary" @click="runThrottle">throttle</xq-button>
+				<xq-button v-if="activeName === 'deepClone / deepMerge'" type="primary" @click="runClone">run()</xq-button>
+				<xq-button v-if="activeName === 'isEmpty / isPlainObject'" type="primary" @click="runEmpty">run()</xq-button>
+				<xq-button v-if="activeName === 'formatDate'" type="primary" @click="runFormat">run()</xq-button>
+			</view>
+			<text v-if="result" class="demo-utils__result">{{ result }}</text>
+		</demo-section>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref } from 'vue'
+	import { debounce, deepClone, formatDate, isEmpty, throttle } from '@/uni_modules/xq-ui'
+	import { useModal, useToast } from '@/uni_modules/xq-ui'
+	import { t } from '../../utils/demo-prefs'
+
+	interface UtilItem {
+		name: string
+		descKey: string
+		runnable?: boolean
+	}
+
+	const composables: UtilItem[] = [
+		{ name: 'useToast', descKey: 'utils.useToast.desc', runnable: true },
+		{ name: 'useModal', descKey: 'utils.useModal.desc', runnable: true },
+		{ name: 'useTheme', descKey: 'utils.useTheme.desc' },
+	]
+
+	const functions: UtilItem[] = [
+		{ name: 'debounce / throttle', descKey: 'utils.debounce.desc', runnable: true },
+		{ name: 'deepClone / deepMerge', descKey: 'utils.deepClone.desc', runnable: true },
+		{ name: 'isEmpty / isPlainObject', descKey: 'utils.isEmpty.desc', runnable: true },
+		{ name: 'formatDate', descKey: 'utils.formatDate.desc', runnable: true },
+		{ name: 'addUnit / createNamespace / resolveThemeColor', descKey: 'utils.addUnit.desc' },
+	]
+
+	const activeName = ref('')
+	const result = ref('')
+
+	const { show, success } = useToast()
+	const { confirm } = useModal()
+
+	let clickCount = 0
+
+	const activeDesc = computed<string>(() => {
+		const all = composables.concat(functions)
+		const found = all.find((item) => item.name === activeName.value)
+		return found ? t(found.descKey) : ''
+	})
+
+	const onSelect = (item: UtilItem) => {
+		if (item.runnable) {
+			activeName.value = item.name
+			result.value = ''
+		} else {
+			// 不带运行示例的工具，跳到主题页等对应能力页或直接提示
+			show(`${item.name}: ${t(item.descKey)}`)
+		}
+	}
+
+	const runToast = () => {
+		success('toast works!')
+	}
+
+	const runModal = async () => {
+		const ok = await confirm({ content: 'useModal confirm?' })
+		result.value = `confirm() => ${ok}`
+	}
+
+	const runDebounce = () => {
+		const fn = debounce(() => {
+			clickCount += 1
+			result.value = `debounce fired #${clickCount}`
+		}, 500)
+		fn()
+		fn()
+		fn()
+		result.value = 'called 3 times, waiting...'
+	}
+
+	const runThrottle = () => {
+		const fn = throttle(() => {
+			clickCount += 1
+			result.value = `throttle fired #${clickCount}`
+		}, 500)
+		fn()
+		fn()
+		fn()
+	}
+
+	const runClone = () => {
+		const source = { a: 1, list: [1, 2, { b: 'x' }] }
+		const cloned = deepClone(source)
+		cloned.list[2].b = 'changed'
+		result.value = `source.list[2].b = ${source.list[2].b}, cloned = ${cloned.list[2].b}`
+	}
+
+	const runEmpty = () => {
+		result.value = `isEmpty('') => ${isEmpty('')}, isEmpty([1]) => ${isEmpty([1])}`
+	}
+
+	const runFormat = () => {
+		result.value = formatDate(new Date(), 'YYYY-MM-DD HH:mm:ss')
+	}
+</script>
+
+<style>
+	.demo-utils {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-utils__list {
+		display: flex;
+		flex-direction: column;
+		padding: 4px 16px;
+	}
+
+	.demo-utils__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+		margin-bottom: 12px;
+	}
+
+	.demo-utils__result {
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.5;
+		color: var(--xq-text-color-content, #606266);
+	}
+</style>

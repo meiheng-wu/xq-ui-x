@@ -1,0 +1,83 @@
+<template>
+	<view class="demo-home">
+		<view class="demo-home__banner">
+			<text class="demo-home__name">Xq UI X</text>
+			<text class="demo-home__slogan">{{ t('banner.slogan') }}</text>
+		</view>
+		<demo-section :title="t('home.group.basic')" :padding="false">
+			<view class="demo-home__list">
+				<demo-list
+					v-for="item in basicItems"
+					:key="item.path"
+					:title="item.title"
+					is-link
+					@click="onSelect(item)"
+				/>
+			</view>
+		</demo-section>
+		<demo-section :title="t('home.group.layout')" :padding="false">
+			<view class="demo-home__list">
+				<demo-list :title="'Cell 单元格'" is-link @click="onSelect(layoutCell)" />
+			</view>
+		</demo-section>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { t } from '../../utils/demo-prefs'
+
+	interface DemoPageItem {
+		title: string
+		path: string
+	}
+
+	const basicItems: DemoPageItem[] = [
+		{ title: 'Button 按钮', path: '/pages/basic/button' },
+		{ title: 'Icon 图标', path: '/pages/basic/icon' },
+		{ title: 'Tag 标签', path: '/pages/basic/tag' },
+		{ title: 'Divider 分割线', path: '/pages/basic/divider' },
+	]
+
+	const layoutCell: DemoPageItem = { title: 'Cell 单元格', path: '/pages/layout/cell' }
+
+	const emit = defineEmits<{
+		(e: 'select', item: DemoPageItem): void
+	}>()
+
+	const onSelect = (item: DemoPageItem) => {
+		emit('select', item)
+	}
+</script>
+
+<style>
+	.demo-home {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-home__banner {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 32px 16px;
+	}
+
+	.demo-home__name {
+		font-size: 24px;
+		line-height: 1.4;
+		font-weight: bold;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-home__slogan {
+		margin-top: 6px;
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.5;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-home__list {
+		display: flex;
+		flex-direction: column;
+	}
+</style>

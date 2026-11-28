@@ -1,0 +1,51 @@
+<template>
+	<view class="demo-divider">
+		<demo-section title="基础用法" description="默认不带文字">
+			<view class="demo-divider__block" />
+			<xq-divider />
+			<view class="demo-divider__block" />
+		</demo-section>
+
+		<demo-section title="文本位置" description="contentPosition 可选 left / center / right">
+			<view class="demo-divider__block" />
+			<xq-divider text="左侧文本" content-position="left" />
+			<view class="demo-divider__block" />
+			<xq-divider text="居中文本" />
+			<view class="demo-divider__block" />
+			<xq-divider text="右侧文本" content-position="right" />
+			<view class="demo-divider__block" />
+		</demo-section>
+
+		<demo-section title="虚线与自定义颜色" description="dashed 虚线；lineColor / textColor 可传主题色名或色值">
+			<xq-divider dashed />
+			<xq-divider text="主色文字" text-color="primary" />
+			<xq-divider line-color="#fa5151" />
+		</demo-section>
+
+		<demo-section title="插槽" description="默认插槽替代 text">
+			<xq-divider>
+				<text class="demo-divider__slot">插槽内容</text>
+			</xq-divider>
+		</demo-section>
+	</view>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style>
+	.demo-divider {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-divider__block {
+		height: 24px;
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.demo-divider__slot {
+		color: var(--xq-color-primary, #4080ff);
+	}
+</style>

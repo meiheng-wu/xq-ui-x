@@ -1,0 +1,96 @@
+<template>
+	<view :class="rootClasses" @click="onClick">
+		<view v-if="dot" :class="dotClasses" />
+		<view class="demo-list__body">
+			<text class="demo-list__title">{{ title }}</text>
+			<text v-if="description" class="demo-list__description">{{ description }}</text>
+		</view>
+		<view v-if="isLink" class="demo-list__arrow" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+
+	interface Props {
+		/** 条目标题 */
+		title: string
+		/** 条目描述 */
+		description?: string
+		/** 是否显示右侧箭头 */
+		isLink?: boolean
+		/** 标题前的小色点（用于颜色/默认选项列表） */
+		dot?: boolean
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		description: '',
+		isLink: false,
+		dot: false,
+	})
+
+	const emit = defineEmits<{
+		(e: 'click'): void
+	}>()
+
+	const rootClasses = computed<string>(() => {
+		return 'demo-list__item'
+	})
+
+	const dotClasses = computed<string>(() => {
+		return props.dot ? 'demo-list__dot' : ''
+	})
+
+	const onClick = () => {
+		emit('click')
+	}
+</script>
+
+<style>
+	.demo-list__item {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 12px 0;
+	}
+
+	.demo-list__dot {
+		width: 18px;
+		height: 18px;
+		margin-right: 10px;
+		border-radius: var(--xq-border-radius-round, 999px);
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-list__body {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+	}
+
+	.demo-list__title {
+		font-size: var(--xq-font-size-md, 15px);
+		line-height: 1.4;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-list__description {
+		margin-top: 2px;
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.4;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-list__arrow {
+		width: 8px;
+		height: 8px;
+		margin-left: 8px;
+		border-right-width: 1px;
+		border-right-style: solid;
+		border-right-color: var(--xq-text-color-light, #c0c4cc);
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-text-color-light, #c0c4cc);
+		transform: rotate(-45deg);
+	}
+</style>

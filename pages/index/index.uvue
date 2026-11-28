@@ -1,0 +1,44 @@
+<template>
+	<view class="demo-tab-page">
+		<demo-home v-if="current === 0" @select="onSelect" />
+		<demo-utils v-else-if="current === 1" />
+		<demo-settings v-else />
+		<demo-tabbar :current="current" :mode="tabbarMode" @change="onTabChange" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { onMounted, ref } from 'vue'
+	import { initDemoPrefs, useDemoPrefs } from '../../utils/demo-prefs'
+
+	interface DemoPageItem {
+		title: string
+		path: string
+	}
+
+	const current = ref(0)
+	const { tabbarMode } = useDemoPrefs()
+
+	onMounted(() => {
+		// 应用自定义主题色等演示偏好
+		initDemoPrefs()
+	})
+
+	const onTabChange = (index: number) => {
+		current.value = index
+	}
+
+	// 页面只负责导航；组件只发事件
+	const onSelect = (item: DemoPageItem) => {
+		uni.navigateTo({ url: item.path })
+	}
+</script>
+
+<style>
+	.demo-tab-page {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		padding-bottom: 80px;
+	}
+</style>

@@ -1,0 +1,8 @@
+<template>
+	<demo-page title="Divider 分割线" description="区隔内容的分割线，可带文字">
+		<demo-divider />
+	</demo-page>
+</template>
+
+<script setup lang="ts">
+</script>

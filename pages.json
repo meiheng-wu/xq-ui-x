@@ -1,0 +1,47 @@
+{
+	"pages": [ //pages数组中第一项表示应用启动页，参考：https://doc.dcloud.net.cn/uni-app-x/collocation/pagesjson.html
+		{
+			"path": "pages/index/index",
+			"style": {
+				"navigationBarTitleText": "Xq UI X"
+			}
+		},
+		{
+			"path": "pages/basic/button",
+			"style": {
+				"navigationBarTitleText": "Button 按钮"
+			}
+		},
+		{
+			"path": "pages/basic/icon",
+			"style": {
+				"navigationBarTitleText": "Icon 图标"
+			}
+		},
+		{
+			"path": "pages/basic/tag",
+			"style": {
+				"navigationBarTitleText": "Tag 标签"
+			}
+		},
+		{
+			"path": "pages/basic/divider",
+			"style": {
+				"navigationBarTitleText": "Divider 分割线"
+			}
+		},
+		{
+			"path": "pages/layout/cell",
+			"style": {
+				"navigationBarTitleText": "Cell 单元格"
+			}
+		}
+	],
+	"globalStyle": {
+		"navigationBarTextStyle": "black",
+		"navigationBarTitleText": "Xq UI X",
+		"navigationBarBackgroundColor": "#F8F8F8",
+		"backgroundColor": "#F8F8F8"
+	},
+	"uniIdRouter": {}
+}

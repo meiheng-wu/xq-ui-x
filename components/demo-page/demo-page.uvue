@@ -1,0 +1,53 @@
+<template>
+	<view class="demo-page">
+		<view v-if="title" class="demo-page__header">
+			<text class="demo-page__title">{{ title }}</text>
+			<text v-if="description" class="demo-page__description">{{ description }}</text>
+		</view>
+		<slot />
+	</view>
+</template>
+
+<script setup lang="ts">
+	interface Props {
+		/** 页面标题 */
+		title?: string
+		/** 页面说明 */
+		description?: string
+	}
+
+	withDefaults(defineProps<Props>(), {
+		title: '',
+		description: '',
+	})
+</script>
+
+<style>
+	.demo-page {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		box-sizing: border-box;
+		padding-bottom: 24px;
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.demo-page__header {
+		display: flex;
+		flex-direction: column;
+		padding: 16px;
+	}
+
+	.demo-page__title {
+		font-size: var(--xq-font-size-xl, 18px);
+		line-height: 1.4;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-page__description {
+		margin-top: 6px;
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 1.5;
+		color: var(--xq-text-color-tips, #909399);
+	}
+</style>

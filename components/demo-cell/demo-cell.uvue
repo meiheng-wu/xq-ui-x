@@ -1,0 +1,80 @@
+<template>
+	<view class="demo-cell">
+		<demo-section title="基础用法" description="title / label / value 三个属性" :padding="false">
+			<xq-cell title="单元格" />
+			<xq-cell title="单元格" label="这是描述信息" />
+			<xq-cell title="单元格" value="内容" />
+			<xq-cell title="单元格" label="这是描述信息" value="内容" :border="false" />
+		</demo-section>
+
+		<demo-section title="可点击与箭头" description="is-link 显示箭头并响应 click；required 显示必填星号" :padding="false">
+			<xq-cell title="可点击" is-link @click="onClick('点击了单元格')" />
+			<xq-cell title="必填" required is-link />
+			<xq-cell title="箭头向上" is-link arrow="up" />
+			<xq-cell title="箭头向下" is-link arrow="down" :border="false" />
+		</demo-section>
+
+		<demo-section title="图标" description="icon 传入图片地址；也可用 icon 插槽" :padding="false">
+			<xq-cell title="图片图标" icon="/static/logo.png" is-link />
+			<xq-cell title="插槽图标" is-link :border="false">
+				<template #icon>
+					<view class="demo-cell__dot" />
+				</template>
+			</xq-cell>
+		</demo-section>
+
+		<demo-section title="插槽" description="title / value 插槽替代对应属性" :padding="false">
+			<xq-cell is-link :border="false">
+				<template #title>
+					<text class="demo-cell__title">插槽标题</text>
+				</template>
+				<template #value>
+					<text class="demo-cell__value">插槽内容</text>
+				</template>
+			</xq-cell>
+		</demo-section>
+
+		<demo-section title="分组" description="xq-cell-group 提供分组标题与底部分隔条" :padding="false">
+			<xq-cell-group title="分组一">
+				<xq-cell title="单元格" is-link />
+				<xq-cell title="单元格" is-link :border="false" />
+			</xq-cell-group>
+		</demo-section>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const onClick = (message: string) => {
+		show(message)
+	}
+</script>
+
+<style>
+	.demo-cell {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-cell__dot {
+		width: 20px;
+		height: 20px;
+		border-radius: var(--xq-border-radius-round, 999px);
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-cell__title {
+		font-size: var(--xq-font-size-md, 15px);
+		line-height: 1.4;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-cell__value {
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 1.4;
+		color: var(--xq-color-error, #fa5151);
+	}
+</style>

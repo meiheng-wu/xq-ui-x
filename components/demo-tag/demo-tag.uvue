@@ -1,0 +1,66 @@
+<template>
+	<view class="demo-tag">
+		<demo-section title="标签类型" description="type 控制颜色">
+			<view class="demo-tag__row">
+				<xq-tag text="默认" type="default" custom-style="margin-right: 8px" />
+				<xq-tag text="主要" custom-style="margin-right: 8px" />
+				<xq-tag text="成功" type="success" custom-style="margin-right: 8px" />
+				<xq-tag text="警告" type="warning" custom-style="margin-right: 8px" />
+				<xq-tag text="危险" type="error" custom-style="margin-right: 8px" />
+				<xq-tag text="信息" type="info" />
+			</view>
+		</demo-section>
+
+		<demo-section title="镂空与无描边" description="plain 为透明背景；hairline 为 false 时去掉描边">
+			<view class="demo-tag__row">
+				<xq-tag text="镂空" plain custom-style="margin-right: 8px" />
+				<xq-tag text="镂空" type="success" plain custom-style="margin-right: 8px" />
+				<xq-tag text="无描边" :hairline="false" custom-style="margin-right: 8px" />
+				<xq-tag text="无描边" type="error" :hairline="false" />
+			</view>
+		</demo-section>
+
+		<demo-section title="尺寸与形状" description="size 可选 large / normal / small；shape 可选 round / square">
+			<view class="demo-tag__row">
+				<xq-tag text="大" size="large" custom-style="margin-right: 8px" />
+				<xq-tag text="正常" custom-style="margin-right: 8px" />
+				<xq-tag text="小" size="small" custom-style="margin-right: 8px" />
+				<xq-tag text="直角" shape="square" />
+			</view>
+		</demo-section>
+
+		<demo-section title="插槽与可关闭" description="默认插槽替代 text；closeable 显示关闭按钮，点击触发 close">
+			<view class="demo-tag__row">
+				<xq-tag type="success" custom-style="margin-right: 8px">插槽内容</xq-tag>
+				<xq-tag text="可关闭" closeable @close="onClose" />
+			</view>
+		</demo-section>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+	const closeCount = ref(0)
+
+	const onClose = () => {
+		closeCount.value += 1
+		show(`点击了关闭按钮（第 ${closeCount.value} 次）`)
+	}
+</script>
+
+<style>
+	.demo-tag {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-tag__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+	}
+</style>

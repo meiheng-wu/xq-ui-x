@@ -1,0 +1,8 @@
+<template>
+	<demo-page title="Cell 单元格" description="列表单元格，可用于展示信息、设置项和入口">
+		<demo-cell />
+	</demo-page>
+</template>
+
+<script setup lang="ts">
+</script>

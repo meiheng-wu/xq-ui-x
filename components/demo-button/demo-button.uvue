@@ -1,0 +1,87 @@
+<template>
+	<view class="demo-button">
+		<demo-section title="按钮类型" description="type 控制颜色，默认 default">
+			<view class="demo-button__row">
+				<xq-button custom-style="margin-right: 12px">默认</xq-button>
+				<xq-button type="primary" custom-style="margin-right: 12px">主要</xq-button>
+				<xq-button type="success">成功</xq-button>
+			</view>
+			<view class="demo-button__row">
+				<xq-button type="warning" custom-style="margin-right: 12px">警告</xq-button>
+				<xq-button type="error" custom-style="margin-right: 12px">危险</xq-button>
+				<xq-button type="info">信息</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="镂空按钮" description="plain 为透明背景 + 类型色文字">
+			<view class="demo-button__row">
+				<xq-button plain type="primary" custom-style="margin-right: 12px">镂空</xq-button>
+				<xq-button plain type="success" custom-style="margin-right: 12px">成功</xq-button>
+				<xq-button plain type="error">危险</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="按钮尺寸" description="size 可选 large / normal / small / mini">
+			<view class="demo-button__row">
+				<xq-button type="primary" size="large" custom-style="margin-right: 12px">大</xq-button>
+				<xq-button type="primary" custom-style="margin-right: 12px">正常</xq-button>
+				<xq-button type="primary" size="small" custom-style="margin-right: 12px">小</xq-button>
+				<xq-button type="primary" size="mini">迷你</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="按钮形状" description="shape 可选 round / square / circle">
+			<view class="demo-button__row">
+				<xq-button type="primary" custom-style="margin-right: 12px">半圆角</xq-button>
+				<xq-button type="primary" shape="square" custom-style="margin-right: 12px">直角</xq-button>
+				<xq-button type="primary" shape="circle"><template #icon><xq-icon name="/static/logo.png" size="18px" /></template></xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="图标插槽与块级按钮" description="icon 插槽放图标；block 占满一行">
+			<view class="demo-button__row">
+				<xq-button type="primary"><template #icon><xq-icon name="/static/logo.png" size="18px" /></template>带图标</xq-button>
+			</view>
+			<xq-button type="primary" block custom-style="margin-bottom: 12px">块级按钮</xq-button>
+			<xq-button block>块级按钮</xq-button>
+		</demo-section>
+
+		<demo-section title="禁用与加载" description="禁用或加载中不响应点击">
+			<view class="demo-button__row">
+				<xq-button type="primary" disabled custom-style="margin-right: 12px">禁用</xq-button>
+				<xq-button type="primary" loading>加载中</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="点击事件" description="点击按钮触发 toast">
+			<view class="demo-button__row">
+				<xq-button type="primary" @click="onClick">点我</xq-button>
+			</view>
+		</demo-section>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const onClick = () => {
+		show('点击了按钮')
+	}
+</script>
+
+<style>
+	.demo-button {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-button__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+		margin-bottom: 12px;
+	}
+</style>

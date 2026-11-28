@@ -1,0 +1,57 @@
+<template>
+	<view class="demo-icon">
+		<demo-section title="图片图标" description="name 传入图片地址时渲染为 image">
+			<view class="demo-icon__row">
+				<xq-icon name="/static/logo.png" :size="20" custom-style="margin-right: 16px" />
+				<xq-icon name="/static/logo.png" :size="30" custom-style="margin-right: 16px" />
+				<xq-icon name="/static/logo.png" :size="40" />
+			</view>
+		</demo-section>
+
+		<demo-section title="字体图标" description="通过 unicode + fontFamily 渲染自定义字体图标；fontFamily 需在项目中用 @font-face 引入">
+			<view class="demo-icon__row">
+				<xq-icon unicode="★" :size="24" color="primary" custom-style="margin-right: 16px" />
+				<xq-icon unicode="★" :size="24" color="#fa5151" bold custom-style="margin-right: 16px" />
+				<xq-icon unicode="☆" :size="24" type="warning" />
+			</view>
+		</demo-section>
+
+		<demo-section title="主题色" description="type 使用主题色，color 优先于 type">
+			<view class="demo-icon__row">
+				<xq-icon unicode="●" :size="20" type="primary" custom-style="margin-right: 16px" />
+				<xq-icon unicode="●" :size="20" type="success" custom-style="margin-right: 16px" />
+				<xq-icon unicode="●" :size="20" type="warning" custom-style="margin-right: 16px" />
+				<xq-icon unicode="●" :size="20" type="error" custom-style="margin-right: 16px" />
+				<xq-icon unicode="●" :size="20" type="info" />
+			</view>
+		</demo-section>
+
+		<demo-section title="点击事件" description="点击图标触发 toast">
+			<xq-icon name="/static/logo.png" :size="40" @click="onClick" />
+		</demo-section>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const onClick = () => {
+		show('点击了图标')
+	}
+</script>
+
+<style>
+	.demo-icon {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-icon__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+	}
+</style>

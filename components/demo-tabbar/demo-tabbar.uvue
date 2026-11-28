@@ -1,0 +1,118 @@
+<template>
+	<view :class="rootClasses">
+		<view v-for="(item, index) in items" :key="item.key" :class="itemClasses(index)" @click="onChange(index)">
+			<text :class="iconClasses(index)">{{ item.icon }}</text>
+			<text :class="labelClasses(index)">{{ t(item.key) }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import { t } from '../../utils/demo-prefs'
+
+	/** 底部导航样式：classic 经典底部，float 悬浮胶囊 */
+	interface DemoTabbarProps {
+		/** 当前选中页签下标 */
+		current: number
+		/** 展示样式 */
+		mode: 'classic' | 'float'
+	}
+
+	const props = withDefaults(defineProps<DemoTabbarProps>(), {
+		current: 0,
+		mode: 'classic',
+	})
+
+	const emit = defineEmits<{
+		(e: 'change', index: number): void
+	}>()
+
+	const items = [
+		{ key: 'tab.components', icon: '🧩' },
+		{ key: 'tab.utils', icon: '🛠️' },
+		{ key: 'tab.settings', icon: '⚙️' },
+	]
+
+	const rootClasses = computed<string>(() => {
+		return props.mode === 'float' ? 'demo-tabbar demo-tabbar--float' : 'demo-tabbar demo-tabbar--classic'
+	})
+
+	const itemClasses = (index: number): string => {
+		const state = index === props.current ? 'demo-tabbar__item--active' : ''
+		return `demo-tabbar__item ${state}`.trim()
+	}
+
+	const iconClasses = (index: number): string => {
+		const state = index === props.current ? 'demo-tabbar__icon--active' : ''
+		return `demo-tabbar__icon ${state}`.trim()
+	}
+
+	const labelClasses = (index: number): string => {
+		const state = index === props.current ? 'demo-tabbar__label--active' : ''
+		return `demo-tabbar__label ${state}`.trim()
+	}
+
+	const onChange = (index: number) => {
+		if (index !== props.current) {
+			emit('change', index)
+		}
+	}
+</script>
+
+<style>
+	.demo-tabbar {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		z-index: 100;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	/* 经典：通栏贴底 */
+	.demo-tabbar--classic {
+		height: 52px;
+		padding-bottom: 6px;
+		border-top-width: 1px;
+		border-top-style: solid;
+		border-top-color: var(--xq-border-color, #dcdfe6);
+	}
+
+	/* 悬浮：底部留白的圆角胶囊 */
+	.demo-tabbar--float {
+		left: 16px;
+		right: 16px;
+		bottom: 12px;
+		height: 54px;
+		border-radius: var(--xq-border-radius-round, 999px);
+		box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+	}
+
+	.demo-tabbar__item {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		flex: 1;
+	}
+
+	.demo-tabbar__icon {
+		font-size: 18px;
+		line-height: 1.2;
+	}
+
+	.demo-tabbar__label {
+		margin-top: 2px;
+		font-size: 10px;
+		line-height: 1.2;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-tabbar__label--active {
+		color: var(--xq-color-primary, #4080ff);
+	}
+</style>

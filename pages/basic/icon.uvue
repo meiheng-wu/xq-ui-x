@@ -1,0 +1,8 @@
+<template>
+	<demo-page title="Icon 图标" description="基于字体图标与图片的图标组件">
+		<demo-icon />
+	</demo-page>
+</template>
+
+<script setup lang="ts">
+</script>
