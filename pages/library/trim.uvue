@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="trim" :show-experience="false">
+		<demo-page title="trim">
 			<demo-util-runner name="trim" kind="fn" />
 		</demo-page>
 	</scroll-view>

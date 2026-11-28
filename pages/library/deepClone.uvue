@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="deepClone" :show-experience="false">
+		<demo-page title="deepClone">
 			<demo-util-runner name="deepClone" kind="fn" />
 		</demo-page>
 	</scroll-view>

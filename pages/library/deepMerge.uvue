@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="deepMerge" :show-experience="false">
+		<demo-page title="deepMerge">
 			<demo-util-runner name="deepMerge" kind="fn" />
 		</demo-page>
 	</scroll-view>

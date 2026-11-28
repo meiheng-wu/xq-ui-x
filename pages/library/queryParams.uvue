@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="queryParams" :show-experience="false">
+		<demo-page title="queryParams">
 			<demo-util-runner name="queryParams" kind="fn" />
 		</demo-page>
 	</scroll-view>

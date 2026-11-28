@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="useDebounce" :show-experience="false">
+		<demo-page title="useDebounce">
 			<demo-util-runner name="useDebounce" kind="hook" />
 		</demo-page>
 	</scroll-view>

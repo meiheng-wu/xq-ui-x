@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="formatPrice" :show-experience="false">
+		<demo-page title="formatPrice">
 			<demo-util-runner name="formatPrice" kind="fn" />
 		</demo-page>
 	</scroll-view>

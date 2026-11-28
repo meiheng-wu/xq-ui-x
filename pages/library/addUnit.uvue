@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="addUnit" :show-experience="false">
+		<demo-page title="addUnit">
 			<demo-util-runner name="addUnit" kind="fn" />
 		</demo-page>
 	</scroll-view>

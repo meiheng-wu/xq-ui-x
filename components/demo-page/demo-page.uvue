@@ -25,67 +25,53 @@
 		<view class="demo-page__body">
 			<slot />
 		</view>
-
-		<!-- 体验记录 -->
-		<view v-if="showExperience" class="demo-page__experience">
-			<text class="demo-page__logs-title">{{ t('interaction.logs') }}</text>
-			<text v-if="logs.length === 0" class="demo-page__logs-empty">{{ t('interaction.noLogs') }}</text>
-			<view v-for="(log, index) in logs" :key="index" class="demo-page__log">
-				<text class="demo-page__log-text">{{ log }}</text>
-			</view>
-		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
 	import { computed, ref } from 'vue'
 	import { useLang } from '../../common/useLang'
-	import { getPageState, recordAction, setPageState, setFavorite } from '../../common/useExperience'
+	import { getPageState, setPageState, setFavorite } from '../../common/useExperience'
 
 	/**
-	 * 演示页容器：标题 / 说明、点赞收藏、评分、体验进度。
-	 * 页面只负责挂载它并传入 title / experienceKey。
+	 * 演示页容器：说明、点赞 / 收藏工具栏、正文插槽。
+	 * 页面只负责挂载它并传入 title / description。
 	 */
 	interface Props {
 		title?: string
 		description?: string
-		/** 体验记录的 key，同一组件页共用 */
+		/** 点赞 / 收藏状态的 key，同一组件页共用 */
 		experienceKey?: string
-		/** 是否显示互动反馈区 */
-		showExperience?: boolean
 	}
 
 	const props = withDefaults(defineProps<Props>(), {
 		title: '',
 		description: '',
 		experienceKey: 'default',
-		showExperience: true,
 	})
 
 	const { t } = useLang()
 
 	const state = ref({ ...getPageState(props.experienceKey) })
-	const logs = ref<string[]>([])
 
 	const persist = () => {
 		setPageState(props.experienceKey, state.value)
 	}
 
-	const track = (action: string) => {
+	const bumpInteractions = () => {
 		state.value.interactions += 1
-		logs.value = recordAction(props.experienceKey, props.title, action).slice(0, 6).map((l) => l.action)
 	}
 
 	const onToggleLike = () => {
 		state.value.liked = !state.value.liked
-		track(state.value.liked ? t('interaction.liked') : t('interaction.notLiked'))
+		bumpInteractions()
 		persist()
 	}
 
 	const onToggleBookmark = () => {
 		state.value.bookmarked = !state.value.bookmarked
 		setFavorite({ path: props.experienceKey, title: props.title, desc: props.description }, state.value.bookmarked)
-		track(state.value.bookmarked ? t('interaction.bookmarked') : t('interaction.notBookmarked'))
+		bumpInteractions()
 		persist()
 	}
 
@@ -191,104 +177,4 @@
 		flex-direction: column;
 	}
 
-	.demo-page__experience {
-		display: flex;
-		flex-direction: column;
-		margin-top: 12px;
-		padding: 12px;
-		border-radius: 8px;
-		background-color: var(--xq-bg-color-white, #ffffff);
-	}
-
-	.demo-page__rate {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		justify-content: space-between;
-	}
-
-	.demo-page__experience-title {
-		font-size: 13px;
-		line-height: 1.4;
-		font-weight: bold;
-		color: var(--xq-text-color, #303133);
-	}
-
-	.demo-page__stars {
-		display: flex;
-		flex-direction: row;
-	}
-
-	.demo-page__star {
-		margin-left: 4px;
-		font-size: 18px;
-		line-height: 1.2;
-		color: var(--xq-text-color-light, #c0c4cc);
-	}
-
-	.demo-page__star--active {
-		color: var(--xq-color-warning, #ff9f1a);
-	}
-
-	.demo-page__experience-hint {
-		margin-top: 4px;
-		font-size: 11px;
-		line-height: 1.4;
-		color: var(--xq-text-color-tips, #909399);
-	}
-
-	.demo-page__progress {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		margin-top: 8px;
-	}
-
-	.demo-page__progress-track {
-		flex: 1;
-		height: 6px;
-		border-radius: 999px;
-		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
-		overflow: hidden;
-	}
-
-	.demo-page__progress-bar {
-		height: 6px;
-		border-radius: 999px;
-		background-color: var(--xq-color-primary, #4080ff);
-	}
-
-	.demo-page__progress-text {
-		margin-left: 8px;
-		font-size: 11px;
-		line-height: 1.2;
-		color: var(--xq-text-color-tips, #909399);
-	}
-
-	.demo-page__logs-title {
-		margin-top: 10px;
-		font-size: 13px;
-		line-height: 1.4;
-		font-weight: bold;
-		color: var(--xq-text-color, #303133);
-	}
-
-	.demo-page__logs-empty {
-		margin-top: 4px;
-		font-size: 11px;
-		line-height: 1.4;
-		color: var(--xq-text-color-light, #c0c4cc);
-	}
-
-	.demo-page__log {
-		display: flex;
-		flex-direction: row;
-		margin-top: 4px;
-	}
-
-	.demo-page__log-text {
-		font-size: 11px;
-		line-height: 1.4;
-		color: var(--xq-text-color-content, #606266);
-	}
 </style>

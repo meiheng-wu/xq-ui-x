@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="useRouter" :show-experience="false">
+		<demo-page title="useRouter">
 			<demo-util-runner name="useRouter" kind="hook" />
 		</demo-page>
 	</scroll-view>

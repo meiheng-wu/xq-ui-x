@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="debounce" :show-experience="false">
+		<demo-page title="debounce">
 			<demo-util-runner name="debounce" kind="fn" />
 		</demo-page>
 	</scroll-view>

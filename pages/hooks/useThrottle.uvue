@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="useThrottle" :show-experience="false">
+		<demo-page title="useThrottle">
 			<demo-util-runner name="useThrottle" kind="hook" />
 		</demo-page>
 	</scroll-view>
