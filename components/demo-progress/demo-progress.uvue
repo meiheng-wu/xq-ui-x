@@ -29,6 +29,7 @@
 		</demo-section>
 
 		<demo-api name="progress" />
+		<demo-api name="circle-progress" />
 	</view>
 </template>
 

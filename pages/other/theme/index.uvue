@@ -1,12 +1,72 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
 		<demo-page title="主题" experience-key="other-theme-index">
-			<demo-placeholder />
+			<demo-section title="预设主题切换" description="useTheme().setTheme 切换主色族，组件库 CSS 变量整体联动">
+				<view class="theme-demo__themes">
+					<view
+						v-for="th in themes"
+						:key="th.name"
+						:class="themeClasses(th.name)"
+						@click="onSelectTheme(th.name)"
+					>
+						<view class="theme-demo__dot" :style="`background-color: ${themeDots[th.name] || '#4080ff'}`" />
+						<text :class="themeTextClasses(th.name)">{{ th.label || th.name }}</text>
+					</view>
+				</view>
+				<text class="theme-demo__current">当前主题：{{ currentTheme?.name || 'xq' }} · {{ isDark ? '暗黑' : '亮色' }}</text>
+			</demo-section>
+
+			<demo-section title="暗黑模式" description="toggleDarkMode 在亮/暗之间切换（auto 视系统）">
+				<view class="theme-demo__row">
+					<xq-button type="primary" @click="onToggleDark">{{ isDark ? '切换亮色' : '切换暗黑' }}</xq-button>
+				</view>
+			</demo-section>
+
+			<demo-section title="config-provider 承载" description="主题类名与运行时变量由根容器下发，下方卡片颜色随主题联动">
+				<xq-config-provider custom-class="theme-demo__provider">
+					<view class="theme-demo__panel">
+						<xq-button type="primary" size="small">主色按钮</xq-button>
+						<xq-tag type="primary">主题标签</xq-tag>
+						<xq-text text="文字颜色跟随 --xq-text-color" size="sm" />
+					</view>
+				</xq-config-provider>
+			</demo-section>
+
+			<demo-api name="config-provider" />
 		</demo-page>
 	</scroll-view>
 </template>
 
 <script setup lang="ts">
+	import { useTheme } from '@/uni_modules/xq-ui'
+
+	const { themes, currentTheme, isDark, setTheme, toggleDarkMode } = useTheme()
+
+	const themeDots: Record<string, string> = {
+		xq: '#4080ff',
+		purple: '#8a5cf6',
+		green: '#28a745',
+		orange: '#fd7e14',
+		deepblue: '#1e3a8a',
+	}
+
+	const themeClasses = (name: string): string => {
+		return ['theme-demo__theme', currentTheme.value?.name === name ? 'theme-demo__theme--active' : '']
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const themeTextClasses = (name: string): string => {
+		return currentTheme.value?.name === name ? 'theme-demo__theme-text theme-demo__theme-text--active' : 'theme-demo__theme-text'
+	}
+
+	const onSelectTheme = (name: string): void => {
+		setTheme(name)
+	}
+
+	const onToggleDark = (): void => {
+		toggleDarkMode()
+	}
 </script>
 
 <style lang="scss">
@@ -15,5 +75,70 @@
 		flex-direction: column;
 		flex: 1;
 		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.theme-demo__themes {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.theme-demo__theme {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 8px 14px;
+		margin: 0 12px 12px 0;
+		border-radius: 999px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.theme-demo__theme--active {
+		border-color: var(--xq-color-primary, #4080ff);
+		background-color: var(--xq-color-primary-light, #ecf3ff);
+	}
+
+	.theme-demo__dot {
+		width: 14px;
+		height: 14px;
+		border-radius: 999px;
+		margin-right: 6px;
+	}
+
+	.theme-demo__theme-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-regular, #606266);
+	}
+
+	.theme-demo__theme-text--active {
+		color: var(--xq-color-primary, #4080ff);
+		font-weight: bold;
+	}
+
+	.theme-demo__current {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+		margin-top: 4px;
+	}
+
+	.theme-demo__row {
+		display: flex;
+		flex-direction: row;
+	}
+
+	.theme-demo__provider {
+		width: 100%;
+	}
+
+	.theme-demo__panel {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 12px;
+		border-radius: 8px;
+		background-color: var(--xq-bg-color-white, #ffffff);
 	}
 </style>

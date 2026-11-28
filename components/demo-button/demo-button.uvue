@@ -106,6 +106,7 @@
 			</view>
 		</demo-section>
 		<demo-api name="button" />
+		<demo-api name="buttonGroup" />
 	</view>
 </template>
 
