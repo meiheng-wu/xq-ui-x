@@ -1144,6 +1144,22 @@ const docs: Record<string, ComponentDoc> = {
 			r('default', '—', '', '容器内放节点项；节点项内放描述内容'),
 		],
 	},
+	pagination: {
+		summary: '分页器：total + page-size 计算页数，数字页码窗口式展示，支持简易模式与自定义激活色。',
+		props: [
+			r('modelValue', 'number', '1', '当前页，从 1 开始（v-model）'),
+			r('total', 'number', '0', '总条数'),
+			r('pageSize', 'number', '10', '每页条数'),
+			r('simple', 'boolean', 'false', '简易模式：只显示 当前页/总页数'),
+			r('maxPages', 'number', '5', '数字页最大显示个数'),
+			r('activeColor', 'string', "''", '激活色，主题色名或色值'),
+		],
+		events: [
+			r('update:modelValue', '(value: number) => void', '', '页码变化'),
+			r('change', '(value: number) => void', '', '切换页面'),
+		],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */

@@ -1,15 +1,48 @@
 <template>
-	<demo-section title="pagination">
-		<text class="demo-pagination__text">demo-pagination 示例</text>
-	</demo-section>
+	<view class="demo-pagination">
+		<demo-section title="基础用法" description="total + page-size 计算页数，v-model 绑定当前页">
+			<xq-pagination v-model="page1" :total="97" :page-size="10" @change="onChange" />
+			<view class="demo-pagination__tip">
+				<xq-text :text="'当前第 ' + page1 + ' 页'" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="简易模式" description="simple 只显示 当前页/总页数，适合列表底部">
+			<xq-pagination v-model="page2" :total="42" :page-size="10" simple />
+		</demo-section>
+
+		<demo-section title="自定义颜色" description="active-color 换激活色">
+			<xq-pagination v-model="page3" :total="120" :page-size="10" active-color="success" />
+		</demo-section>
+
+		<demo-api name="pagination" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const page1 = ref(3)
+	const page2 = ref(2)
+	const page3 = ref(5)
+
+	const onChange = (page: number) => {
+		show(`切换到第 ${page} 页`)
+	}
 </script>
 
 <style lang="scss">
-	.demo-pagination__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-pagination {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-pagination__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 8px;
 	}
 </style>
