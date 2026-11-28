@@ -1,15 +1,72 @@
 <template>
-	<demo-section title="full-screen">
-		<text class="demo-full-screen__text">demo-full-screen 示例</text>
-	</demo-section>
+	<view class="demo-full-screen">
+		<demo-section title="基础用法" description="v-model:show 控制显隐，覆盖全屏展示内容">
+			<xq-button block @click="show1 = true">打开全屏内容</xq-button>
+			<xq-full-screen v-model:show="show1">
+				<view class="demo-full-screen__content">
+					<xq-text text="全屏内容区" size="lg" bold />
+					<xq-text text="覆盖整个页面，可放详情、图表、表单等任意内容" size="sm" color="#909399" custom-style="margin-top: 8px" />
+					<xq-button block plain custom-style="margin-top: 24px" @click="show1 = false">关闭全屏</xq-button>
+				</view>
+			</xq-full-screen>
+		</demo-section>
+
+		<demo-section title="居中内容与深色背景" description="align=center 居中排布，bg-color 换背景">
+			<xq-button block plain @click="show2 = true">打开引导页</xq-button>
+			<xq-full-screen v-model:show="show2" align="center" bg-color="primary">
+				<view class="demo-full-screen__center">
+					<xq-icon name="rocket-launch" :size="64" color="#ffffff" />
+					<xq-text text="欢迎加入" size="lg" bold color="#ffffff" custom-style="margin-top: 16px" />
+					<xq-text text="居中排布的引导页示例" size="sm" color="#ffffff" custom-style="margin-top: 8px" />
+					<xq-button block custom-style="margin-top: 32px; width: 200px" @click="show2 = false">开始体验</xq-button>
+				</view>
+			</xq-full-screen>
+		</demo-section>
+
+		<demo-section title="右上角关闭按钮" description="closeable 显示关闭圆钮，点按触发 close">
+			<xq-button block plain @click="show3 = true">带关闭按钮的全屏</xq-button>
+			<xq-full-screen v-model:show="show3" closeable @close="onClosed">
+				<view class="demo-full-screen__content">
+					<xq-text text="点击右上角 ✕ 关闭" size="base" color="#606266" />
+				</view>
+			</xq-full-screen>
+		</demo-section>
+
+		<demo-api name="full-screen" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const show1 = ref(false)
+	const show2 = ref(false)
+	const show3 = ref(false)
+
+	const onClosed = () => {
+		show('全屏已关闭')
+	}
 </script>
 
 <style lang="scss">
-	.demo-full-screen__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-full-screen {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-full-screen__content {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 48px 24px;
+	}
+
+	.demo-full-screen__center {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
 	}
 </style>

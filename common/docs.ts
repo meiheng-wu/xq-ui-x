@@ -867,6 +867,23 @@ const docs: Record<string, ComponentDoc> = {
 			r('close', '() => void', '', '收起子按钮组'),
 		],
 	},
+	'full-screen': {
+		summary: '全屏容器：v-model:show 控制显隐，覆盖整页展示内容，适合引导页、详情页、沉浸式内容。',
+		props: [
+			r('show', 'boolean', 'false', '是否显示（v-model:show）'),
+			r('bgColor', 'string', "''", '背景色，主题色名或色值，默认白底'),
+			r('align', "'column' | 'center'", "'column'", '内容排布：顶部纵排 / 居中'),
+			r('closeable', 'boolean', 'false', '右上角关闭圆钮'),
+			r('zIndex', 'number', '990', '层级'),
+		],
+		events: [
+			r('update:show', '(value: boolean) => void', '', '显隐变化'),
+			r('close', '() => void', '', '点击关闭按钮'),
+		],
+		slots: [
+			r('default', '—', '', '全屏内容'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
