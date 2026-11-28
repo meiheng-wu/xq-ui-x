@@ -1,15 +1,136 @@
 <template>
-	<demo-section title="modal">
-		<text class="demo-modal__text">demo-modal 示例</text>
-	</demo-section>
+	<view class="demo-modal">
+		<demo-section title="基础用法" description="useModal().alert 纯提示，confirm 双按钮">
+			<view class="demo-modal__row">
+				<xq-button type="primary" custom-class="demo-modal__btn" @click="onAlert">alert 提示</xq-button>
+				<xq-button type="success" custom-class="demo-modal__btn" @click="onConfirm">confirm 确认</xq-button>
+			</view>
+			<text class="demo-modal__result">结果：{{ result }}</text>
+		</demo-section>
+
+		<demo-section title="Promise 用法" description="confirmAsync / alertAsync，确定 true 取消 false">
+			<view class="demo-modal__row">
+				<xq-button type="warning" custom-class="demo-modal__btn" @click="onConfirmAsync">confirmAsync</xq-button>
+				<xq-button type="error" custom-class="demo-modal__btn" @click="onAlertAsync">alertAsync</xq-button>
+			</view>
+			<text class="demo-modal__result">结果：{{ result }}</text>
+		</demo-section>
+
+		<demo-section title="自定义按钮文字与异步关闭" description="confirmText/cancelText；asyncClose=true 后用 clearLoading 收尾">
+			<xq-button type="primary" plain custom-class="demo-modal__btn demo-modal__btn--block" @click="onAsyncClose">
+				模拟删除（asyncClose）
+			</xq-button>
+		</demo-section>
+
+		<demo-section title="组件式用法" description="直接使用 xq-modal 组件控制 visible，slot 自定义内容">
+			<xq-button type="primary" plain custom-class="demo-modal__btn demo-modal__btn--block" @click="visible = true">
+				打开组件式 Modal
+			</xq-button>
+			<xq-modal
+				:global="false"
+				:z-index="1200"
+				custom-class="demo-modal__self"
+				@confirm="onSelfConfirm"
+				@close="onSelfClose"
+			>
+			</xq-modal>
+		</demo-section>
+
+		<demo-api name="modal" />
+		<!-- 全局实例：承接 useModal 事件（demo-page 内置 toast，modal 需页面自备） -->
+		<xq-modal global />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useModal } from '@/uni_modules/xq-ui'
+
+	const modal = useModal()
+
+	const visible = ref(false)
+	const result = ref('暂无')
+
+	const onAlert = (): void => {
+		modal.alert({ title: '提示', content: '这是一条 alert 提示' })
+		result.value = 'alert 已弹出'
+	}
+
+	const onConfirm = (): void => {
+		modal.confirm({
+			title: '确认操作',
+			content: '确定要执行该操作吗？',
+			onConfirm: () => {
+				result.value = '点击了确定'
+			},
+			onCancel: () => {
+				result.value = '点击了取消'
+			},
+		})
+	}
+
+	const onConfirmAsync = async (): Promise<void> => {
+		const ok = await modal.confirmAsync({ content: '确认提交表单吗？' })
+		result.value = ok ? 'confirmAsync: 确定' : 'confirmAsync: 取消'
+	}
+
+	const onAlertAsync = async (): Promise<void> => {
+		await modal.alertAsync({ content: '提交成功' })
+		result.value = 'alertAsync 已关闭'
+	}
+
+	const onAsyncClose = (): void => {
+		modal.confirm({
+			title: '删除',
+			content: '删除后不可恢复，确定吗？',
+			confirmColor: '#fa3534',
+			confirmText: '删除',
+			asyncClose: true,
+			onConfirm: () => {
+				// 模拟异步删除
+				setTimeout(() => {
+					modal.clearLoading()
+					result.value = '删除完成（clearLoading 后关闭）'
+				}, 800)
+			},
+		})
+	}
+
+	const onSelfConfirm = (): void => {
+		result.value = '组件式 Modal 确定'
+	}
+
+	const onSelfClose = (): void => {
+		visible.value = false
+	}
 </script>
 
 <style lang="scss">
-	.demo-modal__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-modal {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-modal__row {
+		display: flex;
+		flex-direction: row;
+	}
+
+	.demo-modal__btn {
+		flex: 1;
+	}
+
+	.demo-modal__btn--block {
+		margin-top: 12px;
+	}
+
+	.demo-modal__result {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+		margin-top: 10px;
+	}
+
+	.demo-modal__self {
+		/* 组件式实例样式钩子 */
 	}
 </style>

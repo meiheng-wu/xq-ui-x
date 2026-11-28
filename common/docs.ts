@@ -1269,6 +1269,29 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	modal: {
+		summary: '对话框：函数式 useModal + 组件式两用，asyncClose 支持异步关闭。',
+		props: [
+			r('global', 'boolean', 'false', '监听全局事件（useModal 默认全局），页面级传 false'),
+			r('zIndex', 'number', '1100', '层级'),
+			r('maskClosable', 'boolean', 'true', '点击遮罩关闭'),
+			r('customClass', 'string', "''", '追加到根节点的类名'),
+			r('customStyle', 'string', "''", '追加到根节点的内联样式'),
+		],
+		events: [
+			r('confirm', '', '', '点击确认'),
+			r('cancel', '', '', '点击取消'),
+			r('close', '', '', '关闭'),
+		],
+		slots: [],
+		expose: [
+			r('useModal().show', '(options) => void', '', '仅确认按钮'),
+			r('useModal().confirm', '(options) => void', '', '确认 + 取消'),
+			r('useModal().confirmAsync', '(options) => Promise<boolean>', '', 'Promise 版确认'),
+			r('useModal().alertAsync', '(options) => Promise<boolean>', '', 'Promise 版提示'),
+			r('useModal().clearLoading', '() => void', '', '清除 asyncClose 的确认按钮 loading'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
