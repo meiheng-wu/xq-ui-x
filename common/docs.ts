@@ -1224,6 +1224,29 @@ const docs: Record<string, ComponentDoc> = {
 			r('default', '', '', '自定义懒加载内容（替换默认 image）'),
 		],
 	},
+	'read-more': {
+		summary: '展开更多：长内容按 maxHeight 折叠，点击按钮展开/收起。',
+		props: [
+			r('maxHeight', 'number', '60', '收起状态内容高度 px'),
+			r('openText', 'string', "'展开阅读全文'", '收起时按钮文字'),
+			r('closeText', 'string', "'收起'", '展开时按钮文字'),
+			r('color', 'string', "''", '按钮文字颜色，主题色名或色值'),
+			r('noShade', 'boolean', 'false', '隐藏底部渐变遮罩'),
+			r('customClass', 'string', "''", '追加到根节点的类名'),
+		],
+		events: [
+			r('change', '(expanded: boolean) => void', '', '展开/收起切换'),
+			r('open', '', '', '展开'),
+			r('close', '', '', '收起'),
+		],
+		slots: [
+			r('default', '', '', '折叠内容'),
+		],
+		expose: [
+			r('open', '() => void', '', '展开'),
+			r('close', '() => void', '', '收起'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */

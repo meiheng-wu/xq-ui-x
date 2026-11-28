@@ -1,15 +1,62 @@
 <template>
-	<demo-section title="read-more">
-		<text class="demo-read-more__text">demo-read-more 示例</text>
-	</demo-section>
+	<view class="demo-read-more">
+		<demo-section title="基础用法" description="maxHeight 控制收起高度，点击展开/收起">
+			<xq-read-more :max-height="60">
+				<text class="demo-read-more__content">{{ longText }}</text>
+			</xq-read-more>
+		</demo-section>
+
+		<demo-section title="自定义按钮文字" description="openText / closeText 定制文案">
+			<xq-read-more :max-height="48" open-text="查看详情" close-text="收起详情">
+				<text class="demo-read-more__content">{{ longText }}</text>
+			</xq-read-more>
+		</demo-section>
+
+		<demo-section title="无遮罩 + 主题色" description="noShade 隐藏渐变遮罩，color 换按钮颜色">
+			<xq-read-more :max-height="48" no-shade color="success">
+				<text class="demo-read-more__content">{{ longText }}</text>
+			</xq-read-more>
+		</demo-section>
+
+		<demo-section title="事件" description="change/open/close 回调">
+			<xq-read-more :max-height="48" @change="onExpandedChange">
+				<text class="demo-read-more__content">{{ longText }}</text>
+			</xq-read-more>
+			<text class="demo-read-more__status">当前状态：{{ expanded ? '已展开' : '已收起' }}</text>
+		</demo-section>
+
+		<demo-api name="read-more" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+
+	const expanded = ref(false)
+
+	const longText =
+		'uni-app x 是一个使用 Vue 3 + UTS 开发跨平台应用的技术栈，可编译到 Android、iOS、HarmonyOS、Web 以及各家小程序平台。蒸汽模式下视图层以字节码运行，性能显著优于传统 VDOM 方案，同时 CSS 能力有所收敛，需要遵循类选择器与 flex 布局的约束。组件库在此前提下封装了常用交互组件，帮助开发者以一致的 API 构建多端应用，减少平台差异带来的适配成本，让业务代码专注于产品逻辑本身。'
+
+	const onExpandedChange = (value: boolean): void => {
+		expanded.value = value
+	}
 </script>
 
 <style lang="scss">
-	.demo-read-more__text {
+	.demo-read-more {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-read-more__content {
 		font-size: var(--xq-font-size-base, 14px);
+		line-height: 22px;
 		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-read-more__status {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+		margin-top: 8px;
 	}
 </style>
