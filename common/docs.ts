@@ -626,6 +626,21 @@ const docs: Record<string, ComponentDoc> = {
 			r('default', '—', '', '遮罩之上的内容'),
 		],
 	},
+	'alert-tips': {
+		summary: '警告提示条，五种类型 × 三种外观（淡底 / 描边 / 实底），可带图标与关闭按钮。',
+		props: [
+			r('text', 'string', "''", '提示文字，为空不渲染'),
+			r('type', 'primary | success | warning | error | info', 'primary', '类型，决定配色'),
+			r('effect', 'light | plain | dark', 'light', '外观：淡底 / 描边 / 实底'),
+			r('closeable', 'boolean', 'false', '显示关闭按钮，点击后隐藏'),
+			r('showIcon', 'boolean', 'false', '显示类型图标'),
+			r('center', 'boolean', 'false', '居中排版'),
+		],
+		events: [
+			r('close', '() => void', '', '点击关闭按钮'),
+		],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */

@@ -1,15 +1,56 @@
 <template>
-	<demo-section title="alert-tips">
-		<text class="demo-alert-tips__text">demo-alert-tips 示例</text>
-	</demo-section>
+	<view class="demo-alert-tips">
+		<demo-section title="基础用法" description="五种类型，默认 light 淡底外观">
+			<xq-alert-tips text="primary：一般信息提示" type="primary" custom-style="margin-bottom: 8px" />
+			<xq-alert-tips text="success：操作已成功完成" type="success" custom-style="margin-bottom: 8px" />
+			<xq-alert-tips text="warning：请注意潜在风险" type="warning" custom-style="margin-bottom: 8px" />
+			<xq-alert-tips text="error：操作失败，请重试" type="error" custom-style="margin-bottom: 8px" />
+			<xq-alert-tips text="info：次要的说明信息" type="info" />
+		</demo-section>
+
+		<demo-section title="三种外观" description="effect 可选 light 淡底 / plain 描边 / dark 实底">
+			<xq-alert-tips text="light 淡底 + 主题色图标" type="primary" effect="light" show-icon custom-style="margin-bottom: 8px" />
+			<xq-alert-tips text="plain 描边样式" type="success" effect="plain" show-icon custom-style="margin-bottom: 8px" />
+			<xq-alert-tips text="dark 实底样式" type="error" effect="dark" show-icon />
+		</demo-section>
+
+		<demo-section title="可关闭" description="closeable 显示关闭按钮，点击后隐藏">
+			<xq-alert-tips
+				v-if="closeVisible"
+				text="点击右侧 ✕ 关闭这条提示"
+				type="warning"
+				closeable
+				show-icon
+				@close="onClosed"
+			/>
+			<xq-button v-else block plain size="small" @click="closeVisible = true">重新显示</xq-button>
+		</demo-section>
+
+		<demo-section title="居中排版" description="center 让图标与文字居中">
+			<xq-alert-tips text="系统将于今晚 23:00 - 24:00 进行维护" type="info" center show-icon />
+		</demo-section>
+
+		<demo-api name="alert-tips" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const closeVisible = ref(true)
+
+	const onClosed = () => {
+		closeVisible.value = false
+		show('提示已关闭')
+	}
 </script>
 
 <style lang="scss">
-	.demo-alert-tips__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-alert-tips {
+		display: flex;
+		flex-direction: column;
 	}
 </style>
