@@ -1,15 +1,77 @@
 <template>
-	<demo-section title="mask">
-		<text class="demo-mask__text">demo-mask 示例</text>
-	</demo-section>
+	<view class="demo-mask">
+		<demo-section title="基础用法" description="点击遮罩关闭（maskClosable 默认 true）">
+			<xq-button block @click="show1 = true">显示遮罩</xq-button>
+			<xq-mask v-model:show="show1" @click="onMaskClick">
+				<view class="demo-mask__card">
+					<xq-text text="点任意处关闭" size="sm" color="#ffffff" />
+				</view>
+			</xq-mask>
+		</demo-section>
+
+		<demo-section title="透明度档位" description="opacity 可选 default / light / dark / transparent">
+			<xq-button block plain custom-style="margin-bottom: 8px" @click="openMask('light')">light 浅遮罩</xq-button>
+			<xq-button block plain custom-style="margin-bottom: 8px" @click="openMask('dark')">dark 深遮罩</xq-button>
+			<xq-button block plain @click="openMask('transparent')">transparent 全透明</xq-button>
+			<xq-mask v-model:show="show2" :opacity="opacity2" />
+		</demo-section>
+
+		<demo-section title="禁止点击关闭" description="maskClosable=false，只能按钮关闭">
+			<xq-button block plain @click="show3 = true">显示禁止关闭遮罩</xq-button>
+			<xq-mask v-model:show="show3" :mask-closable="false">
+				<view class="demo-mask__card">
+					<xq-button plain type="info" size="small" @click="show3 = false">关闭遮罩</xq-button>
+				</view>
+			</xq-mask>
+		</demo-section>
+
+		<demo-section title="层级" description="zIndex 控制叠加顺序">
+			<xq-button block plain @click="show4 = true">zIndex 1200 遮罩</xq-button>
+			<xq-mask v-model:show="show4" :z-index="1200" opacity="dark" />
+		</demo-section>
+
+		<demo-api name="mask" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqMaskOpacity } from '@/uni_modules/xq-ui/components/xq-mask/types'
+
+	const { show } = useToast()
+
+	const show1 = ref(false)
+	const show2 = ref(false)
+	const show3 = ref(false)
+	const show4 = ref(false)
+	const opacity2 = ref<XqMaskOpacity>('default')
+
+	const onMaskClick = () => {
+		show('遮罩被点击，已关闭')
+	}
+
+	const openMask = (opacity: XqMaskOpacity) => {
+		opacity2.value = opacity
+		show2.value = true
+	}
 </script>
 
 <style lang="scss">
-	.demo-mask__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-mask {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-mask__card {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		width: 200px;
+		height: 120px;
+		margin: 0 auto;
+		border-radius: 8px;
+		background-color: rgba(0, 0, 0, 0.6);
 	}
 </style>

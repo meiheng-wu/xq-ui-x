@@ -608,6 +608,24 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	mask: {
+		summary: '全屏遮罩层，四档透明度，可承载插槽内容，点击可关闭。',
+		props: [
+			r('show', 'boolean', 'false', '是否显示（v-model:show）'),
+			r('opacity', 'default | light | dark | transparent', 'default', '透明度档位'),
+			r('maskClosable', 'boolean', 'true', '点击遮罩是否关闭'),
+			r('zIndex', 'number', '980', '层级'),
+			r('duration', 'number', '0', '动画时长毫秒数，当前为保留参数'),
+		],
+		events: [
+			r('update:show', '(value: boolean) => void', '', '关闭时同步为 false'),
+			r('click', '() => void', '', '点击遮罩'),
+			r('close', '() => void', '', '遮罩关闭'),
+		],
+		slots: [
+			r('default', '—', '', '遮罩之上的内容'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
