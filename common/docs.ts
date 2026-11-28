@@ -1204,6 +1204,26 @@ const docs: Record<string, ComponentDoc> = {
 			r('remeasure', '() => void', '', '手动触发测量重排（图片加载完成等场景）'),
 		],
 	},
+	'lazy-load': {
+		summary: '懒加载：基于 IntersectionObserver，进入视口后才渲染图片或自定义内容。',
+		props: [
+			r('src', 'string', "''", '图片地址（未提供插槽时生效）'),
+			r('errSrc', 'string', "''", '加载失败后的备用地址'),
+			r('mode', 'string', "'aspectFill'", 'image 的 mode'),
+			r('height', 'number', '150', '占位/图片高度 px'),
+			r('threshold', 'number', '0.05', '相交比例阈值'),
+			r('customClass', 'string', "''", '追加到根节点的类名'),
+		],
+		events: [
+			r('appear', '', '', '进入视口触发加载'),
+			r('loading', '', '', '图片开始加载'),
+			r('loaded', '(e) => void', '', '图片加载完成'),
+			r('error', '(e) => void', '', '加载失败'),
+		],
+		slots: [
+			r('default', '', '', '自定义懒加载内容（替换默认 image）'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */

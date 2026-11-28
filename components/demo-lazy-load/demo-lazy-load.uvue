@@ -1,14 +1,62 @@
 <template>
-	<demo-section title="lazy-load">
-		<text class="demo-lazy-load__text">demo-lazy-load 示例</text>
-	</demo-section>
+	<view class="demo-lazy-load">
+		<demo-section title="基础用法" description="滚动到可视区域后才开始加载图片，下方占位区用于演示滚动">
+			<xq-lazy-load src="/static/logo.png" :height="180" mode="aspectFit" />
+			<view class="demo-lazy-load__spacer">
+				<text class="demo-lazy-load__tips">↑ 图片在上方，向下滚动返回时可见懒加载效果</text>
+			</view>
+			<xq-lazy-load src="/static/logo.png" :height="180" mode="aspectFit" />
+		</demo-section>
+
+		<demo-section title="加载失败与备用地址" description="主地址 404 时自动切换 errSrc">
+			<xq-lazy-load src="/static/not-exist.png" err-src="/static/logo.png" :height="150" mode="aspectFit" />
+		</demo-section>
+
+		<demo-section title="自定义插槽内容" description="visible 后渲染任意内容，不只是图片">
+			<xq-lazy-load :height="80">
+				<view class="demo-lazy-load__custom">
+					<text class="demo-lazy-load__custom-text">进入视口才渲染的自定义内容</text>
+				</view>
+			</xq-lazy-load>
+		</demo-section>
+
+		<demo-api name="lazy-load" />
+	</view>
 </template>
 
 <script setup lang="ts">
 </script>
 
 <style lang="scss">
-	.demo-lazy-load__text {
+	.demo-lazy-load {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-lazy-load__spacer {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		height: 400px;
+	}
+
+	.demo-lazy-load__tips {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-lazy-load__custom {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		height: 80px;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+		border-radius: 8px;
+	}
+
+	.demo-lazy-load__custom-text {
 		font-size: var(--xq-font-size-base, 14px);
 		color: var(--xq-text-color, #303133);
 	}
