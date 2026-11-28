@@ -589,15 +589,13 @@ export const utilDocs: Record<string, UtilDoc> = {
 			},
 			{
 				title: '响应式 useRect',
-				desc: '同一信息以 ref 形式持有，可绑定到视图',
+				desc: '同一信息以 ref 形式持有，可绑定到视图（本页由组件在 setup 中创建）',
 				code: `const { rect, getRect } = useRect('#util-rect-box')\nonMounted(() => getRect())\n// rect.value.width`,
-				run: () => {
-					const { getRect } = useRect('#util-rect-box')
-					return getRect().then((rect) => {
+				run: () =>
+					rectCtl.getRect().then((rect) => {
 						const r = rect as { width?: number } | null
 						return `useRect 查询结果 width=${r ? r.width : 'null'}`
-					})
-				},
+					}),
 			},
 		],
 	},
@@ -882,24 +880,20 @@ export const utilDocs: Record<string, UtilDoc> = {
 		cases: [
 			{
 				title: 'getRect 查询',
-				desc: '查询下方演示盒子并输出宽高',
+				desc: '查询下方演示盒子并输出宽高（本页由组件在 setup 中创建）',
 				code: `const { rect, getRect } = useRect('#util-rect-box')\nawait getRect()\n// rect.value.width`,
-				run: () => {
-					const { getRect } = useRect('#util-rect-box')
-					return getRect().then((rect) => {
-						const r = rect as { width?: number; height?: number } | null
+				run: () =>
+					rectCtl.getRect().then((rect) => {
+						const r = rect as { width?: number; height?: number; top?: number } | null
 						return r ? `width=${r.width} height=${r.height} top=${r.top}` : '未找到节点'
-					})
-				},
+					}),
 			},
 			{
 				title: 'rect 响应式值',
 				desc: 'getRect 后 rect.value 同步更新',
 				code: `await getRect()\nrect.value // XqRect`,
-				run: () => {
-					const { rect, getRect } = useRect('#util-rect-box')
-					return getRect().then(() => `rect.value = ${rect.value ? JSON.stringify(rect.value) : 'null'}`)
-				},
+				run: () =>
+					rectCtl.getRect().then(() => `rect.value = ${rectCtl.rect.value ? JSON.stringify(rectCtl.rect.value) : 'null'}`),
 			},
 		],
 	},
@@ -989,4 +983,16 @@ export const countdownCtl = {
 	reset: (_seconds: number) => {},
 	start: () => {},
 	formatted: { value: '00:00:00' } as { value: string },
+}
+
+/**
+ * useRect 联动控制器：由 demo-util-doc 在 setup 中创建 useRect 后注入。
+ * useRect / getRect 页面的用例通过它查询，保证在组件实例上下文内执行。
+ */
+export const rectCtl: {
+	rect: { value: unknown }
+	getRect: () => Promise<unknown>
+} = {
+	rect: { value: null },
+	getRect: () => Promise.resolve(null),
 }

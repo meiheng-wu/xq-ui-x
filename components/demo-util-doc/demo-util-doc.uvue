@@ -81,8 +81,8 @@
 <script setup lang="ts">
 	import { computed, reactive } from 'vue'
 	import { useLang } from '../../common/useLang'
-	import { utilDocs, countdownCtl, type UtilCase } from '../../common/utilDocs'
-	import { useCountDown } from '@/uni_modules/xq-ui'
+	import { utilDocs, countdownCtl, rectCtl, type UtilCase } from '../../common/utilDocs'
+	import { useCountDown, useRect } from '@/uni_modules/xq-ui'
 
 	/**
 	 * 工具方法用法文档：按 name 从 common/utilDocs.ts 取数据，
@@ -131,6 +131,13 @@
 		countdownCtl.reset = (seconds: number) => countdown.reset(seconds)
 		countdownCtl.start = () => countdown.start()
 		countdownCtl.formatted = countdown.formatted
+	}
+
+	/** getRect / useRect 页面在 setup 中创建 useRect，用例通过 rectCtl 在组件上下文内查询 */
+	if (props.name === 'useRect' || props.name === 'getRect') {
+		const { rect, getRect } = useRect('#util-rect-box')
+		rectCtl.rect = rect
+		rectCtl.getRect = getRect as () => Promise<unknown>
 	}
 
 	const onCountdownStart = () => countdown?.start()
