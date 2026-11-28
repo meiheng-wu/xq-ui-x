@@ -548,6 +548,18 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	loading: {
+		summary: '加载动画，ring / bars / dots 三种图形，可带文案，支持横竖排。',
+		props: [
+			r('type', 'ring | bars | dots', 'ring', '图标类型：圆环 / 柱条 / 圆点'),
+			r('color', 'string', "''", '颜色，主题色名或任意色值，默认主题色'),
+			r('size', 'string | number', '24', '尺寸，数字按 px'),
+			r('text', 'string', "''", '加载文案，为空不显示'),
+			r('vertical', 'boolean', 'false', '文案排列到图标下方'),
+		],
+		events: [],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */

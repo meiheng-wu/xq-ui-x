@@ -1,15 +1,105 @@
 <template>
-	<demo-section title="loading">
-		<text class="demo-loading__text">demo-loading 示例</text>
-	</demo-section>
+	<view class="demo-loading">
+		<demo-section title="基础用法" description="三种图标类型：ring / bars / dots">
+			<view class="demo-loading__row">
+				<view class="demo-loading__item">
+					<xq-loading type="ring" />
+					<xq-text text="ring" size="xs" color="#909399" />
+				</view>
+				<view class="demo-loading__item">
+					<xq-loading type="bars" />
+					<xq-text text="bars" size="xs" color="#909399" />
+				</view>
+				<view class="demo-loading__item">
+					<xq-loading type="dots" />
+					<xq-text text="dots" size="xs" color="#909399" />
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="带文案" description="text 显示文案，vertical 竖排">
+			<view class="demo-loading__row">
+				<view class="demo-loading__item">
+					<xq-loading text="加载中..." />
+				</view>
+				<view class="demo-loading__item">
+					<xq-loading text="加载中..." vertical />
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="颜色与尺寸" description="color 传主题色名或色值，size 控制大小">
+			<view class="demo-loading__row">
+				<view class="demo-loading__item">
+					<xq-loading color="success" />
+				</view>
+				<view class="demo-loading__item">
+					<xq-loading color="#ff9f1a" />
+				</view>
+				<view class="demo-loading__item">
+					<xq-loading :size="36" />
+				</view>
+				<view class="demo-loading__item">
+					<xq-loading :size="14" color="info" />
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="模拟加载" description="点击按钮显示 loading，2 秒后结束">
+			<xq-button block plain @click="startDemo">开始模拟加载</xq-button>
+			<view class="demo-loading__area">
+				<xq-loading v-if="demoLoading" text="数据加载中..." vertical />
+				<xq-text v-else text="点击按钮开始" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-api name="loading" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+
+	const demoLoading = ref(false)
+
+	const startDemo = () => {
+		demoLoading.value = true
+		setTimeout(() => {
+			demoLoading.value = false
+		}, 2000)
+	}
 </script>
 
 <style lang="scss">
-	.demo-loading__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-loading {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-loading__row {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.demo-loading__item {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		width: 25%;
+		margin-bottom: 12px;
+	}
+
+	.demo-loading__area {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		height: 100px;
+		margin-top: 12px;
+		border-width: 1px;
+		border-style: dashed;
+		border-color: #dcdfe6;
+		border-radius: 6px;
 	}
 </style>
