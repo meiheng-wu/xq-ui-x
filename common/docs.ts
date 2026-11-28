@@ -951,6 +951,24 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	collapse: {
+		summary: '折叠面板：xq-collapse 容器 + xq-collapse-item 面板项，v-model 绑定展开项，支持手风琴与禁用。',
+		props: [
+			r('modelValue', '(string | number)[]', '[]', '展开面板 name 数组（容器，v-model）'),
+			r('accordion', 'boolean', 'false', '手风琴模式，同时只展开一个（容器）'),
+			r('border', 'boolean', 'true', '外边框（容器）'),
+			r('title', 'string', "''", '面板标题（面板项）'),
+			r('name', 'string | number', "''", '面板标识，不传用标题（面板项）'),
+			r('disabled', 'boolean', 'false', '面板禁用（面板项）'),
+		],
+		events: [
+			r('update:modelValue', '(value) => void', '', '展开项变化（容器）'),
+			r('change', '(value) => void', '', '展开项变化（容器）'),
+		],
+		slots: [
+			r('default', '—', '', '容器内放面板项；面板项内放内容'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */

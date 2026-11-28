@@ -1,15 +1,68 @@
 <template>
-	<demo-section title="collapse">
-		<text class="demo-collapse__text">demo-collapse 示例</text>
-	</demo-section>
+	<view class="demo-collapse">
+		<demo-section title="基础用法" description="v-model 绑定展开面板 name 数组，点击标题切换">
+			<xq-collapse v-model="open1">
+				<xq-collapse-item title="一致性 Consistency" name="a">
+					<xq-text text="与现实生活一致：与界面设计一致，与现实流程一致。" size="sm" color="#606266" />
+				</xq-collapse-item>
+				<xq-collapse-item title="反馈 Feedback" name="b">
+					<xq-text text="通过界面样式和交互动效让用户清晰感知操作结果。" size="sm" color="#606266" />
+				</xq-collapse-item>
+				<xq-collapse-item title="效率 Efficiency" name="c">
+					<xq-text text="简化操作流程，减少用户记忆负担。" size="sm" color="#606266" />
+				</xq-collapse-item>
+			</xq-collapse>
+			<view class="demo-collapse__tip">
+				<xq-text :text="'已展开：' + open1.join(', ')" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="手风琴模式" description="accordion 同时只展开一个面板">
+			<xq-collapse v-model="open2" accordion>
+				<xq-collapse-item title="什么是 uni-app x？" name="q1">
+					<xq-text text="uni-app x 是原生渲染的跨端框架，UVUE 语法编译为各端原生代码。" size="sm" color="#606266" />
+				</xq-collapse-item>
+				<xq-collapse-item title="蒸汽模式是什么？" name="q2">
+					<xq-text text="APP 端的字节码渲染模式，CSS 能力受限（仅类选择器、无后代选择器等）。" size="sm" color="#606266" />
+				</xq-collapse-item>
+				<xq-collapse-item title="组件库如何适配？" name="q3">
+					<xq-text text="全部样式使用扁平修饰符类与内联样式，双端编译零 CSS 警告。" size="sm" color="#606266" />
+				</xq-collapse-item>
+			</xq-collapse>
+		</demo-section>
+
+		<demo-section title="禁用项" description="disabled 面板不可展开">
+			<xq-collapse v-model="open3">
+				<xq-collapse-item title="可展开的面板" name="ok">
+					<xq-text text="正常内容。" size="sm" color="#606266" />
+				</xq-collapse-item>
+				<xq-collapse-item title="禁用的面板" name="locked" disabled>
+					<xq-text text="不可展开。" size="sm" color="#606266" />
+				</xq-collapse-item>
+			</xq-collapse>
+		</demo-section>
+
+		<demo-api name="collapse" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+
+	const open1 = ref<(string | number)[]>(['a'])
+	const open2 = ref<(string | number)[]>(['q1'])
+	const open3 = ref<(string | number)[]>([])
 </script>
 
 <style lang="scss">
-	.demo-collapse__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-collapse {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-collapse__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 8px;
 	}
 </style>
