@@ -592,6 +592,22 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	'top-tips': {
+		summary: '顶部提示条，吸顶展示通知文字，按类型着色，可自动关闭。',
+		props: [
+			r('show', 'boolean', 'false', '是否显示（v-model:show）'),
+			r('text', 'string', "''", '提示文字'),
+			r('type', 'primary | success | warning | error | info', 'warning', '类型，决定背景色'),
+			r('duration', 'number', '2000', '自动关闭毫秒数，0 不自动关闭'),
+			r('top', 'number', '0', '顶部偏移（px），用于避开自定义导航栏'),
+			r('zIndex', 'number', '990', '层级'),
+		],
+		events: [
+			r('update:show', '(value: boolean) => void', '', '自动关闭时同步为 false'),
+			r('close', '() => void', '', '提示关闭'),
+		],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
