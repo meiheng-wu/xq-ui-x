@@ -1,23 +1,23 @@
 <template>
 	<view class="demo-button">
-		<demo-section title="按钮类型" description="type 控制颜色，默认 default">
+		<demo-section title="按钮类型" description="type 控制颜色；danger 为 error 别名（对齐 Element Plus）">
 			<view class="demo-button__row">
 				<xq-button custom-style="margin-right: 12px">默认</xq-button>
 				<xq-button type="primary" custom-style="margin-right: 12px">主要</xq-button>
-				<xq-button type="success">成功</xq-button>
-			</view>
-			<view class="demo-button__row">
+				<xq-button type="success" custom-style="margin-right: 12px">成功</xq-button>
 				<xq-button type="warning" custom-style="margin-right: 12px">警告</xq-button>
-				<xq-button type="error" custom-style="margin-right: 12px">危险</xq-button>
+				<xq-button type="danger" custom-style="margin-right: 12px">危险</xq-button>
 				<xq-button type="info">信息</xq-button>
 			</view>
 		</demo-section>
 
-		<demo-section title="镂空按钮" description="plain 为透明背景 + 类型色文字">
+		<demo-section title="镂空 / 文字 / 链接" description="plain 镂空；text 文字按钮（bg 加浅底）；link 链接按钮；dashed 虚线">
 			<view class="demo-button__row">
 				<xq-button plain type="primary" custom-style="margin-right: 12px">镂空</xq-button>
-				<xq-button plain type="success" custom-style="margin-right: 12px">成功</xq-button>
-				<xq-button plain type="error">危险</xq-button>
+				<xq-button text type="primary" custom-style="margin-right: 12px">文字按钮</xq-button>
+				<xq-button text type="primary" bg custom-style="margin-right: 12px">文字+底</xq-button>
+				<xq-button link type="primary" custom-style="margin-right: 12px">链接按钮</xq-button>
+				<xq-button plain type="primary" dashed>虚线镂空</xq-button>
 			</view>
 		</demo-section>
 
@@ -30,27 +30,72 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="按钮形状" description="shape 可选 round / square / circle">
+		<demo-section title="自定义颜色 / 高度 / 字号" description="color 自定义主色自动派生背景边框文字；height/fontSize/textColor 精调">
+			<view class="demo-button__row">
+				<xq-button color="#7c3aed" custom-style="margin-right: 12px">紫色</xq-button>
+				<xq-button color="#7c3aed" plain custom-style="margin-right: 12px">紫镂空</xq-button>
+				<xq-button type="primary" height="56" font-size="18" bold custom-style="margin-right: 12px">高56/字18</xq-button>
+				<xq-button type="primary" text-color="#fa5151">红字</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="按钮形状与圆角" description="shape 可选 round / square / circle；border-radius 优先于 shape">
 			<view class="demo-button__row">
 				<xq-button type="primary" custom-style="margin-right: 12px">半圆角</xq-button>
 				<xq-button type="primary" shape="square" custom-style="margin-right: 12px">直角</xq-button>
-				<xq-button type="primary" shape="circle"><template #icon><xq-icon name="/static/logo.png" size="18px" /></template></xq-button>
+				<xq-button type="primary" border-radius="4" custom-style="margin-right: 12px">圆角4</xq-button>
+				<xq-button type="primary" shape="circle" icon="plus" />
 			</view>
 		</demo-section>
 
-		<demo-section title="图标插槽与块级按钮" description="icon 插槽放图标；block 占满一行">
+		<demo-section title="图标" description="icon 传内置图标名（见 Icon 组件图标列表），icon-size / icon-color 可调；icon 插槽可放自定义内容">
 			<view class="demo-button__row">
-				<xq-button type="primary"><template #icon><xq-icon name="/static/logo.png" size="18px" /></template>带图标</xq-button>
+				<xq-button type="primary" icon="home" custom-style="margin-right: 12px">首页</xq-button>
+				<xq-button type="primary" icon="delete" icon-color="#ffe0e0" custom-style="margin-right: 12px">删除</xq-button>
+				<xq-button icon="search" custom-style="margin-right: 12px">搜索</xq-button>
+				<xq-button type="primary"><template #icon><xq-icon name="/static/logo.png" size="18px" /></template>插槽图标</xq-button>
 			</view>
+		</demo-section>
+
+		<demo-section title="文本按钮 text-value" description="text-value 属性与默认插槽等价，组件自动着色">
+			<view class="demo-button__row">
+				<xq-button type="primary" text-value="属性文本" custom-style="margin-right: 12px" />
+				<xq-button type="primary" text-value="自动" auto-insert-space custom-style="margin-right: 12px" />
+				<xq-button type="primary">插槽文本</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="按钮组" description="xq-button-group 包裹后子按钮贴合为整体">
+			<xq-button-group custom-style="margin-bottom: 12px">
+				<xq-button type="primary" shape="square">上一页</xq-button>
+				<xq-button type="primary" shape="square">当前页</xq-button>
+				<xq-button type="primary" shape="square">下一页</xq-button>
+			</xq-button-group>
+			<xq-button-group>
+				<xq-button icon="arrow-left">左</xq-button>
+				<xq-button icon="arrow-right">右</xq-button>
+			</xq-button-group>
+		</demo-section>
+
+		<demo-section title="加载与禁用" description="loading 显示旋转图标，loading-text 替换文案；禁用或加载中不响应点击">
+			<view class="demo-button__row">
+				<xq-button type="primary" loading custom-style="margin-right: 12px">加载中</xq-button>
+				<xq-button type="primary" loading loading-text="提交中..." custom-style="margin-right: 12px" />
+				<xq-button type="primary" loading icon-size="14" custom-style="margin-right: 12px">小图标</xq-button>
+				<xq-button type="primary" disabled>禁用</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="节流与按压" description="throttle-time 毫秒内只触发一次点击；hover-class 自定义按压态">
+			<view class="demo-button__row">
+				<xq-button type="primary" :throttle-time="1000" @click="onThrottle" custom-style="margin-right: 12px">1秒节流</xq-button>
+				<xq-button type="primary" hover-class="demo-button__press" @click="onClick">自定义按压</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="块级按钮" description="block 占满一行">
 			<xq-button type="primary" block custom-style="margin-bottom: 12px">块级按钮</xq-button>
 			<xq-button block>块级按钮</xq-button>
-		</demo-section>
-
-		<demo-section title="禁用与加载" description="禁用或加载中不响应点击">
-			<view class="demo-button__row">
-				<xq-button type="primary" disabled custom-style="margin-right: 12px">禁用</xq-button>
-				<xq-button type="primary" loading>加载中</xq-button>
-			</view>
 		</demo-section>
 
 		<demo-section title="点击事件" description="点击按钮触发 toast">
@@ -70,6 +115,10 @@
 	const onClick = () => {
 		show('点击了按钮')
 	}
+
+	const onThrottle = () => {
+		show('节流点击成功（1秒内仅一次）')
+	}
 </script>
 
 <style lang="scss">
@@ -84,5 +133,10 @@
 		align-items: center;
 		flex-wrap: wrap;
 		margin-bottom: 12px;
+	}
+
+	/* 自定义按压态演示 */
+	.demo-button__press {
+		background-color: var(--xq-color-primary-dark, #2d63cc);
 	}
 </style>

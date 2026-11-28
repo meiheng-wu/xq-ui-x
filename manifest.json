@@ -14,14 +14,15 @@
     "quickapp" : {},
     /* 小程序特有相关 */
     "mp-weixin" : {
-        "appid" : "wx0000000000000000",
+        "appid" : null,
         "setting" : {
             "urlCheck" : false
         },
         "usingComponents" : true
     },
     "mp-alipay" : {
-        "usingComponents" : true
+        "usingComponents" : true,
+        "appid" : null
     },
     "mp-baidu" : {
         "usingComponents" : true
