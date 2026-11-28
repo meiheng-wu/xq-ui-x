@@ -1086,6 +1086,26 @@ const docs: Record<string, ComponentDoc> = {
 			r('default', '—', '', '作用域插槽 { item, index }，自定义面板内容'),
 		],
 	},
+	card: {
+		summary: '卡片：标题/附加信息/头图/内容/底部五段式容器，支持插槽标题、贴边模式与圆角定制。',
+		props: [
+			r('title', 'string', "''", '卡片标题'),
+			r('extra', 'string', "''", '标题右侧附加文字'),
+			r('thumb', 'string', "''", '头图地址'),
+			r('padding', 'boolean', 'true', '内容区内边距'),
+			r('border', 'boolean', 'true', '外边框'),
+			r('radius', 'number', '10', '圆角（px）'),
+		],
+		events: [
+			r('click', '() => void', '', '点击卡片'),
+		],
+		slots: [
+			r('default', '—', '', '卡片内容'),
+			r('title', '—', '', '自定义标题'),
+			r('extra', '—', '', '自定义附加区'),
+			r('footer', '—', '', '底部操作区'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */

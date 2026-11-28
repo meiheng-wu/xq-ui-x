@@ -1,15 +1,62 @@
 <template>
-	<demo-section title="card">
-		<text class="demo-card__text">demo-card 示例</text>
-	</demo-section>
+	<view class="demo-card">
+		<demo-section title="基础用法" description="title + extra + 内容区，点击整卡触发 click">
+			<xq-card title="卡片标题" extra="更多 ›" @click="onClick">
+				<xq-text text="这是一个基础卡片，包含标题、附加信息和内容区域。" size="sm" color="#606266" />
+			</xq-card>
+		</demo-section>
+
+		<demo-section title="带头图" description="thumb 传图片地址，展示图文卡片">
+			<xq-card title="图文卡片" extra="NEW" thumb="/static/logo.png">
+				<xq-text text="头图 + 标题 + 内容的经典电商卡片布局。" size="sm" color="#606266" />
+			</xq-card>
+		</demo-section>
+
+		<demo-section title="自定义标题与底部" description="title/footer 插槽，贴边内容 padding=false">
+			<xq-card>
+				<template #title>
+					<view class="demo-card__title-wrap">
+						<xq-icon name="star" :size="16" color="warning" />
+						<xq-text text="插槽标题" size="base" bold custom-style="margin-left: 6px" />
+					</view>
+				</template>
+				<xq-text text="标题与底部都是插槽，可放任意内容。" size="sm" color="#606266" />
+				<template #footer>
+					<xq-button size="small" type="primary" custom-style="margin-right: 8px">关注</xq-button>
+					<xq-button size="small" plain>稍后</xq-button>
+				</template>
+			</xq-card>
+		</demo-section>
+
+		<demo-section title="无外边框" description="border=false 纯色卡片">
+			<xq-card :border="false" title="无边框卡片" custom-style="background-color: #eaf2ff">
+				<xq-text text="适合嵌在深色或彩色背景里使用。" size="sm" color="#4080ff" />
+			</xq-card>
+		</demo-section>
+
+		<demo-api name="card" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const onClick = () => {
+		show('点击了卡片')
+	}
 </script>
 
 <style lang="scss">
-	.demo-card__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-card {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-card__title-wrap {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
 	}
 </style>
