@@ -1,0 +1,145 @@
+<template>
+	<view v-if="doc !== null" class="demo-api">
+		<demo-section title="组件说明" :padding="true">
+			<text class="demo-api__summary">{{ doc.summary }}</text>
+		</demo-section>
+
+		<demo-section :title="propsTitle" :padding="false">
+			<view class="demo-api__table">
+				<view class="demo-api__row demo-api__row--head">
+					<text class="demo-api__cell demo-api__cell--name demo-api__cell--head">属性</text>
+					<text class="demo-api__cell demo-api__cell--type demo-api__cell--head">类型</text>
+					<text class="demo-api__cell demo-api__cell--default demo-api__cell--head">默认值</text>
+					<text class="demo-api__cell demo-api__cell--desc demo-api__cell--head">说明</text>
+				</view>
+				<view v-for="(row, idx) in doc.props" :key="idx" class="demo-api__row">
+					<text class="demo-api__cell demo-api__cell--name">{{ row.name }}</text>
+					<text class="demo-api__cell demo-api__cell--type">{{ row.type }}</text>
+					<text class="demo-api__cell demo-api__cell--default">{{ row.defaultValue }}</text>
+					<text class="demo-api__cell demo-api__cell--desc">{{ row.desc }}</text>
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section v-if="doc.events.length > 0" title="Events 事件" :padding="false">
+			<view class="demo-api__table">
+				<view class="demo-api__row demo-api__row--head">
+					<text class="demo-api__cell demo-api__cell--name demo-api__cell--head">事件名</text>
+					<text class="demo-api__cell demo-api__cell--payload demo-api__cell--head">回调参数</text>
+					<text class="demo-api__cell demo-api__cell--desc-wide demo-api__cell--head">说明</text>
+				</view>
+				<view v-for="(row, idx) in doc.events" :key="idx" class="demo-api__row">
+					<text class="demo-api__cell demo-api__cell--name">{{ row.name }}</text>
+					<text class="demo-api__cell demo-api__cell--payload">{{ row.type }}</text>
+					<text class="demo-api__cell demo-api__cell--desc-wide">{{ row.desc }}</text>
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section v-if="doc.slots.length > 0" title="Slots 插槽" :padding="false">
+			<view class="demo-api__table">
+				<view class="demo-api__row demo-api__row--head">
+					<text class="demo-api__cell demo-api__cell--name demo-api__cell--head">插槽名</text>
+					<text class="demo-api__cell demo-api__cell--desc-wide demo-api__cell--head">说明</text>
+				</view>
+				<view v-for="(row, idx) in doc.slots" :key="idx" class="demo-api__row">
+					<text class="demo-api__cell demo-api__cell--name">{{ row.name }}</text>
+					<text class="demo-api__cell demo-api__cell--desc-wide">{{ row.desc }}</text>
+				</view>
+			</view>
+		</demo-section>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import { getDoc } from '../../common/docs'
+	import type { ComponentDoc } from '../../common/docs'
+
+	defineOptions({ name: 'demo-api' })
+
+	interface Props {
+		/** 组件名，对应 common/docs.ts 里的 key */
+		name: string
+		/** 属性表的标题，色板这类页面可改成「CSS 变量」 */
+		propsTitle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		name: '',
+		propsTitle: 'Props 属性',
+	})
+
+	const doc = computed<ComponentDoc | null>(() => getDoc(props.name))
+</script>
+
+<style lang="scss">
+	.demo-api {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-api__summary {
+		font-size: 13px;
+		line-height: 1.6;
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.demo-api__table {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-api__row {
+		display: flex;
+		flex-direction: row;
+		align-items: flex-start;
+		padding: 8px 10px;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-divider-color, #e4e7ed);
+	}
+
+	.demo-api__row--head {
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.demo-api__cell {
+		font-size: 12px;
+		line-height: 1.5;
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.demo-api__cell--head {
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-api__cell--name {
+		width: 30%;
+		font-weight: bold;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-api__cell--type {
+		width: 22%;
+	}
+
+	.demo-api__cell--default {
+		width: 16%;
+	}
+
+	.demo-api__cell--desc {
+		flex: 1;
+	}
+
+	.demo-api__cell--payload {
+		width: 36%;
+	}
+
+	.demo-api__cell--desc-wide {
+		flex: 1;
+	}
+</style>

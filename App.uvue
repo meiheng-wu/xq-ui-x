@@ -1,5 +1,5 @@
-<script setup>
-	import { initTheme } from '@/uni_modules/xq-ui'
+<script setup lang="ts">
+	// 主题由 main.ts 的 app.use(xqUi, { theme }) 初始化，这里不再重复调用 initTheme
 
 	// #ifdef APP-ANDROID || APP-HARMONY
 	let firstBackTime = 0
@@ -7,8 +7,6 @@
 
 	onLaunch(() => {
 		console.log('App Launch')
-		// 初始化主题：读取本地保存的模式，并在 App 端监听应用主题变化
-		initTheme()
 	})
 
 	onAppShow(() => {
@@ -43,11 +41,11 @@
 	// #endif
 </script>
 
-<style>
-	/* Xq UI X 主题变量：--xq-* 默认值挂在 page 选择器下，暗黑值写在媒体查询里 */
-	@import '@/uni_modules/xq-ui/theme/index.css';
+<style lang="scss">
+	/* Xq UI X 主题变量（SCSS 源码）：--xq-* 默认值挂在 page 选择器下，暗黑值写在媒体查询里 */
+	@import '@/uni_modules/xq-ui/theme/index.scss';
 
-	/*每个页面公共css */
+	/* 每个页面公共 css */
 	.uni-row {
 		flex-direction: row;
 	}

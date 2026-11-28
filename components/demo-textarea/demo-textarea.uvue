@@ -1,0 +1,15 @@
+<template>
+	<demo-section title="textarea">
+		<text class="demo-textarea__text">demo-textarea 示例</text>
+	</demo-section>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-textarea__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

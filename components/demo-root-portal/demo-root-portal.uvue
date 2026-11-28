@@ -1,0 +1,15 @@
+<template>
+	<demo-section title="root-portal">
+		<text class="demo-root-portal__text">demo-root-portal 示例</text>
+	</demo-section>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-root-portal__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

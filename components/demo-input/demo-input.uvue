@@ -1,0 +1,73 @@
+<template>
+	<view class="demo-input">
+		<demo-section title="基础用法" description="v-model 双向绑定，placeholder 提示">
+			<xq-input v-model="value1" placeholder="请输入内容" />
+			<view class="demo-input__tip">
+				<xq-text :text="'当前值：' + (value1 === '' ? '（空）' : value1)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="边框样式" description="border 可选 surround / bottom / none">
+			<xq-input v-model="value2" placeholder="surround 默认" custom-style="margin-bottom: 8px" />
+			<xq-input v-model="value2" border="bottom" placeholder="bottom 下划线" custom-style="margin-bottom: 8px" />
+			<xq-input v-model="value2" border="none" placeholder="none 无边框" />
+		</demo-section>
+
+		<demo-section title="尺寸" description="size 可选 small / normal / large">
+			<xq-input v-model="value3" size="small" placeholder="small 32px" custom-style="margin-bottom: 8px" />
+			<xq-input v-model="value3" placeholder="normal 40px" custom-style="margin-bottom: 8px" />
+			<xq-input v-model="value3" size="large" placeholder="large 48px" />
+		</demo-section>
+
+		<demo-section title="密码与清空" description="password 为密码框；clearable 显示清空按钮">
+			<xq-input v-model="password" password placeholder="请输入密码" clearable custom-style="margin-bottom: 8px" />
+			<xq-input v-model="keyword" placeholder="输入后右侧出现清空" clearable @clear="onClear" />
+		</demo-section>
+
+		<demo-section title="前后缀与数字键盘" description="prefix / suffix 显示左右文字；type 切换键盘类型">
+			<xq-input v-model="price" type="digit" prefix="¥" suffix="元" placeholder="0.00" align="right" />
+		</demo-section>
+
+		<demo-section title="禁用与字数限制" description="disabled 禁用；maxlength 限制长度">
+			<xq-input :model-value="'禁用状态'" disabled custom-style="margin-bottom: 8px" />
+			<xq-input v-model="limited" :maxlength="10" placeholder="最多 10 个字" />
+			<view class="demo-input__tip">
+				<xq-text :text="limited.length + ' / 10'" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-api name="input" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const value1 = ref('')
+	const value2 = ref('')
+	const value3 = ref('')
+	const password = ref('123456')
+	const keyword = ref('可清空的内容')
+	const price = ref('')
+	const limited = ref('')
+
+	const onClear = () => {
+		show('已清空输入内容')
+	}
+</script>
+
+<style lang="scss">
+	.demo-input {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-input__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
+	}
+</style>

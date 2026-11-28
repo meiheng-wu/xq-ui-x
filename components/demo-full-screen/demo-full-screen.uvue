@@ -1,0 +1,15 @@
+<template>
+	<demo-section title="full-screen">
+		<text class="demo-full-screen__text">demo-full-screen 示例</text>
+	</demo-section>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-full-screen__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

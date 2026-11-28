@@ -29,6 +29,7 @@
 		<demo-section title="点击事件" description="点击图标触发 toast">
 			<xq-icon name="/static/logo.png" :size="40" @click="onClick" />
 		</demo-section>
+		<demo-api name="icon" />
 	</view>
 </template>
 
@@ -42,7 +43,7 @@
 	}
 </script>
 
-<style>
+<style lang="scss">
 	.demo-icon {
 		display: flex;
 		flex-direction: column;

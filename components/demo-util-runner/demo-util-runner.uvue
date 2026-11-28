@@ -1,0 +1,198 @@
+<template>
+	<view class="demo-runner">
+		<demo-section :title="name" :description="t('utils.tryNote')">
+			<view class="demo-runner__actions">
+				<xq-button type="primary" size="small" @click="run">{{ t('utils.run') }}</xq-button>
+			</view>
+			<view v-if="result !== ''" class="demo-runner__result">
+				<text class="demo-runner__result-label">{{ t('utils.result') }}</text>
+				<text class="demo-runner__result-text" user-select>{{ result }}</text>
+			</view>
+		</demo-section>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import { useLang } from '../../common/useLang'
+	import {
+		useCountDown,
+		useRect,
+		debounce,
+		throttle,
+		deepClone,
+		deepMerge,
+		timeFormat,
+		timeFrom,
+		queryParams,
+		guid,
+		random,
+		randomArray,
+		test,
+		trim,
+		addUnit,
+		colorGradient,
+		hexToRgb,
+		rgbToHex,
+		formatPrice,
+		formatName,
+		toStyle,
+		kebabCase,
+		sleep,
+	} from '@/uni_modules/xq-ui'
+
+	/**
+	 * 工具函数运行器：每个 library / hooks 页面挂载它，点击"运行"输出结果。
+	 */
+	interface Props {
+		name: string
+		kind: 'hook' | 'fn'
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		name: '',
+		kind: 'fn',
+	})
+
+	const { t } = useLang()
+	const result = ref('')
+
+	const countdown = useCountDown({ seconds: 65 })
+
+	const runners: Record<string, () => string | Promise<string>> = {
+		debounce: () => {
+			let n = 0
+			const fn = debounce(() => { n += 1 }, 50)
+			fn(); fn(); fn()
+			return new Promise((resolve) => setTimeout(() => resolve(`调用 3 次，防抖后只执行 ${n} 次`), 120))
+		},
+		throttle: () => {
+			let n = 0
+			const fn = throttle(() => { n += 1 }, 200)
+			fn(); fn(); fn()
+			return `瞬间调用 3 次，节流后只执行 ${n} 次`
+		},
+		deepClone: () => {
+			const src = { a: 1, b: { c: [1, 2, 3] } }
+			const copy = deepClone(src)
+			copy.b.c.push(4)
+			return `原对象不受影响：${JSON.stringify(src.b.c)} / 副本：${JSON.stringify(copy.b.c)}`
+		},
+		deepMerge: () => JSON.stringify(deepMerge({ a: 1, b: { c: 2 } }, { b: { d: 3 }, e: 4 })),
+		timeFormat: () => timeFormat(Date.now(), 'yyyy-mm-dd hh:MM:ss'),
+		timeFrom: () => timeFrom('2020-01-01'),
+		queryParams: () => queryParams({ page: 1, size: 20, kw: '中文' }),
+		guid: () => guid(16, false),
+		random: () => `random(1, 100) = ${random(1, 100)}`,
+		randomArray: () => JSON.stringify(randomArray([1, 2, 3, 4, 5])),
+		test: () => `email: ${test.email('a@b.com')} / mobile: ${test.mobile('13800000000')} / idCard: ${test.idCard('110101199003070011')}`,
+		trim: () => JSON.stringify(trim('  x y  ', 'all')),
+		addUnit: () => `${addUnit(20)} / ${addUnit('30')} / ${addUnit('auto')}`,
+		color: () => colorGradient('primary', 'error'),
+		colorGradient: () => colorGradient('primary', 'error'),
+		hexToRgb: () => JSON.stringify(hexToRgb('#4080ff')),
+		rgbToHex: () => rgbToHex(64, 128, 255),
+		formatPrice: () => `${formatPrice(1234567.891, 2)} / ${formatPrice(9876543210)}`,
+		formatName: () => `${formatName('张三')} / ${formatName('张三丰')}`,
+		toStyle: () => toStyle({ fontSize: 14, color: 'red' }, 'margin-top: 8px'),
+		kebabCase: () => kebabCase('backgroundColor'),
+		sleep: async () => { const t0 = Date.now(); await sleep(300); return `await sleep(300) 实际耗时 ${Date.now() - t0}ms` },
+		getRect: async () => {
+			const rect = await useRect('.demo-runner__actions').getRect()
+			return rect ? `width=${(rect as { width?: number }).width}` : 'null'
+		},
+		clipboard: async () => {
+			try {
+				await uni.setClipboardData({ data: 'hello xq-ui', showToast: false })
+				return '已复制 "hello xq-ui" 到剪贴板'
+			} catch (e) {
+				return `复制失败：${JSON.stringify(e)}`
+			}
+		},
+		useToast: () => {
+			uni.showToast({ title: 'useToast', icon: 'none' })
+			return '已调用 toast'
+		},
+		useModal: () => {
+			uni.showModal({ title: 'useModal', content: '这是一个模态框' })
+			return '已调用 modal'
+		},
+		useTheme: () => '主题切换请到"关于 → 设置"或首页主题条',
+		useCountDown: () => {
+			countdown.reset(65)
+			countdown.start()
+			return `倒计时已启动：${countdown.formatted.value}`
+		},
+		useRouter: () => {
+			uni.navigateTo({ url: '/pages/other/theme/index' })
+			return '已跳转 /pages/other/theme/index'
+		},
+		useRect: () => {
+			useRect('.demo-runner__actions').getRect().then((rect) => {
+				result.value = rect ? `width=${(rect as { width?: number }).width}` : 'null'
+			})
+			return '正在测量…'
+		},
+		useDebounce: () => {
+			let n = 0
+			const fn = debounce(() => { n += 1 }, 100)
+			fn(); fn()
+			return new Promise((resolve) => setTimeout(() => resolve(`防抖后执行 ${n} 次`), 200))
+		},
+		useThrottle: () => {
+			let n = 0
+			const fn = throttle(() => { n += 1 }, 200)
+			fn(); fn(); fn()
+			return `节流后执行 ${n} 次`
+		},
+	}
+
+	const run = async () => {
+		const fn = runners[props.name]
+		if (!fn) {
+			result.value = `未找到 ${props.name} 的示例`
+			return
+		}
+		try {
+			const out = await fn()
+			if (out !== undefined) result.value = String(out)
+		} catch (e) {
+			result.value = `出错：${JSON.stringify(e)}`
+		}
+	}
+</script>
+
+<style lang="scss">
+	.demo-runner {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-runner__actions {
+		display: flex;
+		flex-direction: row;
+		margin-bottom: 10px;
+	}
+
+	.demo-runner__result {
+		display: flex;
+		flex-direction: column;
+		padding: 10px;
+		border-radius: 6px;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+		margin-bottom: 6px;
+	}
+
+	.demo-runner__result-label {
+		margin-bottom: 4px;
+		font-size: 11px;
+		line-height: 1.4;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-runner__result-text {
+		font-size: 13px;
+		line-height: 1.5;
+		color: var(--xq-text-color, #303133);
+	}
+</style>

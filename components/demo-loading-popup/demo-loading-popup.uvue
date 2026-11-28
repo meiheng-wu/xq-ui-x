@@ -1,0 +1,15 @@
+<template>
+	<demo-section title="loading-popup">
+		<text class="demo-loading-popup__text">demo-loading-popup 示例</text>
+	</demo-section>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-loading-popup__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

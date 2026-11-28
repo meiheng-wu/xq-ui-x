@@ -1,0 +1,54 @@
+<template>
+	<view class="demo-avatar">
+		<demo-section title="尺寸" description="size 支持 mini / small / normal / large，也可传数字">
+			<view class="demo-avatar__row">
+				<xq-avatar text="小" size="mini" custom-style="margin-right: 16px" />
+				<xq-avatar text="中" size="small" custom-style="margin-right: 16px" />
+				<xq-avatar text="大" custom-style="margin-right: 16px" />
+				<xq-avatar text="特大" size="large" custom-style="margin-right: 16px" />
+				<xq-avatar text="40" :size="40" />
+			</view>
+		</demo-section>
+
+		<demo-section title="形状" description="shape 可选 circle / square">
+			<view class="demo-avatar__row">
+				<xq-avatar src="/static/logo.png" custom-style="margin-right: 16px" />
+				<xq-avatar src="/static/logo.png" shape="square" />
+			</view>
+		</demo-section>
+
+		<demo-section title="文字头像" description="无图片或图片加载失败时展示文字，最多取前两个字符">
+			<view class="demo-avatar__row">
+				<xq-avatar text="玄青" custom-style="margin-right: 16px" />
+				<xq-avatar text="玄青科技" bg-color="#4080ff" color="#ffffff" custom-style="margin-right: 16px" />
+				<xq-avatar text="云" bg-color="#18b668" color="#ffffff" shape="square" />
+			</view>
+		</demo-section>
+
+		<demo-section title="图片与红点" description="src 展示图片；dot 显示右上角红点">
+			<view class="demo-avatar__row">
+				<xq-avatar src="/static/logo.png" size="large" custom-style="margin-right: 16px" />
+				<xq-avatar src="/static/logo.png" size="large" dot />
+			</view>
+		</demo-section>
+
+		<demo-api name="avatar" />
+	</view>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-avatar {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-avatar__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+	}
+</style>

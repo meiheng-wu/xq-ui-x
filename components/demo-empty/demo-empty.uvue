@@ -1,0 +1,15 @@
+<template>
+	<demo-section title="empty">
+		<text class="demo-empty__text">demo-empty 示例</text>
+	</demo-section>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-empty__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

@@ -1,0 +1,73 @@
+<template>
+	<view class="demo-radio">
+		<demo-section title="基础用法" description="radio-group 的 v-model 与 radio 的 name 匹配即为选中">
+			<xq-radio-group v-model="current">
+				<xq-radio name="a" label="选项 A" />
+				<xq-radio name="b" label="选项 B" />
+				<xq-radio name="c" label="选项 C" />
+			</xq-radio-group>
+			<view class="demo-radio__tip">
+				<xq-text :text="'当前选中：' + current" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="纵向排列" description="direction 设为 vertical">
+			<xq-radio-group v-model="fruit" direction="vertical">
+				<xq-radio name="apple" label="苹果" />
+				<xq-radio name="banana" label="香蕉" />
+				<xq-radio name="cherry" label="樱桃" />
+			</xq-radio-group>
+		</demo-section>
+
+		<demo-section title="禁用" description="radio 单独禁用，或 radio-group 整体禁用">
+			<xq-radio-group v-model="current">
+				<xq-radio name="a" label="可点击" />
+				<xq-radio name="b" label="单独禁用" disabled />
+			</xq-radio-group>
+			<view class="demo-radio__group-disabled">
+				<xq-radio-group v-model="level" disabled>
+					<xq-radio name="1" label="整体禁用 1" />
+					<xq-radio name="2" label="整体禁用 2" />
+				</xq-radio-group>
+			</view>
+		</demo-section>
+
+		<demo-section title="插槽与数字值" description="label 可换成默认插槽；name 支持数字">
+			<xq-radio-group v-model="num">
+				<xq-radio :name="1">评分 1</xq-radio>
+				<xq-radio :name="2">评分 2</xq-radio>
+				<xq-radio :name="3">评分 3</xq-radio>
+			</xq-radio-group>
+		</demo-section>
+
+		<demo-api name="radio" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+
+	const current = ref<string | number | boolean>('a')
+	const fruit = ref<string | number | boolean>('apple')
+	const level = ref<string | number | boolean>('1')
+	const num = ref<string | number | boolean>(2)
+</script>
+
+<style lang="scss">
+	.demo-radio {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-radio__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 4px;
+	}
+
+	.demo-radio__group-disabled {
+		display: flex;
+		flex-direction: column;
+		margin-top: 4px;
+	}
+</style>

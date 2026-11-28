@@ -1,0 +1,15 @@
+<template>
+	<demo-section title="calendar">
+		<text class="demo-calendar__text">demo-calendar 示例</text>
+	</demo-section>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-calendar__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

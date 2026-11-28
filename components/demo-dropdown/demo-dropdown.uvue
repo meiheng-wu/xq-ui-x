@@ -1,0 +1,15 @@
+<template>
+	<demo-section title="dropdown">
+		<text class="demo-dropdown__text">demo-dropdown 示例</text>
+	</demo-section>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-dropdown__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

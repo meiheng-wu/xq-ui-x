@@ -30,7 +30,7 @@
 	})
 </script>
 
-<style>
+<style lang="scss">
 	.demo-section {
 		display: flex;
 		flex-direction: column;

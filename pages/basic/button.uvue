@@ -1,8 +1,0 @@
-<template>
-	<demo-page title="Button 按钮" description="常用的操作按钮，支持类型、尺寸、形状、镂空、禁用与加载状态">
-		<demo-button />
-	</demo-page>
-</template>
-
-<script setup lang="ts">
-</script>

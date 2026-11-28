@@ -1,0 +1,15 @@
+<template>
+	<demo-section title="mask">
+		<text class="demo-mask__text">demo-mask 示例</text>
+	</demo-section>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-mask__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

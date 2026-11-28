@@ -1,0 +1,15 @@
+<template>
+	<demo-section title="scenes">
+		<text class="demo-scenes__text">demo-scenes 示例</text>
+	</demo-section>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-scenes__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

@@ -1,0 +1,15 @@
+<template>
+	<demo-section title="keyboard">
+		<text class="demo-keyboard__text">demo-keyboard 示例</text>
+	</demo-section>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-keyboard__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

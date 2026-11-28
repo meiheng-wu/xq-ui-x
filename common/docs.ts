@@ -1,0 +1,304 @@
+/**
+ * 组件文档数据：每个组件页的 API 表格来源。
+ *
+ * 只放"给使用者看"的信息：属性 / 事件 / 插槽 / 说明。
+ * 与 `components/demo-<name>/` 里的示例一起构成组件文档页。
+ */
+
+export interface ApiRow {
+	/** 属性 / 事件 / 插槽名 */
+	name: string
+	/** 类型签名 */
+	type: string
+	/** 默认值（事件与插槽留空） */
+	defaultValue: string
+	/** 说明 */
+	desc: string
+}
+
+export interface ComponentDoc {
+	/** 一句话说明 */
+	summary: string
+	/** 属性表 */
+	props: ApiRow[]
+	/** 事件表 */
+	events: ApiRow[]
+	/** 插槽表 */
+	slots: ApiRow[]
+}
+
+const r = (name: string, type: string, defaultValue: string, desc: string): ApiRow => ({
+	name,
+	type,
+	defaultValue,
+	desc,
+})
+
+const docs: Record<string, ComponentDoc> = {
+	color: {
+		summary:
+			'一套统一的调色板：每个色族给出「主色 / 深 / 禁用 / 淡」四档，全部以 CSS 变量发布，组件内部统一引用，切换主题或暗黑模式时自动跟随。',
+		props: [
+			r('--xq-color-primary', 'color', '#4080ff', '主题色，主按钮、选中态、链接'),
+			r('--xq-color-primary-dark', 'color', '#2d63cc', '主题色（深），按下态、强调文字'),
+			r('--xq-color-primary-disabled', 'color', '#a0c4ff', '主题色（禁用），不可用按钮'),
+			r('--xq-color-primary-light', 'color', '#eaf2ff', '主题色（淡），浅色背景、标签底'),
+			r('--xq-color-error', 'color', '#fa5151', '错误色，删除、危险操作'),
+			r('--xq-color-error-dark', 'color', '#c84141', '错误色（深）'),
+			r('--xq-color-error-disabled', 'color', '#fba8a8', '错误色（禁用）'),
+			r('--xq-color-error-light', 'color', '#feecec', '错误色（淡），错误提示底'),
+			r('--xq-color-warning', 'color', '#ff9f1a', '警告色，需要注意的操作'),
+			r('--xq-color-warning-dark', 'color', '#cc7f15', '警告色（深）'),
+			r('--xq-color-warning-disabled', 'color', '#ffcf8d', '警告色（禁用）'),
+			r('--xq-color-warning-light', 'color', '#fff4e5', '警告色（淡），警告提示底'),
+			r('--xq-color-info', 'color', '#909399', '信息色，辅助说明、次要图标'),
+			r('--xq-color-info-dark', 'color', '#73767a', '信息色（深）'),
+			r('--xq-color-info-disabled', 'color', '#c8c9cc', '信息色（禁用）'),
+			r('--xq-color-info-light', 'color', '#f4f4f5', '信息色（淡），中性背景'),
+			r('--xq-color-success', 'color', '#18b668', '成功色，完成、通过'),
+			r('--xq-color-success-dark', 'color', '#129252', '成功色（深）'),
+			r('--xq-color-success-disabled', 'color', '#8fd9b4', '成功色（禁用）'),
+			r('--xq-color-success-light', 'color', '#e6f8ee', '成功色（淡），成功提示底'),
+		],
+		events: [],
+		slots: [],
+	},
+
+	button: {
+		summary: '基础按钮，支持类型、尺寸、形状、镂空、块级、禁用与加载态。',
+		props: [
+			r('type', 'default | primary | success | warning | error | info', 'primary', '按钮类型，决定背景色'),
+			r('size', 'large | normal | small | mini', 'normal', '按钮尺寸，决定高度与字号'),
+			r('shape', 'round | square | circle', 'round', '按钮形状，circle 为圆形按钮'),
+			r('plain', 'boolean', 'false', '镂空样式：透明背景 + 类型色文字与描边'),
+			r('block', 'boolean', 'false', '块级按钮，占满一行宽度'),
+			r('disabled', 'boolean', 'false', '禁用，点击不触发事件'),
+			r('loading', 'boolean', 'false', '加载态，显示加载图标并阻止点击'),
+			r('customClass', 'string', "''", '追加到根节点的类名'),
+			r('customStyle', 'string', "''", '追加到根节点的内联样式'),
+		],
+		events: [r('click', '(event: UniPointerEvent) => void', '', '点击按钮（禁用与加载态时不触发）')],
+		slots: [r('default', '—', '', '按钮文字，也可用 text 属性')],
+	},
+	icon: {
+		summary: '图片图标与自定义字体图标，可用 size / color 控制展示。',
+		props: [
+			r('name', 'string', "''", '图片图标地址（本地或网络）'),
+			r('unicode', 'string', "''", '字体图标码点，如 \\ue600'),
+			r('fontFamily', 'string', "''", '字体图标字体名'),
+			r('type', 'default | primary | success | warning | error | info', 'default', '主题色类型'),
+			r('color', 'string', "''", '自定义颜色，优先于 type'),
+			r('size', 'string | number', "''", '字号 / 图标大小，数字补全单位'),
+			r('width', 'string | number', "''", '图片图标宽度'),
+			r('height', 'string | number', "''", '图片图标高度'),
+			r('imgMode', 'aspectFit | aspectFill | scaleToFill | ...', 'aspectFit', '图片裁剪模式'),
+		],
+		events: [r('click', '(event: UniPointerEvent) => void', '', '点击图标')],
+		slots: [],
+	},
+	tag: {
+		summary: '分类、状态标签，支持类型、尺寸、形状、镂空与可关闭。',
+		props: [
+			r('text', 'string', "''", '标签文本'),
+			r('type', 'default | primary | success | warning | error | info', 'primary', '标签颜色'),
+			r('size', 'large | normal | small', 'normal', '标签尺寸'),
+			r('shape', 'round | square', 'round', '标签形状'),
+			r('plain', 'boolean', 'false', '镂空：透明背景'),
+			r('hairline', 'boolean', 'true', '是否显示描边'),
+			r('closeable', 'boolean', 'false', '显示关闭按钮'),
+		],
+		events: [
+			r('click', '(event: UniPointerEvent) => void', '', '点击标签'),
+			r('close', '(event: UniPointerEvent) => void', '', '点击关闭按钮'),
+		],
+		slots: [r('default', '—', '', '标签内容，替代 text')],
+	},
+	divider: {
+		summary: '区隔内容的分割线，支持文字位置、虚线、自定义颜色。',
+		props: [
+			r('text', 'string', "''", '分割线中间的文字'),
+			r('contentPosition', 'left | center | right', 'center', '文字位置'),
+			r('dashed', 'boolean', 'false', '是否虚线'),
+			r('lineColor', 'string', "''", '线条颜色'),
+			r('textColor', 'string', "''", '文字颜色'),
+			r('textSize', 'string | number', "''", '文字字号'),
+		],
+		events: [],
+		slots: [r('default', '—', '', '自定义中间内容')],
+	},
+	cell: {
+		summary: '列表与设置页的单元格，支持图标、箭头、标签与必填标记。',
+		props: [
+			r('title', 'string', "''", '左侧标题'),
+			r('label', 'string', "''", '标题下方的辅助文字'),
+			r('value', 'string', "''", '右侧内容'),
+			r('icon', 'string', "''", '左侧图标（图片地址）'),
+			r('isLink', 'boolean', 'false', '是否显示右箭头'),
+			r('arrow', 'right | left | up | down', 'right', '箭头方向'),
+			r('border', 'boolean', 'true', '是否显示下边框'),
+			r('center', 'boolean', 'false', '内容是否垂直居中'),
+			r('required', 'boolean', 'false', '标题前显示红色必填星号'),
+		],
+		events: [r('click', '(event: UniPointerEvent) => void', '', '点击单元格')],
+		slots: [r('value', '—', '', '自定义右侧内容')],
+	},
+	badge: {
+		summary: '角标与数量提示，可贴在内容右上角，也可独立展示。',
+		props: [
+			r('value', 'string | number', "''", '显示内容，为空时不显示'),
+			r('max', 'number', '99', '上限，超出显示 max+'),
+			r('dot', 'boolean', 'false', '只显示小圆点'),
+			r('absolute', 'boolean', 'true', '贴在内容右上角；false 时并排'),
+			r('show', 'boolean', 'true', '是否显示'),
+			r('type', 'default | primary | success | warning | error | info', 'error', '颜色类型'),
+			r('size', 'normal | small', 'normal', '尺寸'),
+		],
+		events: [],
+		slots: [r('default', '—', '', '被贴附的内容（图标、头像、文字等）')],
+	},
+	avatar: {
+		summary: '头像展示，支持图片、文字回退、形状与红点。',
+		props: [
+			r('src', 'string', "''", '头像图片地址'),
+			r('text', 'string', "''", '无图片时显示的文字，最多取前两位'),
+			r('size', 'mini | small | normal | large | number', 'normal', '尺寸，数字按全局单位补全'),
+			r('shape', 'circle | square', 'circle', '形状'),
+			r('bgColor', 'string', "''", '文字头像背景色'),
+			r('color', 'string', "''", '文字颜色'),
+			r('dot', 'boolean', 'false', '右上角红点'),
+		],
+		events: [r('error', '(event: UniImageErrorEvent) => void', '', '图片加载失败（组件内部已回退为文字）')],
+		slots: [],
+	},
+	text: {
+		summary: '文本展示，支持字号、颜色、加粗、最大行数与对齐。',
+		props: [
+			r('text', 'string', "''", '文本内容'),
+			r('size', 'xs | sm | base | md | lg | xl | xxl | number', 'base', '字号'),
+			r('color', 'string', "''", '文字颜色'),
+			r('bold', 'boolean', 'false', '是否加粗'),
+			r('lines', 'number', '0', '最大行数，超出省略；0 不限制'),
+			r('align', 'left | center | right', 'left', '对齐方式'),
+			r('selectable', 'boolean', 'false', '是否可选中复制'),
+		],
+		events: [r('click', '(event: UniPointerEvent) => void', '', '点击文本')],
+		slots: [r('default', '—', '', '文本内容，替代 text')],
+	},
+	link: {
+		summary: '文字链接，支持颜色类型、下划线与禁用态。',
+		props: [
+			r('text', 'string', "''", '链接文字'),
+			r('type', 'primary | success | warning | error | info | default', 'primary', '颜色类型'),
+			r('underline', 'boolean', 'false', '是否显示下划线'),
+			r('disabled', 'boolean', 'false', '禁用，点击不触发事件'),
+		],
+		events: [r('click', '(event: UniPointerEvent) => void', '', '点击链接')],
+		slots: [r('default', '—', '', '链接内容，替代 text')],
+	},
+	layout: {
+		summary: '12 栅格布局：xq-row 控制排列，xq-col 控制占比，宽度用百分比自适应。',
+		props: [
+			r('xq-row gutter', 'number', '0', '列间距，由 xq-col 平分左右'),
+			r('xq-row justify', 'start | center | end | between | around', 'start', '水平排列方式'),
+			r('xq-row align', 'top | middle | bottom | stretch', 'stretch', '垂直对齐方式'),
+			r('xq-row wrap', 'boolean', 'true', '是否允许换行'),
+			r('xq-col span', '1 ~ 12', '12', '占用栅格数，换算为百分比宽度'),
+			r('xq-col offset', 'number', '0', '左侧偏移栅格数'),
+		],
+		events: [],
+		slots: [
+			r('xq-row default', '—', '', '子级 xq-col'),
+			r('xq-col default', '—', '', '列内容'),
+		],
+	},
+	input: {
+		summary: '单行输入框，支持键盘类型、密码、清空、前后缀与多种边框。',
+		props: [
+			r('modelValue', 'string', "''", '输入内容（v-model）'),
+			r('type', 'text | number | digit | tel', 'text', '键盘类型'),
+			r('password', 'boolean', 'false', '密码框'),
+			r('placeholder', 'string', "''", '占位文字'),
+			r('clearable', 'boolean', 'false', '显示清空按钮'),
+			r('prefix', 'string', "''", '左侧文字，如货币符号'),
+			r('suffix', 'string', "''", '右侧文字，如单位'),
+			r('size', 'small | normal | large', 'normal', '尺寸：32 / 40 / 48px'),
+			r('border', 'surround | bottom | none', 'surround', '边框样式'),
+			r('align', 'left | center | right', 'left', '文字对齐'),
+			r('disabled', 'boolean', 'false', '禁用'),
+			r('maxlength', 'number', '-1', '最大长度，-1 不限制'),
+		],
+		events: [
+			r('update:modelValue', '(value: string) => void', '', '输入变化'),
+			r('input', '(value: string) => void', '', '输入事件，参数为当前文本'),
+			r('focus', '(event: UniInputEvent) => void', '', '获得焦点'),
+			r('blur', '(event: UniInputEvent) => void', '', '失去焦点'),
+			r('confirm', '(event: UniInputEvent) => void', '', '点击键盘完成'),
+			r('clear', '() => void', '', '点击清空按钮'),
+		],
+		slots: [],
+	},
+	switch: {
+		summary: '开关选择器，支持尺寸、自定义颜色、禁用与加载态。',
+		props: [
+			r('modelValue', 'boolean', 'false', '是否开启（v-model）'),
+			r('size', 'normal | small', 'normal', '尺寸'),
+			r('activeColor', 'string', "''", '开启时的背景色，默认取主题色'),
+			r('inactiveColor', 'string', "''", '关闭时的背景色'),
+			r('disabled', 'boolean', 'false', '禁用'),
+			r('loading', 'boolean', 'false', '加载中，阻止点击'),
+		],
+		events: [
+			r('update:modelValue', '(value: boolean) => void', '', '开关状态变化'),
+			r('change', '(value: boolean) => void', '', '状态变化后的最新值'),
+		],
+		slots: [],
+	},
+	radio: {
+		summary: '单选框与单选框组：group 的 modelValue 与 radio 的 name 匹配即为选中。',
+		props: [
+			r('xq-radio-group modelValue', 'string | number | boolean', "''", '选中项的 name'),
+			r('xq-radio-group direction', 'horizontal | vertical', 'horizontal', '排列方向'),
+			r('xq-radio-group disabled', 'boolean', 'false', '整组禁用'),
+			r('xq-radio name', 'string | number | boolean', "''", '本项的值'),
+			r('xq-radio label', 'string', "''", '右侧文字，也可用插槽'),
+			r('xq-radio disabled', 'boolean', 'false', '单项禁用'),
+		],
+		events: [
+			r('update:modelValue', '(value: string | number | boolean) => void', '', '选中值变化（group）'),
+			r('change', '(value: string | number | boolean) => void', '', '选中值变化（group）'),
+			r('xq-radio change', '(name) => void', '', '单项被选中'),
+		],
+		slots: [
+			r('xq-radio-group default', '—', '', '多个 xq-radio'),
+			r('xq-radio default', '—', '', '替代 label 的自定义内容'),
+		],
+	},
+	checkbox: {
+		summary: '复选框与复选框组：group 的 modelValue 是数组，可限制最多可选数量。',
+		props: [
+			r('xq-checkbox-group modelValue', '(string | number | boolean)[]', '[]', '选中值集合'),
+			r('xq-checkbox-group direction', 'horizontal | vertical', 'vertical', '排列方向'),
+			r('xq-checkbox-group max', 'number', '0', '最多可选数量，0 不限制'),
+			r('xq-checkbox-group disabled', 'boolean', 'false', '整组禁用'),
+			r('xq-checkbox name', 'string | number | boolean', "''", '本项的值'),
+			r('xq-checkbox label', 'string', "''", '右侧文字，也可用插槽'),
+			r('xq-checkbox shape', 'square | circle', 'square', '勾选框形状'),
+		],
+		events: [
+			r('update:modelValue', '(value: (string | number | boolean)[]) => void', '', '选中集合变化（group）'),
+			r('change', '(value: (string | number | boolean)[]) => void', '', '选中集合变化（group）'),
+			r('xq-checkbox change', '(checked: boolean, name) => void', '', '单项勾选状态变化'),
+		],
+		slots: [
+			r('xq-checkbox-group default', '—', '', '多个 xq-checkbox'),
+			r('xq-checkbox default', '—', '', '替代 label 的自定义内容'),
+		],
+	},
+}
+
+/** 取某个组件的文档；未实现文档时返回 null */
+export function getDoc(name: string): ComponentDoc | null {
+	return docs[name] || null
+}
+
+export default docs

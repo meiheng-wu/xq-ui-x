@@ -1,0 +1,15 @@
+<template>
+	<demo-section title="time-line">
+		<text class="demo-time-line__text">demo-time-line 示例</text>
+	</demo-section>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-time-line__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

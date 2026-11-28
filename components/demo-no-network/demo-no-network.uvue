@@ -1,0 +1,15 @@
+<template>
+	<demo-section title="no-network">
+		<text class="demo-no-network__text">demo-no-network 示例</text>
+	</demo-section>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-no-network__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

@@ -1,0 +1,15 @@
+<template>
+	<demo-section title="upload">
+		<text class="demo-upload__text">demo-upload 示例</text>
+	</demo-section>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-upload__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

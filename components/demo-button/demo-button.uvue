@@ -58,6 +58,7 @@
 				<xq-button type="primary" @click="onClick">点我</xq-button>
 			</view>
 		</demo-section>
+		<demo-api name="button" />
 	</view>
 </template>
 
@@ -71,7 +72,7 @@
 	}
 </script>
 
-<style>
+<style lang="scss">
 	.demo-button {
 		display: flex;
 		flex-direction: column;

@@ -1,0 +1,84 @@
+<template>
+	<view class="demo-switch">
+		<demo-section title="基础用法" description="v-model 绑定开关状态，change 事件返回最新值">
+			<view class="demo-switch__row">
+				<xq-switch v-model="checked" custom-style="margin-right: 12px" />
+				<xq-text :text="checked ? '已开启' : '已关闭'" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="尺寸" description="size 可选 normal / small">
+			<view class="demo-switch__row">
+				<xq-switch v-model="checked" custom-style="margin-right: 12px" />
+				<xq-switch v-model="checked" size="small" />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义颜色" description="active-color 开启色，inactive-color 关闭色">
+			<view class="demo-switch__row">
+				<xq-switch v-model="checked" active-color="#18b668" custom-style="margin-right: 12px" />
+				<xq-switch v-model="checked" active-color="#ff9f1a" inactive-color="#f1f1f1" />
+			</view>
+		</demo-section>
+
+		<demo-section title="禁用与加载" description="disabled / loading 均不响应点击">
+			<view class="demo-switch__row">
+				<xq-switch :model-value="true" disabled custom-style="margin-right: 12px" />
+				<xq-switch :model-value="false" disabled custom-style="margin-right: 12px" />
+				<xq-switch :model-value="true" loading />
+			</view>
+		</demo-section>
+
+		<demo-section title="列表中的用法" description="开关常与单元格组合，示例中只做状态展示">
+			<view class="demo-switch__list">
+				<view class="demo-switch__item">
+					<xq-text text="接收推送通知" />
+					<xq-switch v-model="notify" />
+				</view>
+				<view class="demo-switch__item">
+					<xq-text text="仅 Wi-Fi 下同步" />
+					<xq-switch v-model="wifiOnly" />
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-api name="switch" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+
+	const checked = ref(true)
+	const notify = ref(true)
+	const wifiOnly = ref(false)
+</script>
+
+<style lang="scss">
+	.demo-switch {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-switch__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.demo-switch__list {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-switch__item {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		height: 44px;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-divider-color, #ebeef5);
+	}
+</style>

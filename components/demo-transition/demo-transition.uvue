@@ -1,0 +1,15 @@
+<template>
+	<demo-section title="transition">
+		<text class="demo-transition__text">demo-transition 示例</text>
+	</demo-section>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-transition__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

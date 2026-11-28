@@ -1,8 +1,0 @@
-<template>
-	<demo-page title="Tag 标签" description="用于标记和分类的小标签">
-		<demo-tag />
-	</demo-page>
-</template>
-
-<script setup lang="ts">
-</script>

@@ -1,0 +1,56 @@
+<template>
+	<view class="demo-text">
+		<demo-section title="字号" description="size 支持 xs / sm / base / md / lg / xl / xxl，也可传数字">
+			<view class="demo-text__column">
+				<xq-text text="xs 10px 辅助说明文字" size="xs" custom-style="margin-bottom: 8px" />
+				<xq-text text="sm 12px 次要信息" size="sm" custom-style="margin-bottom: 8px" />
+				<xq-text text="base 14px 正文默认字号" custom-style="margin-bottom: 8px" />
+				<xq-text text="lg 16px 小标题" size="lg" custom-style="margin-bottom: 8px" />
+				<xq-text text="xxl 22px 大标题" size="xxl" custom-style="margin-bottom: 8px" />
+				<xq-text text="数字 30px" :size="30" />
+			</view>
+		</demo-section>
+
+		<demo-section title="颜色与字重" description="color 传色值；bold 加粗">
+			<view class="demo-text__column">
+				<xq-text text="主题色文本" color="#4080ff" custom-style="margin-bottom: 8px" />
+				<xq-text text="成功色文本" color="#18b668" custom-style="margin-bottom: 8px" />
+				<xq-text text="加粗文本" bold custom-style="margin-bottom: 8px" />
+				<xq-text text="加粗 + 主题色" bold color="#7c3aed" />
+			</view>
+		</demo-section>
+
+		<demo-section title="最大行数" description="lines 控制最多显示行数，超出以省略号结尾">
+			<view class="demo-text__column">
+				<xq-text text="这是一段很长的文本，用于演示单行省略的效果，超出部分会被截断并显示省略号。" :lines="1" custom-style="margin-bottom: 8px" />
+				<xq-text text="这是一段很长的文本，用于演示两行省略的效果。uni-app x 中通过 lines 样式控制文本最大行数，超出部分会被截断并显示省略号，适合列表里的摘要展示。" :lines="2" />
+			</view>
+		</demo-section>
+
+		<demo-section title="对齐与插槽" description="align 可选 left / center / right；也可用默认插槽">
+			<view class="demo-text__column">
+				<xq-text text="左对齐（默认）" align="left" custom-style="margin-bottom: 8px" />
+				<xq-text text="居中对齐" align="center" custom-style="margin-bottom: 8px" />
+				<xq-text text="右对齐" align="right" custom-style="margin-bottom: 8px" />
+				<xq-text color="#fa5151">插槽内容：可混排文本</xq-text>
+			</view>
+		</demo-section>
+
+		<demo-api name="text" />
+	</view>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-text {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-text__column {
+		display: flex;
+		flex-direction: column;
+	}
+</style>

@@ -1,83 +1,453 @@
 <template>
 	<view class="demo-home">
+		<!-- 顶部 banner -->
 		<view class="demo-home__banner">
-			<text class="demo-home__name">Xq UI X</text>
-			<text class="demo-home__slogan">{{ t('banner.slogan') }}</text>
+			<text class="demo-home__name">{{ t('common.title') }}</text>
+			<text class="demo-home__slogan">{{ t('common.slogan') }}</text>
 		</view>
-		<demo-section :title="t('home.group.basic')" :padding="false">
-			<view class="demo-home__list">
-				<demo-list
-					v-for="item in basicItems"
-					:key="item.path"
-					:title="item.title"
-					is-link
+
+		<!-- 主题切换 -->
+		<view class="demo-home__block">
+			<text class="demo-home__label">{{ t('components.theme') }}</text>
+			<view class="demo-home__themes">
+				<view
+					v-for="theme in themes"
+					:key="theme.name"
+					:class="themeClasses(theme.name)"
+					@click="onSelectTheme(theme.name)"
+				>
+					<view class="demo-home__theme-dot" :style="`background-color: ${themeColors[theme.name] || '#4080ff'}`" />
+					<text :class="themeTextClasses(theme.name)">{{ themeLabel(theme.name) }}</text>
+				</view>
+			</view>
+		</view>
+
+		<!-- 场景入口 -->
+		<view class="demo-home__entry" @click="emit('navigate', '/pages/scenes/index')">
+			<view class="demo-home__entry-body">
+				<text class="demo-home__entry-title">{{ t('common.scene') }}</text>
+				<text class="demo-home__entry-desc">{{ t('common.sceneDesc') }}</text>
+			</view>
+			<text class="demo-home__entry-arrow">›</text>
+		</view>
+
+		<!-- 搜索 -->
+		<view class="demo-home__search">
+			<input
+				class="demo-home__search-input"
+				:value="keyword"
+				:placeholder="t('components.searchComponent')"
+				placeholder-class="demo-home__search-placeholder"
+				confirm-type="search"
+				@input="onInput"
+				@confirm="onSearch"
+			/>
+			<text v-if="keyword" class="demo-home__search-clear" @click="onClear">{{ t('components.clear') }}</text>
+		</view>
+		<view v-if="keyword" class="demo-home__tips">
+			<text class="demo-home__tips-text">{{ t('components.find') }} {{ total }} {{ t('components.matchingComponent') }}</text>
+		</view>
+
+		<!-- 无结果 -->
+		<view v-if="keyword && total === 0" class="demo-home__empty">
+			<text class="demo-home__empty-text">{{ t('components.notFound') }}</text>
+		</view>
+
+		<!-- 分组卡片 -->
+		<view v-for="(group, gIndex) in filtered" :key="gIndex" class="demo-home__group">
+			<view class="demo-home__group-head">
+				<text class="demo-home__group-name">{{ getTitle('groupName', group) }}</text>
+				<view class="demo-home__group-count">
+					<text class="demo-home__group-count-text">{{ group.list.length }}</text>
+				</view>
+			</view>
+			<view class="demo-home__cards">
+				<view
+					v-for="(item, idx) in group.list"
+					:key="idx"
+					class="demo-home__card"
 					@click="onSelect(item)"
-				/>
+				>
+					<view class="demo-home__card-body">
+						<text class="demo-home__card-title">{{ getTitle('title', item) }}</text>
+						<text class="demo-home__card-desc">{{ getDesc(item) }}</text>
+					</view>
+					<text class="demo-home__card-arrow">›</text>
+				</view>
 			</view>
-		</demo-section>
-		<demo-section :title="t('home.group.layout')" :padding="false">
-			<view class="demo-home__list">
-				<demo-list :title="'Cell 单元格'" is-link @click="onSelect(layoutCell)" />
-			</view>
-		</demo-section>
+		</view>
+
+		<view class="demo-home__footer">
+			<text class="demo-home__footer-text">Xq UI X · uni-app x vapor</text>
+		</view>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import { t } from '../../utils/demo-prefs'
+	import { computed, ref } from 'vue'
+	import rawList from '../../common/components.config'
+	import type { ComponentGroup, ComponentItem } from '../../common/components.config'
+	import { useLang, useTitle } from '../../common/useLang'
+	import { useTheme } from '@/uni_modules/xq-ui'
 
-	interface DemoPageItem {
-		title: string
-		path: string
+	interface ThemeLike {
+		name: string
+		label?: string
 	}
 
-	const basicItems: DemoPageItem[] = [
-		{ title: 'Button 按钮', path: '/pages/basic/button' },
-		{ title: 'Icon 图标', path: '/pages/basic/icon' },
-		{ title: 'Tag 标签', path: '/pages/basic/tag' },
-		{ title: 'Divider 分割线', path: '/pages/basic/divider' },
-	]
-
-	const layoutCell: DemoPageItem = { title: 'Cell 单元格', path: '/pages/layout/cell' }
-
 	const emit = defineEmits<{
-		(e: 'select', item: DemoPageItem): void
+		(e: 'navigate', path: string): void
 	}>()
 
-	const onSelect = (item: DemoPageItem) => {
-		emit('select', item)
+	const { t } = useLang()
+	const { lang } = useLang()
+	const { getTitle: baseTitle, getDesc } = useTitle()
+	const { themes, currentTheme, setTheme } = useTheme()
+
+	/** 预设主题的展示色（用于小圆点） */
+	const themeColors: Record<string, string> = {
+		xq: '#4080ff',
+		purple: '#7c3aed',
+		green: '#059669',
+		orange: '#ff6b35',
+		deepblue: '#1e3a8a',
+	}
+
+	const list = ref<ComponentGroup[]>(Array.isArray(rawList) ? rawList : [])
+	const keyword = ref('')
+
+	/** 英文环境优先取 titleEn，没有则回退中文 */
+	const getTitle = (field: 'title' | 'groupName', item: Record<string, string>): string => {
+		if (lang.value === 'en' && item[`${field}En`]) return item[`${field}En`]
+		return baseTitle(field, item)
+	}
+
+	const filtered = computed<ComponentGroup[]>(() => {
+		if (!keyword.value) return list.value
+		const kw = keyword.value.toLowerCase()
+		return list.value
+			.map((group) => {
+				const items = group.list.filter((item) => {
+					const title = (getTitle('title', item) || '').toLowerCase()
+					const titleEn = (item.titleEn || '').toLowerCase()
+					const desc = (item.desc || '').toLowerCase()
+					const descEn = (item.descEn || '').toLowerCase()
+					const key = (item.key || '').toLowerCase()
+					return title.indexOf(kw) !== -1 || titleEn.indexOf(kw) !== -1 || desc.indexOf(kw) !== -1 || descEn.indexOf(kw) !== -1 || key.indexOf(kw) !== -1
+				})
+				return { ...group, list: items }
+			})
+			.filter((group) => group.list.length > 0)
+	})
+
+	const total = computed<number>(() => filtered.value.reduce((sum, g) => sum + g.list.length, 0))
+
+	const onInput = (e: UniInputEvent) => {
+		keyword.value = e.detail.value
+	}
+
+	const onSearch = () => {
+		// 搜索即过滤，无需额外动作
+	}
+
+	const onClear = () => {
+		keyword.value = ''
+	}
+
+	const onSelect = (item: ComponentItem) => {
+		emit('navigate', item.path)
+	}
+
+	const onSelectTheme = (name: string) => {
+		setTheme(name)
+	}
+
+	const themeLabel = (name: string): string => {
+		const found = (themes.value as ThemeLike[]).find((th) => th.name === name)
+		return found?.label || t(`theme.${name}`) || name
+	}
+
+	const themeClasses = (name: string): string => {
+		const active = currentTheme.value?.name === name ? 'demo-home__theme--active' : ''
+		return `demo-home__theme ${active}`.trim()
+	}
+
+	const themeTextClasses = (name: string): string => {
+		const active = currentTheme.value?.name === name ? 'demo-home__theme-text--active' : ''
+		return `demo-home__theme-text ${active}`.trim()
 	}
 </script>
 
-<style>
+<style lang="scss">
 	.demo-home {
 		display: flex;
 		flex-direction: column;
+		padding-bottom: 20px;
 	}
 
 	.demo-home__banner {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		padding: 32px 16px;
+		padding: 32px 16px 24px;
+		background-image: linear-gradient(135deg, var(--xq-color-primary, #4080ff) 0%, var(--xq-color-primary-disabled, #a0c4ff) 100%);
 	}
 
 	.demo-home__name {
 		font-size: 24px;
+		line-height: 1.3;
+		font-weight: bold;
+		color: #ffffff;
+	}
+
+	.demo-home__slogan {
+		margin-top: 6px;
+		font-size: 12px;
+		line-height: 1.5;
+		color: rgba(255, 255, 255, 0.9);
+	}
+
+	.demo-home__block {
+		display: flex;
+		flex-direction: column;
+		padding: 12px 16px 0;
+	}
+
+	.demo-home__label {
+		margin-bottom: 8px;
+		font-size: 13px;
+		line-height: 1.4;
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-home__themes {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.demo-home__theme {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-right: 8px;
+		margin-bottom: 8px;
+		padding: 6px 10px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: 8px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-home__theme--active {
+		border-color: var(--xq-color-primary, #4080ff);
+		background-color: var(--xq-color-primary-light, #eaf2ff);
+	}
+
+	.demo-home__theme-dot {
+		width: 14px;
+		height: 14px;
+		margin-right: 5px;
+		border-radius: 999px;
+	}
+
+	.demo-home__theme-text {
+		font-size: 11px;
+		line-height: 1.3;
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.demo-home__theme-text--active {
+		color: var(--xq-color-primary, #4080ff);
+		font-weight: bold;
+	}
+
+	.demo-home__entry {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin: 4px 16px;
+		padding: 14px 12px;
+		border-radius: 10px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-home__entry-body {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-home__entry-title {
+		font-size: 14px;
+		line-height: 1.4;
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-home__entry-desc {
+		margin-top: 3px;
+		font-size: 12px;
+		line-height: 1.4;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-home__entry-arrow {
+		font-size: 18px;
+		line-height: 1;
+		color: var(--xq-text-color-light, #c0c4cc);
+	}
+
+	.demo-home__search {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin: 8px 16px;
+		padding: 0 12px;
+		border-radius: 999px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-home__search-input {
+		flex: 1;
+		height: 36px;
+		font-size: 14px;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-home__search-placeholder {
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-home__search-clear {
+		margin-left: 8px;
+		font-size: 12px;
+		line-height: 1.3;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-home__tips {
+		display: flex;
+		flex-direction: row;
+		margin: 0 16px 8px;
+		padding: 6px 10px;
+		border-left-width: 3px;
+		border-left-style: solid;
+		border-left-color: var(--xq-color-primary, #4080ff);
+		border-radius: 4px;
+		background-color: var(--xq-color-primary-light, #eaf2ff);
+	}
+
+	.demo-home__tips-text {
+		font-size: 12px;
+		line-height: 1.4;
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.demo-home__empty {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 60px 16px;
+	}
+
+	.demo-home__empty-text {
+		font-size: 14px;
+		line-height: 1.5;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-home__group {
+		display: flex;
+		flex-direction: column;
+		margin: 8px 16px 0;
+	}
+
+	.demo-home__group-head {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 8px;
+	}
+
+	.demo-home__group-name {
+		font-size: 16px;
 		line-height: 1.4;
 		font-weight: bold;
 		color: var(--xq-color-primary, #4080ff);
 	}
 
-	.demo-home__slogan {
-		margin-top: 6px;
-		font-size: var(--xq-font-size-sm, 12px);
-		line-height: 1.5;
+	.demo-home__group-count {
+		margin-left: 8px;
+		padding: 2px 8px;
+		border-radius: 999px;
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-home__group-count-text {
+		font-size: 10px;
+		line-height: 1.4;
+		color: #ffffff;
+	}
+
+	.demo-home__cards {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		justify-content: space-between;
+	}
+
+	.demo-home__card {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		width: calc((100% - 8px) / 2);
+		margin-bottom: 8px;
+		padding: 12px 10px;
+		box-sizing: border-box;
+		border-radius: 8px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-home__card-body {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+	}
+
+	.demo-home__card-title {
+		font-size: 14px;
+		line-height: 1.4;
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-home__card-desc {
+		margin-top: 4px;
+		font-size: 11px;
+		line-height: 1.4;
 		color: var(--xq-text-color-tips, #909399);
 	}
 
-	.demo-home__list {
+	.demo-home__card-arrow {
+		margin-left: 6px;
+		font-size: 16px;
+		line-height: 1;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-home__footer {
 		display: flex;
 		flex-direction: column;
+		align-items: center;
+		margin-top: 24px;
+	}
+
+	.demo-home__footer-text {
+		font-size: 11px;
+		line-height: 1.5;
+		color: var(--xq-text-color-light, #c0c4cc);
 	}
 </style>

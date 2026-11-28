@@ -1,0 +1,15 @@
+<template>
+	<demo-section title="verification-code">
+		<text class="demo-verification-code__text">demo-verification-code 示例</text>
+	</demo-section>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-verification-code__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

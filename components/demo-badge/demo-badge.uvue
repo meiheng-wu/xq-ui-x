@@ -1,0 +1,93 @@
+<template>
+	<view class="demo-badge">
+		<demo-section title="基础用法" description="value 为数字或字符串，超出 max 显示为 max+">
+			<view class="demo-badge__row">
+				<xq-badge :value="8" custom-style="margin-right: 16px" />
+				<xq-badge :value="99" custom-style="margin-right: 16px" />
+				<xq-badge :value="120" custom-style="margin-right: 16px" />
+				<xq-badge value="NEW" custom-style="margin-right: 16px" />
+				<xq-badge :value="0" />
+			</view>
+		</demo-section>
+
+		<demo-section title="最大值" description="max 控制上限，超出显示 max+">
+			<view class="demo-badge__row">
+				<xq-badge :value="120" :max="99" custom-style="margin-right: 16px" />
+				<xq-badge :value="120" :max="9" custom-style="margin-right: 16px" />
+				<xq-badge :value="5" :max="9" />
+			</view>
+		</demo-section>
+
+		<demo-section title="圆点与类型" description="dot 只显示圆点；type 控制颜色">
+			<view class="demo-badge__row">
+				<xq-badge dot custom-style="margin-right: 16px" />
+				<xq-badge dot type="primary" custom-style="margin-right: 16px" />
+				<xq-badge :value="3" type="primary" custom-style="margin-right: 16px" />
+				<xq-badge :value="3" type="success" custom-style="margin-right: 16px" />
+				<xq-badge :value="3" type="warning" custom-style="margin-right: 16px" />
+				<xq-badge :value="3" type="info" />
+			</view>
+		</demo-section>
+
+		<demo-section title="尺寸" description="size 可选 normal / small">
+			<view class="demo-badge__row">
+				<xq-badge :value="12" custom-style="margin-right: 16px" />
+				<xq-badge :value="12" size="small" custom-style="margin-right: 16px" />
+				<xq-badge dot size="small" />
+			</view>
+		</demo-section>
+
+		<demo-section title="贴附在内容上" description="默认插槽包裹内容，徽标贴在右上角；absolute 为 false 时并排展示">
+			<view class="demo-badge__row">
+				<xq-badge :value="6">
+					<view class="demo-badge__box">
+						<text class="demo-badge__box-text">消息</text>
+					</view>
+				</xq-badge>
+				<xq-badge :value="99" :absolute="false" custom-style="margin-left: 24px">
+					<view class="demo-badge__box">
+						<text class="demo-badge__box-text">并排</text>
+					</view>
+				</xq-badge>
+				<xq-badge dot>
+					<xq-avatar text="云" custom-style="margin-left: 24px" />
+				</xq-badge>
+			</view>
+		</demo-section>
+
+		<demo-api name="badge" />
+	</view>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-badge {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-badge__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+	}
+
+	.demo-badge__box {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 72px;
+		height: 40px;
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.demo-badge__box-text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color-content, #606266);
+	}
+</style>

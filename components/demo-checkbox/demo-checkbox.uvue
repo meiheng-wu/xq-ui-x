@@ -1,0 +1,82 @@
+<template>
+	<view class="demo-checkbox">
+		<demo-section title="基础用法" description="checkbox-group 的 v-model 是数组，选中项的值会放进数组">
+			<xq-checkbox-group v-model="checked">
+				<xq-checkbox name="read" label="阅读" />
+				<xq-checkbox name="music" label="音乐" />
+				<xq-checkbox name="sport" label="运动" />
+			</xq-checkbox-group>
+			<view class="demo-checkbox__tip">
+				<xq-text :text="checkedText" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="横向排列" description="direction 设为 horizontal">
+			<xq-checkbox-group v-model="tags" direction="horizontal">
+				<xq-checkbox name="vue" label="Vue" />
+				<xq-checkbox name="ts" label="TypeScript" />
+				<xq-checkbox name="uni" label="uni-app x" />
+			</xq-checkbox-group>
+		</demo-section>
+
+		<demo-section title="圆形与最多可选" description="shape 设为 circle；max 限制可选数量">
+			<xq-checkbox-group v-model="limited" :max="2">
+				<xq-checkbox name="1" label="选项一（圆形）" shape="circle" />
+				<xq-checkbox name="2" label="选项二（圆形）" shape="circle" />
+				<xq-checkbox name="3" label="选项三（圆形）" shape="circle" />
+			</xq-checkbox-group>
+			<view class="demo-checkbox__tip">
+				<xq-text :text="'最多选 2 项，已选 ' + limited.length + ' 项'" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="禁用" description="单个禁用或整组禁用">
+			<xq-checkbox-group v-model="checked">
+				<xq-checkbox name="read" label="可用" />
+				<xq-checkbox name="locked" label="禁用项" disabled />
+			</xq-checkbox-group>
+			<view class="demo-checkbox__group-disabled">
+				<xq-checkbox-group v-model="disabledValue" disabled>
+					<xq-checkbox name="a" label="整组禁用 A" />
+					<xq-checkbox name="b" label="整组禁用 B" />
+				</xq-checkbox-group>
+			</view>
+		</demo-section>
+
+		<demo-api name="checkbox" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref } from 'vue'
+	import type { XqCheckboxName } from '@/uni_modules/xq-ui/components/xq-checkbox-group/types'
+
+	const checked = ref<XqCheckboxName[]>(['read'])
+	const tags = ref<XqCheckboxName[]>(['vue'])
+	const limited = ref<XqCheckboxName[]>([])
+	const disabledValue = ref<XqCheckboxName[]>(['a'])
+
+	const checkedText = computed<string>(() => {
+		if (checked.value.length === 0) return '已选：（无）'
+		return `已选：${checked.value.join('、')}`
+	})
+</script>
+
+<style lang="scss">
+	.demo-checkbox {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-checkbox__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 4px;
+	}
+
+	.demo-checkbox__group-disabled {
+		display: flex;
+		flex-direction: column;
+		margin-top: 4px;
+	}
+</style>

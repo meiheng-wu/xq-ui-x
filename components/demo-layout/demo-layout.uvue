@@ -1,0 +1,211 @@
+<template>
+	<view class="demo-layout">
+		<demo-section title="基础栅格" description="一行 12 栅格，span 控制占比；宽度用百分比，随父容器自适应">
+			<xq-row custom-style="margin-bottom: 8px">
+				<xq-col :span="12">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">span 12</text>
+					</view>
+				</xq-col>
+			</xq-row>
+			<xq-row custom-style="margin-bottom: 8px">
+				<xq-col :span="6">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">span 6</text>
+					</view>
+				</xq-col>
+				<xq-col :span="6">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">span 6</text>
+					</view>
+				</xq-col>
+			</xq-row>
+			<xq-row custom-style="margin-bottom: 8px">
+				<xq-col :span="4">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">4</text>
+					</view>
+				</xq-col>
+				<xq-col :span="4">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">4</text>
+					</view>
+				</xq-col>
+				<xq-col :span="4">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">4</text>
+					</view>
+				</xq-col>
+			</xq-row>
+			<xq-row>
+				<xq-col :span="3">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">3</text>
+					</view>
+				</xq-col>
+				<xq-col :span="3">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">3</text>
+					</view>
+				</xq-col>
+				<xq-col :span="3">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">3</text>
+					</view>
+				</xq-col>
+				<xq-col :span="3">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">3</text>
+					</view>
+				</xq-col>
+			</xq-row>
+		</demo-section>
+
+		<demo-section title="列间距" description="xq-row 的 gutter 把间距平分到两侧">
+			<xq-row :gutter="12">
+				<xq-col :span="6" custom-style="margin-bottom: 8px">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">gutter 12</text>
+					</view>
+				</xq-col>
+				<xq-col :span="6" custom-style="margin-bottom: 8px">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">gutter 12</text>
+					</view>
+				</xq-col>
+				<xq-col :span="4">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">4</text>
+					</view>
+				</xq-col>
+				<xq-col :span="4">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">4</text>
+					</view>
+				</xq-col>
+				<xq-col :span="4">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">4</text>
+					</view>
+				</xq-col>
+			</xq-row>
+		</demo-section>
+
+		<demo-section title="偏移" description="offset 让列向右偏移指定栅格数">
+			<xq-row custom-style="margin-bottom: 8px">
+				<xq-col :span="4">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">span 4</text>
+					</view>
+				</xq-col>
+				<xq-col :span="4" :offset="4">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">span 4 offset 4</text>
+					</view>
+				</xq-col>
+			</xq-row>
+			<xq-row>
+				<xq-col :span="6" :offset="3">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">span 6 offset 3</text>
+					</view>
+				</xq-col>
+			</xq-row>
+		</demo-section>
+
+		<demo-section title="对齐" description="justify 控制水平排列，align 控制垂直对齐">
+			<xq-row justify="between" align="middle" custom-style="height: 48px; margin-bottom: 8px">
+				<xq-col :span="2">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">A</text>
+					</view>
+				</xq-col>
+				<xq-col :span="2">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">B</text>
+					</view>
+				</xq-col>
+				<xq-col :span="2">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">C</text>
+					</view>
+				</xq-col>
+			</xq-row>
+			<xq-row justify="center">
+				<xq-col :span="3">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">居中</text>
+					</view>
+				</xq-col>
+			</xq-row>
+		</demo-section>
+
+		<demo-section title="弹性填充" description="官方推荐：占满剩余空间用 flex:1，而不是等比缩放">
+			<view class="demo-layout__flex">
+				<view class="demo-layout__flex-fixed">
+					<text class="demo-layout__block-text">fixed 80px</text>
+				</view>
+				<view class="demo-layout__flex-auto">
+					<text class="demo-layout__block-text">flex: 1</text>
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-api name="layout" />
+	</view>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-layout {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-layout__block {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		height: 32px;
+		border-radius: var(--xq-border-radius-sm, 4px);
+		background-color: var(--xq-color-primary-light, #eaf2ff);
+	}
+
+	.demo-layout__block-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-layout__flex {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		height: 32px;
+	}
+
+	.demo-layout__flex-fixed {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 80px;
+		height: 32px;
+		margin-right: 8px;
+		border-radius: var(--xq-border-radius-sm, 4px);
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.demo-layout__flex-auto {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex: 1;
+		height: 32px;
+		border-radius: var(--xq-border-radius-sm, 4px);
+		background-color: var(--xq-color-primary-light, #eaf2ff);
+	}
+</style>

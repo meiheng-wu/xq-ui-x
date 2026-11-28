@@ -46,7 +46,7 @@
 	}
 </script>
 
-<style>
+<style lang="scss">
 	.demo-list__item {
 		display: flex;
 		flex-direction: row;

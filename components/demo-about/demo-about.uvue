@@ -1,0 +1,15 @@
+<template>
+	<demo-section title="about">
+		<text class="demo-about__text">demo-about 示例</text>
+	</demo-section>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-about__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

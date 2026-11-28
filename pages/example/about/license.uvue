@@ -1,0 +1,19 @@
+<template>
+	<scroll-view class="xq-page" scroll-y>
+		<demo-page title="开源协议" experience-key="example-about-license">
+			<demo-placeholder />
+		</demo-page>
+	</scroll-view>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.xq-page {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+</style>

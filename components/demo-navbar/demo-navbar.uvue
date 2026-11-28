@@ -1,0 +1,15 @@
+<template>
+	<demo-section title="navbar">
+		<text class="demo-navbar__text">demo-navbar 示例</text>
+	</demo-section>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-navbar__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

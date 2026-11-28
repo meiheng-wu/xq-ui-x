@@ -1,0 +1,67 @@
+<template>
+	<view class="demo-link">
+		<demo-section title="基础用法" description="type 控制颜色，点击触发 click 事件">
+			<view class="demo-link__row">
+				<xq-link text="主要链接" @click="onClick" custom-style="margin-right: 24px" />
+				<xq-link text="成功链接" type="success" @click="onClick" custom-style="margin-right: 24px" />
+				<xq-link text="警告链接" type="warning" @click="onClick" custom-style="margin-right: 24px" />
+				<xq-link text="错误链接" type="error" @click="onClick" />
+			</view>
+		</demo-section>
+
+		<demo-section title="下划线" description="underline 显示下划线">
+			<view class="demo-link__row">
+				<xq-link text="带下划线" underline @click="onClick" custom-style="margin-right: 24px" />
+				<xq-link text="带下划线（信息色）" type="info" underline @click="onClick" />
+			</view>
+		</demo-section>
+
+		<demo-section title="禁用" description="disabled 时不触发点击">
+			<view class="demo-link__row">
+				<xq-link text="禁用链接" disabled @click="onClick" custom-style="margin-right: 24px" />
+				<xq-link text="禁用 + 下划线" disabled underline @click="onClick" />
+			</view>
+		</demo-section>
+
+		<demo-section title="插槽" description="默认插槽替代 text">
+			<view class="demo-link__row">
+				<xq-link @click="onClick">插槽链接文本</xq-link>
+			</view>
+		</demo-section>
+
+		<demo-section title="点击次数" description="事件只由页面或示例组件处理，组件本身不跳转">
+			<view class="demo-link__row">
+				<xq-text :text="'累计点击：' + count + ' 次'" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-api name="link" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+	const count = ref(0)
+
+	const onClick = () => {
+		count.value += 1
+		show(`链接被点击 ${count.value} 次`)
+	}
+</script>
+
+<style lang="scss">
+	.demo-link {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-link__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+	}
+</style>

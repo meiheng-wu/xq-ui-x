@@ -1,0 +1,22 @@
+<template>
+	<scroll-view class="xq-page" scroll-y>
+		<demo-template @navigate="onNavigate" />
+	</scroll-view>
+</template>
+
+<script setup lang="ts">
+	import { navigateTo } from '../../common/navigate'
+
+	const onNavigate = (path: string) => {
+		navigateTo(path)
+	}
+</script>
+
+<style lang="scss">
+	.xq-page {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+</style>

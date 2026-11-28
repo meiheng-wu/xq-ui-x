@@ -1,11 +1,17 @@
 <template>
 	<view class="demo-utils">
-		<demo-section :title="t('utils.group.composable')" :padding="false">
+		<view class="demo-utils__header">
+			<text class="demo-utils__title">{{ t('utils.title') }}</text>
+			<text class="demo-utils__desc">{{ t('utils.desc') }}</text>
+		</view>
+
+		<!-- 组合式函数 -->
+		<demo-section :title="t('utils.groups.hooks')" :padding="false">
 			<view class="demo-utils__list">
 				<demo-list
-					v-for="item in composables"
-					:key="item.name"
-					:title="item.name"
+					v-for="item in hooks"
+					:key="item.path"
+					:title="item.title"
 					:description="t(item.descKey)"
 					is-link
 					@click="onSelect(item)"
@@ -13,153 +19,106 @@
 			</view>
 		</demo-section>
 
-		<demo-section :title="t('utils.group.function')" :padding="false">
+		<!-- 工具函数 -->
+		<demo-section :title="t('utils.groups.function')" :padding="false">
 			<view class="demo-utils__list">
 				<demo-list
-					v-for="item in functions"
-					:key="item.name"
-					:title="item.name"
+					v-for="item in fns"
+					:key="item.path"
+					:title="item.title"
 					:description="t(item.descKey)"
 					is-link
 					@click="onSelect(item)"
 				/>
 			</view>
-		</demo-section>
-
-		<demo-section v-if="activeName" :title="activeName" :description="t('utils.tryNote')">
-			<view class="demo-utils__row">
-				<xq-button v-if="activeName === 'useToast'" type="primary" @click="runToast">show()</xq-button>
-				<xq-button v-if="activeName === 'useModal'" type="primary" @click="runModal">confirm()</xq-button>
-				<xq-button v-if="activeName === 'debounce / throttle'" type="primary" custom-style="margin-right: 12px" @click="runDebounce">debounce</xq-button>
-				<xq-button v-if="activeName === 'debounce / throttle'" type="primary" @click="runThrottle">throttle</xq-button>
-				<xq-button v-if="activeName === 'deepClone / deepMerge'" type="primary" @click="runClone">run()</xq-button>
-				<xq-button v-if="activeName === 'isEmpty / isPlainObject'" type="primary" @click="runEmpty">run()</xq-button>
-				<xq-button v-if="activeName === 'formatDate'" type="primary" @click="runFormat">run()</xq-button>
-			</view>
-			<text v-if="result" class="demo-utils__result">{{ result }}</text>
 		</demo-section>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import { computed, ref } from 'vue'
-	import { debounce, deepClone, formatDate, isEmpty, throttle } from '@/uni_modules/xq-ui'
-	import { useModal, useToast } from '@/uni_modules/xq-ui'
-	import { t } from '../../utils/demo-prefs'
+	import { useLang } from '../../common/useLang'
 
 	interface UtilItem {
-		name: string
+		title: string
+		path: string
 		descKey: string
-		runnable?: boolean
 	}
 
-	const composables: UtilItem[] = [
-		{ name: 'useToast', descKey: 'utils.useToast.desc', runnable: true },
-		{ name: 'useModal', descKey: 'utils.useModal.desc', runnable: true },
-		{ name: 'useTheme', descKey: 'utils.useTheme.desc' },
+	const emit = defineEmits<{
+		(e: 'navigate', path: string): void
+	}>()
+
+	const { t } = useLang()
+
+	const hooks: UtilItem[] = [
+		{ title: 'useToast', path: '/pages/hooks/useToast', descKey: 'utils.desc.useToast' },
+		{ title: 'useModal', path: '/pages/hooks/useModal', descKey: 'utils.desc.useModal' },
+		{ title: 'useTheme', path: '/pages/other/theme/index', descKey: 'utils.desc.useTheme' },
+		{ title: 'useCountDown', path: '/pages/hooks/useCountDown', descKey: 'utils.desc.useCountDown' },
+		{ title: 'useRouter', path: '/pages/hooks/useRouter', descKey: 'utils.desc.useRouter' },
+		{ title: 'useRect', path: '/pages/hooks/useRect', descKey: 'utils.desc.useRect' },
+		{ title: 'useDebounce', path: '/pages/hooks/useDebounce', descKey: 'utils.desc.useDebounce' },
+		{ title: 'useThrottle', path: '/pages/hooks/useThrottle', descKey: 'utils.desc.useThrottle' },
 	]
 
-	const functions: UtilItem[] = [
-		{ name: 'debounce / throttle', descKey: 'utils.debounce.desc', runnable: true },
-		{ name: 'deepClone / deepMerge', descKey: 'utils.deepClone.desc', runnable: true },
-		{ name: 'isEmpty / isPlainObject', descKey: 'utils.isEmpty.desc', runnable: true },
-		{ name: 'formatDate', descKey: 'utils.formatDate.desc', runnable: true },
-		{ name: 'addUnit / createNamespace / resolveThemeColor', descKey: 'utils.addUnit.desc' },
+	const fns: UtilItem[] = [
+		{ title: 'debounce', path: '/pages/library/debounce', descKey: 'utils.desc.debounce' },
+		{ title: 'throttle', path: '/pages/library/throttle', descKey: 'utils.desc.throttle' },
+		{ title: 'deepClone', path: '/pages/library/deepClone', descKey: 'utils.desc.deepClone' },
+		{ title: 'deepMerge', path: '/pages/library/deepMerge', descKey: 'utils.desc.deepMerge' },
+		{ title: 'timeFormat', path: '/pages/library/timeFormat', descKey: 'utils.desc.timeFormat' },
+		{ title: 'timeFrom', path: '/pages/library/timeFrom', descKey: 'utils.desc.timeFrom' },
+		{ title: 'queryParams', path: '/pages/library/queryParams', descKey: 'utils.desc.queryParams' },
+		{ title: 'guid', path: '/pages/library/guid', descKey: 'utils.desc.guid' },
+		{ title: 'random', path: '/pages/library/random', descKey: 'utils.desc.random' },
+		{ title: 'test', path: '/pages/library/test', descKey: 'utils.desc.test' },
+		{ title: 'trim', path: '/pages/library/trim', descKey: 'utils.desc.trim' },
+		{ title: 'addUnit', path: '/pages/library/addUnit', descKey: 'utils.desc.addUnit' },
+		{ title: 'colorGradient', path: '/pages/library/color', descKey: 'utils.desc.colorGradient' },
+		{ title: 'formatPrice', path: '/pages/library/formatPrice', descKey: 'utils.desc.formatPrice' },
+		{ title: 'getRect', path: '/pages/library/getRect', descKey: 'utils.desc.getRect' },
+		{ title: 'clipboard', path: '/pages/library/clipboard', descKey: 'utils.desc.clipboard' },
+		{ title: 'toStyle', path: '/pages/library/toStyle', descKey: 'utils.desc.toStyle' },
 	]
-
-	const activeName = ref('')
-	const result = ref('')
-
-	const { show, success } = useToast()
-	const { confirm } = useModal()
-
-	let clickCount = 0
-
-	const activeDesc = computed<string>(() => {
-		const all = composables.concat(functions)
-		const found = all.find((item) => item.name === activeName.value)
-		return found ? t(found.descKey) : ''
-	})
 
 	const onSelect = (item: UtilItem) => {
-		if (item.runnable) {
-			activeName.value = item.name
-			result.value = ''
-		} else {
-			// 不带运行示例的工具，跳到主题页等对应能力页或直接提示
-			show(`${item.name}: ${t(item.descKey)}`)
-		}
-	}
-
-	const runToast = () => {
-		success('toast works!')
-	}
-
-	const runModal = async () => {
-		const ok = await confirm({ content: 'useModal confirm?' })
-		result.value = `confirm() => ${ok}`
-	}
-
-	const runDebounce = () => {
-		const fn = debounce(() => {
-			clickCount += 1
-			result.value = `debounce fired #${clickCount}`
-		}, 500)
-		fn()
-		fn()
-		fn()
-		result.value = 'called 3 times, waiting...'
-	}
-
-	const runThrottle = () => {
-		const fn = throttle(() => {
-			clickCount += 1
-			result.value = `throttle fired #${clickCount}`
-		}, 500)
-		fn()
-		fn()
-		fn()
-	}
-
-	const runClone = () => {
-		const source = { a: 1, list: [1, 2, { b: 'x' }] }
-		const cloned = deepClone(source)
-		cloned.list[2].b = 'changed'
-		result.value = `source.list[2].b = ${source.list[2].b}, cloned = ${cloned.list[2].b}`
-	}
-
-	const runEmpty = () => {
-		result.value = `isEmpty('') => ${isEmpty('')}, isEmpty([1]) => ${isEmpty([1])}`
-	}
-
-	const runFormat = () => {
-		result.value = formatDate(new Date(), 'YYYY-MM-DD HH:mm:ss')
+		emit('navigate', item.path)
 	}
 </script>
 
-<style>
+<style lang="scss">
 	.demo-utils {
 		display: flex;
 		flex-direction: column;
+		padding: 12px 0 20px;
+	}
+
+	.demo-utils__header {
+		display: flex;
+		flex-direction: column;
+		margin-bottom: 8px;
+		padding: 0 16px;
+	}
+
+	.demo-utils__title {
+		font-size: 20px;
+		line-height: 1.3;
+		font-weight: bold;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-utils__desc {
+		margin-top: 4px;
+		font-size: 13px;
+		line-height: 1.5;
+		color: var(--xq-text-color-tips, #909399);
 	}
 
 	.demo-utils__list {
 		display: flex;
 		flex-direction: column;
-		padding: 4px 16px;
-	}
-
-	.demo-utils__row {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		flex-wrap: wrap;
-		margin-bottom: 12px;
-	}
-
-	.demo-utils__result {
-		font-size: var(--xq-font-size-sm, 12px);
-		line-height: 1.5;
-		color: var(--xq-text-color-content, #606266);
+		padding: 0 12px;
+		border-radius: 10px;
+		background-color: var(--xq-bg-color-white, #ffffff);
 	}
 </style>

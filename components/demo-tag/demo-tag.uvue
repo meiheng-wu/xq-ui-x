@@ -35,6 +35,7 @@
 				<xq-tag text="可关闭" closeable @close="onClose" />
 			</view>
 		</demo-section>
+		<demo-api name="tag" />
 	</view>
 </template>
 
@@ -51,7 +52,7 @@
 	}
 </script>
 
-<style>
+<style lang="scss">
 	.demo-tag {
 		display: flex;
 		flex-direction: column;

@@ -1,0 +1,15 @@
+<template>
+	<demo-section title="subsection">
+		<text class="demo-subsection__text">demo-subsection 示例</text>
+	</demo-section>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-subsection__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

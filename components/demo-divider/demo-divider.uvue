@@ -27,13 +27,14 @@
 				<text class="demo-divider__slot">插槽内容</text>
 			</xq-divider>
 		</demo-section>
+		<demo-api name="divider" />
 	</view>
 </template>
 
 <script setup lang="ts">
 </script>
 
-<style>
+<style lang="scss">
 	.demo-divider {
 		display: flex;
 		flex-direction: column;
