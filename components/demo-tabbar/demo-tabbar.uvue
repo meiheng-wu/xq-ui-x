@@ -1,0 +1,82 @@
+<template>
+	<view class="demo-tabbar">
+		<demo-section title="基础用法" description="v-model 绑定选中索引，固定在演示区底部（fixed=false 便于预览）">
+			<view class="demo-tabbar__stage">
+				<xq-tabbar v-model="tab1" :items="items1" :fixed="false" @change="onChange" />
+			</view>
+			<view class="demo-tabbar__tip">
+				<xq-text :text="'当前：' + items1[tab1]?.text" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="徽标与红点" description="badge 显示数字（超 99 显示 99+），show-dot 显示红点">
+			<view class="demo-tabbar__stage">
+				<xq-tabbar v-model="tab2" :items="items2" :fixed="false" />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义激活色与禁用" description="active-color 换主题色，disabled 项不可点">
+			<view class="demo-tabbar__stage">
+				<xq-tabbar v-model="tab3" :items="items3" :fixed="false" active-color="success" />
+			</view>
+		</demo-section>
+
+		<demo-api name="tabbar" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const items1 = [
+		{ text: '首页', icon: 'home' },
+		{ text: '发现', icon: 'search' },
+		{ text: '消息', icon: 'message' },
+		{ text: '我的', icon: 'user' },
+	]
+
+	const items2 = [
+		{ text: '首页', icon: 'home' },
+		{ text: '购物车', icon: 'cart', badge: 6 },
+		{ text: '消息', icon: 'message', badge: 120 },
+		{ text: '我的', icon: 'user', showDot: true },
+	]
+
+	const items3 = [
+		{ text: '首页', icon: 'home' },
+		{ text: '会员', icon: 'star' },
+		{ text: '客服', icon: 'phone', disabled: true },
+		{ text: '我的', icon: 'user' },
+	]
+
+	const tab1 = ref(0)
+	const tab2 = ref(1)
+	const tab3 = ref(0)
+
+	const onChange = (item: { text: string }, index: number) => {
+		show(`切换到 ${item.text}（${index}）`)
+	}
+</script>
+
+<style lang="scss">
+	.demo-tabbar {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-tabbar__stage {
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+		border-radius: var(--xq-border-radius-lg, 10px);
+	}
+
+	.demo-tabbar__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 8px;
+	}
+</style>

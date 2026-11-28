@@ -935,6 +935,22 @@ const docs: Record<string, ComponentDoc> = {
 			r('default', '—', '', '传送内容'),
 		],
 	},
+	tabbar: {
+		summary: '底部标签栏：图标 + 文字 + 徽标/红点，v-model 绑定选中索引，支持安全区与固定底部。',
+		props: [
+			r('modelValue', 'number', '0', '当前选中索引（v-model）'),
+			r('items', 'XqTabBarItem[]', '[]', '标签项 text/icon/badge/showDot/disabled'),
+			r('activeColor', 'string', "''", '激活色，主题色名或色值'),
+			r('fixed', 'boolean', 'true', '是否固定在底部'),
+			r('border', 'boolean', 'true', '顶部投影线'),
+			r('safeAreaInsetBottom', 'boolean', 'true', '底部安全区留白'),
+		],
+		events: [
+			r('update:modelValue', '(value: number) => void', '', '选中变化'),
+			r('change', '(item, index) => void', '', '切换标签'),
+		],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
