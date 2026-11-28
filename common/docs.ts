@@ -1183,6 +1183,27 @@ const docs: Record<string, ComponentDoc> = {
 		events: [],
 		slots: [],
 	},
+	waterfall: {
+		summary: '瀑布流：多列布局，短列优先放置，支持测量重排与预分配两种模式。',
+		props: [
+			r('items', 'XqWaterfallItem[]', '[]', '数据源 key/image/title/desc'),
+			r('column', 'number', '2', '列数'),
+			r('gutter', 'number', '12', '列间距 px'),
+			r('cellGap', 'number', '12', '单元格纵向间距 px'),
+			r('mode', "'measure' | 'pre-allocate'", "'measure'", 'measure 挂载后测量重排；pre-allocate 按 imageHeight 预估'),
+			r('imageHeight', 'number', '120', 'pre-allocate 模式下的图片高度 px'),
+			r('customClass', 'string', "''", '追加到根节点的类名'),
+		],
+		events: [
+			r('column-heights', '(heights: number[]) => void', '', '列高度变化时触发（pre-allocate 模式）'),
+		],
+		slots: [
+			r('item', '{ item: XqWaterfallItem; column: number; index: number }', '', '单元格内容作用域插槽'),
+		],
+		expose: [
+			r('remeasure', '() => void', '', '手动触发测量重排（图片加载完成等场景）'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */

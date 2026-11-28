@@ -1,15 +1,98 @@
 <template>
-	<demo-section title="waterfall">
-		<text class="demo-waterfall__text">demo-waterfall 示例</text>
-	</demo-section>
+	<view class="demo-waterfall">
+		<demo-section title="基础用法" description="默认双列，测量模式短列优先">
+			<xq-waterfall :items="items" :column="2">
+				<template #item="{ item }">
+					<view class="demo-waterfall__card">
+						<image
+							v-if="item.image !== undefined && item.image !== ''"
+							class="demo-waterfall__img"
+							:src="item.image"
+							mode="widthFix"
+						/>
+						<text class="demo-waterfall__title">{{ item.title }}</text>
+					</view>
+				</template>
+			</xq-waterfall>
+		</demo-section>
+
+		<demo-section title="三列 + 自定义间距" description="column=3，gutter/cellGap 调整间距">
+			<xq-waterfall :items="items" :column="3" :gutter="8" :cell-gap="8">
+				<template #item="{ item }">
+					<view class="demo-waterfall__card demo-waterfall__card--small">
+						<image
+							v-if="item.image !== undefined && item.image !== ''"
+							class="demo-waterfall__img"
+							:src="item.image"
+							mode="widthFix"
+						/>
+						<text class="demo-waterfall__title">{{ item.title }}</text>
+					</view>
+				</template>
+			</xq-waterfall>
+		</demo-section>
+
+		<demo-section title="预分配模式" description="mode=pre-allocate，图片高度一致时无测量抖动">
+			<xq-waterfall :items="items" :column="2" mode="pre-allocate" :image-height="100">
+				<template #item="{ item }">
+					<view class="demo-waterfall__card">
+						<image
+							v-if="item.image !== undefined && item.image !== ''"
+							class="demo-waterfall__img demo-waterfall__img--fixed"
+							:src="item.image"
+							mode="aspectFill"
+						/>
+						<text class="demo-waterfall__title">{{ item.title }}</text>
+					</view>
+				</template>
+			</xq-waterfall>
+		</demo-section>
+
+		<demo-api name="waterfall" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import type { XqWaterfallItem } from '@/uni_modules/xq-ui/components/xq-waterfall/types'
+
+	const items: XqWaterfallItem[] = [
+		{ key: 'a1', image: '/static/logo.png', title: '卡片一：标题较长会换行占两行高度' },
+		{ key: 'a2', image: '/static/logo.png', title: '卡片二' },
+		{ key: 'a3', image: '/static/logo.png', title: '卡片三', desc: '附带一段描述文字让卡片更高一些' },
+		{ key: 'a4', image: '/static/logo.png', title: '卡片四' },
+		{ key: 'a5', image: '/static/logo.png', title: '卡片五', desc: '较高卡片，多行内容演示高度差' },
+		{ key: 'a6', image: '/static/logo.png', title: '卡片六' },
+	]
 </script>
 
 <style lang="scss">
-	.demo-waterfall__text {
+	.demo-waterfall {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-waterfall__card {
+		background-color: var(--xq-bg-color-white, #ffffff);
+		border-radius: 8px;
+		padding: 10px;
+	}
+
+	.demo-waterfall__card--small {
+		padding: 6px;
+	}
+
+	.demo-waterfall__img {
+		width: 100%;
+		height: 80px;
+	}
+
+	.demo-waterfall__img--fixed {
+		height: 100px;
+	}
+
+	.demo-waterfall__title {
 		font-size: var(--xq-font-size-base, 14px);
 		color: var(--xq-text-color, #303133);
+		margin-top: 6px;
 	}
 </style>
