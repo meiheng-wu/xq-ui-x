@@ -25,6 +25,9 @@
 		<view class="demo-page__body">
 			<slot />
 		</view>
+
+		<!-- 全局 toast 实例：承接 useToast；未挂载实例时 useToast 自动回退 uni.showToast -->
+		<xq-toast global />
 	</view>
 </template>
 

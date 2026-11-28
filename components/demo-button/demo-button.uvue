@@ -86,11 +86,13 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="节流与按压" description="throttle-time 毫秒内只触发一次点击；hover-class 自定义按压态">
+		<demo-section title="节流与按压" description="throttle-time 毫秒内只触发一次点击；debounce-time 停止点击后延迟触发；hover-class 自定义按压态">
 			<view class="demo-button__row">
 				<xq-button type="primary" :throttle-time="1000" @click="onThrottle" custom-style="margin-right: 12px">1秒节流</xq-button>
+				<xq-button type="primary" :debounce-time="500" @click="onDebounce" custom-style="margin-right: 12px">防抖500ms</xq-button>
 				<xq-button type="primary" hover-class="demo-button__press" @click="onClick">自定义按压</xq-button>
 			</view>
+			<text class="demo-button__counter">事件触发次数：{{ throttleCount }}（节流）/ {{ debounceCount }}（防抖）</text>
 		</demo-section>
 
 		<demo-section title="块级按钮" description="block 占满一行">
@@ -98,7 +100,7 @@
 			<xq-button block>块级按钮</xq-button>
 		</demo-section>
 
-		<demo-section title="点击事件" description="点击按钮触发 toast">
+		<demo-section title="点击事件" description="点击按钮触发居中 toast，显示累计触发次数">
 			<view class="demo-button__row">
 				<xq-button type="primary" @click="onClick">点我</xq-button>
 			</view>
@@ -108,16 +110,28 @@
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
 	import { useToast } from '@/uni_modules/xq-ui'
 
 	const { show } = useToast()
 
+	const clickCount = ref(0)
+	const throttleCount = ref(0)
+	const debounceCount = ref(0)
+
 	const onClick = () => {
-		show('点击了按钮')
+		clickCount.value += 1
+		show(`点击了按钮（累计 ${clickCount.value} 次）`)
 	}
 
 	const onThrottle = () => {
-		show('节流点击成功（1秒内仅一次）')
+		throttleCount.value += 1
+		show(`节流事件触发第 ${throttleCount.value} 次（1秒内多次点击仅算一次）`)
+	}
+
+	const onDebounce = () => {
+		debounceCount.value += 1
+		show(`防抖事件触发第 ${debounceCount.value} 次（停止点击 500ms 后才触发）`)
 	}
 </script>
 
@@ -133,6 +147,12 @@
 		align-items: center;
 		flex-wrap: wrap;
 		margin-bottom: 12px;
+	}
+
+	.demo-button__counter {
+		margin-bottom: 12px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
 	}
 
 	/* 自定义按压态演示 */

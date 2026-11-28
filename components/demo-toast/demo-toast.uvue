@@ -1,15 +1,94 @@
 <template>
-	<demo-section title="toast">
-		<text class="demo-toast__text">demo-toast 示例</text>
-	</demo-section>
+	<view class="demo-toast">
+		<demo-section title="基础用法" description="useToast().show() 显示文字提示，默认居中展示">
+			<view class="demo-toast__row">
+				<xq-button type="primary" @click="onShow" custom-style="margin-right: 12px">文字提示</xq-button>
+				<xq-button type="primary" @click="onShowTop" custom-style="margin-right: 12px">顶部显示</xq-button>
+				<xq-button type="primary" @click="onShowBottom">底部显示</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="带图标" description="success / error / warning / info / loading 内置图标（loading 常驻需 close）">
+			<view class="demo-toast__row">
+				<xq-button type="success" @click="onSuccess" custom-style="margin-right: 12px">成功</xq-button>
+				<xq-button type="error" @click="onError" custom-style="margin-right: 12px">失败</xq-button>
+				<xq-button type="warning" @click="onWarning" custom-style="margin-right: 12px">警告</xq-button>
+				<xq-button type="info" @click="onInfo" custom-style="margin-right: 12px">信息</xq-button>
+				<xq-button type="primary" @click="onLoading" custom-style="margin-right: 12px">加载</xq-button>
+				<xq-button @click="onClose">关闭</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="遮罩与自定义" description="mask 显示半透明遮罩并阻止穿透点击；icon 传自定义图片">
+			<view class="demo-toast__row">
+				<xq-button type="primary" @click="onMask" custom-style="margin-right: 12px">带遮罩（点击关闭）</xq-button>
+				<xq-button type="primary" @click="onIcon">自定义图片</xq-button>
+			</view>
+		</demo-section>
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const toast = useToast()
+
+	const onShow = () => {
+		toast.show('默认居中的文字提示')
+	}
+
+	const onShowTop = () => {
+		toast.show({ title: '顶部显示的提示', position: 'top' })
+	}
+
+	const onShowBottom = () => {
+		toast.show({ title: '底部显示的提示', position: 'bottom' })
+	}
+
+	const onSuccess = () => {
+		toast.success('操作成功')
+	}
+
+	const onError = () => {
+		toast.error('操作失败')
+	}
+
+	const onWarning = () => {
+		toast.warning('请注意风险')
+	}
+
+	const onInfo = () => {
+		toast.info('这是一条信息')
+	}
+
+	const onLoading = () => {
+		toast.loading('加载中...')
+	}
+
+	const onClose = () => {
+		toast.close()
+	}
+
+	const onMask = () => {
+		toast.show({ title: '有两秒遮罩，点击可关闭', duration: 2000, mask: true })
+	}
+
+	const onIcon = () => {
+		toast.show({ title: '自定义图片', icon: '/static/logo.png', duration: 2000 })
+	}
 </script>
 
 <style lang="scss">
-	.demo-toast__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-toast {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-toast__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+		margin-bottom: 12px;
 	}
 </style>
