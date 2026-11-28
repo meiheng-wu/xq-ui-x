@@ -25,6 +25,8 @@ export interface ComponentDoc {
 	events: ApiRow[]
 	/** 插槽表 */
 	slots: ApiRow[]
+	/** 对外暴露方法表（可选） */
+	expose?: ApiRow[]
 }
 
 const r = (name: string, type: string, defaultValue: string, desc: string): ApiRow => ({
@@ -799,6 +801,34 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [
 			r('default', '—', '', '分组内容'),
+		],
+	},
+	dropdown: {
+		summary: '下拉菜单：xq-dropdown 容器 + xq-dropdown-item 菜单项，向下/向上展开，多项互斥，选中项高亮。',
+		props: [
+			r('activeColor', 'string', "''", '激活色，主题色名或色值（容器）'),
+			r('showShadow', 'boolean', 'true', '容器底部投影线'),
+			r('title', 'string', "''", '菜单标题，不传显示选中项文字（菜单项）'),
+			r('modelValue', 'number', '-1', '选中项索引，-1 未选择（菜单项，v-model）'),
+			r('options', 'XqDropdownOption[]', '[]', '选项列表 label/value/disabled（菜单项）'),
+			r('disabled', 'boolean', 'false', '菜单禁用（菜单项）'),
+			r('direction', "'down' | 'up'", "'down'", '展开方向（菜单项）'),
+			r('maxHeight', 'string | number', '320', '面板最大高度，数字按 px（菜单项）'),
+			r('autoClose', 'boolean', 'true', '选中后自动收起（菜单项）'),
+		],
+		events: [
+			r('update:modelValue', '(value: number) => void', '', '选中项变化（菜单项）'),
+			r('change', '(option, index) => void', '', '选择选项（菜单项）'),
+			r('open', '() => void', '', '菜单展开（菜单项）'),
+			r('close', '() => void', '', '菜单收起（菜单项）'),
+		],
+		slots: [
+			r('default', '—', '', '容器内放 xq-dropdown-item'),
+		],
+		expose: [
+			r('close', '() => void', '', '关闭全部菜单（容器 ref）'),
+			r('open', '() => void', '', '展开菜单（菜单项 ref）'),
+			r('close', '() => void', '', '收起菜单（菜单项 ref）'),
 		],
 	},
 }

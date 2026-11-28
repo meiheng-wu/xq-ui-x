@@ -48,6 +48,21 @@
 				</view>
 			</view>
 		</demo-section>
+
+		<demo-section v-if="doc.expose !== undefined && doc.expose.length > 0" title="Expose 方法" :padding="false">
+			<view class="demo-api__table">
+				<view class="demo-api__row demo-api__row--head">
+					<text class="demo-api__cell demo-api__cell--name demo-api__cell--head">方法</text>
+					<text class="demo-api__cell demo-api__cell--payload demo-api__cell--head">签名</text>
+					<text class="demo-api__cell demo-api__cell--desc-wide demo-api__cell--head">说明</text>
+				</view>
+				<view v-for="(row, idx) in doc.expose" :key="idx" class="demo-api__row">
+					<text class="demo-api__cell demo-api__cell--name">{{ row.name }}</text>
+					<text class="demo-api__cell demo-api__cell--payload">{{ row.type }}</text>
+					<text class="demo-api__cell demo-api__cell--desc-wide">{{ row.desc }}</text>
+				</view>
+			</view>
+		</demo-section>
 	</view>
 </template>
 

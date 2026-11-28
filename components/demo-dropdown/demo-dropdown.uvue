@@ -1,15 +1,115 @@
 <template>
-	<demo-section title="dropdown">
-		<text class="demo-dropdown__text">demo-dropdown 示例</text>
-	</demo-section>
+	<view class="demo-dropdown">
+		<demo-section title="基础用法" description="v-model 绑定选中索引，标题自动显示选中项">
+			<view class="demo-dropdown__box">
+				<xq-dropdown>
+					<xq-dropdown-item v-model="v1" :options="options1" />
+					<xq-dropdown-item v-model="v2" :options="options2" />
+				</xq-dropdown>
+				<view class="demo-dropdown__tip">
+					<xq-text :text="'分类：' + label1 + ' · 排序：' + label2" size="sm" color="#909399" />
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义标题与激活色" description="title 固定标题，activeColor 换激活色">
+			<view class="demo-dropdown__box">
+				<xq-dropdown active-color="success">
+					<xq-dropdown-item title="品牌" v-model="v3" :options="options3" />
+					<xq-dropdown-item title="价格" v-model="v4" :options="options4" />
+					<xq-dropdown-item title="更多" v-model="v5" :options="options5" disabled />
+				</xq-dropdown>
+			</view>
+		</demo-section>
+
+		<demo-section title="不自动收起" description="auto-close=false，选中后菜单保持展开，可连续切换">
+			<view class="demo-dropdown__box">
+				<xq-dropdown>
+					<xq-dropdown-item v-model="v6" :options="options2" :auto-close="false" />
+				</xq-dropdown>
+			</view>
+		</demo-section>
+
+		<demo-section title="点击遮罩关闭" description="展开后点击空白遮罩区域收起菜单">
+			<view class="demo-dropdown__box">
+				<xq-dropdown>
+					<xq-dropdown-item v-model="v7" :options="options1" />
+				</xq-dropdown>
+			</view>
+		</demo-section>
+
+		<demo-api name="dropdown" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { computed, ref } from 'vue'
+
+	const options1 = [
+		{ label: '全部' },
+		{ label: '美食' },
+		{ label: '数码' },
+		{ label: '服饰' },
+	]
+	const options2 = [
+		{ label: '默认排序' },
+		{ label: '销量优先' },
+		{ label: '价格从低到高' },
+		{ label: '价格从高到低' },
+	]
+	const options3 = [
+		{ label: '不限' },
+		{ label: '苹果' },
+		{ label: '华为' },
+	]
+	const options4 = [
+		{ label: '不限' },
+		{ label: '0-100 元' },
+		{ label: '100-500 元' },
+		{ label: '500 元以上' },
+	]
+	const options5 = [
+		{ label: '包邮' },
+		{ label: '新品' },
+	]
+
+	const v1 = ref(0)
+	const v2 = ref(0)
+	const v3 = ref(0)
+	const v4 = ref(-1)
+	const v5 = ref(-1)
+	const v6 = ref(0)
+	const v7 = ref(-1)
+
+	const label1 = computed(() => {
+		const o = options1[v1.value]
+		return o ? o.label : '未选择'
+	})
+	const label2 = computed(() => {
+		const o = options2[v2.value]
+		return o ? o.label : '未选择'
+	})
 </script>
 
 <style lang="scss">
-	.demo-dropdown__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-dropdown {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-dropdown__box {
+		display: flex;
+		flex-direction: column;
+		border-radius: var(--xq-border-radius-lg, 10px);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-dropdown__tip {
+		display: flex;
+		flex-direction: row;
+		padding: 10px 16px;
+		border-top-width: 1px;
+		border-top-style: solid;
+		border-top-color: var(--xq-border-color-light, #ebeef5);
 	}
 </style>
