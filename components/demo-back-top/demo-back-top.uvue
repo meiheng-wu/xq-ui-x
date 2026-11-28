@@ -1,15 +1,86 @@
 <template>
-	<demo-section title="back-top">
-		<text class="demo-back-top__text">demo-back-top 示例</text>
-	</demo-section>
+	<view class="demo-back-top">
+		<demo-section title="基础用法" description="滚动超过阈值显示，点击后页面用 pageScrollTo 回滚">
+			<view class="demo-back-top__pad">
+				<xq-text text="↓ 向下滚动页面，滚过 200px 后右下角出现按钮" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="占位内容" description="撑出滚动空间用于演示">
+			<view v-for="n in 14" :key="n" class="demo-back-top__row">
+				<xq-text :text="'内容块 ' + n" size="sm" color="#606266" />
+			</view>
+		</demo-section>
+
+		<demo-section title="按钮形态" description="circle 圆形 / round 横条（带文字）">
+			<xq-back-top :scroll-top="scrollTop" @click="onBackTop" />
+			<xq-back-top :scroll-top="scrollTop" text="顶部" shape="round" :bottom="140" @click="onBackTop" />
+		</demo-section>
+
+		<demo-section title="自定义颜色与阈值" description="bgColor/color/threshold 自定义">
+			<xq-back-top
+				:scroll-top="scrollTop"
+				:threshold="400"
+				bg-color="primary"
+				color="#ffffff"
+				text="TOP"
+				shape="round"
+				:right="20"
+				:bottom="200"
+				@click="onBackTop"
+			/>
+		</demo-section>
+
+		<demo-api name="back-top" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const scrollTop = ref(0)
+
+	const onBackTop = () => {
+		uni.pageScrollTo({
+			scrollTop: 0,
+			duration: 300,
+		})
+		show('回到顶部')
+	}
+
+	// 页面滚动同步给 back-top 组件
+	const onPageScroll = (event: { scrollTop: number }) => {
+		scrollTop.value = event.scrollTop
+	}
+
+	defineExpose({ onPageScroll })
 </script>
 
 <style lang="scss">
-	.demo-back-top__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-back-top {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-back-top__pad {
+		display: flex;
+		flex-direction: row;
+		padding: 12px 0;
+	}
+
+	.demo-back-top__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		width: 100%;
+		height: 56px;
+		padding-left: 12px;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color-light, #ebeef5);
 	}
 </style>

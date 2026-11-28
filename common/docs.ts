@@ -178,20 +178,29 @@ const docs: Record<string, ComponentDoc> = {
 		slots: [r('default', '—', '', '按钮文字，也可用 text 属性')],
 	},
 	icon: {
-		summary: '图片图标与自定义字体图标，可用 size / color 控制展示。',
+		summary:
+			'内置 114 个字体图标（Material Symbols Rounded 子集），name 传图标名即可渲染，也可传图片地址；支持主题色、加粗与垂直微调。',
 		props: [
-			r('name', 'string', "''", '图片图标地址（本地或网络）'),
-			r('unicode', 'string', "''", '字体图标码点，如 \\ue600'),
-			r('fontFamily', 'string', "''", '字体图标字体名'),
+			r('name', 'string', "''", '图标名（内置码点表）或图片地址，含 / 或以 data: 开头视为图片'),
+			r('unicode', 'string', "''", '字体图标 unicode 字符，优先于 name 的码点表查找'),
+			r('customPrefix', 'string', "''", '自定义字体图标库的字体族名'),
+			r('fontFamily', 'string', "''", '字体族名（customPrefix 的别名，兼容旧用法）'),
 			r('type', 'default | primary | success | warning | error | info', 'default', '主题色类型'),
 			r('color', 'string', "''", '自定义颜色，优先于 type'),
-			r('size', 'string | number', "''", '字号 / 图标大小，数字补全单位'),
-			r('width', 'string | number', "''", '图片图标宽度'),
-			r('height', 'string | number', "''", '图片图标高度'),
-			r('imgMode', 'aspectFit | aspectFill | scaleToFill | ...', 'aspectFit', '图片裁剪模式'),
+			r('size', 'string | number', 'inherit', '字号，数字按全局单位补全；inherit 跟随父级'),
+			r('bold', 'boolean', 'false', '是否加粗'),
+			r('top', 'string | number', '0', '垂直微调距离'),
+			r('width', 'string | number', "''", '图片图标宽度，缺省回退 size'),
+			r('height', 'string | number', "''", '图片图标高度，缺省回退 size'),
+			r('imgMode', 'aspectFit | aspectFill | scaleToFill | ...', 'widthFix', '图片裁剪模式'),
+			r('customClass', 'string', "''", '根节点附加类名'),
+			r('customStyle', 'string', "''", '根节点附加样式'),
 		],
-		events: [r('click', '(event: UniPointerEvent) => void', '', '点击图标')],
-		slots: [],
+		events: [
+			r('click', '(event: UniPointerEvent) => void', '', '点击图标'),
+			r('touchstart', '(event: UniTouchEvent) => void', '', '触摸图标'),
+		],
+		slots: [r('default', '—', '', '自定义字体图标的 unicode 字符，优先于 name')],
 	},
 	tag: {
 		summary: '分类、状态标签，支持类型、尺寸、形状、镂空与可关闭。',
@@ -756,6 +765,23 @@ const docs: Record<string, ComponentDoc> = {
 			r('touchScroll', '(scrollTop: number) => void', '', '页面 onPageScroll 中转发滚动，实时刷新吸附状态'),
 			r('observe', '() => void', '', '手动触发一次位置检测'),
 		],
+	},
+	'back-top': {
+		summary: '回到顶部按钮，滚动超过阈值显示，点击触发事件由页面执行回滚。',
+		props: [
+			r('scrollTop', 'number', '0', '页面滚动距离（页面 onPageScroll 同步传入）'),
+			r('threshold', 'number', '200', '显示阈值'),
+			r('text', 'string', "''", '按钮文字，为空只显示箭头'),
+			r('shape', 'circle | round', 'circle', '形状：圆形 / 圆角横条'),
+			r('bgColor', 'string', "''", '背景色，主题色名或色值'),
+			r('color', 'string', "''", '图标与文字颜色'),
+			r('right', 'number', '20', '距右侧距离（px）'),
+			r('bottom', 'number', '80', '距底部距离（px）'),
+		],
+		events: [
+			r('click', '() => void', '', '点击按钮（回滚逻辑由页面实现）'),
+		],
+		slots: [],
 	},
 }
 
