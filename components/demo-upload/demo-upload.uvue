@@ -1,15 +1,66 @@
 <template>
-	<demo-section title="upload">
-		<text class="demo-upload__text">demo-upload 示例</text>
-	</demo-section>
+	<view class="demo-upload">
+		<demo-section title="基础用法" description="点击加号选图，不传 action 仅本地预览">
+			<xq-upload v-model="urls1" :max-count="4" add-text="添加图片" />
+			<view class="demo-upload__tip">
+				<xq-text :text="'成功列表：' + urls1.length + ' 张'" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="数量与大小限制" description="maxCount 限制数量；maxSize 限制单张体积（字节）">
+			<xq-upload v-model="urls2" :max-count="3" :max-size="500 * 1024" @oversize="onOversize" />
+		</demo-section>
+
+		<demo-section title="自定义列数与文案" description="columns 每行数量；loadingText / failText 自定义状态提示">
+			<xq-upload v-model="urls3" :columns="4" :max-count="8" loading-text="上传中…" fail-text="上传失败" />
+		</demo-section>
+
+		<demo-section title="事件" description="add / remove / success / error / oversize">
+			<xq-upload v-model="urls4" :max-count="3" @add="onAdd" @remove="onRemove" />
+		</demo-section>
+
+		<demo-section title="禁用" description="disabled 隐藏删除按钮，不可增删">
+			<xq-upload :model-value="staticUrls" disabled />
+		</demo-section>
+
+		<demo-api name="upload" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const urls1 = ref<string[]>([])
+	const urls2 = ref<string[]>([])
+	const urls3 = ref<string[]>([])
+	const urls4 = ref<string[]>([])
+	const staticUrls = ref<string[]>([])
+
+	const onOversize = () => {
+		show('图片超出 500KB 限制')
+	}
+
+	const onAdd = (urls: string[]) => {
+		show(`已选择 ${urls.length} 张`)
+	}
+
+	const onRemove = (index: number, url: string) => {
+		show(`已删除第 ${index + 1} 张`)
+	}
 </script>
 
 <style lang="scss">
-	.demo-upload__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-upload {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-upload__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
 	}
 </style>

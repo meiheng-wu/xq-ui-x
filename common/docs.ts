@@ -460,6 +460,32 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	upload: {
+		summary: '图片上传，九宫格预览，支持数量 / 大小限制、上传状态与删除；不传 action 时仅本地预览。',
+		props: [
+			r('modelValue', 'string[]', '[]', '已上传图片地址集合（v-model）'),
+			r('maxCount', 'number', '9', '最多上传数量'),
+			r('maxSize', 'number', '10485760', '单张最大体积（字节），0 不限制'),
+			r('disabled', 'boolean', 'false', '禁用（隐藏删除按钮）'),
+			r('columns', 'number', '3', '每行数量'),
+			r('addText', 'string', "''", '添加格子文案'),
+			r('loadingText', 'string', "'上传中'", '上传中提示'),
+			r('failText', 'string', "'失败'", '失败提示'),
+			r('action', 'string', "''", '服务端上传地址，为空仅本地预览'),
+			r('name', 'string', "'file'", '文件对应表单字段名'),
+			r('formData', 'Record<string, string>', '{}', '上传附加表单数据'),
+			r('header', 'Record<string, string>', '{}', '上传请求头'),
+		],
+		events: [
+			r('update:modelValue', '(urls: string[]) => void', '', '成功列表变化'),
+			r('add', '(urls: string[]) => void', '', '选择图片后触发'),
+			r('remove', '(index: number, url: string) => void', '', '删除图片'),
+			r('success', '(index: number, result: string) => void', '', '单张上传成功'),
+			r('error', '(index: number, errorMsg: string) => void', '', '单张上传失败'),
+			r('oversize', '(file: XqUploadFileItem) => void', '', '超出大小限制'),
+		],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
