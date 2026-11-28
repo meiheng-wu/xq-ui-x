@@ -1,45 +1,90 @@
 <template>
 	<view class="demo-icon">
-		<demo-section title="图片图标" description="name 传入图片地址时渲染为 image">
+		<demo-section title="尺寸与颜色" description="size 控制字号，color 控制颜色，数字按全局单位补全">
 			<view class="demo-icon__row">
-				<xq-icon name="/static/logo.png" :size="20" custom-style="margin-right: 16px" />
-				<xq-icon name="/static/logo.png" :size="30" custom-style="margin-right: 16px" />
-				<xq-icon name="/static/logo.png" :size="40" />
+				<xq-icon
+					v-for="s in sizes"
+					:key="s"
+					name="home"
+					:size="s"
+					color="primary"
+					custom-style="margin-right: 16px"
+				/>
 			</view>
 		</demo-section>
 
-		<demo-section title="字体图标" description="通过 unicode + fontFamily 渲染自定义字体图标；fontFamily 需在项目中用 @font-face 引入">
+		<demo-section title="加粗" description="bold 让图标更醒目">
 			<view class="demo-icon__row">
-				<xq-icon unicode="★" :size="24" color="primary" custom-style="margin-right: 16px" />
-				<xq-icon unicode="★" :size="24" color="#fa5151" bold custom-style="margin-right: 16px" />
-				<xq-icon unicode="☆" :size="24" type="warning" />
+				<xq-icon name="star" :size="24" bold custom-style="margin-right: 16px" />
+				<xq-icon name="star" :size="24" />
 			</view>
 		</demo-section>
 
 		<demo-section title="主题色" description="type 使用主题色，color 优先于 type">
 			<view class="demo-icon__row">
-				<xq-icon unicode="●" :size="20" type="primary" custom-style="margin-right: 16px" />
-				<xq-icon unicode="●" :size="20" type="success" custom-style="margin-right: 16px" />
-				<xq-icon unicode="●" :size="20" type="warning" custom-style="margin-right: 16px" />
-				<xq-icon unicode="●" :size="20" type="error" custom-style="margin-right: 16px" />
-				<xq-icon unicode="●" :size="20" type="info" />
+				<xq-icon name="star" :size="24" type="primary" custom-style="margin-right: 16px" />
+				<xq-icon name="heart" :size="24" type="success" custom-style="margin-right: 16px" />
+				<xq-icon name="bell" :size="24" type="error" custom-style="margin-right: 16px" />
+				<xq-icon name="setting" :size="24" type="warning" custom-style="margin-right: 16px" />
+				<xq-icon name="info" :size="24" type="info" />
 			</view>
 		</demo-section>
 
-		<demo-section title="点击事件" description="点击图标触发 toast">
-			<xq-icon name="/static/logo.png" :size="40" @click="onClick" />
+		<demo-section title="垂直微调" description="top 用于修正个别场景下图标不居中的问题">
+			<view class="demo-icon__row">
+				<xq-icon name="star" :size="24" type="primary" :top="4" custom-style="margin-right: 16px" />
+				<xq-icon name="heart" :size="24" color="#fa5151" />
+			</view>
 		</demo-section>
+
+		<demo-section title="图片图标" description="name 传图片地址时渲染为 image，可配合 width / height / imgMode">
+			<view class="demo-icon__row">
+				<xq-icon name="/static/logo.png" :size="20" custom-style="margin-right: 16px" />
+				<xq-icon name="/static/logo.png" :size="30" custom-style="margin-right: 16px" />
+				<xq-icon name="/static/logo.png" width="40" height="20" img-mode="aspectFill" />
+			</view>
+		</demo-section>
+
+		<demo-section title="图标列表" :description="`共 ${names.length} 个内置图标，点击任意图标复制名称`">
+			<view class="demo-icon__grid">
+				<view v-for="(item, idx) in names" :key="idx" class="demo-icon__item" @click="onCopy(item)">
+					<xq-icon :name="item" :size="22" color="#606266" />
+					<text class="demo-icon__name">{{ item }}</text>
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="事件" description="click 点击触发，touchstart 触摸触发">
+			<view class="demo-icon__row">
+				<xq-icon name="heart" :size="32" color="primary" custom-style="margin-right: 24px" @click="onClick" />
+				<xq-icon name="bell" :size="32" color="primary" @touchstart="onTouchstart" />
+			</view>
+		</demo-section>
+
 		<demo-api name="icon" />
 	</view>
 </template>
 
 <script setup lang="ts">
-	import { useToast } from '@/uni_modules/xq-ui'
+	import { useToast, clipboard, iconNames } from '@/uni_modules/xq-ui'
 
 	const { show } = useToast()
 
+	const sizes = [15, 20, 25, 30]
+	const names = iconNames
+
+	const onCopy = (name: string) => {
+		clipboard.set(name, false).then(() => {
+			show('已复制 ' + name)
+		})
+	}
+
 	const onClick = () => {
 		show('点击了图标')
+	}
+
+	const onTouchstart = () => {
+		show('触摸了图标')
 	}
 </script>
 
@@ -54,5 +99,26 @@
 		flex-direction: row;
 		align-items: center;
 		flex-wrap: wrap;
+	}
+
+	.demo-icon__grid {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.demo-icon__item {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		width: 25%;
+		padding: 8px 0;
+	}
+
+	.demo-icon__name {
+		margin-top: 6px;
+		font-size: 10px;
+		line-height: 1.3;
+		color: var(--xq-text-color-tips, #909399);
 	}
 </style>
