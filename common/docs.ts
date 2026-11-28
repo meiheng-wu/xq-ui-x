@@ -437,6 +437,29 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [],
 	},
+	picker: {
+		summary: '底部弹出的单列选择器，内置字段框与确认 / 取消工具栏，选中后回填文本。',
+		props: [
+			r('modelValue', 'number', '-1', '选中项索引（v-model），-1 未选择'),
+			r('columns', 'string[]', '[]', '选项文本列表'),
+			r('placeholder', 'string', "'请选择'", '未选择时的占位文字'),
+			r('title', 'string', "''", '弹层标题'),
+			r('cancelText', 'string', "'取消'", '取消按钮文字'),
+			r('confirmText', 'string', "'确认'", '确认按钮文字'),
+			r('emptyText', 'string', "'暂无数据'", '列表为空时的提示'),
+			r('disabled', 'boolean', 'false', '禁用'),
+			r('listHeight', 'number', '260', '列表面板高度（px）'),
+		],
+		events: [
+			r('update:modelValue', '(index: number) => void', '', '确认后更新选中索引'),
+			r('change', '(index: number, label: string) => void', '', '确认后触发'),
+			r('confirm', "(result: { index: number, label: string }) => void", '', '点击确认'),
+			r('cancel', '() => void', '', '点击取消'),
+			r('open', '() => void', '', '弹层打开'),
+			r('close', '() => void', '', '弹层关闭'),
+		],
+		slots: [],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */

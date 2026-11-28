@@ -1,15 +1,82 @@
 <template>
-	<demo-section title="picker">
-		<text class="demo-picker__text">demo-picker 示例</text>
-	</demo-section>
+	<view class="demo-picker">
+		<demo-section title="基础用法" description="点击字段框弹出选择面板，确认后回填">
+			<xq-picker v-model="cityIndex" :columns="cities" placeholder="请选择城市" />
+			<view class="demo-picker__tip">
+				<xq-text :text="'选中索引：' + (cityIndex === -1 ? '未选择' : String(cityIndex))" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="带标题" description="title 显示在工具栏中间">
+			<xq-picker v-model="fruitIndex" :columns="fruits" title="选择水果" />
+		</demo-section>
+
+		<demo-section title="自定义按钮文字与空列表" description="cancelText / confirmText / emptyText">
+			<xq-picker
+				v-model="emptyIndex"
+				:columns="[]"
+				title="自定义文案"
+				cancel-text="关闭"
+				confirm-text="确定"
+				empty-text="选项加载中"
+				custom-style="margin-bottom: 8px"
+			/>
+			<xq-picker v-model="noneIndex" :columns="none" placeholder="空列表点击试试" />
+		</demo-section>
+
+		<demo-section title="默认选中与禁用" description="初始索引非 -1 时直接回显；disabled 禁止打开">
+			<xq-picker v-model="langIndex" :columns="langs" title="选择语言" custom-style="margin-bottom: 8px" />
+			<xq-picker :model-value="1" :columns="langs" disabled />
+		</demo-section>
+
+		<demo-section title="事件" description="confirm 返回索引与文本，cancel 关闭面板">
+			<xq-picker v-model="eventIndex" :columns="cities" title="事件演示" @confirm="onConfirm" @cancel="onCancel" @open="onOpen" />
+		</demo-section>
+
+		<demo-api name="picker" />
+	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const cities = ['北京', '上海', '广州', '深圳', '杭州', '成都']
+	const fruits = ['苹果', '香蕉', '橘子', '葡萄']
+	const langs = ['JavaScript', 'TypeScript', 'UTS']
+	const none: string[] = []
+
+	const cityIndex = ref(-1)
+	const fruitIndex = ref(0)
+	const emptyIndex = ref(-1)
+	const noneIndex = ref(-1)
+	const langIndex = ref(1)
+	const eventIndex = ref(-1)
+
+	const onConfirm = (result: { index: number; label: string }) => {
+		show(`确认：${result.label}（索引 ${result.index}）`)
+	}
+
+	const onCancel = () => {
+		show('已取消选择')
+	}
+
+	const onOpen = () => {
+		show('面板已打开')
+	}
 </script>
 
 <style lang="scss">
-	.demo-picker__text {
-		font-size: var(--xq-font-size-base, 14px);
-		color: var(--xq-text-color, #303133);
+	.demo-picker {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-picker__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
 	}
 </style>
