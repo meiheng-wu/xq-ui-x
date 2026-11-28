@@ -831,6 +831,19 @@ const docs: Record<string, ComponentDoc> = {
 			r('close', '() => void', '', '收起菜单（菜单项 ref）'),
 		],
 	},
+	'index-list': {
+		summary: '索引列表：xq-index-list 容器（scroll-view + 右侧索引条）+ xq-index-item 分组项，点击索引字符定位分组。',
+		props: [
+			r('indexList', 'string[]', '[]', '索引条字符，默认按分组注册顺序自动生成（容器）'),
+			r('height', 'string | number', "''", '列表高度，数字按 px；不传占满父容器（容器）'),
+			r('index', 'string', "''", '分组索引字符（分组项）'),
+			r('color', 'string', "''", '分组标题颜色，主题色名或色值（分组项）'),
+		],
+		events: [],
+		slots: [
+			r('default', '—', '', '容器内放 xq-index-item；分组项内放列表内容'),
+		],
+	},
 }
 
 /** 取某个组件的文档；未实现文档时返回 null */
