@@ -37,7 +37,49 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="贴附在内容上" description="默认插槽包裹内容，徽标贴在右上角；absolute 为 false 时并排展示">
+		<demo-section title="贴附位置" description="position 可选 top-right / top-left / bottom-right / bottom-left；offset 为 [top, right] 偏移微调">
+			<view class="demo-badge__row">
+				<xq-badge :value="1" position="top-right" custom-style="margin-right: 24px">
+					<view class="demo-badge__box"><text class="demo-badge__box-text">右上</text></view>
+				</xq-badge>
+				<xq-badge :value="2" position="top-left" custom-style="margin-right: 24px">
+					<view class="demo-badge__box"><text class="demo-badge__box-text">左上</text></view>
+				</xq-badge>
+				<xq-badge :value="3" position="bottom-right" custom-style="margin-right: 24px">
+					<view class="demo-badge__box"><text class="demo-badge__box-text">右下</text></view>
+				</xq-badge>
+				<xq-badge :value="4" position="bottom-left">
+					<view class="demo-badge__box"><text class="demo-badge__box-text">左下</text></view>
+				</xq-badge>
+			</view>
+		</demo-section>
+
+		<demo-section title="偏移与中心重合" description="offset 调整凸出量；is-center 让徽标中心与角点重合（offset 失效）">
+			<view class="demo-badge__row">
+				<xq-badge :value="6" :offset="[-5, -5]" custom-style="margin-right: 24px">
+					<view class="demo-badge__box"><text class="demo-badge__box-text">凸出</text></view>
+				</xq-badge>
+				<xq-badge :value="6" :offset="[4, 8]" custom-style="margin-right: 24px">
+					<view class="demo-badge__box"><text class="demo-badge__box-text">内缩</text></view>
+				</xq-badge>
+				<xq-badge :value="6" is-center custom-style="margin-right: 24px">
+					<view class="demo-badge__box"><text class="demo-badge__box-text">中心</text></view>
+				</xq-badge>
+				<xq-badge dot is-center>
+					<view class="demo-badge__box"><text class="demo-badge__box-text">圆点</text></view>
+				</xq-badge>
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义颜色" description="bg-color 优先于 type；text-color 调文字色">
+			<view class="demo-badge__row">
+				<xq-badge :value="8" bg-color="#7232dd" custom-style="margin-right: 16px" />
+				<xq-badge :value="8" bg-color="#19be6b" custom-style="margin-right: 16px" />
+				<xq-badge value="NEW" bg-color="#ff9900" text-color="#303133" />
+			</view>
+		</demo-section>
+
+		<demo-section title="贴附在内容上" description="默认插槽包裹内容，徽标默认贴右上角；absolute 为 false 时并排展示">
 			<view class="demo-badge__row">
 				<xq-badge :value="6">
 					<view class="demo-badge__box">
@@ -73,6 +115,8 @@
 		flex-direction: row;
 		align-items: center;
 		flex-wrap: wrap;
+		/* view 默认 overflow: hidden（框架基础样式），不放开会裁掉徽标凸出角外的部分 */
+		overflow: visible;
 	}
 
 	.demo-badge__box {
