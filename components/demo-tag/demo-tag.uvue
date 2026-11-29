@@ -1,38 +1,58 @@
 <template>
 	<view class="demo-tag">
-		<demo-section title="标签类型" description="type 控制颜色">
+		<demo-section title="标签类型" description="type 控制颜色，danger 为 error 别名">
 			<view class="demo-tag__row">
 				<xq-tag text="默认" type="default" custom-style="margin-right: 8px" />
 				<xq-tag text="主要" custom-style="margin-right: 8px" />
 				<xq-tag text="成功" type="success" custom-style="margin-right: 8px" />
 				<xq-tag text="警告" type="warning" custom-style="margin-right: 8px" />
 				<xq-tag text="危险" type="error" custom-style="margin-right: 8px" />
+				<xq-tag text="危险" type="danger" custom-style="margin-right: 8px" />
 				<xq-tag text="信息" type="info" />
 			</view>
 		</demo-section>
 
-		<demo-section title="镂空与无描边" description="plain 为透明背景；hairline 为 false 时去掉描边">
+		<demo-section title="主题 effect" description="light 浅色底 / dark 实底反白 / plain 白底描边">
 			<view class="demo-tag__row">
-				<xq-tag text="镂空" plain custom-style="margin-right: 8px" />
-				<xq-tag text="镂空" type="success" plain custom-style="margin-right: 8px" />
-				<xq-tag text="无描边" :hairline="false" custom-style="margin-right: 8px" />
-				<xq-tag text="无描边" type="error" :hairline="false" />
+				<xq-tag text="Light" effect="light" custom-style="margin-right: 8px" />
+				<xq-tag text="Dark" effect="dark" custom-style="margin-right: 8px" />
+				<xq-tag text="Plain" effect="plain" custom-style="margin-right: 8px" />
+				<xq-tag text="镂空(plain 属性)" plain custom-style="margin-right: 8px" />
+				<xq-tag text="Dark" type="success" effect="dark" custom-style="margin-right: 8px" />
+				<xq-tag text="Plain" type="warning" effect="plain" />
 			</view>
 		</demo-section>
 
-		<demo-section title="尺寸与形状" description="size 可选 large / normal / small；shape 可选 round / square">
+		<demo-section title="尺寸与形状" description="size 四档；shape 支持单侧胶囊（roundLeft / roundRight）">
 			<view class="demo-tag__row">
 				<xq-tag text="大" size="large" custom-style="margin-right: 8px" />
 				<xq-tag text="正常" custom-style="margin-right: 8px" />
 				<xq-tag text="小" size="small" custom-style="margin-right: 8px" />
-				<xq-tag text="直角" shape="square" />
+				<xq-tag text="迷你" size="mini" custom-style="margin-right: 8px" />
+				<xq-tag text="直角" shape="square" custom-style="margin-right: 8px" />
+				<xq-tag text="左圆角" shape="roundLeft" custom-style="margin-right: 8px" />
+				<xq-tag text="右圆角" shape="roundRight" />
 			</view>
 		</demo-section>
 
-		<demo-section title="插槽与可关闭" description="默认插槽替代 text；closeable 显示关闭按钮，点击触发 close">
+		<demo-section title="自定义颜色" description="color / bg-color / border-color / text-color，可传主题色名或色值">
+			<view class="demo-tag__row">
+				<xq-tag text="紫色底" color="#7c3aed" custom-style="margin-right: 8px" />
+				<xq-tag text="主题色底" color="primary" text-color="#ffffff" custom-style="margin-right: 8px" />
+				<xq-tag text="自定义背景" bg-color="#2979ff" text-color="#ffffff" custom-style="margin-right: 8px" />
+				<xq-tag text="自定义边框" border-color="#fa3534" text-color="#fa3534" custom-style="margin-right: 8px" />
+				<xq-tag text="精调字号" font-size="14" bold />
+			</view>
+		</demo-section>
+
+		<demo-section title="插槽、可关闭与禁用" description="默认插槽替代 text；closeable 触发 close；disabled 置灰且不派发点击">
 			<view class="demo-tag__row">
 				<xq-tag type="success" custom-style="margin-right: 8px">插槽内容</xq-tag>
-				<xq-tag text="可关闭" closeable @close="onClose" />
+				<xq-tag text="可关闭" closeable custom-style="margin-right: 8px" @close="onClose" />
+				<xq-tag text="深色可关闭" effect="dark" type="success" closeable custom-style="margin-right: 8px" @close="onClose" />
+				<xq-tag text="禁用" disabled custom-style="margin-right: 8px" @click="onTapDisabled" />
+				<xq-tag v-if="showRemove" text="移除我" closeable effect="dark" type="error" @close="showRemove = false" />
+				<xq-tag v-else text="已移除，点击恢复" size="small" @click="showRemove = true" />
 			</view>
 		</demo-section>
 		<demo-api name="tag" />
@@ -45,10 +65,15 @@
 
 	const { show } = useToast()
 	const closeCount = ref(0)
+	const showRemove = ref(true)
 
 	const onClose = () => {
 		closeCount.value += 1
 		show(`点击了关闭按钮（第 ${closeCount.value} 次）`)
+	}
+
+	const onTapDisabled = () => {
+		show('禁用标签不会触发 click')
 	}
 </script>
 
