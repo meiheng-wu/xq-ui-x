@@ -3,25 +3,25 @@
 		<demo-page title="设置" experience-key="example-about-settings">
 			<demo-section title="主题设置" description="预设主题与暗黑模式">
 				<xq-cell-group>
-					<xq-cell title="主题色" :value="themeLabel" is-link @click="onPickTheme" />
-					<xq-cell title="暗黑模式" :value="isDark ? '深色' : '浅色'" is-link @click="onToggleDark" />
+					<xq-cell title="主题色" :value="themeLabel" @click="onPickTheme" />
+					<xq-cell title="暗黑模式" :value="isDark ? '深色' : '浅色'" @click="onToggleDark" />
 				</xq-cell-group>
 			</demo-section>
 
 			<demo-section title="语言" description="界面文案语言">
 				<xq-cell-group>
-					<xq-cell title="界面语言" :value="lang === 'zh' ? '简体中文' : 'English'" is-link @click="onSwitchLang" />
+					<xq-cell title="界面语言" :value="lang === 'zh' ? '简体中文' : 'English'" @click="onSwitchLang" />
 				</xq-cell-group>
 			</demo-section>
 
 			<demo-section title="演示行为" description="影响演示页交互反馈">
 				<xq-cell-group>
-					<xq-cell title="操作反馈提示" label="切换时使用 toast 提示">
+					<xq-cell title="操作反馈提示" label="切换时使用 toast 提示" :arrow="false">
 						<template #value>
 							<xq-switch v-model="feedback" />
 						</template>
 					</xq-cell>
-					<xq-cell title="调试日志" label="开启后控制台输出组件调试信息">
+					<xq-cell title="调试日志" label="开启后控制台输出组件调试信息" :arrow="false">
 						<template #value>
 							<xq-switch v-model="debug" />
 						</template>
@@ -31,9 +31,9 @@
 
 			<demo-section title="关于" description="版本与协议信息">
 				<xq-cell-group>
-					<xq-cell title="版本信息" value="v0.1.0" is-link @click="go('pages/example/about/version')" />
-					<xq-cell title="开源协议" value="MIT" is-link @click="go('pages/example/about/license')" />
-					<xq-cell title="常见问题" value="FAQ" is-link @click="go('pages/example/about/faq')" />
+					<xq-cell title="版本信息" value="v0.1.0" @click="go('pages/example/about/version')" />
+					<xq-cell title="开源协议" value="MIT" @click="go('pages/example/about/license')" />
+					<xq-cell title="常见问题" value="FAQ" @click="go('pages/example/about/faq')" />
 				</xq-cell-group>
 			</demo-section>
 

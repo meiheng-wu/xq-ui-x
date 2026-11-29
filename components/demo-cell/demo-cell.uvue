@@ -1,56 +1,141 @@
 <template>
 	<view class="demo-cell">
 		<demo-section title="基础用法" description="title / label / value 三个属性" :padding="false">
-			<xq-cell title="单元格" />
-			<xq-cell title="单元格" label="这是描述信息" />
-			<xq-cell title="单元格" value="内容" />
-			<xq-cell title="单元格" label="这是描述信息" value="内容" :border="false" />
-		</demo-section>
-
-		<demo-section title="可点击与箭头" description="is-link 显示箭头并响应 click；required 显示必填星号" :padding="false">
-			<xq-cell title="可点击" is-link @click="onClick('点击了单元格')" />
-			<xq-cell title="必填" required is-link />
-			<xq-cell title="箭头向上" is-link arrow="up" />
-			<xq-cell title="箭头向下" is-link arrow="down" :border="false" />
-		</demo-section>
-
-		<demo-section title="图标" description="icon 传入图片地址；也可用 icon 插槽" :padding="false">
-			<xq-cell title="图片图标" icon="/static/logo.png" is-link />
-			<xq-cell title="插槽图标" is-link :border="false">
-				<template #icon>
-					<view class="demo-cell__dot" />
-				</template>
-			</xq-cell>
-		</demo-section>
-
-		<demo-section title="插槽" description="title / value 插槽替代对应属性" :padding="false">
-			<xq-cell is-link :border="false">
-				<template #title>
-					<text class="demo-cell__title">插槽标题</text>
-				</template>
-				<template #value>
-					<text class="demo-cell__value">插槽内容</text>
-				</template>
-			</xq-cell>
-		</demo-section>
-
-		<demo-section title="分组" description="xq-cell-group 提供分组标题与底部分隔条" :padding="false">
-			<xq-cell-group title="分组一">
-				<xq-cell title="单元格" is-link />
-				<xq-cell title="单元格" is-link :border="false" />
+			<xq-cell-group>
+				<xq-cell title="单元格" :arrow="false" />
+				<xq-cell title="单元格" label="这是描述信息" :arrow="false" />
+				<xq-cell title="单元格" value="内容" :arrow="false" />
+				<xq-cell title="单元格" label="这是描述信息" value="内容" :border-bottom="false" :arrow="false" />
 			</xq-cell-group>
 		</demo-section>
+
+		<demo-section title="分组标题" description="xq-cell-group 的 title 与 title-style" :padding="false">
+			<xq-cell-group title="分组标题" title-style="color: #303133; font-weight: bold;">
+				<xq-cell title="用户信息" value="内容" />
+				<xq-cell title="会员等级" value="新版本" />
+			</xq-cell-group>
+		</demo-section>
+
+		<demo-section title="图标" description="icon 传内置图标名或图片地址；也可用 icon 插槽" :padding="false">
+			<xq-cell-group>
+				<xq-cell title="设置" icon="setting" icon-size="22" icon-style="color: #4080ff;" />
+				<xq-cell title="收藏" icon="star" />
+				<xq-cell title="钱包" icon="wallet" />
+				<xq-cell title="图片图标" icon="/static/logo.png" :border-bottom="false" />
+			</xq-cell-group>
+		</demo-section>
+
+		<demo-section title="描述信息" description="label 显示在标题下方" :padding="false">
+			<xq-cell-group>
+				<xq-cell icon="file" title="用户协议" label="点击查看协议详情" />
+				<xq-cell icon="lock" title="隐私政策" label="点击查看隐私政策详情" :border-bottom="false" />
+			</xq-cell-group>
+		</demo-section>
+
+		<demo-section title="必填星号" description="required 显示左侧红色星号" :padding="false">
+			<xq-cell-group>
+				<xq-cell title="姓名" required value="张三" />
+				<xq-cell title="手机号" required value="138****8888" :border-bottom="false" />
+			</xq-cell-group>
+		</demo-section>
+
+		<demo-section title="箭头" description="arrow 显示箭头，arrow-direction 控制方向" :padding="false">
+			<xq-cell-group>
+				<xq-cell title="箭头向右" arrow-direction="right" @click="onClick('right')" />
+				<xq-cell title="箭头向上" arrow-direction="up" @click="onClick('up')" />
+				<xq-cell title="箭头向下" arrow-direction="down" @click="onClick('down')" />
+				<xq-cell title="无箭头" :arrow="false" :border-bottom="false" />
+			</xq-cell-group>
+		</demo-section>
+
+		<demo-section title="标题宽度" description="title-width 固定标题列宽度，单位 px" :padding="false">
+			<xq-cell-group>
+				<xq-cell title="标题" title-width="100" title-style="background-color: #f5f5f5;" value="内容" />
+				<xq-cell
+					title="标题标题标题标题标题"
+					title-width="100"
+					title-style="background-color: #f5f5f5;"
+					value="内容"
+					:border-bottom="false"
+				/>
+			</xq-cell-group>
+		</demo-section>
+
+		<demo-section title="边框控制" description="group 的 border 与项的 border-top / border-bottom" :padding="false">
+			<xq-cell-group :border="false">
+				<xq-cell title="无分组外边框" border-top value="border-top" />
+				<xq-cell title="无下边框" :border-bottom="false" value="border-bottom=false" />
+				<xq-cell title="默认下边框" value="默认" />
+			</xq-cell-group>
+		</demo-section>
+
+		<demo-section title="外观定制" description="center / bg-color / 各区域样式 / hover-class" :padding="false">
+			<xq-cell-group>
+				<xq-cell
+					title="自定义样式"
+					label="描述文字"
+					value="内容"
+					center
+					bg-color="#f7f8fa"
+					title-style="color: #4080ff;"
+					value-style="color: #fa5151;"
+					label-style="font-size: 12px;"
+					:hover-class="'none'"
+					:border-bottom="false"
+				/>
+			</xq-cell-group>
+		</demo-section>
+
+		<demo-section title="插槽" description="icon / title / label / value / right-icon 五个插槽" :padding="false">
+			<xq-cell-group>
+				<xq-cell title="自定义右侧">
+					<template #value>
+						<text class="demo-cell__slot-value">插槽内容</text>
+					</template>
+				</xq-cell>
+				<xq-cell title="自定义图标">
+					<template #icon>
+						<xq-icon name="star" :size="17" color="#fa5151" />
+					</template>
+				</xq-cell>
+				<xq-cell title="自定义右侧箭头区" :arrow="false">
+					<template #right-icon>
+						<xq-switch v-model="checked" />
+					</template>
+				</xq-cell>
+				<xq-cell title="插槽标题" :border-bottom="false">
+					<template #title>
+						<text class="demo-cell__slot-title">插槽标题</text>
+					</template>
+				</xq-cell>
+			</xq-cell-group>
+		</demo-section>
+
+		<demo-section title="点击事件" description="点击单元格触发 click" :padding="false">
+			<xq-cell-group>
+				<xq-cell title="点击我" @click="onClick('1')" />
+				<xq-cell title="点击我" @click="onClick('2')" :border-bottom="false" />
+			</xq-cell-group>
+			<text class="demo-cell__result">点击结果: {{ result }}</text>
+		</demo-section>
+
 		<demo-api name="cell" />
+		<demo-api name="cellGroup" props-title="xq-cell-group Props" />
 	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
 	import { useToast } from '@/uni_modules/xq-ui'
 
 	const { show } = useToast()
 
-	const onClick = (message: string) => {
-		show(message)
+	const result = ref<string>('')
+	const checked = ref<boolean>(false)
+
+	const onClick = (index: string) => {
+		result.value = index
+		show(`点击了第 ${index} 个单元格`)
 	}
 </script>
 
@@ -60,22 +145,22 @@
 		flex-direction: column;
 	}
 
-	.demo-cell__dot {
-		width: 20px;
-		height: 20px;
-		border-radius: var(--xq-border-radius-round, 999px);
-		background-color: var(--xq-color-primary, #4080ff);
+	.demo-cell__slot-value {
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 1.4;
+		color: var(--xq-color-primary, #4080ff);
 	}
 
-	.demo-cell__title {
+	.demo-cell__slot-title {
 		font-size: var(--xq-font-size-md, 15px);
 		line-height: 1.4;
 		color: var(--xq-color-primary, #4080ff);
 	}
 
-	.demo-cell__value {
+	.demo-cell__result {
+		margin: 12px 16px 0;
 		font-size: var(--xq-font-size-base, 14px);
 		line-height: 1.4;
-		color: var(--xq-color-error, #fa5151);
+		color: var(--xq-text-color-tips, #909399);
 	}
 </style>

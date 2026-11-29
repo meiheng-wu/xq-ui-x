@@ -25,7 +25,7 @@
 
 			<demo-section title="致谢" description="本项目的 API 设计参考了以下优秀开源项目">
 				<xq-cell-group>
-					<xq-cell v-for="(p, i) in refs" :key="i" :title="p.name" :label="p.desc" :value="p.license" />
+					<xq-cell v-for="(p, i) in refs" :key="i" :title="p.name" :label="p.desc" :value="p.license" :arrow="false" />
 				</xq-cell-group>
 			</demo-section>
 		</demo-page>

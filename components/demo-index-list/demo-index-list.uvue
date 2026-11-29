@@ -9,6 +9,7 @@
 								v-for="(item, i) in group.items"
 								:key="i"
 								:title="item"
+								:arrow="false"
 								@click="onPick(group.index, item)"
 							/>
 						</xq-cell-group>
@@ -24,13 +25,13 @@
 			<view class="demo-index-list__box demo-index-list__box--sm">
 				<xq-index-list>
 					<xq-index-item index="A" color="primary">
-						<xq-cell title="安徽 / 澳门" />
+						<xq-cell title="安徽 / 澳门" :arrow="false" />
 					</xq-index-item>
 					<xq-index-item index="G" color="primary">
-						<xq-cell title="广东 / 广西 / 贵州 / 甘肃" />
+						<xq-cell title="广东 / 广西 / 贵州 / 甘肃" :arrow="false" />
 					</xq-index-item>
 					<xq-index-item index="S" color="primary">
-						<xq-cell title="上海 / 山东 / 山西 / 陕西 / 四川" />
+						<xq-cell title="上海 / 山东 / 山西 / 陕西 / 四川" :arrow="false" />
 					</xq-index-item>
 				</xq-index-list>
 			</view>

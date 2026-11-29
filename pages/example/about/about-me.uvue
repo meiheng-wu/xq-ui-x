@@ -35,9 +35,9 @@
 
 			<demo-section title="联系我们" description="反馈渠道与资源入口">
 				<xq-cell-group>
-					<xq-cell title="问题反馈" label="提交 Issue 并附最小复现" value="GitHub" is-link />
-					<xq-cell title="讨论交流" label="使用疑问与最佳实践" value="Discussions" is-link />
-					<xq-cell title="更新日志" label="CHANGELOG 与版本说明" value="docs/" is-link />
+					<xq-cell title="问题反馈" label="提交 Issue 并附最小复现" value="GitHub" />
+					<xq-cell title="讨论交流" label="使用疑问与最佳实践" value="Discussions" />
+					<xq-cell title="更新日志" label="CHANGELOG 与版本说明" value="docs/" />
 				</xq-cell-group>
 			</demo-section>
 		</demo-page>
