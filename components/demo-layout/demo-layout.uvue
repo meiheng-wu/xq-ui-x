@@ -140,6 +140,36 @@
 			</xq-row>
 		</demo-section>
 
+		<demo-section title="文字对齐" description="text-align 控制列内文字水平对齐方式">
+			<xq-row custom-style="margin-bottom: 8px">
+				<xq-col :span="4" text-align="left">
+					<text class="demo-layout__align-text">left</text>
+				</xq-col>
+				<xq-col :span="4" text-align="center">
+					<text class="demo-layout__align-text">center</text>
+				</xq-col>
+				<xq-col :span="4" text-align="right">
+					<text class="demo-layout__align-text">right</text>
+				</xq-col>
+			</xq-row>
+		</demo-section>
+
+		<demo-section title="点击事件" description="点击 row 触发 click；点击 col 阻止冒泡，只触发 col 的 click">
+			<xq-row @click="onRowClick">
+				<xq-col :span="6" @click="onColClick('左列')">
+					<view class="demo-layout__block">
+						<text class="demo-layout__block-text">col 点击我</text>
+					</view>
+				</xq-col>
+				<xq-col :span="6">
+					<view class="demo-layout__block" @click="onInnerClick">
+						<text class="demo-layout__block-text">row 点击我</text>
+					</view>
+				</xq-col>
+			</xq-row>
+			<text class="demo-layout__result">点击结果: {{ clickResult }}</text>
+		</demo-section>
+
 		<demo-section title="弹性填充" description="官方推荐：占满剩余空间用 flex:1，而不是等比缩放">
 			<view class="demo-layout__flex">
 				<view class="demo-layout__flex-fixed">
@@ -156,6 +186,27 @@
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const clickResult = ref<string>('')
+
+	const onRowClick = (): void => {
+		clickResult.value = 'row'
+		show('点击了 xq-row')
+	}
+
+	const onColClick = (name: string): void => {
+		clickResult.value = name
+		show(`点击了 xq-col：${name}（未冒泡到 row）`)
+	}
+
+	const onInnerClick = (): void => {
+		clickResult.value = 'row'
+		show('点击了 col 内部内容，冒泡到 row')
+	}
 </script>
 
 <style lang="scss">
@@ -177,6 +228,17 @@
 	.demo-layout__block-text {
 		font-size: var(--xq-font-size-sm, 12px);
 		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-layout__result {
+		margin-top: 8px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-layout__align-text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color-content, #606266);
 	}
 
 	.demo-layout__flex {
