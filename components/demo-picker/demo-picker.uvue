@@ -1,36 +1,106 @@
 <template>
 	<view class="demo-picker">
-		<demo-section title="基础用法" description="点击字段框弹出选择面板，确认后回填">
-			<xq-picker v-model="cityIndex" :columns="cities" placeholder="请选择城市" />
-			<view class="demo-picker__tip">
-				<xq-text :text="'选中索引：' + (cityIndex === -1 ? '未选择' : String(cityIndex))" size="sm" color="#909399" />
+		<demo-section title="单列选择" description="mode=selector，columns 传一列数据，confirm 返回 selectedIndex / selectedValues / selectedOptions">
+			<xq-button size="small" shape="round" text-value="打开选择器" custom-style="margin-bottom: 8px" @click="show1 = true" />
+			<xq-text v-if="result1 !== ''" :text="result1" size="sm" color="#909399" />
+			<xq-picker
+				v-model="show1"
+				mode="selector"
+				:columns="singleColumns"
+				:default-index="[2]"
+				title="单列选择器"
+				@confirm="onConfirm1"
+			/>
+		</demo-section>
+
+		<demo-section title="多列选择" description="mode=multiSelector，columns 传多列独立数据，各列滚动互不影响">
+			<xq-button size="small" shape="round" text-value="打开多列选择器" custom-style="margin-bottom: 8px" @click="show2 = true" />
+			<xq-text v-if="result2 !== ''" :text="result2" size="sm" color="#909399" />
+			<xq-picker
+				v-model="show2"
+				mode="multiSelector"
+				:columns="multiColumns"
+				:default-index="[0, 0, 1]"
+				title="多列选择器"
+				@confirm="onConfirm2"
+			/>
+		</demo-section>
+
+		<demo-section title="级联联动" description="mode=cascade，columns 传 [[根节点]]，通过 children 树形数据实现省市区联动；selectedOptions 每项必有 value（缺省回退 text），原始数据挂 raw">
+			<xq-button size="small" shape="round" text-value="打开级联选择器" custom-style="margin-bottom: 8px" @click="show3 = true" />
+			<xq-text v-if="result3 !== ''" :text="result3" size="sm" color="#909399" />
+			<xq-picker
+				v-model="show3"
+				mode="cascade"
+				:columns="cascadeColumns"
+				:default-index="[0, 0, 0]"
+				title="级联选择器"
+				@confirm="onConfirm3"
+			/>
+		</demo-section>
+
+		<demo-section title="后端字段映射" description="fieldNames 把 { id, label, child } 等自定义键映射为标准键，后端数据直接传入无需转换；selectedOptions[i].raw 即原始对象">
+			<xq-button size="small" shape="round" text-value="打开(字段映射)选择器" custom-style="margin-bottom: 8px" @click="show6 = true" />
+			<xq-text v-if="result6 !== ''" :text="result6" size="sm" color="#909399" />
+			<xq-picker
+				v-model="show6"
+				mode="cascade"
+				:columns="remoteColumns"
+				:field-names="{ text: 'label', value: 'id', children: 'child' }"
+				title="选择地区"
+				@confirm="onConfirm6"
+			/>
+		</demo-section>
+
+		<demo-section title="每行文字对齐" description="itemAlign 支持 left / center / right，默认居中；inline 模式直接嵌入页面流方便对比">
+			<view class="demo-picker__align-item">
+				<xq-text text="item-align=left" size="sm" color="#909399" custom-style="margin-bottom: 4px" />
+				<xq-picker mode="selector" :columns="alignColumns" item-align="left" inline />
+			</view>
+			<view class="demo-picker__align-item">
+				<xq-text text="item-align=center（默认）" size="sm" color="#909399" custom-style="margin-bottom: 4px" />
+				<xq-picker mode="selector" :columns="alignColumns" item-align="center" inline />
+			</view>
+			<view class="demo-picker__align-item">
+				<xq-text text="item-align=right" size="sm" color="#909399" custom-style="margin-bottom: 4px" />
+				<xq-picker mode="selector" :columns="alignColumns" item-align="right" inline />
 			</view>
 		</demo-section>
 
-		<demo-section title="带标题" description="title 显示在工具栏中间">
-			<xq-picker v-model="fruitIndex" :columns="fruits" title="选择水果" />
-		</demo-section>
-
-		<demo-section title="自定义按钮文字与空列表" description="cancelText / confirmText / emptyText">
+		<demo-section title="自定义样式" description="cancelColor / confirmColor / titleColor / itemColor / itemFontSize / itemHeight / 各分区 customStyle 与指示器样式">
+			<xq-button size="small" shape="round" text-value="打开自定义样式选择器" custom-style="margin-bottom: 8px" @click="show4 = true" />
+			<xq-text v-if="result4 !== ''" :text="result4" size="sm" color="#909399" />
 			<xq-picker
-				v-model="emptyIndex"
-				:columns="[]"
-				title="自定义文案"
-				cancel-text="关闭"
-				confirm-text="确定"
-				empty-text="选项加载中"
-				custom-style="margin-bottom: 8px"
+				v-model="show4"
+				mode="selector"
+				:columns="styleColumns"
+				:default-index="[1]"
+				title="自定义颜色"
+				cancel-color="#909399"
+				confirm-color="#fa3534"
+				title-color="#fa3534"
+				item-color="#5a6c7d"
+				item-font-size="16"
+				:item-height="44"
+				:visible-count="4"
+				toolbar-custom-style="background-color: #fff7f0;"
+				view-custom-style="background-color: #fffaf5;"
+				indicator-custom-style="background-color: rgba(250, 53, 52, 0.08); border-radius: 8px;"
 			/>
-			<xq-picker v-model="noneIndex" :columns="none" placeholder="空列表点击试试" />
 		</demo-section>
 
-		<demo-section title="默认选中与禁用" description="初始索引非 -1 时直接回显；disabled 禁止打开">
-			<xq-picker v-model="langIndex" :columns="langs" title="选择语言" custom-style="margin-bottom: 8px" />
-			<xq-picker :model-value="1" :columns="langs" disabled />
-		</demo-section>
-
-		<demo-section title="事件" description="confirm 返回索引与文本，cancel 关闭面板">
-			<xq-picker v-model="eventIndex" :columns="cities" title="事件演示" @confirm="onConfirm" @cancel="onCancel" @open="onOpen" />
+		<demo-section title="事件与遮罩" description="change 滚动即触发；mask-close-able=false 时点遮罩不关闭，只能走取消 / 确认">
+			<xq-button size="small" shape="round" text-value="打开选择器" custom-style="margin-bottom: 8px" @click="show5 = true" />
+			<xq-text v-if="eventTip !== ''" :text="eventTip" size="sm" color="#909399" />
+			<xq-picker
+				v-model="show5"
+				mode="selector"
+				:columns="singleColumns"
+				title="事件演示"
+				@change="onChange"
+				@confirm="onConfirm5"
+				@cancel="onCancel"
+			/>
 		</demo-section>
 
 		<demo-api name="picker" />
@@ -40,43 +110,152 @@
 <script setup lang="ts">
 	import { ref } from 'vue'
 	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqPickerColumnChangeEvent, XqPickerConfirm, XqPickerOption } from '@/uni_modules/xq-ui/components/xq-picker/types'
 
 	const { show } = useToast()
 
-	const cities = ['北京', '上海', '广州', '深圳', '杭州', '成都']
-	const fruits = ['苹果', '香蕉', '橘子', '葡萄']
-	const langs = ['JavaScript', 'TypeScript', 'UTS']
-	const none: string[] = []
+	// ---------------- 数据 ----------------
 
-	const cityIndex = ref(-1)
-	const fruitIndex = ref(0)
-	const emptyIndex = ref(-1)
-	const noneIndex = ref(-1)
-	const langIndex = ref(1)
-	const eventIndex = ref(-1)
+	const singleColumns: XqPickerOption[][] = [
+		[
+			{ text: '春眠不觉晓', value: 1 },
+			{ text: '处处闻啼鸟', value: 2 },
+			{ text: '夜来风雨声', value: 3 },
+			{ text: '花落知多少', value: 4 },
+		],
+	]
 
-	const onConfirm = (result: { index: number; label: string }) => {
-		show(`确认：${result.label}（索引 ${result.index}）`)
+	const multiColumns: XqPickerOption[][] = [
+		[
+			{ text: '亚洲', value: 'asia' },
+			{ text: '欧洲', value: 'europe' },
+		],
+		[
+			{ text: '中国', value: 'cn' },
+			{ text: '日本', value: 'jp' },
+		],
+		[
+			{ text: '北京', value: 'bj' },
+			{ text: '上海', value: 'sh' },
+			{ text: '广州', value: 'gz' },
+		],
+	]
+
+	const cascadeColumns: XqPickerOption[][] = [
+		[
+			{
+				text: '山东省',
+				children: [
+					{
+						text: '青岛市',
+						children: [{ text: '崂山区' }, { text: '市南区' }],
+					},
+					{
+						text: '济南市',
+						children: [{ text: '历下区' }, { text: '市中区' }],
+					},
+				],
+			},
+		],
+	]
+
+	const alignColumns: XqPickerOption[][] = [[{ text: '苹果' }, { text: '香蕉' }, { text: '橘子' }, { text: '葡萄' }]]
+
+	const styleColumns: XqPickerOption[][] = [
+		[{ text: '红色' }, { text: '蓝色' }, { text: '绿色' }, { text: '黄色' }],
+	]
+
+	// 后端返回的原始结构（字段名非标准），经 field-names 映射后直接消费
+	const remoteColumns: any[] = [
+		[
+			{
+				id: 370000,
+				label: '山东省',
+				child: [
+					{
+						id: 370200,
+						label: '青岛市',
+						child: [
+							{ id: 370212, label: '崂山区' },
+							{ id: 370203, label: '市南区' },
+						],
+					},
+					{
+						id: 370100,
+						label: '济南市',
+						child: [
+							{ id: 370102, label: '历下区' },
+							{ id: 370103, label: '市中区' },
+						],
+					},
+				],
+			},
+		],
+	]
+
+	// ---------------- 状态 ----------------
+
+	const show1 = ref(false)
+	const show2 = ref(false)
+	const show3 = ref(false)
+	const show4 = ref(false)
+	const show5 = ref(false)
+	const show6 = ref(false)
+
+	const result1 = ref('')
+	const result2 = ref('')
+	const result3 = ref('')
+	const result4 = ref('')
+	const result6 = ref('')
+	const eventTip = ref('')
+
+	const joinResult = (result: XqPickerConfirm): string => {
+		return result.selectedValues.join(' / ')
+	}
+
+	const onConfirm1 = (result: XqPickerConfirm) => {
+		result1.value = `选择结果：${joinResult(result)}`
+	}
+
+	const onConfirm2 = (result: XqPickerConfirm) => {
+		result2.value = `选择结果：${joinResult(result)}`
+	}
+
+	const onConfirm3 = (result: XqPickerConfirm) => {
+		result3.value = `选择结果：${joinResult(result)}`
+	}
+
+	// 映射模式确认：selectedValues 为 label 文本；selectedOptions[i].value 为映射后的 id；raw 为后端原对象
+	const onConfirm6 = (result: XqPickerConfirm) => {
+		const ids = result.selectedOptions
+			.map((option) => option.value)
+			.map((v) => String(v))
+			.join(',')
+		result6.value = `选择结果：${joinResult(result)}（id：${ids}）`
+	}
+
+	const onConfirm5 = (result: XqPickerConfirm) => {
+		show(`确认：${joinResult(result)}`)
+	}
+
+	const onChange = (result: XqPickerColumnChangeEvent) => {
+		eventTip.value = `change：第 ${result.columnIndex} 列 → ${result.selectedValues.join(' / ')}`
 	}
 
 	const onCancel = () => {
 		show('已取消选择')
 	}
-
-	const onOpen = () => {
-		show('面板已打开')
-	}
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 	.demo-picker {
 		display: flex;
 		flex-direction: column;
 	}
 
-	.demo-picker__tip {
+	.demo-picker__align-item {
 		display: flex;
-		flex-direction: row;
-		margin-top: 6px;
+		flex-direction: column;
+		margin-bottom: 12px;
 	}
 </style>
