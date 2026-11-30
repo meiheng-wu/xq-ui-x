@@ -7,10 +7,46 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="边框样式" description="border 可选 surround / bottom / none">
-			<xq-input v-model="value2" placeholder="surround 默认" custom-style="margin-bottom: 8px" />
-			<xq-input v-model="value2" border="bottom" placeholder="bottom 下划线" custom-style="margin-bottom: 8px" />
-			<xq-input v-model="value2" border="none" placeholder="none 无边框" />
+		<demo-section title="禁用与只读" description="disabled 灰底禁用；readonly 不可编辑但保持正常外观">
+			<xq-input :model-value="'禁用状态'" disabled custom-style="margin-bottom: 8px" />
+			<xq-input :model-value="'只读状态：可选中查看，不可编辑'" readonly />
+		</demo-section>
+
+		<demo-section title="一键清空" description="clearable 有值时右侧出现清空按钮；clearIcon 自定义图标">
+			<xq-input v-model="keyword" placeholder="输入后右侧出现清空" clearable @clear="onClear" custom-style="margin-bottom: 8px" />
+			<xq-input v-model="keyword" placeholder="自定义清除图标" clearable clear-icon="close" />
+		</demo-section>
+
+		<demo-section title="密码框" description="showPassword 显示明文 / 密文切换图标（对齐 EP show-password）">
+			<xq-input v-model="password" show-password placeholder="请输入密码" />
+		</demo-section>
+
+		<demo-section title="带图标的输入框" description="prefixIcon / suffixIcon 传内置图标名；也可用 prefix / suffix 插槽">
+			<xq-input v-model="user" prefix-icon="user" placeholder="用户名" custom-style="margin-bottom: 8px" />
+			<xq-input v-model="keyword" suffix-icon="search" placeholder="搜索" />
+		</demo-section>
+
+		<demo-section title="格式化" description="formatter 格式化展示值，parser 还原真实值；v-model 拿到的是真实值">
+			<xq-input v-model="amount" placeholder="输入数字，自动千分位" :formatter="thousands" :parser="unThousands" />
+			<view class="demo-input__tip">
+				<xq-text :text="'真实值：' + (amount === '' ? '（空）' : amount)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="复合型输入框" description="prepend / append 插槽在边框外贴合前置或后置标签、按钮">
+			<xq-input v-model="url" placeholder="请输入网址" custom-style="margin-bottom: 8px">
+				<template #prepend>
+					<text class="demo-input__tag">Https://</text>
+				</template>
+				<template #append>
+					<text class="demo-input__tag">.com</text>
+				</template>
+			</xq-input>
+			<xq-input v-model="email" placeholder="请输入邮箱">
+				<template #append>
+					<xq-button type="primary" size="small" @click="onSend">发送</xq-button>
+				</template>
+			</xq-input>
 		</demo-section>
 
 		<demo-section title="尺寸" description="size 可选 small / normal / large">
@@ -19,20 +55,27 @@
 			<xq-input v-model="value3" size="large" placeholder="large 48px" />
 		</demo-section>
 
-		<demo-section title="密码与清空" description="password 为密码框；clearable 显示清空按钮">
-			<xq-input v-model="password" password placeholder="请输入密码" clearable custom-style="margin-bottom: 8px" />
-			<xq-input v-model="keyword" placeholder="输入后右侧出现清空" clearable @clear="onClear" />
+		<demo-section title="输入长度限制" description="maxlength 限制长度；showWordLimit 显示字数统计；wordLimitPosition 可放到框外">
+			<xq-input v-model="limited" :maxlength="10" show-word-limit placeholder="最多 10 个字" custom-style="margin-bottom: 8px" />
+			<xq-input v-model="limited" :maxlength="10" show-word-limit word-limit-position="outside" placeholder="统计放在框外" />
 		</demo-section>
 
-		<demo-section title="前后缀与数字键盘" description="prefix / suffix 显示左右文字；type 切换键盘类型">
+		<demo-section title="边框样式" description="border 可选 surround / bottom / none">
+			<xq-input v-model="value2" placeholder="surround 默认" custom-style="margin-bottom: 8px" />
+			<xq-input v-model="value2" border="bottom" placeholder="bottom 下划线" custom-style="margin-bottom: 8px" />
+			<xq-input v-model="value2" border="none" placeholder="none 无边框" />
+		</demo-section>
+
+		<demo-section title="前后缀与键盘类型" description="prefix / suffix 显示左右文字；type 切换键盘类型">
 			<xq-input v-model="price" type="digit" prefix="¥" suffix="元" placeholder="0.00" align="right" />
 		</demo-section>
 
-		<demo-section title="禁用与字数限制" description="disabled 禁用；maxlength 限制长度">
-			<xq-input :model-value="'禁用状态'" disabled custom-style="margin-bottom: 8px" />
-			<xq-input v-model="limited" :maxlength="10" placeholder="最多 10 个字" />
-			<view class="demo-input__tip">
-				<xq-text :text="limited.length + ' / 10'" size="sm" color="#909399" />
+		<demo-section title="方法与事件" description="ref 调用 focus / blur / clear；change 在失焦或回车且值变化时触发">
+			<xq-input ref="inputRef" v-model="methodValue" placeholder="试试输入后点别处" @change="onChange" />
+			<view class="demo-input__row">
+				<xq-button size="small" custom-style="margin-right: 8px" @click="callFocus">focus</xq-button>
+				<xq-button size="small" custom-style="margin-right: 8px" @click="callBlur">blur</xq-button>
+				<xq-button size="small" @click="callClear">clear</xq-button>
 			</view>
 		</demo-section>
 
@@ -41,22 +84,60 @@
 </template>
 
 <script setup lang="ts">
-	import { ref } from 'vue'
-	import { useToast } from '@/uni_modules/xq-ui'
+import { ref } from 'vue'
+import { useToast } from '@/uni_modules/xq-ui'
 
-	const { show } = useToast()
+const { show } = useToast()
 
-	const value1 = ref('')
-	const value2 = ref('')
-	const value3 = ref('')
-	const password = ref('123456')
-	const keyword = ref('可清空的内容')
-	const price = ref('')
-	const limited = ref('')
+const value1 = ref('')
+const value2 = ref('')
+const value3 = ref('')
+const password = ref('123456')
+const keyword = ref('可清空的内容')
+const price = ref('')
+const limited = ref('')
+const user = ref('')
+const amount = ref('')
+const url = ref('')
+const email = ref('')
+const methodValue = ref('')
 
-	const onClear = () => {
-		show('已清空输入内容')
-	}
+const inputRef = ref<{ focus: () => void; blur: () => void; clear: () => void } | null>(null)
+
+/** 千分位格式化：1234567.89 → 1,234,567.89 */
+const thousands = (value: string): string => {
+	if (value === '') return ''
+	const parts = value.split('.')
+	const intPart = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+	return parts.length > 1 ? `${intPart}.${parts[1]}` : intPart
+}
+
+/** 去掉千分位逗号，还原真实值 */
+const unThousands = (value: string): string => value.replace(/,/g, '')
+
+const onClear = () => {
+	show('已清空输入内容')
+}
+
+const onSend = () => {
+	show('发送验证码')
+}
+
+const onChange = (value: string) => {
+	show('change：' + value)
+}
+
+const callFocus = () => {
+	inputRef.value?.focus()
+}
+
+const callBlur = () => {
+	inputRef.value?.blur()
+}
+
+const callClear = () => {
+	inputRef.value?.clear()
+}
 </script>
 
 <style lang="scss">
@@ -69,5 +150,16 @@
 		display: flex;
 		flex-direction: row;
 		margin-top: 6px;
+	}
+
+	.demo-input__row {
+		display: flex;
+		flex-direction: row;
+		margin-top: 8px;
+	}
+
+	.demo-input__tag {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-content, #606266);
 	}
 </style>

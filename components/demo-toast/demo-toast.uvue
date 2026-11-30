@@ -19,11 +19,48 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="遮罩与自定义" description="mask 显示半透明遮罩并阻止穿透点击；icon 传自定义图片">
+		<demo-section title="遮罩与自定义" description="mask 显示半透明遮罩并阻止穿透点击；icon 传自定义图片或 false 隐藏图标">
 			<view class="demo-toast__row">
 				<xq-button type="primary" @click="onMask" custom-style="margin-right: 12px">带遮罩（点击关闭）</xq-button>
-				<xq-button type="primary" @click="onIcon">自定义图片</xq-button>
+				<xq-button type="primary" @click="onIcon" custom-style="margin-right: 12px">自定义图片</xq-button>
+				<xq-button type="primary" @click="onNoIcon">不显示图标</xq-button>
 			</view>
+		</demo-section>
+
+		<demo-section title="主题类型" description="primary / success / error / warning / info 主题色浅底样式，default 为深色胶囊">
+			<view class="demo-toast__row">
+				<xq-button size="small" type="primary" @click="onTheme('primary')" custom-style="margin-right: 8px">primary</xq-button>
+				<xq-button size="small" type="success" @click="onTheme('success')" custom-style="margin-right: 8px">success</xq-button>
+				<xq-button size="small" type="error" @click="onTheme('error')" custom-style="margin-right: 8px">error</xq-button>
+				<xq-button size="small" type="warning" @click="onTheme('warning')" custom-style="margin-right: 8px">warning</xq-button>
+				<xq-button size="small" type="info" @click="onTheme('info')" custom-style="margin-right: 8px">info</xq-button>
+				<xq-button size="small" @click="onTheme('default')">default</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="结束后跳转" description="url 跳转页面（isTab 跳 tabbar、params 拼 query），back 返回上一页，优先级 url > back">
+			<view class="demo-toast__row">
+				<xq-button type="primary" @click="onJumpUrl" custom-style="margin-right: 12px">结束后跳转</xq-button>
+				<xq-button type="primary" @click="onBack">返回上一页</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="回调与常驻" description="callback 在 duration 到期自动关闭后执行（手动 close 不触发）；loading 常驻需 close()">
+			<view class="demo-toast__row">
+				<xq-button type="primary" @click="onCallback" custom-style="margin-right: 12px">结束后回调</xq-button>
+				<xq-button type="info" @click="onLoadingTrue" custom-style="margin-right: 12px">loading 常驻</xq-button>
+				<xq-button type="warning" @click="onDurationZero" custom-style="margin-right: 12px">duration 0 常驻</xq-button>
+				<xq-button @click="onClose">关闭</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="ref 直接调用" description="页面内挂载页面级 xq-toast 实例，通过 ref.show() / ref.hide() 调用（同 uView Pro）">
+			<view class="demo-toast__row">
+				<xq-button type="success" @click="onRefShow" custom-style="margin-right: 12px">ref.show()</xq-button>
+				<xq-button type="warning" @click="onRefShowDurationZero" custom-style="margin-right: 12px">ref 常驻</xq-button>
+				<xq-button @click="onRefHide">ref.hide()</xq-button>
+			</view>
+			<xq-toast ref="toastRef" :z-index="1200" />
 		</demo-section>
 
 		<demo-api name="toast" />
@@ -31,9 +68,27 @@
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
 	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqToastExpose } from '@/uni_modules/xq-ui/components/xq-toast/types'
 
 	const toast = useToast()
+
+	// 页面级 toast 实例：ref.show() / ref.hide() 直接调用，不走事件总线
+	const toastRef = ref<XqToastExpose | null>(null)
+
+	const onRefShow = () => {
+		toastRef.value?.show({ title: 'ref.show() 调用成功', type: 'success', duration: 2000 })
+	}
+
+	const onRefShowDurationZero = () => {
+		// duration <= 0 常驻，需 ref.hide() 关闭
+		toastRef.value?.show({ title: 'ref 常驻提示', type: 'warning', duration: 0 })
+	}
+
+	const onRefHide = () => {
+		toastRef.value?.hide()
+	}
 
 	const onShow = () => {
 		toast.show('默认居中的文字提示')
@@ -77,6 +132,52 @@
 
 	const onIcon = () => {
 		toast.show({ title: '自定义图片', icon: '/static/logo.png', duration: 2000 })
+	}
+
+	const onNoIcon = () => {
+		toast.show({ title: '不显示图标', type: 'success', icon: false, duration: 2000 })
+	}
+
+	type ToastTheme = 'default' | 'primary' | 'success' | 'error' | 'warning' | 'info'
+
+	const onTheme = (type: ToastTheme) => {
+		toast.show({ title: '类型: ' + type, type, duration: 2000 })
+	}
+
+	const onJumpUrl = () => {
+		// 结束后跳转非 tab 页面并携带参数
+		toast.show({
+			title: '即将跳转',
+			type: 'primary',
+			duration: 2000,
+			url: '/pages/example/about/version',
+			params: { from: 'toast' },
+		})
+	}
+
+	const onBack = () => {
+		toast.show({ title: '返回上一页', type: 'warning', duration: 2000, back: true })
+	}
+
+	const onCallback = () => {
+		toast.show({
+			title: '2 秒后回调',
+			type: 'success',
+			duration: 2000,
+			callback: () => {
+				toast.success('回调已执行')
+			},
+		})
+	}
+
+	const onLoadingTrue = () => {
+		// loading 常驻标记，duration 不生效，需手动 close()
+		toast.show({ title: '提交中...', type: 'primary', loading: true })
+	}
+
+	const onDurationZero = () => {
+		// duration <= 0 时不自动关闭，需手动 close()
+		toast.show({ title: '常驻提示', type: 'warning', duration: 0 })
 	}
 </script>
 

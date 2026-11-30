@@ -1,25 +1,57 @@
 <template>
 	<view class="demo-notice-bar">
-		<demo-section title="基础用法" description="默认橙底公告样式，配铃铛图标">
-			<xq-notice-bar text="系统将于今晚 23:00 - 24:00 进行维护升级，请提前保存数据。" icon-name="bell" />
+		<demo-section title="水平 - 基础用法" description="list 配置内容，默认 warning 主题，水平衔接滚动">
+			<xq-notice-bar :list="list" @click="onClick" />
 		</demo-section>
 
-		<demo-section title="主题色公告" description="color 传主题色名，背景与文字联动">
-			<xq-notice-bar text="欢迎使用 xq-ui 组件库！" icon-name="star" color="primary" custom-style="margin-bottom: 12px" />
-			<xq-notice-bar text="您的账户已在其它设备登录，请确认是否本人操作。" icon-name="info" color="error" />
+		<demo-section title="水平 - 配置主题" description="type 配置 primary / success / error / info / none 主题">
+			<xq-notice-bar type="primary" :list="list" custom-style="margin-bottom: 12px" />
+			<xq-notice-bar type="success" :list="list" custom-style="margin-bottom: 12px" />
+			<xq-notice-bar type="error" :list="list" custom-style="margin-bottom: 12px" />
+			<xq-notice-bar type="info" :list="list" custom-style="margin-bottom: 12px" />
+			<xq-notice-bar type="none" :list="list" />
 		</demo-section>
 
-		<demo-section title="可关闭公告" description="closeable 显示右侧关闭按钮">
-			<xq-notice-bar v-if="showClose" text="这条公告可以关闭，点击右侧 ✕ 试试。" icon-name="bell" closeable @close="showClose = false" />
-			<xq-button v-else size="small" plain @click="showClose = true">重新显示公告</xq-button>
+		<demo-section title="水平 - 配置图标" description="volume-icon 左侧喇叭，more-icon 右侧箭头，close-icon 右侧关闭">
+			<xq-notice-bar :volume-icon="false" :list="list" custom-style="margin-bottom: 12px" />
+			<xq-notice-bar :more-icon="true" :list="list" @get-more="onGetMore" custom-style="margin-bottom: 12px" />
+			<xq-notice-bar :close-icon="true" :list="list" @close="onClose" />
 		</demo-section>
 
-		<demo-section title="多条垂直轮播" description="text 传数组 + direction=vertical，多条公告轮播">
-			<xq-notice-bar
-				:text="['第一条：新版本 v2.1 已发布。', '第二条：邀请好友得优惠券。', '第三条：会员日全场 8 折。']"
-				direction="vertical"
-				icon-name="volume"
-			/>
+		<demo-section title="水平 - 自定义颜色" description="color / bg-color 自定义文字与背景颜色">
+			<xq-notice-bar color="#2979ff" bg-color="#ecf5ff" :list="list" />
+		</demo-section>
+
+		<demo-section title="水平 - 控制滚动" description="speed 控制滚动速度，play-state 控制播放/暂停">
+			<xq-notice-bar :speed="200" :list="list" custom-style="margin-bottom: 12px" />
+			<xq-notice-bar :play-state="playState" :list="list" custom-style="margin-bottom: 12px" />
+			<view class="demo-notice-bar__btn" @click="onToggle">
+				<text class="demo-notice-bar__btn-text">{{ playing ? '暂停' : '播放' }}</text>
+			</view>
+		</demo-section>
+
+		<demo-section title="垂直 - 基础用法" description="mode=vertical，swiper 逐条轮播">
+			<xq-notice-bar mode="vertical" :list="list" @click="onClick" />
+		</demo-section>
+
+		<demo-section title="垂直 - 配置图标" description="垂直方向同样支持喇叭/箭头/关闭图标">
+			<xq-notice-bar mode="vertical" :volume-icon="false" :list="list" custom-style="margin-bottom: 12px" />
+			<xq-notice-bar mode="vertical" :more-icon="true" :list="list" @get-more="onGetMore" custom-style="margin-bottom: 12px" />
+			<xq-notice-bar mode="vertical" :close-icon="true" :list="list" @close="onClose" />
+		</demo-section>
+
+		<demo-section title="垂直 - 控制滚动" description="duration 控制轮播周期，disable-touch 禁止手滑，end 在播完最后一轮时触发">
+			<xq-notice-bar mode="vertical" :duration="4000" :list="list" custom-style="margin-bottom: 12px" />
+			<xq-notice-bar mode="vertical" :disable-touch="false" :list="list" @end="onEnd" />
+		</demo-section>
+
+		<demo-section title="智能步进 mode=step" description="逐条展示：未超宽停留 step-duration 切换；超宽左对齐停留 3 秒跑马灯，滚完垂直过渡切下一条">
+			<xq-notice-bar mode="step" :list="longList" custom-style="margin-bottom: 12px" @click="onStepClick" />
+			<xq-notice-bar mode="step" :list="list" custom-style="margin-bottom: 12px" :step-duration="2000" />
+			<xq-notice-bar mode="step" :list="mixedList" :play-state="stepPlayState" @end="onEnd" />
+			<view class="demo-notice-bar__btn" @click="onStepToggle">
+				<text class="demo-notice-bar__btn-text">{{ stepPlaying ? '暂停步进' : '播放步进' }}</text>
+			</view>
 		</demo-section>
 
 		<demo-api name="notice-bar" />
@@ -29,12 +61,80 @@
 <script setup lang="ts">
 	import { ref } from 'vue'
 
-	const showClose = ref(true)
+	const list = ref<string[]>([
+		'这是一条重要的公告消息',
+		'今天下午三点召开项目评审会议',
+		'系统将于本周六凌晨进行升级维护',
+		'新版本组件库已发布，欢迎体验',
+	])
+
+	const longList = ref<string[]>([
+		'这是一条特别特别长的公告消息，演示超宽文本左对齐停留三秒后开始跑马灯滚动，滚完再垂直切换下一条',
+		'短消息：未超宽直接停留后切换',
+		'另一条比较长的消息，同样会先左对齐停留，再向左滚动直到文字完全看不见，然后轮播下一条',
+	])
+
+	const mixedList = ref<string[]>([
+		'混合场景：长消息会跑马灯，短消息直接切换',
+		'系统维护提醒：今晚 23:00 - 24:00',
+		'还有一条足够长到必然超出容器宽度的公告文本，用来展示跑马灯与垂直切换的组合效果',
+	])
+
+	const stepPlaying = ref<boolean>(true)
+	const stepPlayState = ref<'play' | 'paused'>('play')
+
+	const playing = ref<boolean>(true)
+	const playState = ref<'play' | 'paused'>('play')
+
+	const onClick = (_index: number): void => {
+		uni.showToast({ title: '点击了通知', icon: 'none' })
+	}
+
+	const onGetMore = (): void => {
+		uni.showToast({ title: '点击了更多', icon: 'none' })
+	}
+
+	const onClose = (): void => {
+		uni.showToast({ title: '关闭了通知', icon: 'none' })
+	}
+
+	const onEnd = (): void => {
+		uni.showToast({ title: '轮播结束', icon: 'none' })
+	}
+
+	const onToggle = (): void => {
+		playing.value = !playing.value
+		playState.value = playing.value ? 'play' : 'paused'
+	}
+
+	const onStepClick = (_index: number): void => {
+		uni.showToast({ title: '点击了步进通知', icon: 'none' })
+	}
+
+	const onStepToggle = (): void => {
+		stepPlaying.value = !stepPlaying.value
+		stepPlayState.value = stepPlaying.value ? 'play' : 'paused'
+	}
 </script>
 
 <style lang="scss">
 	.demo-notice-bar {
 		display: flex;
 		flex-direction: column;
+	}
+
+	.demo-notice-bar__btn {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		background-color: var(--xq-color-primary, #4080ff);
+		border-radius: var(--xq-border-radius-md, 8px);
+		padding: 8px 16px;
+	}
+
+	.demo-notice-bar__btn-text {
+		font-size: 14px;
+		color: #ffffff;
 	}
 </style>

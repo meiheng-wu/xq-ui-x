@@ -1,6 +1,6 @@
 <template>
 	<view class="demo-radio">
-		<demo-section title="基础用法" description="radio-group 的 v-model 与 radio 的 name 匹配即为选中">
+		<demo-section title="基础用法" description="radio-group 的 v-model 与 radio 的 value / name 匹配即为选中">
 			<xq-radio-group v-model="current">
 				<xq-radio name="a" label="选项 A" />
 				<xq-radio name="b" label="选项 B" />
@@ -11,11 +11,57 @@
 			</view>
 		</demo-section>
 
+		<demo-section title="独立使用" description="不放在 group 里也支持 v-model；单选语义下选中后不可点击取消">
+			<view class="demo-radio__row">
+				<xq-radio v-model="plan" name="monthly" label="按月付费" />
+				<xq-radio v-model="plan" name="yearly" label="按年付费" />
+			</view>
+			<view class="demo-radio__tip">
+				<xq-text :text="'当前方案：' + plan" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="尺寸" description="size 支持 small / default / large 与数值（数值按 px，圆框取 0.6、文字取 0.8）">
+			<xq-radio-group v-model="sizes" direction="horizontal">
+				<xq-radio name="s" size="small" label="小" />
+				<xq-radio name="d" size="default" label="默认" />
+				<xq-radio name="l" size="large" label="大" />
+				<xq-radio name="c" :size="30" label="自定义 30" />
+			</xq-radio-group>
+		</demo-section>
+
+		<demo-section title="形状与颜色" description="group 统一设置 shape / active-color，子项可覆盖">
+			<xq-radio-group v-model="colors" direction="horizontal" shape="square" active-color="#19be6b">
+				<xq-radio name="a" label="方形绿色" />
+				<xq-radio name="b" label="方形绿色" />
+				<xq-radio name="c" label="子项覆盖色" active-color="#ff9900" />
+			</xq-radio-group>
+		</demo-section>
+
 		<demo-section title="纵向排列" description="direction 设为 vertical">
 			<xq-radio-group v-model="fruit" direction="vertical">
 				<xq-radio name="apple" label="苹果" />
 				<xq-radio name="banana" label="香蕉" />
 				<xq-radio name="cherry" label="樱桃" />
+			</xq-radio-group>
+		</demo-section>
+
+		<demo-section title="带边框与只点圆框" description="border 带边框；label-disabled 时点文字不切换，只能点圆框">
+			<view class="demo-radio__row">
+				<xq-radio v-model="borderPick" name="1" border label="带边框" />
+				<xq-radio v-model="borderPick" name="2" border label="带边框" />
+			</view>
+			<view class="demo-radio__row">
+				<xq-radio v-model="iconOnly" name="only" label-disabled label="点文字不切换" />
+			</view>
+		</demo-section>
+
+		<demo-section title="宽度与换行" description="group 的 width 下发给每项，wrap 控制横向换行">
+			<xq-radio-group v-model="tags" direction="horizontal" wrap width="50%">
+				<xq-radio name="vue" label="Vue" />
+				<xq-radio name="ts" label="TypeScript" />
+				<xq-radio name="uni" label="uni-app x" />
+				<xq-radio name="css" label="CSS" />
 			</xq-radio-group>
 		</demo-section>
 
@@ -40,7 +86,8 @@
 			</xq-radio-group>
 		</demo-section>
 
-		<demo-api name="radio" />
+		<demo-api name="radio" title="Radio API（单项）" />
+		<demo-api name="radio-group" title="RadioGroup API（分组）" />
 	</view>
 </template>
 
@@ -51,12 +98,24 @@
 	const fruit = ref<string | number | boolean>('apple')
 	const level = ref<string | number | boolean>('1')
 	const num = ref<string | number | boolean>(2)
+	const plan = ref<string | number | boolean>('monthly')
+	const sizes = ref<string | number | boolean>('d')
+	const colors = ref<string | number | boolean>('a')
+	const borderPick = ref<string | number | boolean>('1')
+	const iconOnly = ref<string | number | boolean>('only')
+	const tags = ref<string | number | boolean>('vue')
 </script>
 
 <style lang="scss">
 	.demo-radio {
 		display: flex;
 		flex-direction: column;
+	}
+
+	.demo-radio__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
 	}
 
 	.demo-radio__tip {

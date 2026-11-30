@@ -17,23 +17,76 @@
 		</demo-section>
 
 		<demo-section title="自定义按钮文字与异步关闭" description="confirmText/cancelText；asyncClose=true 后用 clearLoading 收尾">
-			<xq-button type="primary" plain custom-class="demo-modal__btn demo-modal__btn--block" @click="onAsyncClose">
-				模拟删除（asyncClose）
-			</xq-button>
+			<view class="demo-modal__row">
+				<xq-button type="primary" custom-class="demo-modal__btn" @click="onAsyncClose">模拟删除</xq-button>
+				<xq-button type="error" custom-class="demo-modal__btn" @click="showBasic = true">打开弹窗</xq-button>
+			</view>
+			<text class="demo-modal__result">结果：{{ result }}</text>
 		</demo-section>
 
-		<demo-section title="组件式用法" description="直接使用 xq-modal 组件控制 visible，slot 自定义内容">
-			<xq-button type="primary" plain custom-class="demo-modal__btn demo-modal__btn--block" @click="visible = true">
-				打开组件式 Modal
-			</xq-button>
+		<demo-section title="v-model 受控" description="组件式用法：v-model 控制显示，confirm/cancel 自动关闭并回写">
+			<view class="demo-modal__row">
+				<xq-button type="primary" custom-class="demo-modal__btn" @click="showBasic = true">打开弹窗</xq-button>
+				<xq-button type="success" custom-class="demo-modal__btn" @click="showCustom = true">自定义内容</xq-button>
+			</view>
 			<xq-modal
-				:global="false"
-				:z-index="1200"
-				custom-class="demo-modal__self"
-				@confirm="onSelfConfirm"
-				@close="onSelfClose"
-			>
+				v-model="showBasic"
+				content="这是弹窗内容"
+				:show-cancel-button="true"
+				@confirm="onVModelConfirm"
+				@cancel="onVModelCancel"
+			/>
+			<xq-modal
+				v-model="showCustom"
+				title="自定义弹窗"
+				content="自定义标题与按钮文案的弹窗"
+				:show-cancel-button="true"
+				confirm-text="好的"
+				cancel-text="不了"
+				@confirm="onCustomConfirm"
+			/>
+		</demo-section>
+
+		<demo-section title="异步关闭" description="async-close=true 时，点击确认后显示加载状态，由外部控制关闭时机">
+			<view class="demo-modal__row">
+				<xq-button type="warning" custom-class="demo-modal__btn" @click="showAsync = true">打开弹窗</xq-button>
+				<xq-button type="error" custom-class="demo-modal__btn" @click="showSlot = true">插槽弹窗</xq-button>
+			</view>
+			<text v-if="asyncLoading" class="demo-modal__result">正在处理...</text>
+			<xq-modal
+				v-model="showAsync"
+				title="异步关闭"
+				content="点击确定后 2 秒自动关闭"
+				:async-close="true"
+				:show-cancel-button="true"
+				@confirm="onAsyncModalConfirm"
+			/>
+			<xq-modal v-model="showSlot" title="自定义内容区">
+				<view class="demo-modal__slot-body">
+					<text class="demo-modal__slot-text">这里是插槽内容</text>
+					<text class="demo-modal__slot-sub">可以放任意组件与排版</text>
+				</view>
+				<template #confirm-button>
+					<view class="demo-modal__slot-confirm" @click.stop="onSlotConfirm">
+						<text class="demo-modal__slot-confirm-text">我知道了</text>
+					</view>
+				</template>
 			</xq-modal>
+		</demo-section>
+
+		<demo-section title="宽度与圆角" description="width 控制弹窗宽度，border-radius 控制圆角">
+			<view class="demo-modal__row">
+				<xq-button type="info" custom-class="demo-modal__btn" @click="showShape = true">打开弹窗</xq-button>
+				<xq-button type="primary" plain custom-class="demo-modal__btn" @click="onAsyncClose">asyncClose</xq-button>
+			</view>
+			<xq-modal
+				v-model="showShape"
+				title="宽度与圆角"
+				content="width=420、border-radius=24 的弹窗"
+				:width="420"
+				:border-radius="24"
+				:show-cancel-button="true"
+			/>
 		</demo-section>
 
 		<demo-api name="modal" />
@@ -48,8 +101,15 @@
 
 	const modal = useModal()
 
-	const visible = ref(false)
 	const result = ref('暂无')
+
+	// v-model 受控各分项
+	const showBasic = ref(false)
+	const showCustom = ref(false)
+	const showAsync = ref(false)
+	const asyncLoading = ref(false)
+	const showSlot = ref(false)
+	const showShape = ref(false)
 
 	const onAlert = (): void => {
 		modal.alert({ title: '提示', content: '这是一条 alert 提示' })
@@ -96,12 +156,30 @@
 		})
 	}
 
-	const onSelfConfirm = (): void => {
-		result.value = '组件式 Modal 确定'
+	const onVModelConfirm = (): void => {
+		result.value = 'v-modal 确认（自动关闭）'
 	}
 
-	const onSelfClose = (): void => {
-		visible.value = false
+	const onVModelCancel = (): void => {
+		result.value = 'v-modal 取消（自动关闭）'
+	}
+
+	const onCustomConfirm = (): void => {
+		result.value = '自定义弹窗确认'
+	}
+
+	const onAsyncModalConfirm = (): void => {
+		asyncLoading.value = true
+		setTimeout(() => {
+			showAsync.value = false
+			asyncLoading.value = false
+			result.value = '异步关闭完成'
+		}, 2000)
+	}
+
+	const onSlotConfirm = (): void => {
+		showSlot.value = false
+		result.value = '自定义确认按钮点击'
 	}
 </script>
 
@@ -120,17 +198,43 @@
 		flex: 1;
 	}
 
-	.demo-modal__btn--block {
-		margin-top: 12px;
-	}
-
 	.demo-modal__result {
 		font-size: var(--xq-font-size-sm, 12px);
 		color: var(--xq-text-color-tips, #909399);
 		margin-top: 10px;
 	}
 
-	.demo-modal__self {
-		/* 组件式实例样式钩子 */
+	.demo-modal__slot-body {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 8px 0 4px;
+	}
+
+	.demo-modal__slot-text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-modal__slot-sub {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+		margin-top: 6px;
+	}
+
+	.demo-modal__slot-confirm {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex: 1;
+		height: 40px;
+		border-radius: 20px;
+		background-color: var(--xq-color-success, #18b668);
+	}
+
+	.demo-modal__slot-confirm-text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: #ffffff;
 	}
 </style>

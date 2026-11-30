@@ -11,23 +11,71 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="横向排列" description="direction 设为 horizontal">
-			<xq-checkbox-group v-model="tags" direction="horizontal">
-				<xq-checkbox name="vue" label="Vue" />
-				<xq-checkbox name="ts" label="TypeScript" />
-				<xq-checkbox name="uni" label="uni-app x" />
+		<demo-section title="独立使用与自定义值" description="不放在 group 里时支持 v-model；true-value / false-value 自定义选中值">
+			<view class="demo-checkbox__row">
+				<xq-checkbox v-model="agreed" label="同意用户协议" />
+			</view>
+			<view class="demo-checkbox__row">
+				<xq-checkbox v-model="payment" true-value="monthly" false-value="yearly" label="按月付费" />
+				<xq-text :text="'当前：' + payment" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="尺寸" description="size 支持 small / default / large 与数值（数值按 px，勾选框取 0.6、文字取 0.8）">
+			<xq-checkbox-group v-model="sizes" direction="horizontal">
+				<xq-checkbox name="s" size="small" label="小" />
+				<xq-checkbox name="d" size="default" label="默认" />
+				<xq-checkbox name="l" size="large" label="大" />
+				<xq-checkbox name="c" :size="30" label="自定义 30" />
 			</xq-checkbox-group>
 		</demo-section>
 
-		<demo-section title="圆形与最多可选" description="shape 设为 circle；max 限制可选数量">
-			<xq-checkbox-group v-model="limited" :max="2">
-				<xq-checkbox name="1" label="选项一（圆形）" shape="circle" />
-				<xq-checkbox name="2" label="选项二（圆形）" shape="circle" />
-				<xq-checkbox name="3" label="选项三（圆形）" shape="circle" />
+		<demo-section title="形状与颜色" description="group 统一设置 shape / active-color，子项可覆盖">
+			<xq-checkbox-group v-model="colors" direction="horizontal" shape="circle" active-color="#19be6b">
+				<xq-checkbox name="a" label="圆形绿色" />
+				<xq-checkbox name="b" label="圆形绿色" />
+				<xq-checkbox name="c" label="子项覆盖色" active-color="#ff9900" />
+			</xq-checkbox-group>
+		</demo-section>
+
+		<demo-section title="全选与半选" description="indeterminate 仅控制样式，一般与全选逻辑配合">
+			<xq-checkbox :model-value="allChecked" :indeterminate="allIndeterminate" @change="toggleAll">全选</xq-checkbox>
+			<xq-checkbox-group v-model="cities">
+				<xq-checkbox name="上海" label="上海" />
+				<xq-checkbox name="北京" label="北京" />
+				<xq-checkbox name="广州" label="广州" />
+			</xq-checkbox-group>
+		</demo-section>
+
+		<demo-section title="带边框与只点图标" description="border 带边框；label-disabled 时点文字不切换，只能点勾选框">
+			<view class="demo-checkbox__row">
+				<xq-checkbox v-model="agreed" border label="带边框" />
+				<xq-checkbox :model-value="true" border label="选中边框" />
+			</view>
+			<view class="demo-checkbox__row">
+				<xq-checkbox v-model="iconOnly" label-disabled label="点文字不切换" />
+			</view>
+		</demo-section>
+
+		<demo-section title="数量限制" description="max 限制最多可选，超出时 toast 提示；min 限制最少可选">
+			<xq-checkbox-group v-model="limited" direction="horizontal" :max="2">
+				<xq-checkbox name="1" label="选项一" />
+				<xq-checkbox name="2" label="选项二" />
+				<xq-checkbox name="3" label="选项三" />
+				<xq-checkbox name="4" label="选项四" />
 			</xq-checkbox-group>
 			<view class="demo-checkbox__tip">
 				<xq-text :text="'最多选 2 项，已选 ' + limited.length + ' 项'" size="sm" color="#909399" />
 			</view>
+		</demo-section>
+
+		<demo-section title="宽度与换行" description="group 的 width 下发给每项，wrap 控制横向换行">
+			<xq-checkbox-group v-model="tags" direction="horizontal" wrap width="50%">
+				<xq-checkbox name="vue" label="Vue" />
+				<xq-checkbox name="ts" label="TypeScript" />
+				<xq-checkbox name="uni" label="uni-app x" />
+				<xq-checkbox name="css" label="CSS" />
+			</xq-checkbox-group>
 		</demo-section>
 
 		<demo-section title="禁用" description="单个禁用或整组禁用">
@@ -43,7 +91,8 @@
 			</view>
 		</demo-section>
 
-		<demo-api name="checkbox" />
+		<demo-api name="checkbox" title="Checkbox API（单项）" />
+		<demo-api name="checkbox-group" title="CheckboxGroup API（分组）" />
 	</view>
 </template>
 
@@ -55,6 +104,21 @@
 	const tags = ref<XqCheckboxName[]>(['vue'])
 	const limited = ref<XqCheckboxName[]>([])
 	const disabledValue = ref<XqCheckboxName[]>(['a'])
+	const sizes = ref<XqCheckboxName[]>(['d'])
+	const colors = ref<XqCheckboxName[]>(['a'])
+
+	const agreed = ref(false)
+	const payment = ref<string>('yearly')
+	const iconOnly = ref(true)
+
+	const cityList: XqCheckboxName[] = ['上海', '北京', '广州']
+	const cities = ref<XqCheckboxName[]>(['上海'])
+	const allChecked = computed<boolean>(() => cities.value.length === cityList.length)
+	const allIndeterminate = computed<boolean>(() => cities.value.length > 0 && cities.value.length < cityList.length)
+
+	const toggleAll = (): void => {
+		cities.value = allChecked.value ? [] : [...cityList]
+	}
 
 	const checkedText = computed<string>(() => {
 		if (checked.value.length === 0) return '已选：（无）'
@@ -66,6 +130,12 @@
 	.demo-checkbox {
 		display: flex;
 		flex-direction: column;
+	}
+
+	.demo-checkbox__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
 	}
 
 	.demo-checkbox__tip {

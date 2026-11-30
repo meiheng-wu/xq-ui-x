@@ -1,38 +1,36 @@
 <template>
 	<view class="demo-action-sheet">
-		<demo-section title="基础用法" description="点击选项后自动关闭，select 返回选项与索引">
-			<xq-button block @click="show1 = true">打开动作面板</xq-button>
-			<xq-action-sheet v-model:show="show1" :items="items1" @select="onSelect1" />
+		<demo-section title="基础用法" description="list 配置选项，点击触发 click 事件并自动关闭">
+			<xq-button block @click="show1 = true">打开操作菜单</xq-button>
+			<xq-action-sheet v-model:show="show1" :items="items1" @click="onItemClick" />
 			<view class="demo-action-sheet__tip">
-				<xq-text :text="'上次选择：' + last1" size="sm" color="#909399" />
+				<xq-text :text="'上次点击：' + last1" size="sm" color="#909399" />
 			</view>
 		</demo-section>
 
-		<demo-section title="带标题与描述" description="title / description 显示在顶部">
-			<xq-button block plain @click="show2 = true">带标题的面板</xq-button>
-			<xq-action-sheet
-				v-model:show="show2"
-				title="请选择操作"
-				description="删除后不可恢复，请谨慎操作"
-				:items="items2"
-				@select="onSelect2"
-			/>
+		<demo-section title="提示文字" description="tips 设置顶部提示，可配 tipsColor / tipsFontSize">
+			<xq-button block plain @click="show2 = true">带提示的面板</xq-button>
+			<xq-action-sheet v-model:show="show2" tips="选择操作方式" :items="items2" @click="onItemClick" />
 		</demo-section>
 
-		<demo-section title="禁用与标色" description="disabled 置灰不可点，color 标红危险项">
-			<xq-button block plain @click="show3 = true">含禁用与危险项</xq-button>
-			<xq-action-sheet v-model:show="show3" title="文件操作" :items="items3" @select="onSelect3" />
+		<demo-section title="副标题" description="选项可设置 subText 显示副标题描述">
+			<xq-button block plain @click="show3 = true">带副标题的选项</xq-button>
+			<xq-action-sheet v-model:show="show3" :items="items3" @click="onItemClick" />
 		</demo-section>
 
-		<demo-section title="选项描述与自定义取消" description="选项带 description 副文案；cancelText 自定义">
-			<xq-button block plain @click="show4 = true">带描述的选项</xq-button>
-			<xq-action-sheet
-				v-model:show="show4"
-				title="分享到"
-				cancel-text="关闭面板"
-				:items="items4"
-				@select="onSelect4"
-			/>
+		<demo-section title="禁用与危险项" description="disabled 置灰不可点；color: 'error' 标红危险操作">
+			<xq-button block plain @click="show4 = true">含禁用与危险项</xq-button>
+			<xq-action-sheet v-model:show="show4" :items="items4" @click="onItemClick" />
+		</demo-section>
+
+		<demo-section title="异步关闭" description="asyncClose 开启后点击选项不自动收起，需自行回写 show">
+			<xq-button block plain @click="show5 = true">异步关闭面板</xq-button>
+			<xq-action-sheet v-model:show="show5" tips="点击后 1 秒自动关闭" :items="items5" async-close @click="onAsyncClick" />
+		</demo-section>
+
+		<demo-section title="无取消按钮" description="cancel-btn 为 false 时隐藏取消按钮与上方分隔条">
+			<xq-button block plain @click="show6 = true">隐藏取消按钮</xq-button>
+			<xq-action-sheet v-model:show="show6" :cancel-btn="false" :items="items6" @click="onItemClick" />
 		</demo-section>
 
 		<demo-api name="action-sheet" />
@@ -50,40 +48,41 @@
 	const show2 = ref(false)
 	const show3 = ref(false)
 	const show4 = ref(false)
+	const show5 = ref(false)
+	const show6 = ref(false)
 
-	const last1 = ref('（未选择）')
+	const last1 = ref('（未点击）')
 
-	const items1: XqActionSheetItem[] = [{ label: '选项一' }, { label: '选项二' }, { label: '选项三' }]
+	const items1: XqActionSheetItem[] = [{ label: '拍照' }, { label: '从相册选择' }, { label: '取消' }]
 
 	const items2: XqActionSheetItem[] = [{ label: '保存草稿' }, { label: '直接发布' }]
 
 	const items3: XqActionSheetItem[] = [
+		{ label: '拍照', subText: '拍摄一张新照片' },
+		{ label: '从相册选择', subText: '从手机相册中选择' },
+	]
+
+	const items4: XqActionSheetItem[] = [
 		{ label: '重命名' },
 		{ label: '移动到...' },
 		{ label: '已归档，不可操作', disabled: true },
 		{ label: '删除文件', color: 'error' },
 	]
 
-	const items4: XqActionSheetItem[] = [
-		{ label: '微信好友', description: '分享给单个好友' },
-		{ label: '朋友圈', description: '分享到朋友圈动态' },
-		{ label: '复制链接', description: '复制后自行粘贴' },
-	]
+	const items5: XqActionSheetItem[] = [{ label: '退出登录' }, { label: '切换账号' }]
 
-	const onSelect1 = (item: XqActionSheetItem, index: number) => {
-		last1.value = `${item.label}（索引 ${index}）`
+	const items6: XqActionSheetItem[] = [{ label: '选项一' }, { label: '选项二' }]
+
+	const onItemClick = (index: number) => {
+		last1.value = `索引 ${index}`
+		show('点击了: ' + index)
 	}
 
-	const onSelect2 = (item: XqActionSheetItem) => {
-		show(item.label)
-	}
-
-	const onSelect3 = (item: XqActionSheetItem) => {
-		show(item.label)
-	}
-
-	const onSelect4 = (item: XqActionSheetItem) => {
-		show(item.label)
+	const onAsyncClick = (index: number) => {
+		show('点击了: ' + index + '，1 秒后关闭')
+		setTimeout(() => {
+			show5.value = false
+		}, 1000)
 	}
 </script>
 

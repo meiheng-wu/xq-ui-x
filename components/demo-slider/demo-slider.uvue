@@ -12,23 +12,63 @@
 			<xq-slider v-model="value3" :min="0" :max="1" :step="0.1" show-value />
 		</demo-section>
 
-		<demo-section title="自定义颜色" description="activeColor 覆盖默认主题色">
-			<xq-slider v-model="value4" active-color="#18b668" show-value custom-style="margin-bottom: 8px" />
-			<xq-slider v-model="value5" active-color="#ff9f1a" show-value />
+		<demo-section title="数值位置与边界值" description="valuePosition 控制数值在右侧 / 上方 / 下方，showEdgeValue 显示两端边界值">
+			<xq-slider
+				v-model="value4"
+				show-value
+				value-position="top"
+				show-edge-value
+				custom-style="margin-bottom: 20px"
+			/>
+			<xq-slider v-model="value5" show-value value-position="bottom" show-edge-value edge-value-position="bottom" />
+		</demo-section>
+
+		<demo-section title="间断点" description="showStops 按步长在轨道上显示间断点">
+			<xq-slider v-model="value6" :step="10" show-stops />
+		</demo-section>
+
+		<demo-section title="marks 标记" description="marks 在指定数值处显示标记点与文本">
+			<xq-slider v-model="value7" :step="10" :marks="marks" show-value />
+		</demo-section>
+
+		<demo-section title="范围选择" description="range 开启双滑块，绑定值为 [最小值, 最大值] 数组">
+			<xq-slider v-model="rangeValue" range show-value />
+			<view class="demo-slider__tip">
+				<xq-text :text="'当前范围：' + rangeValue[0] + ' - ' + rangeValue[1]" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义颜色与大小" description="activeColor / inactiveColor 覆盖配色，blockSize / trackHeight 自定义尺寸">
+			<xq-slider
+				v-model="value8"
+				active-color="#18b668"
+				inactive-color="#eef2f7"
+				show-value
+				custom-style="margin-bottom: 8px"
+			/>
+			<xq-slider v-model="value9" :block-size="28" :track-height="8" active-color="#ff9f1a" show-value />
+		</demo-section>
+
+		<demo-section title="自定义滑块" description="默认插槽替换滑块按钮内容">
+			<xq-slider v-model="value10" :block-size="32" show-value>
+				<view class="demo-slider__thumb">
+					<text class="demo-slider__thumb-text">{{ value10 }}%</text>
+				</view>
+			</xq-slider>
 		</demo-section>
 
 		<demo-section title="尺寸" description="size 可选 normal / small">
-			<xq-slider v-model="value6" size="small" show-value />
+			<xq-slider v-model="value11" size="small" show-value />
 		</demo-section>
 
 		<demo-section title="禁用" description="disabled 后无法拖动">
 			<xq-slider :model-value="40" disabled show-value />
 		</demo-section>
 
-		<demo-section title="事件" description="changing 拖动实时触发，change 松手触发">
-			<xq-slider v-model="value7" show-value @change="onChange" />
+		<demo-section title="事件" description="changing 拖动实时触发，change 松手触发，start / end 标记拖动开始与结束">
+			<xq-slider v-model="value12" show-value @start="onStart" @end="onEnd" />
 			<view class="demo-slider__tip">
-				<xq-text :text="'change 最后一次值：' + lastChanged" size="sm" color="#909399" />
+				<xq-text :text="'拖动 ' + dragCount + ' 次，end 最后一次值：' + lastEnded" size="sm" color="#909399" />
 			</view>
 		</demo-section>
 
@@ -45,15 +85,32 @@
 	const value1 = ref(30)
 	const value2 = ref(0)
 	const value3 = ref(0.5)
-	const value4 = ref(60)
-	const value5 = ref(20)
-	const value6 = ref(45)
-	const value7 = ref(10)
-	const lastChanged = ref(10)
+	const value4 = ref(35)
+	const value5 = ref(70)
+	const value6 = ref(40)
+	const value7 = ref(50)
+	const rangeValue = ref<number[]>([20, 70])
+	const value8 = ref(60)
+	const value9 = ref(20)
+	const value10 = ref(40)
+	const value11 = ref(45)
+	const value12 = ref(10)
+	const dragCount = ref(0)
+	const lastEnded = ref(10)
 
-	const onChange = (value: number) => {
-		lastChanged.value = value
-		show(`change：${value}`)
+	const marks = new Map<number, string | { label: string; style?: string }>([
+		[0, '0'],
+		[50, '50'],
+		[100, { label: '100', style: 'color: #4080ff; font-weight: bold;' }],
+	])
+
+	const onStart = () => {
+		dragCount.value++
+	}
+
+	const onEnd = (value: number) => {
+		lastEnded.value = value
+		show(`end：${value}`)
 	}
 </script>
 
@@ -67,5 +124,21 @@
 		display: flex;
 		flex-direction: row;
 		margin-top: 6px;
+	}
+
+	.demo-slider__thumb {
+		width: 32px;
+		height: 32px;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		border-radius: 999px;
+		background-color: #4080ff;
+	}
+
+	.demo-slider__thumb-text {
+		font-size: 10px;
+		color: #ffffff;
 	}
 </style>

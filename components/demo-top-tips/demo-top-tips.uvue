@@ -1,27 +1,32 @@
 <template>
 	<view class="demo-top-tips">
-		<demo-section title="基础用法" description="默认 warning 类型，2 秒自动关闭">
-			<xq-button block @click="openTips('tips1')">显示顶部提示</xq-button>
-			<xq-top-tips v-model:show="tips1.show" :text="tips1.text" />
+		<demo-section title="基础用法" description="通过 ref 调用 show() 弹出提示，默认 primary 主题，2 秒后自动收起。">
+			<xq-button block shape="round" @click="showBasic">弹出提示</xq-button>
+			<xq-top-tips ref="basicRef" />
 		</demo-section>
 
-		<demo-section title="五种类型" description="type 决定背景色：primary / success / warning / error / info">
-			<xq-button block plain custom-style="margin-bottom: 8px" @click="openTyped('primary')">primary 蓝色</xq-button>
-			<xq-button block plain custom-style="margin-bottom: 8px" @click="openTyped('success')">success 绿色</xq-button>
-			<xq-button block plain custom-style="margin-bottom: 8px" @click="openTyped('error')">error 红色</xq-button>
-			<xq-button block plain @click="openTyped('info')">info 灰色</xq-button>
-			<xq-top-tips v-model:show="typed.show" :text="typed.text" :type="typed.type" />
+		<demo-section title="主题 type" description="show({ type }) 支持 primary / success / warning / error / info 五种主题。">
+			<view class="demo-top-tips__row">
+				<xq-button class="demo-top-tips__item" type="primary" size="small" shape="round" @click="showType('primary')">primary 主题</xq-button>
+				<xq-button class="demo-top-tips__item" type="success" size="small" shape="round" @click="showType('success')">success 主题</xq-button>
+				<xq-button class="demo-top-tips__item" type="warning" size="small" shape="round" @click="showType('warning')">warning 主题</xq-button>
+				<xq-button class="demo-top-tips__item" type="error" size="small" shape="round" @click="showType('error')">error 主题</xq-button>
+				<xq-button class="demo-top-tips__item" type="info" size="small" shape="round" @click="showType('info')">info 主题</xq-button>
+			</view>
+			<xq-top-tips ref="typeRef" />
 		</demo-section>
 
-		<demo-section title="不自动关闭" description="duration=0，需手动关闭">
-			<xq-button block plain @click="manualShow = true">显示常驻提示</xq-button>
-			<xq-button v-if="manualShow" block plain type="error" custom-style="margin-top: 8px" @click="manualShow = false">手动关闭</xq-button>
-			<xq-top-tips v-model:show="manualShow" :duration="0" text="常驻提示：请先完成实名认证" type="error" />
+		<demo-section title="显示时长 duration" description="show({ duration }) 控制提示停留时长（毫秒）。">
+			<view class="demo-top-tips__row">
+				<xq-button class="demo-top-tips__item" type="primary" size="small" shape="round" @click="showDuration(1000)">停留 1 秒</xq-button>
+				<xq-button class="demo-top-tips__item" type="primary" size="small" shape="round" @click="showDuration(3000)">停留 3 秒</xq-button>
+			</view>
+			<xq-top-tips ref="durationRef" />
 		</demo-section>
 
-		<demo-section title="顶部偏移" description="top 避开自定义导航栏区域">
-			<xq-button block plain @click="offsetShow = true">下移 100px 显示</xq-button>
-			<xq-top-tips v-model:show="offsetShow" :top="100" text="距顶部 100px 的提示" type="primary" />
+		<demo-section title="导航栏高度与层级" description="navbar-height 适配页面导航栏高度（px），z-index 控制提示条层级。">
+			<xq-button block type="warning" shape="round" @click="showNav">从导航栏下方弹出</xq-button>
+			<xq-top-tips ref="navRef" :navbar-height="navBarHeight" :z-index="9999" />
 		</demo-section>
 
 		<demo-api name="top-tips" />
@@ -29,28 +34,46 @@
 </template>
 
 <script setup lang="ts">
-	import { ref } from 'vue'
-	import type { XqTopTipsType } from '@/uni_modules/xq-ui/components/xq-top-tips/types'
+	import { computed, ref } from 'vue'
+	import { useWindowInfo } from '@/uni_modules/xq-ui/libs/hooks/useWindowInfo'
+	import { os } from '@/uni_modules/xq-ui/libs/function/sys'
+	import type { XqTopTipsOptions, XqTopTipsType } from '@/uni_modules/xq-ui/components/xq-top-tips/types'
 
-	const tips1 = ref({ show: false, text: '这是一条顶部提示' })
-	const typed = ref({ show: false, text: '', type: 'primary' as XqTopTipsType })
-	const manualShow = ref(false)
-	const offsetShow = ref(false)
-
-	const openTips = (name: string) => {
-		if (name === 'tips1') {
-			tips1.value = { show: true, text: '这是一条顶部提示' }
-		}
+	type TopTipsInstance = {
+		show: (options: XqTopTipsOptions) => void
+		hide: () => void
 	}
 
-	const openTyped = (type: XqTopTipsType) => {
-		const texts: Record<string, string> = {
-			primary: '蓝色提示：信息通知',
-			success: '绿色提示：操作成功',
-			error: '红色提示：操作失败',
-			info: '灰色提示：次要信息',
-		}
-		typed.value = { show: true, text: texts[type] ?? '', type }
+	const basicRef = ref<TopTipsInstance | null>(null)
+	const typeRef = ref<TopTipsInstance | null>(null)
+	const durationRef = ref<TopTipsInstance | null>(null)
+	const navRef = ref<TopTipsInstance | null>(null)
+
+	const { statusBarHeight } = useWindowInfo()
+
+	// 顶部避让总高度 = 状态栏 + 自绘导航栏本体（取法与页面 xq-navbar 默认高度一致）
+	const navBarHeight = computed<number>(() => {
+		let body = 44
+		// #ifdef MP
+		body = os() === 'ios' ? 44 : 48
+		// #endif
+		return statusBarHeight.value + body
+	})
+
+	const showBasic = () => {
+		basicRef.value?.show({ title: '这是一条顶部提示' })
+	}
+
+	const showType = (type: XqTopTipsType) => {
+		typeRef.value?.show({ title: '这是一条顶部提示', type })
+	}
+
+	const showDuration = (duration: number) => {
+		durationRef.value?.show({ title: '这是一条顶部提示', duration })
+	}
+
+	const showNav = () => {
+		navRef.value?.show({ title: '已适配导航栏高度', duration: 3000 })
 	}
 </script>
 
@@ -58,5 +81,16 @@
 	.demo-top-tips {
 		display: flex;
 		flex-direction: column;
+	}
+
+	.demo-top-tips__row {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.demo-top-tips__item {
+		margin-right: 8px;
+		margin-bottom: 8px;
 	}
 </style>

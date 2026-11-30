@@ -1,52 +1,221 @@
 <template>
 	<view class="demo-table">
-		<demo-section title="基础用法" description="columns 定义列，data 传行数据，默认斑马纹">
-			<xq-table :columns="columns" :data="data" />
+		<demo-section title="声明式列（Element Plus 用法）" description="data 传行数据，xq-table-column 声明列：prop / label / width / align；用法与 el-table 同构">
+			<xq-table :data="orders" border>
+				<xq-table-column prop="order" label="订单号" width="150" />
+				<xq-table-column prop="amount" label="金额" width="120" align="right" />
+				<xq-table-column prop="statusText" label="状态" width="120" align="center" />
+				<xq-table-column prop="remark" label="备注" />
+			</xq-table>
+			<text class="demo-table__tip">与 el-table 同构：:data + xq-table-column；width 支持数字或字符串，未设 width 的列均分剩余宽度</text>
 		</demo-section>
 
-		<demo-section title="自定义列宽与对齐" description="width 按百分比分配，align 控制文字对齐">
-			<xq-table :columns="columns2" :data="data2" />
+		<demo-section title="声明式多选" description="type=selection 声明多选列（渲染在行首，宽 48），需传 row-key；表头复选框全选 / 半选，selectable 控制行禁选">
+			<view class="demo-table__bar">
+				<xq-button size="small" custom-style="margin-right: 8px" @click="toggleAll">切换全选</xq-button>
+				<xq-button size="small" custom-style="margin-right: 8px" @click="clearSelected">清空</xq-button>
+				<xq-button size="small" @click="selectFirst">选中第一行</xq-button>
+			</view>
+			<xq-table ref="tableRef" :data="goods" row-key="id" :selectable="isSelectable" @selection-change="onSelectionChange">
+				<xq-table-column type="selection" />
+				<xq-table-column prop="name" label="商品" />
+				<xq-table-column prop="stock" label="库存" align="right" />
+			</xq-table>
+			<text class="demo-table__tip">已选 {{ selectedIds }}（库存为 0 的行不可选）</text>
 		</demo-section>
 
-		<demo-section title="关闭斑马纹" description="stripe=false 纯白行">
-			<xq-table :columns="columns" :data="data" :stripe="false" />
+		<demo-section title="声明式排序与格式化" description="列加 sortable 组件内排序（升序 → 降序 → 取消）；sortable=&quot;custom&quot; 只发 sort-change 事件（服务端排序）；formatter 格式化单元格；type=index 序号列">
+			<xq-table :data="goods" @sort-change="onSortChange">
+				<xq-table-column type="index" label="序号" width="60" />
+				<xq-table-column prop="name" label="商品" sortable />
+				<xq-table-column prop="price" label="单价" align="right" :formatter="priceFormatter" />
+				<xq-table-column prop="stock" label="库存（服务端排序）" align="right" sortable="custom" />
+			</xq-table>
+			<text class="demo-table__tip">{{ sortTip }}</text>
 		</demo-section>
 
-		<demo-api name="table" />
+		<demo-section title="声明式固定表头" description="height 设置表体高度（px），表头固定、表体内部滚动，横向滚动时表头同步">
+			<xq-table :data="manyGoods" :height="220" border>
+				<xq-table-column type="index" label="序号" width="60" />
+				<xq-table-column prop="name" label="商品" width="140" />
+				<xq-table-column prop="stock" label="库存" width="90" align="right" />
+				<xq-table-column prop="sales" label="销量" width="90" align="right" />
+				<xq-table-column prop="shop" label="门店" width="150" />
+			</xq-table>
+		</demo-section>
+
+		<demo-section title="声明式自定义单元格" description="列设置 slot 后内容交给 #cell 插槽，按 column.prop 分支渲染（蒸汽模式与小程序不支持动态具名插槽，统一走该插槽）">
+			<xq-table :data="orders" border>
+				<xq-table-column prop="order" label="订单号" width="150" />
+				<xq-table-column prop="amount" label="金额" width="110" align="right" />
+				<xq-table-column prop="statusText" label="状态" align="center" slot />
+				<xq-table-column prop="action" label="操作" width="90" align="center" slot />
+				<template #cell="{ row, column }">
+					<view class="demo-table__cell">
+						<xq-tag
+							v-if="column.prop === 'statusText'"
+							:text="row.status === 1 ? '已支付' : '待发货'"
+							:type="row.status === 1 ? 'success' : 'warning'"
+							size="mini"
+						/>
+						<xq-button v-else-if="column.prop === 'action'" size="mini" @click="onEdit(row)">编辑</xq-button>
+					</view>
+				</template>
+			</xq-table>
+		</demo-section>
+
+		<demo-section title="声明式加载与空数据" description="loading 显示遮罩；emptyText 自定义空数据文案">
+			<view class="demo-table__bar">
+				<xq-button size="small" custom-style="margin-right: 8px" @click="loading = !loading">切换加载</xq-button>
+				<xq-button size="small" @click="emptyVisible = !emptyVisible">切换空数据</xq-button>
+			</view>
+			<xq-table :data="emptyVisible ? [] : orders" :loading="loading" :empty-text="emptyVisible ? '还没有订单，先去下单吧' : ''">
+				<xq-table-column prop="order" label="订单号" />
+				<xq-table-column prop="amount" label="金额" align="right" />
+			</xq-table>
+		</demo-section>
+
+		<demo-section title="组合式基础表格" description="xq-table / xq-tr / xq-th / xq-td 自由组合（对齐 uni-table 用法），适合完全自定义的表格；xq-th 支持 sortable 排序三态">
+			<xq-table border>
+				<template #thead>
+					<xq-tr head>
+						<xq-th :width="150" sortable sort-name="order" @sort-change="onBaseSortChange">订单号</xq-th>
+						<xq-th :width="90" align="right">金额</xq-th>
+						<xq-th :width="80" align="center">状态</xq-th>
+					</xq-tr>
+				</template>
+				<xq-tr v-for="order in orders" :key="order.order">
+					<xq-td :width="150">{{ order.order }}</xq-td>
+					<xq-td :width="90" align="right">{{ order.amount }}</xq-td>
+					<xq-td :width="80" align="center">
+						<xq-tag :text="order.status === 1 ? '已支付' : '待发货'" :type="order.status === 1 ? 'success' : 'warning'" size="mini" />
+					</xq-td>
+				</xq-tr>
+			</xq-table>
+			<text class="demo-table__tip">{{ baseSortTip }}</text>
+		</demo-section>
+
+		<demo-api name="table" title="xq-table" />
+		<demo-api name="tableColumn" title="xq-table-column" />
+		<demo-api name="tr" title="xq-tr" />
+		<demo-api name="th" title="xq-th" />
+		<demo-api name="td" title="xq-td" />
 	</view>
 </template>
 
 <script setup lang="ts">
-	import type { XqTableColumn, XqTableRow } from '@/uni_modules/xq-ui/components/xq-table/types'
+import { ref } from 'vue'
+import { useToast } from '@/uni_modules/xq-ui'
+import type { XqTableRow, XqTableSortOrder } from '@/uni_modules/xq-ui/components/xq-table/types'
 
-	const columns: XqTableColumn[] = [
-		{ title: '商品', key: 'name' },
-		{ title: '库存', key: 'stock' },
-		{ title: '销量', key: 'sales' },
-	]
+const { show } = useToast()
 
-	const columns2: XqTableColumn[] = [
-		{ title: '订单号', key: 'order', width: 40 },
-		{ title: '金额', key: 'amount', width: 25, align: 'right' },
-		{ title: '状态', key: 'status', width: 35, align: 'center' },
-	]
+/** xq-table 实例（声明式多选用其 expose 方法） */
+interface XqTableRef {
+	toggleRowSelection: (row: XqTableRow, selected?: boolean) => void
+	selectionAll: () => void
+	clearSelection: () => void
+	getSelectionRows: () => XqTableRow[]
+}
 
-	const data: XqTableRow[] = [
-		{ name: 'iPhone 17', stock: 321, sales: 1024 },
-		{ name: 'Mate 80', stock: 208, sales: 869 },
-		{ name: 'Xiaomi 15', stock: 455, sales: 733 },
-	]
+const orders: XqTableRow[] = [
+	{ order: 'SO2026112901', amount: '¥399.00', status: 1, statusText: '已支付', remark: '赠送运费险' },
+	{ order: 'SO2026112902', amount: '¥1299.00', status: 0, statusText: '待发货', remark: '预售商品 48 小时内发货' },
+	{ order: 'SO2026112903', amount: '¥59.00', status: 1, statusText: '已支付', remark: '' },
+]
 
-	const data2: XqTableRow[] = [
-		{ order: 'SO2026112901', amount: '¥399.00', status: '已支付' },
-		{ order: 'SO2026112902', amount: '¥1299.00', status: '待发货' },
-		{ order: 'SO2026112903', amount: '¥59.00', status: '已取消' },
-	]
+const goods: XqTableRow[] = [
+	{ id: 1, name: 'iPhone 17', stock: 321, sales: 1024, price: 6999 },
+	{ id: 2, name: 'Mate 80 Pro', stock: 0, sales: 869, price: 6499 },
+	{ id: 3, name: 'Xiaomi 15', stock: 455, sales: 733, price: 4499 },
+	{ id: 4, name: 'Pixel 10', stock: 208, sales: 1560, price: 5999 },
+]
+
+/** 固定表头示例用的长数据 */
+const manyGoods: XqTableRow[] = Array.from({ length: 23 }, (_, i): XqTableRow => {
+	return {
+		id: i + 1,
+		name: `商品 ${i + 1}`,
+		stock: (i * 37) % 200,
+		sales: 1000 - i * 23,
+		shop: i % 2 === 0 ? '旗舰店' : '体验店',
+	}
+})
+
+/* 声明式多选 */
+const tableRef = ref<XqTableRef | null>(null)
+const selectedIds = ref('无')
+
+const isSelectable = (row: XqTableRow): boolean => row.stock !== 0
+
+const onSelectionChange = (rows: XqTableRow[]): void => {
+	selectedIds.value = rows.length === 0 ? '无' : rows.map((row) => String(row.id)).join('、')
+}
+
+const toggleAll = (): void => {
+	const allChecked = tableRef.value !== null && tableRef.value.getSelectionRows().length === goods.length && goods.length > 0
+	if (allChecked) tableRef.value?.clearSelection()
+	else tableRef.value?.selectionAll()
+}
+
+const clearSelected = (): void => {
+	tableRef.value?.clearSelection()
+}
+
+const selectFirst = (): void => {
+	if (goods.length > 0) tableRef.value?.toggleRowSelection(goods[0], true)
+}
+
+/* 声明式排序 */
+const sortTip = ref('点击表头排序')
+
+const onSortChange = (prop: string, order: XqTableSortOrder): void => {
+	sortTip.value = order === '' ? `取消排序（${prop}）` : `排序字段：${prop}，方向：${order}`
+	if (prop === 'stock' && order !== '') show('stock 为服务端排序示例，此处仅提示')
+}
+
+/** 单价格式化（formatter 挂 script 函数，避免模板内联表达式） */
+const priceFormatter = (row: XqTableRow): string => `¥${row.price}`
+
+/* 声明式自定义单元格（#cell 插槽） */
+const onEdit = (row: XqTableRow): void => {
+	show(`编辑订单 ${row.order}`)
+}
+
+/* 加载 / 空数据 */
+const loading = ref(false)
+const emptyVisible = ref(false)
+
+/* 组合式基础表格 */
+const baseSortTip = ref('点击表头排序')
+
+const onBaseSortChange = (prop: string, order: XqTableSortOrder): void => {
+	baseSortTip.value = `基础表格排序：${prop} ${order === '' ? '取消' : order}`
+}
 </script>
 
 <style lang="scss">
-	.demo-table {
-		display: flex;
-		flex-direction: column;
-	}
+.demo-table {
+	display: flex;
+	flex-direction: column;
+}
+
+.demo-table__bar {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	margin-bottom: 12px;
+}
+
+.demo-table__tip {
+	margin-top: 8px;
+	font-size: var(--xq-font-size-sm, 12px);
+	color: var(--xq-text-color-tips, #909399);
+}
+
+.demo-table__cell {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+}
 </style>

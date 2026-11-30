@@ -16,12 +16,7 @@
 
 			<demo-section title="主题配置" description="入口处配置预设主题、语言与单位">
 				<view class="about-guide__code-block">
-					<text class="about-guide__code-line">// main.ts</text>
-					<text class="about-guide__code-line">app.use(xqUi, {</text>
-					<text class="about-guide__code-line">  theme: { themes, defaultTheme: 'xq', defaultDarkMode: 'auto' },</text>
-					<text class="about-guide__code-line">  locale: { defaultLocale: 'zh-CN' },</text>
-					<text class="about-guide__code-line">  config: { unit: 'px' },</text>
-					<text class="about-guide__code-line">})</text>
+					<text v-for="(line, i) in mainConfigLines" :key="i" class="about-guide__code-line">{{ line }}</text>
 				</view>
 			</demo-section>
 
@@ -52,6 +47,15 @@
 			code: '<xq-button type="primary">主要按钮</xq-button>',
 			desc: 'xq- 前缀组件直接在模板中使用，无需逐个注册',
 		},
+	]
+
+	const mainConfigLines = [
+		'// main.ts',
+		'app.use(xqUi, {',
+		"  theme: { themes, defaultTheme: 'xq', defaultDarkMode: 'auto' },",
+		"  locale: { defaultLocale: 'zh-CN' },",
+		"  config: { unit: 'px' },",
+		'})',
 	]
 
 	const rules = [

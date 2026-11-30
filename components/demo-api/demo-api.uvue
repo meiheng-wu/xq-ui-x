@@ -1,6 +1,6 @@
 <template>
 	<view v-if="doc !== null" class="demo-api">
-		<demo-section title="组件说明" :padding="true">
+		<demo-section :title="headerTitle" :padding="true">
 			<text class="demo-api__summary">{{ doc.summary }}</text>
 		</demo-section>
 
@@ -78,12 +78,17 @@
 		name: string
 		/** 属性表的标题，色板这类页面可改成「CSS 变量」 */
 		propsTitle?: string
+		/** 顶部说明区标题，缺省「组件说明」；多组件页面可传组件名区分 */
+		title?: string
 	}
 
 	const props = withDefaults(defineProps<Props>(), {
 		name: '',
 		propsTitle: 'Props 属性',
+		title: '',
 	})
+
+	const headerTitle = computed<string>(() => (props.title !== '' ? props.title : '组件说明'))
 
 	const doc = computed<ComponentDoc | null>(() => getDoc(props.name))
 </script>

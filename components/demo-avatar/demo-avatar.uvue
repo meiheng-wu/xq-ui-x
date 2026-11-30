@@ -32,11 +32,88 @@
 			</view>
 		</demo-section>
 
+		<demo-section title="点击事件" description="click 回传事件对象；图片加载失败触发 error 并自动回退">
+			<view class="demo-avatar__row">
+				<xq-avatar text="点" bg-color="#4080ff" color="#ffffff" custom-style="margin-right: 16px" @click="onAvatarClick" />
+				<xq-avatar src="/static/not-exists.png" custom-style="margin-right: 16px" @error="onAvatarError" />
+				<text class="demo-avatar__result">{{ clickResult }}</text>
+			</view>
+		</demo-section>
+
+		<demo-section title="图标兜底" description="无 src / text / 插槽时显示内置 icon 图标；传空串禁用">
+			<view class="demo-avatar__row">
+				<xq-avatar custom-style="margin-right: 16px" />
+				<xq-avatar icon="star" bg-color="#ff9f1a" color="#ffffff" custom-style="margin-right: 16px" />
+				<xq-avatar :icon="''" size="small" />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义内容" description="default 插槽优先级高于 src / text / icon">
+			<view class="demo-avatar__row">
+				<xq-avatar size="large" bg-color="#18b668" custom-style="margin-right: 16px">
+					<xq-icon name="home" size="22px" color="#ffffff" />
+				</xq-avatar>
+				<xq-avatar size="large" shape="square" bg-color="#4080ff">
+					<text class="demo-avatar__slot-text">HQ</text>
+				</xq-avatar>
+			</view>
+		</demo-section>
+
+		<demo-section title="图片适应方式" description="fit 同 uni image 的 mode，对齐 Element Plus fit">
+			<view class="demo-avatar__row">
+				<view class="demo-avatar__fit-item">
+					<xq-avatar src="/static/logo.png" shape="square" size="large" fit="aspectFill" />
+					<text class="demo-avatar__fit-label">aspectFill</text>
+				</view>
+				<view class="demo-avatar__fit-item">
+					<xq-avatar src="/static/logo.png" shape="square" size="large" fit="aspectFit" />
+					<text class="demo-avatar__fit-label">aspectFit</text>
+				</view>
+				<view class="demo-avatar__fit-item">
+					<xq-avatar src="/static/logo.png" shape="square" size="large" fit="scaleToFill" />
+					<text class="demo-avatar__fit-label">scaleToFill</text>
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="头像组" description="xq-avatar-group 内头像重叠排列；max 折叠超出为 +N">
+			<view class="demo-avatar__stack">
+				<xq-avatar-group custom-style="margin-bottom: 12px">
+					<xq-avatar text="玄" bg-color="#4080ff" color="#ffffff" />
+					<xq-avatar text="青" bg-color="#18b668" color="#ffffff" />
+					<xq-avatar text="科" bg-color="#ff9f1a" color="#ffffff" />
+					<xq-avatar text="技" bg-color="#fa5151" color="#ffffff" />
+				</xq-avatar-group>
+				<xq-avatar-group :max="2">
+					<xq-avatar src="/static/logo.png" />
+					<xq-avatar text="玄" bg-color="#4080ff" color="#ffffff" />
+					<xq-avatar text="青" bg-color="#18b668" color="#ffffff" />
+					<xq-avatar text="科" bg-color="#ff9f1a" color="#ffffff" />
+				</xq-avatar-group>
+			</view>
+		</demo-section>
+
 		<demo-api name="avatar" />
 	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const clickResult = ref<string>('')
+
+	const onAvatarClick = (): void => {
+		clickResult.value = '头像被点击'
+		show('点击了头像')
+	}
+
+	const onAvatarError = (): void => {
+		clickResult.value = '图片加载失败'
+		show('图片加载失败，已回退为文字')
+	}
 </script>
 
 <style lang="scss">
@@ -50,5 +127,35 @@
 		flex-direction: row;
 		align-items: center;
 		flex-wrap: wrap;
+	}
+
+	.demo-avatar__result {
+		margin-left: 12px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-avatar__slot-text {
+		font-size: 16px;
+		font-weight: bold;
+		color: #ffffff;
+	}
+
+	.demo-avatar__fit-item {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		margin-right: 20px;
+	}
+
+	.demo-avatar__fit-label {
+		margin-top: 6px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-avatar__stack {
+		display: flex;
+		flex-direction: column;
 	}
 </style>

@@ -1,102 +1,637 @@
 <template>
 	<view class="demo-popup">
-		<demo-section title="弹出方向" description="position 可选 bottom / top / left / right / center">
-			<view class="demo-popup__row">
-				<xq-button size="small" custom-style="margin-right: 8px" @click="open('bottom')">底部</xq-button>
-				<xq-button size="small" custom-style="margin-right: 8px" @click="open('top')">顶部</xq-button>
-				<xq-button size="small" custom-style="margin-right: 8px" @click="open('left')">左侧</xq-button>
-				<xq-button size="small" custom-style="margin-right: 8px" @click="open('right')">右侧</xq-button>
-				<xq-button size="small" @click="open('center')">中部</xq-button>
+		<!-- 弹出方向 mode -->
+		<demo-section title="弹出方向 mode" description="mode 可选 top / bottom / left / right / center；点按钮按该方向弹一次，弹窗内直接列出本例生效与未生效的属性">
+			<view class="demo-popup__btn-wrap">
+				<xq-button
+					v-for="(item, index) in modes"
+					:key="index"
+					:type="mode === item.value ? 'primary' : 'default'"
+					size="small"
+					custom-class="demo-popup__btn-item"
+					:text-value="item.label"
+					@click="openByMode(item.value)"
+				/>
 			</view>
-			<view class="demo-popup__tip">
-				<xq-text :text="'当前方向：' + position" size="sm" color="#909399" />
-			</view>
+			<xq-popup v-model:show="modeShow" :mode="mode" :closeable="true" length="50%" :border-radius="12" @open="onOpen" @opened="onOpened" @close="onClose" @closed="onClosed">
+				<view class="demo-popup__body">
+					<text class="demo-popup__title">{{ modeLabel }} 弹窗内容</text>
+					<view class="demo-popup__params">
+						<text v-for="(line, index) in modeParams" :key="index" class="demo-popup__params-item">{{ line }}</text>
+					</view>
+					<text class="demo-popup__tip">Popup 只是容器，可以放置任意自定义内容。</text>
+					<view class="demo-popup__action">
+						<xq-button block type="primary" text-value="关闭弹窗" @click="modeShow = false" />
+					</view>
+				</view>
+			</xq-popup>
 		</demo-section>
 
-		<demo-section title="关闭方式" description="点遮罩关闭（maskClosable）、右上角关闭按钮（closeable）">
-			<view class="demo-popup__row">
-				<xq-button size="small" custom-style="margin-right: 8px" @click="openRound">带关闭按钮</xq-button>
-				<xq-button size="small" @click="openHalf">点遮罩不关闭</xq-button>
-			</view>
-			<view class="demo-popup__tip">
-				<xq-text :text="lastClose" size="sm" color="#909399" />
-			</view>
+		<!-- 内嵌面板 inline -->
+		<demo-section title="内嵌面板 mode=inline" description="不渲染遮罩、不进浮层，直接作为普通内容嵌入页面流，适合无需遮挡的内联面板">
+			<xq-popup mode="inline" width="100%" :border-radius="8">
+				<view class="demo-popup__body">
+					<text class="demo-popup__title">inline 嵌入模式</text>
+					<view class="demo-popup__params">
+						<text class="demo-popup__params-item">mode = inline</text>
+						<text class="demo-popup__params-item">width = 100%</text>
+						<text class="demo-popup__params-item">border-radius = 8</text>
+					</view>
+					<text class="demo-popup__tip">不渲染遮罩、不进页面栈，直接作为普通内容参与页面布局。</text>
+				</view>
+			</xq-popup>
 		</demo-section>
 
-		<demo-section title="遮罩与圆角" description="mask 控制遮罩，round 控制圆角">
-			<view class="demo-popup__row">
-				<xq-button size="small" custom-style="margin-right: 8px" @click="openNoMask">无遮罩</xq-button>
-				<xq-button size="small" @click="openSquare">直角面板</xq-button>
+		<!-- 尺寸 -->
+		<demo-section title="尺寸 length / width / height" description="bottom/top 用 length 控制高度，left/right 用 length 控制宽度，center 用 width + height">
+			<view class="demo-popup__btn-wrap">
+				<xq-button type="primary" custom-class="demo-popup__btn-item" text-value="底部抽屉 length=45%" @click="openBySize('bottom', '45%', '', '')" />
+				<xq-button type="primary" custom-class="demo-popup__btn-item" text-value="居中定宽高 70% × 45%" @click="openBySize('center', 'auto', '70%', '45%')" />
+				<xq-button type="primary" custom-class="demo-popup__btn-item" text-value="左侧抽屉 length=60%" @click="openBySize('left', '60%', '', '')" />
 			</view>
+			<xq-popup v-model:show="sizeShow" :mode="sizeMode" :length="sizeLength" :width="sizeWidth" :height="sizeHeight" :border-radius="12" closeable @open="onOpen" @opened="onOpened" @close="onClose" @closed="onClosed">
+				<view class="demo-popup__body">
+					<text class="demo-popup__title">尺寸演示</text>
+					<view class="demo-popup__params">
+						<text v-for="(line, index) in sizeParams" :key="index" class="demo-popup__params-item">{{ line }}</text>
+					</view>
+					<text class="demo-popup__tip">width / height 优先于 length；留空即未设置。</text>
+					<view class="demo-popup__action">
+						<xq-button block type="primary" text-value="关闭弹窗" @click="sizeShow = false" />
+					</view>
+				</view>
+			</xq-popup>
+		</demo-section>
+
+		<!-- 圆角、背景色与居中偏移 -->
+		<demo-section title="圆角 / 背景色 / 居中偏移" description="border-radius 大于 0 时组件加 overflow:hidden 裁角；bg-color 作用于弹窗根节点；margin-top 仅 center 生效" :padding="false">
+			<xq-cell-group>
+				<xq-cell :title="bgOn ? '自定义背景色：开启' : '自定义背景色：关闭'" :arrow="false">
+					<template #right-icon>
+						<xq-switch v-model="bgOn" />
+					</template>
+				</xq-cell>
+			</xq-cell-group>
+		</demo-section>
+		<demo-section title="圆角档位（px）" description="点按钮切换，再打开弹窗查看效果">
+			<view class="demo-popup__btn-wrap">
+				<xq-button
+					v-for="(item, index) in radiusList"
+					:key="index"
+					:type="radius === item.value ? 'primary' : 'default'"
+					size="small"
+					custom-class="demo-popup__btn-item"
+					:text-value="item.label"
+					@click="radius = item.value"
+				/>
+			</view>
+			<text class="demo-popup__label">居中偏移档位（px）</text>
+			<view class="demo-popup__btn-wrap">
+				<xq-button
+					v-for="(item, index) in marginTopList"
+					:key="index"
+					:type="marginTop === item.value ? 'primary' : 'default'"
+					size="small"
+					custom-class="demo-popup__btn-item"
+					:text-value="item.label"
+					@click="marginTop = item.value"
+				/>
+			</view>
+			<xq-button block type="primary" text-value="打开外观弹窗" @click="appearShow = true" />
+			<xq-popup v-model:show="appearShow" mode="center" width="70%" :border-radius="radius" :bg-color="bgColor" :margin-top="marginTop" closeable @open="onOpen" @opened="onOpened" @close="onClose" @closed="onClosed">
+				<view class="demo-popup__body">
+					<text class="demo-popup__title">圆角 / 背景 / 偏移</text>
+					<view class="demo-popup__params">
+						<text class="demo-popup__params-item">border-radius = {{ radius }}</text>
+						<text class="demo-popup__params-item">bg-color = {{ bgColor === '' ? '未设置（默认）' : bgColor }}</text>
+						<text class="demo-popup__params-item">margin-top = {{ marginTop }}</text>
+					</view>
+					<text class="demo-popup__tip">圆角大于 0 时组件会加 overflow:hidden 裁掉直角内容；margin-top 只对 center 生效。</text>
+					<view class="demo-popup__action">
+						<xq-button block type="primary" text-value="关闭弹窗" @click="appearShow = false" />
+					</view>
+				</view>
+			</xq-popup>
+		</demo-section>
+
+		<!-- 遮罩显隐与点击关闭 -->
+		<demo-section title="遮罩显隐与点击关闭" description="关掉 mask 后弹窗下方不再压暗；关掉 mask-close-able 后点遮罩不再关闭" :padding="false">
+			<xq-cell-group>
+				<xq-cell :title="maskOn ? '显示遮罩' : '无遮罩'" :arrow="false">
+					<template #right-icon>
+						<xq-switch v-model="maskOn" />
+					</template>
+				</xq-cell>
+				<xq-cell :title="maskClickClose ? '点击遮罩关闭' : '点击遮罩不关闭'" :arrow="false" :border-bottom="false">
+					<template #right-icon>
+						<xq-switch v-model="maskClickClose" />
+					</template>
+				</xq-cell>
+			</xq-cell-group>
+			<view class="demo-popup__btn-wrap demo-popup__btn-wrap--first">
+				<xq-button block type="primary" text-value="打开顶部弹窗" @click="maskShow = true" />
+			</view>
+			<xq-popup v-model:show="maskShow" mode="top" length="45%" :mask="maskOn" :mask-close-able="maskClickClose" :border-radius="12" @open="onOpen" @opened="onOpened" @close="onClose" @closed="onClosed">
+				<view class="demo-popup__body">
+					<text class="demo-popup__title">遮罩配置</text>
+					<view class="demo-popup__params">
+						<text class="demo-popup__params-item">mask = {{ maskOn ? 'true' : 'false' }}</text>
+						<text class="demo-popup__params-item">mask-close-able = {{ maskClickClose ? 'true' : 'false' }}</text>
+						<text class="demo-popup__params-item">mode = top，length = 45%</text>
+					</view>
+					<text class="demo-popup__tip">mask=false 时弹窗下方不再压暗；mask-close-able=false 时点遮罩不再关闭。</text>
+					<view class="demo-popup__action">
+						<xq-button block type="primary" text-value="关闭弹窗" @click="maskShow = false" />
+					</view>
+				</view>
+			</xq-popup>
+		</demo-section>
+
+		<!-- 遮罩样式与层级 -->
+		<demo-section title="遮罩样式与层级" description="mask-custom-style 用连字符键定制遮罩，z-index 同时抬高弹窗与遮罩层级">
+			<xq-button block type="primary" text-value="打开自定义遮罩弹窗" @click="maskStyleShow = true" />
+			<xq-popup v-model:show="maskStyleShow" mode="center" width="70%" height="38%" :border-radius="12" closeable :mask-custom-style="maskCustomStyle" :z-index="2000" @open="onOpen" @opened="onOpened" @close="onClose" @closed="onClosed">
+				<view class="demo-popup__body">
+					<text class="demo-popup__title">遮罩样式与层级</text>
+					<view class="demo-popup__params">
+						<text class="demo-popup__params-item">mask-custom-style = background-color: rgba(24,144,255,.35)</text>
+						<text class="demo-popup__params-item">z-index = 2000</text>
+						<text class="demo-popup__params-item">width = 70%，height = 38%</text>
+					</view>
+				</view>
+			</xq-popup>
+		</demo-section>
+
+		<!-- 关闭图标 -->
+		<demo-section title="关闭图标" description="图标自带 padding 命中区，层级 z-index 9 压住内容区；closeable=false 时只能靠遮罩或代码关闭" :padding="false">
+			<xq-cell-group>
+				<xq-cell :title="closeable ? '显示关闭图标' : '隐藏关闭图标'" :arrow="false">
+					<template #right-icon>
+						<xq-switch v-model="closeable" />
+					</template>
+				</xq-cell>
+				<xq-cell :title="iconCircle ? '图标 close-circle' : '图标 close'" :arrow="false">
+					<template #right-icon>
+						<xq-switch v-model="iconCircle" />
+					</template>
+				</xq-cell>
+				<xq-cell :title="iconPrimary ? '图标颜色：主题蓝' : '图标颜色：错误红'" :arrow="false" :border-bottom="false">
+					<template #right-icon>
+						<xq-switch v-model="iconPrimary" />
+					</template>
+				</xq-cell>
+			</xq-cell-group>
+			<text class="demo-popup__label">关闭图标位置（点按钮按该位置弹一次）</text>
+			<view class="demo-popup__btn-wrap">
+				<xq-button
+					v-for="(item, index) in positions"
+					:key="index"
+					:type="pos === item.value ? 'primary' : 'default'"
+					size="small"
+					custom-class="demo-popup__btn-item"
+					:text-value="item.label"
+					@click="openByPos(item.value)"
+				/>
+			</view>
+			<xq-popup v-model:show="closeShow" mode="bottom" length="35%" :border-radius="12" :closeable="closeable" :close-icon="iconName" :close-icon-position="pos" :close-icon-color="iconColor" :close-icon-size="22" @open="onOpen" @opened="onOpened" @close="onClose" @closed="onClosed">
+				<view class="demo-popup__body">
+					<text class="demo-popup__title">关闭图标</text>
+					<view class="demo-popup__params">
+						<text class="demo-popup__params-item">closeable = {{ closeable ? 'true' : 'false' }}</text>
+						<text class="demo-popup__params-item">close-icon = {{ iconName }}</text>
+						<text class="demo-popup__params-item">close-icon-position = {{ pos }}</text>
+						<text class="demo-popup__params-item">close-icon-color / size = {{ iconColor }} / 22</text>
+					</view>
+					<text class="demo-popup__tip">图标带 padding 命中区，层级 z-index 9 压住内容。</text>
+				</view>
+			</xq-popup>
+		</demo-section>
+
+		<!-- 安全区适配 -->
+		<demo-section title="安全区适配" description="两项默认开启：下沿贴屏幕底时加 padding-bottom（bottom|left|right），上沿贴屏幕顶时加 padding-top 避让状态栏（top|left|right），center 两端都不贴" :padding="false">
+			<xq-cell-group>
+				<xq-cell :title="insetBottom ? '底部安全区：开启' : '底部安全区：关闭'" :arrow="false">
+					<template #right-icon>
+						<xq-switch v-model="insetBottom" />
+					</template>
+				</xq-cell>
+				<xq-cell :title="insetTop ? '顶部安全区：开启' : '顶部安全区：关闭'" :arrow="false" :border-bottom="false">
+					<template #right-icon>
+						<xq-switch v-model="insetTop" />
+					</template>
+				</xq-cell>
+			</xq-cell-group>
+			<view class="demo-popup__btn-wrap demo-popup__btn-wrap--first">
+				<xq-button type="primary" custom-class="demo-popup__btn-item" text-value="底部弹窗（贴底锚点）" @click="bottomShow = true" />
+				<xq-button type="primary" custom-class="demo-popup__btn-item" text-value="顶部弹窗（贴顶锚点）" @click="topShow = true" />
+				<xq-button type="primary" custom-class="demo-popup__btn-item" text-value="左侧抽屉（两端贴边）" @click="leftShow = true" />
+			</view>
+			<!-- 底部：内容贴到根节点下边缘，padding-bottom 的差值才看得见 -->
+			<xq-popup v-model:show="bottomShow" mode="bottom" length="45%" :border-radius="12" :safe-area-inset-bottom="insetBottom" @open="onOpen" @opened="onOpened" @close="onClose" @closed="onClosed">
+				<view class="demo-popup__body demo-popup__body--fill">
+					<text class="demo-popup__title">底部安全区</text>
+					<view class="demo-popup__params">
+						<text class="demo-popup__params-item">safe-area-inset-bottom = {{ insetBottom ? 'true' : 'false' }}</text>
+						<text class="demo-popup__params-item">useSafeArea().bottom = {{ insetText(safeBottom) }}</text>
+					</view>
+					<text class="demo-popup__tip">开关切换时，按钮与下方蓝条整体上下平移一个安全区高度。</text>
+					<view class="demo-popup__spacer"></view>
+					<view class="demo-popup__action demo-popup__action--flush">
+						<xq-button block type="primary" shape="square" :border-radius="0" text-value="贴底主操作按钮" @click="bottomShow = false" />
+						<view class="demo-popup__safe-edge"></view>
+					</view>
+				</view>
+			</xq-popup>
+			<!-- 顶部：贴顶标尺随 padding-top 一起下移，让出状态栏 -->
+			<xq-popup v-model:show="topShow" mode="top" length="45%" :border-radius="12" :safe-area-inset-top="insetTop" @open="onOpen" @opened="onOpened" @close="onClose" @closed="onClosed">
+				<view class="demo-popup__body">
+					<view class="demo-popup__safe-edge"></view>
+					<text class="demo-popup__title">顶部安全区</text>
+					<view class="demo-popup__params">
+						<text class="demo-popup__params-item">safe-area-inset-top = {{ insetTop ? 'true' : 'false' }}</text>
+						<text class="demo-popup__params-item">statusBarHeight = {{ insetText(statusBarHeight) }}</text>
+					</view>
+					<text class="demo-popup__tip">开启后蓝条从状态栏下方开始，关闭时顶进状态栏。</text>
+					<view class="demo-popup__action">
+						<xq-button block type="primary" text-value="关闭弹窗" @click="topShow = false" />
+					</view>
+				</view>
+			</xq-popup>
+			<!-- 左侧抽屉：高度 100%，上下两端都贴屏幕边，两项避让同时生效 -->
+			<xq-popup v-model:show="leftShow" mode="left" length="70%" :border-radius="12" :safe-area-inset-bottom="insetBottom" :safe-area-inset-top="insetTop" @open="onOpen" @opened="onOpened" @close="onClose" @closed="onClosed">
+				<view class="demo-popup__body demo-popup__body--fill">
+					<view class="demo-popup__safe-edge"></view>
+					<text class="demo-popup__title">左侧抽屉内容</text>
+					<view class="demo-popup__params">
+						<text class="demo-popup__params-item">safe-area-inset-top = {{ insetTop ? 'true' : 'false' }}</text>
+						<text class="demo-popup__params-item">safe-area-inset-bottom = {{ insetBottom ? 'true' : 'false' }}</text>
+					</view>
+					<text class="demo-popup__tip">抽屉高度 100%，上下两端都贴屏幕边，两项避让同时生效。</text>
+					<view class="demo-popup__spacer"></view>
+					<view class="demo-popup__action demo-popup__action--flush">
+						<xq-button block type="primary" shape="square" :border-radius="0" text-value="关闭弹窗" @click="leftShow = false" />
+						<view class="demo-popup__safe-edge"></view>
+					</view>
+				</view>
+			</xq-popup>
+		</demo-section>
+
+		<!-- 过渡时长与缩放 -->
+		<demo-section title="过渡时长与缩放" description="duration 控制显隐动画时长（ms），zoom 只在 mode=center 时生效">
+			<xq-cell-group>
+				<xq-cell :title="zoom ? '居中缩放动画：开启' : '居中缩放动画：关闭'" :arrow="false" :border-bottom="false">
+					<template #right-icon>
+						<xq-switch v-model="zoom" />
+					</template>
+				</xq-cell>
+			</xq-cell-group>
+			<text class="demo-popup__label">过渡时长档位</text>
+			<view class="demo-popup__btn-wrap">
+				<xq-button
+					v-for="(item, index) in durationList"
+					:key="index"
+					:type="duration === item.value ? 'primary' : 'default'"
+					size="small"
+					custom-class="demo-popup__btn-item"
+					:text-value="item.label"
+					@click="duration = item.value"
+				/>
+			</view>
+			<xq-button block type="primary" text-value="打开动画弹窗" @click="animShow = true" />
+			<xq-popup v-model:show="animShow" mode="center" width="70%" :border-radius="12" :duration="duration" :zoom="zoom" closeable @open="onOpen" @opened="onOpened" @close="onClose" @closed="onClosed">
+				<view class="demo-popup__body">
+					<text class="demo-popup__title">过渡时长与缩放</text>
+					<view class="demo-popup__params">
+						<text class="demo-popup__params-item">duration = {{ duration }}ms</text>
+						<text class="demo-popup__params-item">zoom = {{ zoom ? 'true' : 'false' }}</text>
+						<text class="demo-popup__params-item">mode = center</text>
+					</view>
+					<text class="demo-popup__tip">关闭 zoom 后只剩淡入淡出；打开时从 0.85 缩放弹到 1。</text>
+					<view class="demo-popup__action">
+						<xq-button block type="primary" text-value="关闭弹窗" @click="animShow = false" />
+					</view>
+				</view>
+			</xq-popup>
+		</demo-section>
+
+		<!-- 下拉关闭 -->
+		<demo-section title="下拉关闭" description="把手只要渲染出来就恒可下拉关闭；close-on-slide-down 只管内容区那一条路径" :padding="false">
+			<xq-cell-group>
+				<xq-cell :title="dragBar ? '显示拖拽条把手' : '隐藏拖拽条把手'" :arrow="false">
+					<template #right-icon>
+						<xq-switch v-model="dragBar" />
+					</template>
+				</xq-cell>
+				<xq-cell :title="slideClose ? '内容区下拉关闭：开启' : '内容区下拉关闭：关闭'" :arrow="false" :border-bottom="false">
+					<template #right-icon>
+						<xq-switch v-model="slideClose" />
+					</template>
+				</xq-cell>
+			</xq-cell-group>
+			<text class="demo-popup__label">下拉阈值档位</text>
+			<view class="demo-popup__btn-wrap">
+				<xq-button
+					v-for="(item, index) in thresholdList"
+					:key="index"
+					:type="threshold === item.value ? 'primary' : 'default'"
+					size="small"
+					custom-class="demo-popup__btn-item"
+					:text-value="item.label"
+					@click="threshold = item.value"
+				/>
+			</view>
+			<xq-button block type="primary" text-value="打开下拉关闭弹窗" @click="slideShow = true" />
+			<!-- 滚动区靠 flex:1 拿确定高度，内部 10 行内容确保真的可滚 -->
+			<xq-popup
+				ref="slidePopupRef"
+				v-model:show="slideShow"
+				mode="bottom"
+				length="65%"
+				:border-radius="12"
+				:show-drag-bar="dragBar"
+				:close-on-slide-down="slideClose"
+				:slide-down-threshold="threshold"
+				scroll-id="demo-popup-scroll"
+				@open="onOpen"
+				@opened="onOpened"
+				@close="onClose"
+				@closed="onClosed"
+			>
+				<view class="demo-popup__body demo-popup__body--fill">
+					<text class="demo-popup__title">下拉关闭手势</text>
+					<view class="demo-popup__params">
+						<text class="demo-popup__params-item">show-drag-bar = {{ dragBar ? 'true' : 'false' }}</text>
+						<text class="demo-popup__params-item">close-on-slide-down = {{ slideClose ? 'true' : 'false' }}</text>
+						<text class="demo-popup__params-item">slide-down-threshold = {{ threshold }}px</text>
+					</view>
+					<scroll-view id="demo-popup-scroll" class="demo-popup__scroll" scroll-y @scroll="onSlideScroll">
+						<view v-for="(row, index) in rows" :key="index" :class="index === rows.length - 1 ? 'demo-popup__scroll-row demo-popup__scroll-row--last' : 'demo-popup__scroll-row'">
+							<text class="demo-popup__scroll-no">{{ row }}</text>
+							<text class="demo-popup__scroll-text">向上滑动可滚动；滚到顶部后继续下拉才触发关闭</text>
+						</view>
+					</scroll-view>
+					<view class="demo-popup__action demo-popup__action--flush">
+						<xq-button block type="primary" shape="square" :border-radius="0" text-value="关闭弹窗" @click="slideShow = false" />
+					</view>
+				</view>
+			</xq-popup>
+		</demo-section>
+
+		<!-- 关闭前拦截 -->
+		<demo-section title="关闭前拦截 before-close" description="before-close 返回 false（或 Promise<false>）时取消本次关闭：第一次关闭被拦下，第二次才真正关闭">
+			<xq-button block type="primary" text-value="打开可拦截弹窗" @click="openGuard" />
+			<!-- 只保留组件内部的关闭路径（关闭图标 / 遮罩点击），直接回写 v-model 不经过拦截 -->
+			<xq-popup v-model:show="guardShow" mode="bottom" length="35%" :border-radius="12" :before-close="guard" closeable @open="onOpen" @opened="onOpened" @close="onClose" @closed="onClosed">
+				<view class="demo-popup__body">
+					<text class="demo-popup__title">关闭前拦截 before-close</text>
+					<view class="demo-popup__params">
+						<text class="demo-popup__params-item">before-close = guard()</text>
+						<text class="demo-popup__params-item">已拦截次数 = {{ guardCount }}</text>
+						<text class="demo-popup__params-item">closeable = true</text>
+					</view>
+					<text class="demo-popup__tip">请点右上角关闭图标或遮罩来关闭：第一次会被拦下，第二次才真正关闭。</text>
+				</view>
+			</xq-popup>
+		</demo-section>
+
+		<!-- 受控关闭 -->
+		<demo-section title="受控关闭 popup=false" description="popup=false 时组件只派发 close、不回写 v-model，由父层自行关闭">
+			<xq-button block type="primary" text-value="打开受控弹窗" @click="ctrlShow = true" />
+			<xq-popup v-model:show="ctrlShow" mode="top" length="35%" :border-radius="12" closeable :popup="false" @open="onOpen" @opened="onOpened" @close="onCtrlClose" @closed="onClosed">
+				<view class="demo-popup__body">
+					<text class="demo-popup__title">受控关闭 popup=false</text>
+					<view class="demo-popup__params">
+						<text class="demo-popup__params-item">popup = false</text>
+						<text class="demo-popup__params-item">mode = top</text>
+						<text class="demo-popup__params-item">close 事件回写 = close → show=false</text>
+					</view>
+					<text class="demo-popup__tip">点关闭图标或遮罩只会派发 close 事件，页面回写 false 才会真正退场。</text>
+				</view>
+			</xq-popup>
+		</demo-section>
+
+		<!-- 事件计数 -->
+		<demo-section title="事件计数 open / opened / close / closed" description="open = 开始打开，opened = 进场动画播完，close = 开始收起，closed = 退场动画播完且节点卸载；本页全部弹窗实例共用一组计数">
+			<view class="demo-popup__counts">
+				<view class="demo-popup__count">
+					<text class="demo-popup__count-value">{{ counts.open }}</text>
+					<text class="demo-popup__count-label">open</text>
+				</view>
+				<view class="demo-popup__count">
+					<text class="demo-popup__count-value">{{ counts.opened }}</text>
+					<text class="demo-popup__count-label">opened</text>
+				</view>
+				<view class="demo-popup__count">
+					<text class="demo-popup__count-value">{{ counts.close }}</text>
+					<text class="demo-popup__count-label">close</text>
+				</view>
+				<view class="demo-popup__count">
+					<text class="demo-popup__count-value">{{ counts.closed }}</text>
+					<text class="demo-popup__count-label">closed</text>
+				</view>
+			</view>
+			<text class="demo-popup__tip demo-popup__tip--reset">open 与 opened、close 与 closed 应成对出现；下方按钮重置计数。</text>
+			<xq-button plain type="info" size="small" text-value="重置计数" @click="resetCounts" />
 		</demo-section>
 
 		<demo-api name="popup" />
-
-		<xq-popup v-model:show="visible" :position="position" :mask="withMask" :mask-closable="maskClosable" :closeable="withClose" :round="withRound" :max-height="480" @close="onClose">
-			<view class="demo-popup__panel">
-				<text class="demo-popup__panel-title">弹层内容</text>
-				<text class="demo-popup__panel-desc">这是 position = {{ position }} 的示例内容，可以放表单、菜单或说明信息。</text>
-				<view class="demo-popup__panel-actions">
-					<xq-button type="primary" size="small" @click="close">知道了</xq-button>
-				</view>
-			</view>
-		</xq-popup>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import { ref } from 'vue'
-	import type { XqPopupPosition } from '@/uni_modules/xq-ui/components/xq-popup/types'
+	import { computed, ref } from 'vue'
+	import { useToast, useSafeArea, useWindowInfo } from '@/uni_modules/xq-ui'
+	import type { XqPopupBeforeClose, XqPopupCloseIconPos, XqPopupMode, XqPopupPosition } from '@/uni_modules/xq-ui/components/xq-popup/types'
 
-	const visible = ref(false)
-	const position = ref<XqPopupPosition>('bottom')
-	const withMask = ref(true)
-	const maskClosable = ref(true)
-	const withClose = ref(false)
-	const withRound = ref(true)
-	const lastClose = ref('')
+	const { show: toast } = useToast()
+	const { bottom: safeBottom } = useSafeArea()
+	const { statusBarHeight } = useWindowInfo()
 
-	const open = (pos: XqPopupPosition) => {
-		position.value = pos
-		withMask.value = true
-		maskClosable.value = true
-		withClose.value = false
-		withRound.value = true
-		visible.value = true
+	// ---------- 弹出方向 ----------
+	const modes: { value: XqPopupPosition; label: string }[] = [
+		{ label: '上', value: 'top' },
+		{ label: '下', value: 'bottom' },
+		{ label: '左', value: 'left' },
+		{ label: '右', value: 'right' },
+		{ label: '中', value: 'center' },
+	]
+	const modeShow = ref<boolean>(false)
+	const mode = ref<XqPopupPosition>('center')
+	const modeLabel = computed<string>(() => {
+		const item = modes.find((m) => m.value === mode.value)
+		return item != null ? item.label : mode.value
+	})
+	const modeParams = computed<string[]>(() => [`mode = ${mode.value}`, 'length = 50%', 'closeable = true'])
+
+	const openByMode = (value: XqPopupPosition) => {
+		mode.value = value
+		modeShow.value = true
 	}
 
-	const openRound = () => {
-		position.value = 'bottom'
-		withClose.value = true
-		maskClosable.value = true
-		visible.value = true
+	// ---------- 尺寸 ----------
+	const sizeShow = ref<boolean>(false)
+	const sizeMode = ref<XqPopupMode>('bottom')
+	const sizeLength = ref<string>('45%')
+	const sizeWidth = ref<string>('')
+	const sizeHeight = ref<string>('')
+
+	const openBySize = (m: XqPopupMode, len: string, w: string, h: string) => {
+		sizeMode.value = m
+		sizeLength.value = len
+		sizeWidth.value = w
+		sizeHeight.value = h
+		sizeShow.value = true
 	}
 
-	const openHalf = () => {
-		position.value = 'center'
-		withClose.value = true
-		maskClosable.value = false
-		visible.value = true
+	/** 留空即未设置，回显成「未设置（默认）」 */
+	const orUnset = (value: string): string => (value !== '' ? value : '未设置（默认）')
+	const sizeParams = computed<string[]>(() => [
+		`mode = ${sizeMode.value}`,
+		`length = ${orUnset(sizeLength.value)}`,
+		`width = ${orUnset(sizeWidth.value)}`,
+		`height = ${orUnset(sizeHeight.value)}`,
+	])
+
+	// ---------- 外观 ----------
+	const appearShow = ref<boolean>(false)
+	const radius = ref<string>('12')
+	const marginTop = ref<string>('0')
+	const bgOn = ref<boolean>(true)
+	const radiusList = [
+		{ label: '0', value: '0' },
+		{ label: '12', value: '12' },
+		{ label: '24', value: '24' },
+	]
+	const marginTopList = [
+		{ label: '-80', value: '-80' },
+		{ label: '0', value: '0' },
+		{ label: '40', value: '40' },
+	]
+	/** 关闭时为 '' 表示未设置，走主题白底 */
+	const bgColor = computed<string>(() => (bgOn.value ? '#eaf2ff' : ''))
+
+	// ---------- 遮罩显隐 ----------
+	const maskShow = ref<boolean>(false)
+	const maskOn = ref<boolean>(true)
+	const maskClickClose = ref<boolean>(true)
+
+	// ---------- 遮罩样式与层级 ----------
+	const maskStyleShow = ref<boolean>(false)
+	const maskCustomStyle = ref<Record<string, string>>({ 'background-color': 'rgba(24, 144, 255, 0.35)' })
+
+	// ---------- 关闭图标 ----------
+	const closeShow = ref<boolean>(false)
+	const closeable = ref<boolean>(true)
+	const iconCircle = ref<boolean>(true)
+	const iconPrimary = ref<boolean>(false)
+	const pos = ref<XqPopupCloseIconPos>('top-right')
+	const positions: { value: XqPopupCloseIconPos; label: string }[] = [
+		{ label: '左上', value: 'top-left' },
+		{ label: '右上', value: 'top-right' },
+		{ label: '左下', value: 'bottom-left' },
+		{ label: '右下', value: 'bottom-right' },
+	]
+	const iconName = computed<string>(() => (iconCircle.value ? 'close-circle' : 'close'))
+	const iconColor = computed<string>(() => (iconPrimary.value ? 'var(--xq-color-primary, #4080ff)' : 'var(--xq-color-error, #fa5151)'))
+
+	const openByPos = (value: XqPopupCloseIconPos) => {
+		pos.value = value
+		closeShow.value = true
 	}
 
-	const openNoMask = () => {
-		position.value = 'right'
-		withMask.value = false
-		visible.value = true
+	// ---------- 安全区 ----------
+	const bottomShow = ref<boolean>(false)
+	const topShow = ref<boolean>(false)
+	const leftShow = ref<boolean>(false)
+	const insetBottom = ref<boolean>(true)
+	const insetTop = ref<boolean>(true)
+
+	/** 无安全区的设备看不出差异，回显里直说 */
+	const insetText = (px: number): string => (px > 0 ? `${px}px` : '0px（本机无安全区，看不出差异）')
+
+	// ---------- 过渡时长与缩放 ----------
+	const animShow = ref<boolean>(false)
+	const duration = ref<number>(300)
+	const zoom = ref<boolean>(true)
+	const durationList = [
+		{ label: '100ms', value: 100 },
+		{ label: '300ms', value: 300 },
+		{ label: '600ms', value: 600 },
+	]
+
+	// ---------- 下拉关闭 ----------
+	const slidePopupRef = ref<UniElement | null>(null)
+	const slideShow = ref<boolean>(false)
+	const dragBar = ref<boolean>(true)
+	const slideClose = ref<boolean>(true)
+	const threshold = ref<number>(80)
+	const thresholdList = [
+		{ label: '40px', value: 40 },
+		{ label: '80px', value: 80 },
+		{ label: '120px', value: 120 },
+	]
+	/** 10 行 44px 明显高于可视区，滚动位移才看得见 */
+	const rows = computed<string[]>(() => {
+		const list: string[] = []
+		for (let i = 1; i <= 10; i++) {
+			list.push(i.toString())
+		}
+		return list
+	})
+
+	/** 把滚动位置同步给组件，决定内容区下拉手势归属 */
+	const onSlideScroll = (event: UniScrollEvent) => {
+		const top = (event.detail as UniScrollEventDetail).scrollTop
+		const inst = slidePopupRef.value as unknown as { setScrollTop?: (top: number) => void } | null
+		inst?.setScrollTop?.(top)
 	}
 
-	const openSquare = () => {
-		position.value = 'bottom'
-		withRound.value = false
-		visible.value = true
+	// ---------- 关闭前拦截 ----------
+	const guardShow = ref<boolean>(false)
+	const guardCount = ref<number>(0)
+
+	const openGuard = () => {
+		guardCount.value = 0
+		guardShow.value = true
 	}
 
-	const close = () => {
-		visible.value = false
+	/** 返回 false 即取消本次关闭 */
+	const guard: XqPopupBeforeClose = (): boolean => {
+		guardCount.value += 1
+		if (guardCount.value === 1) {
+			toast('第一次关闭会被拦截')
+			return false
+		}
+		guardCount.value = 0
+		return true
 	}
 
+	// ---------- 受控关闭 ----------
+	const ctrlShow = ref<boolean>(false)
+
+	/** 组件只派发 close，本页负责回写 false 驱动退场 */
+	const onCtrlClose = () => {
+		counts.value.close += 1
+		ctrlShow.value = false
+	}
+
+	// ---------- 事件计数 ----------
+	const counts = ref<{ open: number; opened: number; close: number; closed: number }>({ open: 0, opened: 0, close: 0, closed: 0 })
+
+	const onOpen = () => {
+		counts.value.open += 1
+	}
+	const onOpened = () => {
+		counts.value.opened += 1
+	}
 	const onClose = () => {
-		lastClose.value = '上一次关闭方式：' + (maskClosable.value ? '点遮罩或按钮' : '点按钮')
+		counts.value.close += 1
+	}
+	const onClosed = () => {
+		counts.value.closed += 1
+	}
+	const resetCounts = () => {
+		counts.value = { open: 0, opened: 0, close: 0, closed: 0 }
 	}
 </script>
 
@@ -106,42 +641,167 @@
 		flex-direction: column;
 	}
 
-	.demo-popup__row {
+	/* 按钮行：横向流式排列，按钮靠 margin 拉开间距（不用 gap） */
+	.demo-popup__btn-wrap {
 		display: flex;
 		flex-direction: row;
-		align-items: center;
 		flex-wrap: wrap;
+		align-items: center;
 	}
 
-	.demo-popup__tip {
-		display: flex;
-		flex-direction: row;
-		margin-top: 8px;
+	.demo-popup__btn-item {
+		margin-right: 12px;
+		margin-bottom: 12px;
 	}
 
-	.demo-popup__panel {
+	/* 紧接在 cell-group 后的按钮行：补出顶部间距 */
+	.demo-popup__btn-wrap--first {
+		margin-top: 12px;
+	}
+
+	.demo-popup__label {
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 1.4;
+		color: var(--xq-text-color-content, #606266);
+		margin-top: 12px;
+		margin-bottom: 6px;
+	}
+
+	/* ---------- 弹窗内容 ---------- */
+	.demo-popup__body {
 		display: flex;
 		flex-direction: column;
-		padding: 16px;
+		width: 100%;
 	}
 
-	.demo-popup__panel-title {
-		font-size: 15px;
+	.demo-popup__body--fill {
+		flex: 1;
+		min-height: 0;
+	}
+
+	.demo-popup__title {
+		font-size: var(--xq-font-size-lg, 16px);
 		font-weight: bold;
-		color: var(--xq-text-color, #303133);
+		line-height: 1.4;
+		color: var(--xq-color-primary, #4080ff);
+		text-align: center;
+		/* 左右内缩避开关闭图标热区，否则长标题会从图标底下穿过 */
+		padding: 16px 44px 8px 44px;
 	}
 
-	.demo-popup__panel-desc {
-		margin-top: 8px;
-		font-size: 13px;
-		line-height: 1.6;
+	.demo-popup__params {
+		display: flex;
+		flex-direction: column;
+		margin: 0 16px;
+		padding: 8px 10px;
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.demo-popup__params-item {
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.7;
 		color: var(--xq-text-color-content, #606266);
 	}
 
-	.demo-popup__panel-actions {
+	.demo-popup__tip {
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.6;
+		color: var(--xq-text-color-tips, #909399);
+		padding: 10px 16px 0 16px;
+	}
+
+	.demo-popup__tip--reset {
+		padding: 0 0 12px 0;
+	}
+
+	.demo-popup__action {
+		padding: 16px;
+	}
+
+	/* 贴边形态：按钮与标尺直接坐到内容区末端，安全区 padding 的差异才可见 */
+	.demo-popup__action--flush {
+		padding: 16px 0 0 0;
+	}
+
+	.demo-popup__spacer {
+		flex: 1;
+		min-height: 0;
+	}
+
+	.demo-popup__safe-edge {
+		width: 100%;
+		height: 3px;
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	/* 滚动区必须拿到确定高度才能滚：父级已受限时用 flex:1 */
+	.demo-popup__scroll {
+		flex: 1;
+		min-height: 0;
+		margin: 10px 16px 0 16px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: var(--xq-border-radius-base, 6px);
+	}
+
+	.demo-popup__scroll-row {
 		display: flex;
 		flex-direction: row;
-		justify-content: flex-end;
-		margin-top: 16px;
+		align-items: center;
+		height: 44px;
+		padding: 0 10px;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color, #dcdfe6);
+	}
+
+	.demo-popup__scroll-row--last {
+		border-bottom-width: 0;
+	}
+
+	.demo-popup__scroll-no {
+		font-size: var(--xq-font-size-base, 14px);
+		font-weight: bold;
+		color: var(--xq-color-primary, #4080ff);
+		width: 26px;
+	}
+
+	.demo-popup__scroll-text {
+		flex: 1;
+		min-width: 0;
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	/* ---------- 事件计数 ---------- */
+	.demo-popup__counts {
+		display: flex;
+		flex-direction: row;
+	}
+
+	.demo-popup__count {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		flex: 1;
+		padding: 8px 0;
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color, #f3f4f6);
+		margin-right: 8px;
+	}
+
+	.demo-popup__count-value {
+		font-size: var(--xq-font-size-xl, 18px);
+		font-weight: bold;
+		line-height: 1.3;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-popup__count-label {
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.4;
+		color: var(--xq-text-color-tips, #909399);
 	}
 </style>

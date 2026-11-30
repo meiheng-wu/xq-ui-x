@@ -1,6 +1,6 @@
 <template>
 	<view class="demo-mask">
-		<demo-section title="基础用法" description="点击遮罩关闭（maskClosable 默认 true）">
+		<demo-section title="基础用法" description="点击遮罩关闭（maskClosable 默认 true），带淡入淡出">
 			<xq-button block @click="show1 = true">显示遮罩</xq-button>
 			<xq-mask v-model:show="show1" @click="onMaskClick">
 				<view class="demo-mask__card">
@@ -16,13 +16,48 @@
 			<xq-mask v-model:show="show2" :opacity="opacity2" />
 		</demo-section>
 
-		<demo-section title="禁止点击关闭" description="maskClosable=false，只能按钮关闭">
-			<xq-button block plain @click="show3 = true">显示禁止关闭遮罩</xq-button>
-			<xq-mask v-model:show="show3" :mask-closable="false">
-				<view class="demo-mask__card">
-					<xq-button plain type="info" size="small" @click="show3 = false">关闭遮罩</xq-button>
+		<demo-section title="内容缩放 zoom" description="zoom=true 内容层打开放大关闭缩回（0.8 ↔ 1），遮罩背景不缩放">
+			<xq-button block plain @click="showZoom = true">显示缩放内容</xq-button>
+			<xq-mask v-model:show="showZoom">
+				<view class="demo-mask__center">
+					<view class="demo-mask__card demo-mask__card--light" @click.stop>
+						<xq-text text="内容缩放，点遮罩关闭" size="sm" />
+					</view>
 				</view>
 			</xq-mask>
+		</demo-section>
+
+		<demo-section title="动画时长 duration" description="控制淡入淡出时长（ms），0 为无过渡">
+			<xq-button v-for="item in durationList" :key="item.value" block plain custom-style="margin-bottom: 8px" @click="openDuration(item.value)">
+				{{ item.label }}
+			</xq-button>
+			<xq-mask v-model:show="showDuration" :duration="duration" />
+		</demo-section>
+
+		<demo-section title="禁止点击关闭" description="maskClosable=false 时点击遮罩不派发 click 也不关闭，只能内容按钮关闭">
+			<xq-button block plain @click="show3 = true">显示禁止关闭遮罩</xq-button>
+			<xq-mask v-model:show="show3" :mask-closable="false" @click="onForbiddenClick">
+				<view class="demo-mask__center">
+					<view class="demo-mask__card demo-mask__card--light" @click.stop>
+						<xq-text text="点击遮罩无法关闭" size="sm" custom-style="margin-bottom: 12px" />
+						<xq-button plain type="info" size="small" @click="show3 = false">关闭遮罩</xq-button>
+					</view>
+				</view>
+			</xq-mask>
+		</demo-section>
+
+		<demo-section title="自定义颜色与透明度" description="bg-color 传主题色名/色值；opacity 直接传 0-1 数字生成对应黑遮罩">
+			<xq-button block plain custom-style="margin-bottom: 8px" @click="showColor = true">bg-color 白色遮罩</xq-button>
+			<xq-button block plain custom-style="margin-bottom: 8px" @click="openNumOpacity(0.7)">opacity=0.7</xq-button>
+			<xq-button block plain @click="openNumOpacity(0.15)">opacity=0.15</xq-button>
+			<xq-mask v-model:show="showColor" bg-color="rgba(255, 255, 255, 0.9)" @click="showColor = false">
+				<view class="demo-mask__center">
+					<view class="demo-mask__card demo-mask__card--tint" @click.stop>
+						<xq-text text="白色遮罩，点遮罩关闭" size="sm" />
+					</view>
+				</view>
+			</xq-mask>
+			<xq-mask v-model:show="showNum" :opacity="numOpacity" @click="showNum = false" />
 		</demo-section>
 
 		<demo-section title="层级" description="zIndex 控制叠加顺序">
@@ -45,15 +80,42 @@
 	const show2 = ref(false)
 	const show3 = ref(false)
 	const show4 = ref(false)
+	const showZoom = ref(false)
+	const showDuration = ref(false)
+	const showColor = ref(false)
+	const showNum = ref(false)
+	const numOpacity = ref<number>(0.7)
 	const opacity2 = ref<XqMaskOpacity>('default')
+	const duration = ref<number>(300)
+
+	const durationList = [
+		{ value: 0, label: '0ms 无过渡' },
+		{ value: 100, label: '100ms' },
+		{ value: 300, label: '300ms' },
+		{ value: 800, label: '800ms' },
+	]
 
 	const onMaskClick = () => {
 		show('遮罩被点击，已关闭')
 	}
 
+	const onForbiddenClick = () => {
+		show('maskClosable=false 时这里不会触发')
+	}
+
 	const openMask = (opacity: XqMaskOpacity) => {
 		opacity2.value = opacity
 		show2.value = true
+	}
+
+	const openDuration = (value: number) => {
+		duration.value = value
+		showDuration.value = true
+	}
+
+	const openNumOpacity = (value: number) => {
+		numOpacity.value = value
+		showNum.value = true
 	}
 </script>
 
@@ -61,6 +123,15 @@
 	.demo-mask {
 		display: flex;
 		flex-direction: column;
+	}
+
+	.demo-mask__center {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		height: 100%;
 	}
 
 	.demo-mask__card {
@@ -73,5 +144,14 @@
 		margin: 0 auto;
 		border-radius: 8px;
 		background-color: rgba(0, 0, 0, 0.6);
+	}
+
+	.demo-mask__card--light {
+		background-color: #ffffff;
+	}
+
+	.demo-mask__card--tint {
+		background-color: #ffffff;
+		border: 1px solid rgba(0, 0, 0, 0.08);
 	}
 </style>

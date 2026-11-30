@@ -1,6 +1,6 @@
 <template>
 	<view class="demo-number-box">
-		<demo-section title="基础用法" description="v-model 绑定数值，min / max 限制范围">
+		<demo-section title="基础用法" description="v-model 绑定数值，可直接输入或点击加减">
 			<view class="demo-number-box__row">
 				<xq-number-box v-model="value1" custom-style="margin-right: 16px" />
 				<xq-text :text="'当前：' + value1" size="sm" color="#909399" />
@@ -14,6 +14,30 @@
 			</view>
 		</demo-section>
 
+		<demo-section title="严格步进与精度" description="step-strictly 只允许 step 的倍数；precision 控制小数位">
+			<view class="demo-number-box__row">
+				<xq-number-box v-model="value5" :step="2" step-strictly custom-style="margin-right: 16px" />
+				<xq-text :text="'偶数：' + value5" size="sm" color="#909399" custom-style="margin-right: 16px" />
+			</view>
+			<view class="demo-number-box__row demo-number-box__row--gap">
+				<xq-number-box v-model="value6" :step="0.1" :min="0" :max="10" :precision="1" custom-style="margin-right: 16px" />
+				<xq-text :text="'一位小数：' + value6" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="整数模式" description="integer 只允许整数，输入过程实时拦截小数点与负号">
+			<view class="demo-number-box__row">
+				<xq-number-box v-model="value7" integer custom-style="margin-right: 16px" />
+				<xq-text :text="'当前：' + value7" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="长按连续加减" description="按住加减按钮约 0.5 秒后按 pressTime 间隔连续增减（触屏生效）">
+			<view class="demo-number-box__row">
+				<xq-number-box v-model="value8" :min="0" :max="999" />
+			</view>
+		</demo-section>
+
 		<demo-section title="范围与边界" description="到边界继续点会触发 overlimit，按钮同时置灰">
 			<view class="demo-number-box__row">
 				<xq-number-box v-model="value3" :min="0" :max="3" @overlimit="onOverlimit" />
@@ -23,11 +47,38 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="尺寸与禁用" description="size 可选 normal / small；disabled 整体禁用">
+		<demo-section title="禁用与禁止输入" description="disabled 整体禁用；disabled-input 只禁止手动输入，按钮仍可用">
 			<view class="demo-number-box__row">
-				<xq-number-box v-model="value4" custom-style="margin-right: 16px" />
-				<xq-number-box v-model="value4" size="small" custom-style="margin-right: 16px" />
-				<xq-number-box v-model="value4" disabled />
+				<xq-number-box v-model="value4" disabled custom-style="margin-right: 16px" />
+				<xq-number-box v-model="value4" disabled-input />
+			</view>
+		</demo-section>
+
+		<demo-section title="隐藏按钮" description="controls=false 只保留输入框（对齐 EP）">
+			<view class="demo-number-box__row">
+				<xq-number-box v-model="value9" :controls="false" :value-width="80" placeholder="0 - 100" :min="0" :max="100" />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义颜色" description="bgColor / color 定制按钮与输入框">
+			<view class="demo-number-box__row">
+				<xq-number-box v-model="value10" bg-color="#ecf3ff" color="#4080ff" />
+			</view>
+		</demo-section>
+
+		<demo-section title="尺寸" description="size 可选 normal / small">
+			<view class="demo-number-box__row">
+				<xq-number-box v-model="value11" custom-style="margin-right: 16px" />
+				<xq-number-box v-model="value11" size="small" />
+			</view>
+		</demo-section>
+
+		<demo-section title="事件" description="blur / focus / minus / plus 事件回调">
+			<view class="demo-number-box__row">
+				<xq-number-box v-model="value12" @blur="onBlur" @focus="onFocus" @minus="onMinus" @plus="onPlus" />
+			</view>
+			<view class="demo-number-box__tip">
+				<xq-text :text="eventText" size="sm" color="#909399" />
 			</view>
 		</demo-section>
 
@@ -42,10 +93,35 @@
 	const value2 = ref(0)
 	const value3 = ref(0)
 	const value4 = ref(2)
+	const value5 = ref(2)
+	const value6 = ref(1.0)
+	const value7 = ref(10)
+	const value8 = ref(50)
+	const value9 = ref(0)
+	const value10 = ref(1)
+	const value11 = ref(3)
+	const value12 = ref(1)
 	const limitText = ref('')
+	const eventText = ref('尚未交互')
 
 	const onOverlimit = (type: 'minus' | 'plus') => {
 		limitText.value = type === 'minus' ? '已经到最小值 0 了' : '已经到最大值 3 了'
+	}
+
+	const onBlur = (value: number) => {
+		eventText.value = `blur：${value}`
+	}
+
+	const onFocus = () => {
+		eventText.value = 'focus'
+	}
+
+	const onMinus = () => {
+		eventText.value = 'minus'
+	}
+
+	const onPlus = () => {
+		eventText.value = 'plus'
 	}
 </script>
 
@@ -60,6 +136,10 @@
 		flex-direction: row;
 		align-items: center;
 		flex-wrap: wrap;
+	}
+
+	.demo-number-box__row--gap {
+		margin-top: 8px;
 	}
 
 	.demo-number-box__tip {

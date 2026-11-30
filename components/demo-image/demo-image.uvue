@@ -1,35 +1,77 @@
 <template>
 	<view class="demo-image">
 		<demo-section title="基础用法" description="默认 aspectFill 填充，加载中显示占位动画">
-			<xq-image src="/static/logo.png" :height="180" mode="aspectFit" />
+			<xq-image :src="imgA" :height="180" mode="aspectFit" />
 		</demo-section>
 
-		<demo-section title="不同填充模式" description="aspectFit 完整显示 / aspectFill 裁剪填充 / widthFix 宽度固定高度自适应">
+		<demo-section title="fit 填充模式" description="EP 语义：fill 拉伸 / contain 完整显示 / cover 裁剪填充 / scale-down 长边完整">
 			<view class="demo-image__row">
 				<view class="demo-image__col">
-					<xq-image src="/static/logo.png" :height="100" mode="aspectFit" />
-					<text class="demo-image__label">aspectFit</text>
+					<xq-image :src="imgA" :height="100" fit="fill" />
+					<text class="demo-image__label">fill</text>
 				</view>
 				<view class="demo-image__col">
-					<xq-image src="/static/logo.png" :height="100" mode="aspectFill" />
-					<text class="demo-image__label">aspectFill</text>
+					<xq-image :src="imgA" :height="100" fit="contain" />
+					<text class="demo-image__label">contain</text>
+				</view>
+				<view class="demo-image__col">
+					<xq-image :src="imgA" :height="100" fit="cover" />
+					<text class="demo-image__label">cover</text>
+				</view>
+				<view class="demo-image__col">
+					<xq-image :src="imgA" :height="100" fit="scale-down" />
+					<text class="demo-image__label">scale-down</text>
 				</view>
 			</view>
 		</demo-section>
 
 		<demo-section title="圆角与尺寸" description="radius 圆角，width/height 支持数字与字符串">
-			<xq-image src="/static/logo.png" :height="120" :radius="12" mode="aspectFit" custom-class="demo-image__half" />
+			<xq-image :src="imgB" :height="120" :radius="12" mode="aspectFit" custom-class="demo-image__half" />
 		</demo-section>
 
-		<demo-section title="加载失败与重试" description="src 404 时显示失败占位，点击重试">
-			<xq-image src="/static/not-exist.png" :height="120" mode="aspectFit" @loaded="onLoaded" @error="onError" />
+		<demo-section title="加载失败与重试" description="src 404 时显示失败占位，点击重试；error 插槽可完全自定义失败态">
+			<view class="demo-image__row">
+				<view class="demo-image__col">
+					<xq-image src="https://picsum.photos/not-exist.png" :height="120" mode="aspectFit" @loaded="onLoaded" @error="onError" />
+					<text class="demo-image__label">默认失败态（点击重试）</text>
+				</view>
+				<view class="demo-image__col">
+					<xq-image src="https://picsum.photos/not-exist.png" :height="120" mode="aspectFit">
+						<template #error>
+							<xq-icon name="image" :size="24" color="var(--xq-color-error, #fa5151)" />
+							<text class="demo-image__label">自定义失败文案</text>
+						</template>
+					</xq-image>
+					<text class="demo-image__label">error 插槽</text>
+				</view>
+			</view>
 			<text class="demo-image__label">事件记录：{{ lastEvent }}</text>
 		</demo-section>
 
-		<demo-section title="关闭加载动画" description="show-loading=false 时仅灰色占位">
-			<xq-image src="/static/logo.png" :height="120" mode="aspectFit" :show-loading="false" />
+		<demo-section title="placeholder 插槽" description="加载中自定义占位内容（默认为 ring 动画）">
+			<xq-image :src="imgC" :height="120" mode="aspectFit">
+				<template #placeholder>
+					<text class="demo-image__label">图片加载中…</text>
+				</template>
+			</xq-image>
 		</demo-section>
 
+		<demo-section title="点击预览（官方接口）" description="preview 开启；多图传 preview-src-list，自动定位当前图（修复多图永远从第一张开始的问题）">
+			<view class="demo-image__row">
+				<view class="demo-image__col">
+					<xq-image :src="imgB" :height="100" mode="aspectFit" preview />
+					<text class="demo-image__label">单图预览</text>
+				</view>
+				<view class="demo-image__col">
+					<xq-image ref="multiRef" :src="imgB" :height="100" mode="aspectFit" preview :preview-src-list="previewList" />
+					<text class="demo-image__label">多图预览（从当前图开始）</text>
+				</view>
+			</view>
+			<view class="demo-image__row">
+				<xq-button size="small" custom-style="margin-right: 8px" @click="openAt">showPreview(1) 指定索引</xq-button>
+				<xq-button size="small" type="primary" @click="openDefault">showPreview() 默认定位</xq-button>
+			</view>
+		</demo-section>
 		<demo-api name="image" />
 	</view>
 </template>
@@ -38,6 +80,13 @@
 	import { ref } from 'vue'
 
 	const lastEvent = ref('无')
+	/** 示例图源（用户指定） */
+	const imgA = 'https://imgs.aixifan.com/newUpload/2580739_7dca0794aaaa427bb0d1d344d2ed1112.jpeg'
+	const imgB = 'https://img0.baidu.com/it/u=2557371768,3144174686&fm=253&fmt=auto&app=138&f=JPEG?w=449&h=674'
+	const imgC = 'https://img1.baidu.com/it/u=2147981131,390739794&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=694'
+
+	/** 多图预览列表（同三张示例图） */
+	const previewList = ref<string[]>([imgA, imgB, imgC])
 
 	const onLoaded = (): void => {
 		lastEvent.value = 'loaded'
@@ -45,6 +94,21 @@
 
 	const onError = (): void => {
 		lastEvent.value = 'error'
+	}
+
+	interface XqImageInstance {
+		showPreview: (index?: number) => void
+		closePreview: () => void
+	}
+
+	const multiRef = ref<XqImageInstance | null>(null)
+
+	const openAt = (): void => {
+		multiRef.value?.showPreview(1)
+	}
+
+	const openDefault = (): void => {
+		multiRef.value?.showPreview()
 	}
 </script>
 
@@ -57,6 +121,8 @@
 	.demo-image__row {
 		display: flex;
 		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
 	}
 
 	.demo-image__col {

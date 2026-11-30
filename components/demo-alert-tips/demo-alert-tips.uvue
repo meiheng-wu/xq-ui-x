@@ -1,33 +1,56 @@
 <template>
 	<view class="demo-alert-tips">
-		<demo-section title="基础用法" description="五种类型，默认 light 淡底外观">
-			<xq-alert-tips text="primary：一般信息提示" type="primary" custom-style="margin-bottom: 8px" />
-			<xq-alert-tips text="success：操作已成功完成" type="success" custom-style="margin-bottom: 8px" />
-			<xq-alert-tips text="warning：请注意潜在风险" type="warning" custom-style="margin-bottom: 8px" />
-			<xq-alert-tips text="error：操作失败，请重试" type="error" custom-style="margin-bottom: 8px" />
-			<xq-alert-tips text="info：次要的说明信息" type="info" />
+		<demo-section title="基础用法" description="title 设置提示文字，默认 warning 主题，点击内容触发 click 事件">
+			<xq-alert-tips title="这是一条警告提示，点击内容试试" @click="onContentClick" />
 		</demo-section>
 
-		<demo-section title="三种外观" description="effect 可选 light 淡底 / plain 描边 / dark 实底">
-			<xq-alert-tips text="light 淡底 + 主题色图标" type="primary" effect="light" show-icon custom-style="margin-bottom: 8px" />
-			<xq-alert-tips text="plain 描边样式" type="success" effect="plain" show-icon custom-style="margin-bottom: 8px" />
-			<xq-alert-tips text="dark 实底样式" type="error" effect="dark" show-icon />
+		<demo-section title="主题 type" description="success / warning / info / error 四种主题，show-icon 显示对应图标">
+			<xq-alert-tips type="success" show-icon title="成功状态的安全提示" custom-style="margin-bottom: 8px" />
+			<xq-alert-tips type="warning" show-icon title="请注意潜在风险" custom-style="margin-bottom: 8px" />
+			<xq-alert-tips type="info" show-icon title="这是一条普通信息" custom-style="margin-bottom: 8px" />
+			<xq-alert-tips type="error" show-icon title="操作失败，请重试" custom-style="margin-bottom: 8px" />
+			<xq-alert-tips type="primary" show-icon title="primary 主题（xq 扩展）" />
 		</demo-section>
 
-		<demo-section title="可关闭" description="closeable 显示关闭按钮，点击后隐藏">
+		<demo-section title="标题与描述" description="同时传 title 与 description 时标题自动加粗，适合多行关注信息">
+			<xq-alert-tips type="warning" show-icon title="升级提示" description="新版本已发布，包含多项功能优化与问题修复，建议尽快升级。" />
+		</demo-section>
+
+		<demo-section title="三种外观" description="effect 可选 light 淡底 / plain 描边 / dark 实底（xq 扩展）">
+			<xq-alert-tips type="primary" effect="light" show-icon title="light 淡底 + 主题色图标" custom-style="margin-bottom: 8px" />
+			<xq-alert-tips type="success" effect="plain" show-icon title="plain 描边样式" custom-style="margin-bottom: 8px" />
+			<xq-alert-tips type="error" effect="dark" show-icon title="dark 实底样式" />
+		</demo-section>
+
+		<demo-section title="可关闭" description="closeable 只派发 close 事件（受控），由外部控制 show 完成隐藏与恢复；close-text 替换关闭图标">
 			<xq-alert-tips
-				v-if="closeVisible"
-				text="点击右侧 ✕ 关闭这条提示"
-				type="warning"
+				:show="closeShow"
 				closeable
-				show-icon
-				@close="onClosed"
+				close-text="知道了"
+				title="文件已上传到临时目录，确认后将自动清理。"
+				@close="onClose"
 			/>
-			<xq-button v-else block plain size="small" @click="closeVisible = true">重新显示</xq-button>
+			<xq-button v-if="!closeShow" block plain size="small" custom-style="margin-top: 8px" @click="onShowAgain">重新显示</xq-button>
 		</demo-section>
 
-		<demo-section title="居中排版" description="center 让图标与文字居中">
-			<xq-alert-tips text="系统将于今晚 23:00 - 24:00 进行维护" type="info" center show-icon />
+		<demo-section title="自定义图标" description="icon 传图标名或字符覆盖默认图标，icon-style 调整图标样式">
+			<xq-alert-tips type="success" show-icon icon="check-circle" :icon-style="{ color: '#18b668' }" title="自定义图标的提示" />
+		</demo-section>
+
+		<demo-section title="自定义样式" description="color / bg-color / border-color 覆盖配色，title-style / desc-style 微调局部样式">
+			<xq-alert-tips
+				title="自定义样式的提示"
+				description="背景、边框与文字颜色均被覆盖，标题与描述样式单独定制。"
+				color="#7c3aed"
+				bg-color="#f3e8ff"
+				border-color="#c4b5fd"
+				:title-style="{ fontSize: '15px' }"
+				:desc-style="{ fontSize: '12px' }"
+			/>
+		</demo-section>
+
+		<demo-section title="居中排版" description="center 让图标与文字居中（xq 扩展）">
+			<xq-alert-tips type="info" center show-icon title="系统将于今晚 23:00 - 24:00 进行维护" />
 		</demo-section>
 
 		<demo-api name="alert-tips" />
@@ -40,11 +63,19 @@
 
 	const { show } = useToast()
 
-	const closeVisible = ref(true)
+	// 受控关闭：closeable 只派发 close，由外部把 show 置 false
+	const closeShow = ref(true)
 
-	const onClosed = () => {
-		closeVisible.value = false
-		show('提示已关闭')
+	const onContentClick = () => {
+		show('点击了提示内容')
+	}
+
+	const onClose = () => {
+		closeShow.value = false
+	}
+
+	const onShowAgain = () => {
+		closeShow.value = true
 	}
 </script>
 

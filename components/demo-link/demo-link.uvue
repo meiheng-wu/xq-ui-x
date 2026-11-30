@@ -9,10 +9,29 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="下划线" description="underline 显示下划线">
+		<demo-section title="下划线" description="underline 显示下划线，line-color 单独控制线的颜色">
 			<view class="demo-link__row">
 				<xq-link text="带下划线" underline @click="onClick" custom-style="margin-right: 24px" />
-				<xq-link text="带下划线（信息色）" type="info" underline @click="onClick" />
+				<xq-link text="蓝字红线" type="primary" underline line-color="#fa5151" @click="onClick" />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义颜色与大小" description="color 覆盖 type 颜色，font-size 单位 px">
+			<view class="demo-link__row">
+				<xq-link text="红色链接" color="#fa5151" @click="onClick" custom-style="margin-right: 24px" />
+				<xq-link text="大号链接" :font-size="17" @click="onClick" custom-style="margin-right: 24px" />
+				<xq-link text="小号链接" :font-size="12" @click="onClick" />
+			</view>
+		</demo-section>
+
+		<demo-section title="图标" description="icon 传内置图标名，或用 icon 插槽完全自定义">
+			<view class="demo-link__row">
+				<xq-link text="外链" href="https://xq-ui.example.com" icon="share" :default-click="false" @click="onClick" custom-style="margin-right: 24px" />
+				<xq-link text="自定义图标" :default-click="false" @click="onClick">
+					<template #icon>
+						<xq-icon name="star" :size="15" color="#ff9f1a" />
+					</template>
+				</xq-link>
 			</view>
 		</demo-section>
 
@@ -23,15 +42,49 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="插槽" description="默认插槽替代 text">
-			<view class="demo-link__row">
-				<xq-link @click="onClick">插槽链接文本</xq-link>
+		<demo-section title="before-open 拦截钩子" description="类似表单校验：return false 阻止，true 放行，支持 Promise 异步判断">
+			<view class="demo-link__column">
+				<xq-link
+					text="同步拦截：href 含 example.com 才放行"
+					href="https://example.com/page"
+					:default-click="false"
+					:before-open="syncGuard"
+					@click="onClick"
+				/>
+				<xq-link
+					text="异步拦截：询问后放行（Promise）"
+					href="https://example.com/async"
+					:default-click="false"
+					:before-open="asyncGuard"
+					@click="onClick"
+					custom-style="margin-top: 12px"
+				/>
+				<xq-link
+					text="永远拦截：return false"
+					href="https://example.com/blocked"
+					:default-click="false"
+					:before-open="blockGuard"
+					@click="onClick"
+					custom-style="margin-top: 12px"
+				/>
 			</view>
 		</demo-section>
 
-		<demo-section title="点击次数" description="事件只由页面或示例组件处理，组件本身不跳转">
+		<demo-section title="插槽" description="default 插槽替代 text">
 			<view class="demo-link__row">
-				<xq-text :text="'累计点击：' + count + ' 次'" size="sm" color="#909399" />
+				<xq-link :default-click="false" @click="onClick">插槽链接文本</xq-link>
+			</view>
+		</demo-section>
+
+		<demo-section title="默认复制行为" description="default-click=true 时点击复制 href 并提示（走内置文案 xqLink.mpTips）">
+			<view class="demo-link__row">
+				<xq-link text="点击复制链接" href="https://xq-ui.example.com" :default-click="true" />
+			</view>
+		</demo-section>
+
+		<demo-section title="点击记录" description="事件只由页面或示例组件处理，组件本身不跳转页面">
+			<view class="demo-link__row">
+				<xq-text :text="'累计放行：' + count + ' 次'" size="sm" color="#909399" />
 			</view>
 		</demo-section>
 
@@ -42,13 +95,37 @@
 <script setup lang="ts">
 	import { ref } from 'vue'
 	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqLinkBeforeOpen } from '@/uni_modules/xq-ui/components/xq-link/types'
 
 	const { show } = useToast()
 	const count = ref(0)
 
-	const onClick = () => {
+	const onClick = (href: string) => {
 		count.value += 1
-		show(`链接被点击 ${count.value} 次`)
+		show(`点击放行 ${count.value} 次${href ? '，href: ' + href : ''}`)
+	}
+
+	/** 同步守卫：return false 阻止，true 放行 */
+	const syncGuard: XqLinkBeforeOpen = (href) => {
+		const ok = href.includes('example.com')
+		show(ok ? '同步守卫放行' : '同步守卫拦截（href 不含 example.com）')
+		return ok
+	}
+
+	/** 异步守卫：Promise resolve true 放行 / false 阻止 */
+	const asyncGuard: XqLinkBeforeOpen = (href) => {
+		return new Promise<boolean>((resolve) => {
+			show('异步守卫：模拟请求中...')
+			setTimeout(() => {
+				resolve(true)
+			}, 600)
+		})
+	}
+
+	/** 永远拦截 */
+	const blockGuard: XqLinkBeforeOpen = () => {
+		show('before-open 返回 false，已拦截')
+		return false
 	}
 </script>
 
@@ -63,5 +140,10 @@
 		flex-direction: row;
 		align-items: center;
 		flex-wrap: wrap;
+	}
+
+	.demo-link__column {
+		display: flex;
+		flex-direction: column;
 	}
 </style>

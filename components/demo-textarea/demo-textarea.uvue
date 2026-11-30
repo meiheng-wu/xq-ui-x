@@ -7,22 +7,48 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="字数统计" description="count 打开右下角计数；maxlength 限制最大长度">
-			<xq-textarea v-model="value2" :maxlength="100" count placeholder="最多 100 字" />
+		<demo-section title="禁用与只读" description="disabled 灰底禁用；readonly 不可编辑但保持正常外观">
+			<xq-textarea :model-value="'这是禁用状态的文本内容'" disabled custom-style="margin-bottom: 8px" />
+			<xq-textarea :model-value="'这是只读状态的文本内容，可长按选择'" readonly />
 		</demo-section>
 
-		<demo-section title="自动增高" description="autoHeight 打开后高度随内容增长，height 失效">
-			<xq-textarea v-model="value3" auto-height placeholder="输入换行试试，高度会跟着变" />
+		<demo-section title="一键清空" description="clearable 有值时右上角出现清空按钮，位于滚动条左侧；滚动条始终贴输入框最右边">
+			<xq-textarea v-model="value2" placeholder="输入后右上角出现清空" clearable @clear="onClear" />
+		</demo-section>
+
+		<demo-section title="字数统计" description="count / showWordLimit 打开计数；wordLimitPosition 默认框外下方，设为 inside 可悬浮在框内右下角（不挡输入）">
+			<xq-textarea v-model="value3" :maxlength="100" show-word-limit placeholder="默认：统计在输入框下方" custom-style="margin-bottom: 8px" />
+			<xq-textarea v-model="value3" :maxlength="100" show-word-limit word-limit-position="inside" placeholder="框内右下角：悬浮显示，不挡输入" />
+		</demo-section>
+
+		<demo-section title="自适应文本域" description="autosize 随内容增高；传 { minRows, maxRows } 限定行数范围，超出 maxRows 后框内滚动">
+			<xq-textarea v-model="value4" autosize placeholder="无限增高：输入换行试试" custom-style="margin-bottom: 8px" />
+			<xq-textarea v-model="longText" :autosize="{ minRows: 2, maxRows: 4 }" placeholder="2 ~ 4 行：超出后内部滚动" />
+			<view class="demo-textarea__tip">
+				<xq-text :text="'已输入 ' + longText.length + ' 个字，超出 4 行时框内出现滚动条'" size="sm" color="#909399" />
+			</view>
 		</demo-section>
 
 		<demo-section title="高度与边框" description="height 控制固定高度；border 可选 surround / bottom / none">
-			<xq-textarea v-model="value4" :height="120" placeholder="高 120px" custom-style="margin-bottom: 8px" />
-			<xq-textarea v-model="value4" border="bottom" placeholder="下划线边框" custom-style="margin-bottom: 8px" />
-			<xq-textarea v-model="value4" border="none" placeholder="无边框" />
+			<xq-textarea v-model="value5" :height="120" placeholder="高 120px" custom-style="margin-bottom: 8px" />
+			<xq-textarea v-model="value5" border="bottom" placeholder="下划线边框" custom-style="margin-bottom: 8px" />
+			<xq-textarea v-model="value5" border="none" placeholder="无边框" />
 		</demo-section>
 
-		<demo-section title="禁用" description="disabled 时不可编辑">
-			<xq-textarea :model-value="'这是禁用状态的文本内容'" disabled count />
+		<demo-section title="键盘与光标" description="confirmType 键盘右下角文字；cursorSpacing 光标与键盘距离；holdKeyboard 点页面不收键盘">
+			<xq-textarea v-model="value6" placeholder="右下角为发送键" confirm-type="send" :cursor-spacing="20" />
+		</demo-section>
+
+		<demo-section title="方法与事件" description="ref 调用 focus / blur / clear；change 在失焦或回车且值变化时触发；linechange 行数变化">
+			<xq-textarea ref="textareaRef" v-model="value7" placeholder="试试输入后点别处" @change="onChange" @linechange="onLineChange" />
+			<view class="demo-textarea__row">
+				<xq-button size="small" custom-style="margin-right: 8px" @click="callFocus">focus</xq-button>
+				<xq-button size="small" custom-style="margin-right: 8px" @click="callBlur">blur</xq-button>
+				<xq-button size="small" @click="callClear">clear</xq-button>
+			</view>
+			<view class="demo-textarea__tip">
+				<xq-text :text="'当前行数：' + lineCount" size="sm" color="#909399" />
+			</view>
 		</demo-section>
 
 		<demo-api name="textarea" />
@@ -30,12 +56,51 @@
 </template>
 
 <script setup lang="ts">
-	import { ref } from 'vue'
+import { ref } from 'vue'
+import { useToast } from '@/uni_modules/xq-ui'
 
-	const value1 = ref('')
-	const value2 = ref('')
-	const value3 = ref('')
-	const value4 = ref('')
+const { show } = useToast()
+
+const value1 = ref('')
+const value2 = ref('')
+const value3 = ref('')
+const value4 = ref('')
+const value5 = ref('')
+const value6 = ref('')
+const value7 = ref('')
+
+/** 预填超过 4 行的内容，打开页面即可看到 maxRows 夹取后的内部滚动 */
+const longText = ref(
+	['第一行：这是自适应文本域的示例内容。', '第二行：设置了 maxRows 为 4，高度最多到 4 行。', '第三行：继续输入不会继续增高。', '第四行：到达上限。', '第五行：超出部分在框内滚动查看。', '第六行：滚动条贴输入框最右侧。'].join('\n')
+)
+
+const lineCount = ref(1)
+
+const textareaRef = ref<{ focus: () => void; blur: () => void; clear: () => void } | null>(null)
+
+const onClear = () => {
+	show('已清空输入内容')
+}
+
+const onChange = (value: string) => {
+	show('change：' + value)
+}
+
+const onLineChange = (event: UniTextareaLineChangeEvent) => {
+	lineCount.value = event.detail.lineCount
+}
+
+const callFocus = () => {
+	textareaRef.value?.focus()
+}
+
+const callBlur = () => {
+	textareaRef.value?.blur()
+}
+
+const callClear = () => {
+	textareaRef.value?.clear()
+}
 </script>
 
 <style lang="scss">
@@ -48,5 +113,11 @@
 		display: flex;
 		flex-direction: row;
 		margin-top: 6px;
+	}
+
+	.demo-textarea__row {
+		display: flex;
+		flex-direction: row;
+		margin-top: 8px;
 	}
 </style>

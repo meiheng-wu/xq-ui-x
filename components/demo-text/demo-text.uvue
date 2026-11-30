@@ -11,12 +11,52 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="颜色与字重" description="color 传色值；bold 加粗">
+		<demo-section title="颜色与字重" description="type 主题色（优先于 color）；color 传色值或主题色名；bold 加粗">
 			<view class="demo-text__column">
-				<xq-text text="主题色文本" color="#4080ff" custom-style="margin-bottom: 8px" />
-				<xq-text text="成功色文本" color="#18b668" custom-style="margin-bottom: 8px" />
-				<xq-text text="加粗文本" bold custom-style="margin-bottom: 8px" />
-				<xq-text text="加粗 + 主题色" bold color="#7c3aed" />
+				<xq-text type="primary" text="type=primary 主题色文本" custom-style="margin-bottom: 8px" />
+				<xq-text type="success" text="type=success 成功色文本" custom-style="margin-bottom: 8px" />
+				<xq-text type="error" text="type=error 错误色文本" custom-style="margin-bottom: 8px" />
+				<xq-text type="warning" text="type=warning 警告色文本" custom-style="margin-bottom: 8px" />
+				<xq-text text="color=primary 主题色名" color="primary" custom-style="margin-bottom: 8px" />
+				<xq-text text="加粗文本" bold />
+			</view>
+		</demo-section>
+
+		<demo-section title="格式化模式" description="mode 格式化：price 价格 / phone 手机号 / name 姓名 / date 日期">
+			<view class="demo-text__column">
+				<xq-text mode="price" type="error" text="12345.678" custom-style="margin-bottom: 8px" />
+				<xq-text mode="phone" :text="'13812345678'" custom-style="margin-bottom: 8px" />
+				<xq-text mode="phone" format="encrypt" :text="'13812345678'" custom-style="margin-bottom: 8px" />
+				<xq-text mode="phone" call :text="'13800138000'" custom-style="margin-bottom: 8px" @click="onCallClick" />
+				<xq-text mode="name" format="encrypt" :text="'张三丰'" custom-style="margin-bottom: 8px" />
+				<xq-text mode="name" format="encrypt" :text="'欧阳娜娜'" custom-style="margin-bottom: 8px" />
+				<xq-text mode="date" :text="1685979600000" custom-style="margin-bottom: 8px" />
+				<xq-text mode="date" format="yyyy-mm-dd hh:MM:ss" :text="1685979600000" />
+			</view>
+		</demo-section>
+
+		<demo-section title="链接模式" description="mode=link 展示为链接样式，跳转配合 click 事件处理">
+			<view class="demo-text__column">
+				<xq-text mode="link" href="https://uviewpro.cn" text="uView Pro 官网" @click="onLinkClick" />
+			</view>
+		</demo-section>
+
+		<demo-section title="前后图标" description="prefix-icon / suffix-icon 前后加图标；icon-align 控制垂直对齐，默认 center">
+			<view class="demo-text__column">
+				<xq-text prefix-icon="home" text="前置图标文本（默认居中）" custom-style="margin-bottom: 8px" />
+				<xq-text suffix-icon="star" text="后置图标文本（默认居中）" custom-style="margin-bottom: 8px" />
+				<xq-text prefix-icon="home" suffix-icon="arrow-right" text="前后图标" custom-style="margin-bottom: 8px" />
+				<xq-text prefix-icon="home" icon-align="top" text="icon-align=top 图标偏上" custom-style="margin-bottom: 8px" />
+				<xq-text prefix-icon="home" icon-align="bottom" text="icon-align=bottom 图标偏下" :size="20" />
+			</view>
+		</demo-section>
+
+		<demo-section title="装饰与排版" description="decoration 装饰线；block 块状 + align 对齐；margin / line-height">
+			<view class="demo-text__column">
+				<xq-text decoration="underline" color="#4080ff" text="下划线文本" custom-style="margin-bottom: 8px" />
+				<xq-text decoration="line-through" color="#fa5151" text="删除线文本" custom-style="margin-bottom: 8px" />
+				<xq-text block align="center" text="block 块状 + align=center 居中" custom-style="margin-bottom: 8px" />
+				<xq-text :margin="12" :line-height="24" text="margin=12 line-height=24 的文本" />
 			</view>
 		</demo-section>
 
@@ -41,6 +81,17 @@
 </template>
 
 <script setup lang="ts">
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const onLinkClick = (): void => {
+		show('点击了链接文本（跳转请用 xq-link 或 uni.navigate）')
+	}
+
+	const onCallClick = (): void => {
+		show('已请求拨打 13800138000')
+	}
 </script>
 
 <style lang="scss">
