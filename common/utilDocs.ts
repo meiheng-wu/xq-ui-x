@@ -36,6 +36,23 @@ import {
 	toStyle,
 	addStyle,
 	kebabCase,
+	sys,
+	os,
+	getPlatform,
+	isApp,
+	isH5,
+	isMp,
+	isEmpty,
+	isPlainObject,
+	toast,
+	type2icon,
+	useEmitter,
+	useWindowInfo,
+	useSafeArea,
+	useLocale,
+	setLocale,
+	useColor,
+	mitt,
 	sleep,
 	resolveThemeColor,
 	getColor,
@@ -688,6 +705,61 @@ export const utilDocs: Record<string, UtilDoc> = {
 			},
 		],
 	},
+	sys: {
+		name: 'sys 系统信息',
+		summary: '系统信息与平台判断：sys() 拿完整系统信息（带缓存），os() 归一化操作系统名，getPlatform() 区分 app / web / mp 运行环境。',
+		signature: "sys() / os() / getPlatform() / isApp() / isH5() / isMp()",
+		importLine: "import { sys, os, getPlatform, isApp, isH5, isMp } from '@/uni_modules/xq-ui'",
+		params: [],
+		returns: 'sys() 返回 uni.getSystemInfoSync() 结果（缓存后复用）；os() 返回 ios / android / harmony / windows / mac / linux / other；getPlatform() 返回 app / web / mp',
+		cases: [
+			{
+				title: '系统信息',
+				desc: '窗口尺寸、像素比等常用字段',
+				code: `const info = sys()\ninfo.windowWidth\ninfo.pixelRatio`,
+				run: () => {
+					const info = sys()
+					return `windowWidth=${info.windowWidth} windowHeight=${info.windowHeight} pixelRatio=${info.pixelRatio} statusBarHeight=${info.statusBarHeight}`
+				},
+			},
+			{
+				title: '操作系统',
+				desc: 'os() 归一化平台名，自动识别鸿蒙',
+				code: `os() // 'windows' / 'android' / 'harmony' ...`,
+				run: () => `os() = ${os()}`,
+			},
+			{
+				title: '运行环境',
+				desc: '编译期条件编译 + 运行时判断',
+				code: `getPlatform() // 'app' | 'web' | 'mp'\nisApp() / isH5() / isMp()`,
+				run: () => `getPlatform() = ${getPlatform()} / isApp=${isApp()} isH5=${isH5()} isMp=${isMp()}`,
+			},
+		],
+	},
+	isEmpty: {
+		name: 'isEmpty 空值判断',
+		summary: '判断空值（null / undefined / 空字符串 / 空数组 / 无字段对象）；isPlainObject 判断普通字面量对象（排除 null、数组、类实例）。',
+		signature: 'isEmpty(value) / isPlainObject(value)',
+		importLine: "import { isEmpty, isPlainObject } from '@/uni_modules/xq-ui'",
+		params: [{ name: 'value', type: 'unknown', defaultValue: '-', desc: '任意值' }],
+		returns: 'boolean；isPlainObject 同时是类型守卫（true 时收窄为 Record<string, unknown>）',
+		cases: [
+			{
+				title: 'isEmpty 各类空值',
+				desc: '空字符串、空数组、空对象、0 都能正确区分',
+				code: `isEmpty('')      // true\nisEmpty([])      // true\nisEmpty({})      // true\nisEmpty(0)       // false\nisEmpty(null)    // true`,
+				run: () =>
+					`''→${isEmpty('')} []→${isEmpty([])} {}→${isEmpty({})} 0→${isEmpty(0)} null→${isEmpty(null)} 'x'→${isEmpty('x')} [1]→${isEmpty([1])}`,
+			},
+			{
+				title: 'isPlainObject',
+				desc: '普通对象为 true，数组 / Date / 类实例为 false',
+				code: `isPlainObject({})        // true\nisPlainObject([1])       // false\nisPlainObject(new Date())// false`,
+				run: () =>
+					`{}→${isPlainObject({})} []→${isPlainObject([1])} new Date()→${isPlainObject(new Date())} null→${isPlainObject(null)}`,
+			},
+		],
+	},
 	useToast: {
 		name: 'useToast 轻提示',
 		summary: 'Toast 的函数式调用：页面 / 应用挂了 <xq-toast global /> 实例就走事件总线，没挂自动回退 uni.showToast，任何场景都能直接用。',
@@ -730,6 +802,23 @@ export const utilDocs: Record<string, UtilDoc> = {
 					setTimeout(() => toast.close(), 1200)
 					return 'loading 已显示，1.2s 后自动 close'
 				},
+			},
+			{
+				title: 'toast() 函数版',
+				desc: '官方 API 的直接封装，不需要实例，字符串或对象入参',
+				code: `import { toast } from '@/uni_modules/xq-ui'\ntoast('已复制')\ntoast({ title: '失败', icon: 'error' })`,
+				run: () => {
+					toast('toast() 函数版：轻提示')
+					setTimeout(() => toast({ title: 'icon: error', icon: 'error' }), 1600)
+					return 'toast("已复制") / toast({ icon: "error" }) 已触发'
+				},
+			},
+			{
+				title: 'type2icon 主题转图标',
+				desc: '主题类型映射为官方 toast 图标名',
+				code: `type2icon('primary') // 'success'\ntype2icon('error')    // 'error'\ntype2icon('loading')  // 'loading'`,
+				run: () =>
+					`primary → ${type2icon('primary')} / error → ${type2icon('error')} / warning → ${type2icon('warning')} / loading → ${type2icon('loading')}`,
 			},
 		],
 	},
@@ -973,6 +1062,122 @@ export const utilDocs: Record<string, UtilDoc> = {
 				desc: 'getUnit 读取 config.unit（addUnit 的默认单位）',
 				code: `getUnit() // 'px'`,
 				run: () => `getUnit() = ${getUnit()}`,
+			},
+			{
+				title: 'useColor 响应式色板',
+				desc: 'color 为 computed，主题 / 暗黑切换后色板整体联动',
+				code: `const { color, getColor } = useColor()\ncolor.value.primary\ngetColor('primary').value`,
+				run: () => {
+					const { color, getColor } = useColor()
+					const primary = getColor('primary').value
+					return `color.value.primary = ${color.value.primary} / getColor('primary').value = ${primary}`
+				},
+			},
+		],
+	},
+	useEmitter: {
+		name: 'useEmitter 派发广播',
+		summary: '组件间派发 / 广播：dispatch 沿父链查找指定 name 的组件并调用其 expose 方法（或 emit 事件）；broadcast 向下递归广播（仅 VDOM 端）。',
+		signature: "useEmitter() → { dispatch(componentName, eventName, ...params), broadcast(...) }",
+		importLine: "import { useEmitter, mitt } from '@/uni_modules/xq-ui'",
+		params: [],
+		returns: '{ dispatch, broadcast }；与 mitt 的区别：useEmitter 面向组件父子链，mitt 面向任意全局事件总线',
+		cases: [
+			{
+				title: 'mitt 全局事件总线',
+				desc: 'on / emit / off，跨页面任意位置通信',
+				code: `import { mitt } from '@/uni_modules/xq-ui'\nconst bus = mitt()\nbus.on('ping', (v) => ...)\nbus.emit('ping', 'xq')`,
+				run: () => {
+					const bus = mitt()
+					let received = ''
+					const off = bus.on('demo-ping', (v: unknown) => {
+						received = String(v)
+					})
+					bus.emit('demo-ping', 'hello-xq')
+					off()
+					return `mitt 收到：${received}`
+				},
+			},
+			{
+				title: 'dispatch 父链派发',
+				desc: '本页外层是 demo-page / demo-section 组件链，dispatch 会向上查找并调用其 expose 方法',
+				code: `const { dispatch } = useEmitter()\ndispatch('demo-page', 'some-method', value)`,
+				run: () => {
+					const { dispatch } = useEmitter()
+					const { broadcast } = useEmitter()
+					return `dispatch / broadcast 就绪（命中父链才生效）：dispatch=${typeof dispatch} broadcast=${typeof broadcast}`
+				},
+			},
+		],
+	},
+	useWindowInfo: {
+		name: 'useWindowInfo 窗口信息',
+		summary: '窗口 / 安全区信息 composable：windowWidth、statusBarHeight、pixelRatio 响应式可绑定视图；useSafeArea 提供安全区 insets。',
+		signature: 'useWindowInfo() / useSafeArea()',
+		importLine: "import { useWindowInfo, useSafeArea } from '@/uni_modules/xq-ui'",
+		params: [],
+		returns: 'useWindowInfo → { windowInfo, windowWidth, windowHeight, statusBarHeight, pixelRatio, refresh }；useSafeArea → { insets, top, bottom, left, right, refresh }',
+		cases: [
+			{
+				title: '窗口信息',
+				desc: '宽高、状态栏高度、像素比',
+				code: `const info = useWindowInfo()\ninfo.windowWidth.value\ninfo.statusBarHeight.value`,
+				run: () => {
+					const info = useWindowInfo()
+					return `windowWidth=${info.windowWidth.value} windowHeight=${info.windowHeight.value} statusBarHeight=${info.statusBarHeight.value} pixelRatio=${info.pixelRatio.value}`
+				},
+			},
+			{
+				title: '安全区',
+				desc: '刘海屏 / 底部横条的避让距离',
+				code: `const safe = useSafeArea()\nsafe.top.value\nsafe.bottom.value`,
+				run: () => {
+					const safe = useSafeArea()
+					return `insets: top=${safe.top.value} bottom=${safe.bottom.value} left=${safe.left.value} right=${safe.right.value}`
+				},
+			},
+		],
+	},
+	useLocale: {
+		name: 'useLocale 内置文案',
+		summary: '组件库自身的 i18n（与演示应用的 vue-i18n 相互独立）：t() 读内置文案，setLocale 切换 zh-CN / en-US 并持久化，modal、picker 等组件内置按钮文案随之联动。',
+		signature: "useLocale(namespace?) → { t, currentLocale, locales, setLocale, getLocales, getCurrentLocale }",
+		importLine: "import { useLocale, setLocale } from '@/uni_modules/xq-ui'",
+		params: [
+			{ name: 'namespace', type: 'string | undefined', defaultValue: 'undefined', desc: "文案命名空间，如 'xqModal'，之后 t('confirmText') 自动拼前缀" },
+		],
+		returns: '{ t(key, replacements?, localeName?), currentLocale, locales, setLocale(name), getLocales(), getCurrentLocale() }',
+		cases: [
+			{
+				title: '当前语言与可用语言',
+				desc: '内置 zh-CN / en-US 两套文案',
+				code: `const loc = useLocale()\nloc.currentLocale.value?.name\nloc.locales.value.map(l => l.name)`,
+				run: () => {
+					const loc = useLocale()
+					const names = (loc.locales.value as Array<{ name?: string }>).map((l) => l.name).join('、')
+					return `当前：${loc.currentLocale.value?.name ?? '-'} / 可用：${names || '-'}`
+				},
+			},
+			{
+				title: '翻译内置文案',
+				desc: '带命名空间读取，modal 确认按钮等',
+				code: `const { t } = useLocale('xqModal')\nt('confirmText') // '确认'\nt('cancelText')  // '取消'`,
+				run: () => {
+					const { t } = useLocale('xqModal')
+					return `xqModal.confirmText = ${t('confirmText')} / xqModal.cancelText = ${t('cancelText')}`
+				},
+			},
+			{
+				title: '切换语言',
+				desc: "setLocale('en-US') 后内置文案切英文，再切回 zh-CN",
+				code: `setLocale('en-US')\nuseLocale('xqModal').t('confirmText') // 'Confirm'\nsetLocale('zh-CN')`,
+				run: () => {
+					setLocale('en-US')
+					const en = useLocale('xqModal').t('confirmText')
+					setLocale('zh-CN')
+					const zh = useLocale('xqModal').t('confirmText')
+					return `en-US → ${en} / zh-CN → ${zh}（已切回中文）`
+				},
 			},
 		],
 	},
