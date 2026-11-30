@@ -17,7 +17,7 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="可搜索" description="filterable 展开后输入关键词按 label 过滤">
+		<demo-section title="可搜索" description="filterable 面板顶部显示搜索框，输入关键词按 label 过滤，不占用回显区">
 			<view class="demo-select__row">
 				<xq-select v-model="value5" :options="longOptions" filterable />
 			</view>
@@ -33,9 +33,12 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="多选数量限制" description="multiple-limit 限制最多可选 2 项">
+		<demo-section title="多选数量限制" description="multiple-limit 限制最多可选 2 项；达上限后未选项置灰，继续点选触发 limit-exceed 并 toast 提示">
 			<view class="demo-select__row">
-				<xq-select v-model="multi3" :options="options" multiple wrap :multiple-limit="2" />
+				<xq-select v-model="multi3" :options="options" multiple wrap :multiple-limit="2" @limit-exceed="onLimitExceed" />
+			</view>
+			<view class="demo-select__tip">
+				<xq-text :text="limitText" size="sm" color="#909399" />
 			</view>
 		</demo-section>
 
@@ -131,6 +134,7 @@
 	const multi4 = ref<(string | number)[]>([])
 	const clearText = ref('尚未清空')
 	const eventText = ref('尚未交互')
+	const limitText = ref('尚未达到上限')
 
 	const options: XqSelectOption[] = [
 		{ value: 0, label: '篮球' },
@@ -164,6 +168,10 @@
 
 	const onClear = () => {
 		clearText.value = '已清空'
+	}
+
+	const onLimitExceed = (limit: number) => {
+		limitText.value = `已达上限：最多可选 ${limit} 项（limit-exceed 已回调）`
 	}
 
 	const onOpen = () => {

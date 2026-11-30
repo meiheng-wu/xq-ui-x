@@ -874,14 +874,15 @@ const docs: Record<string, ComponentDoc> = {
 	},
 	select: {
 		summary:
-			'下拉选择器：触发框 + 浮层面板。placement 支持下方 / 上方 / 空间不足自动翻转；多选支持标签换行、折叠 +N 与数量限制；filterable 展开后输入过滤；option / selected / empty 插槽全面自定义。API 取 uni-data-select 与 Element Plus 并集。',
+			'下拉选择器：触发框 + 浮层面板。placement 支持下方 / 上方 / 空间不足自动翻转；多选支持标签换行、折叠 +N 与数量限制（达上限未选项置灰、limitExceed 事件 + toast 提示）；filterable 在面板顶部显示搜索框按 label 过滤；option / selected / empty 插槽全面自定义。API 取 uni-data-select 与 Element Plus 并集。',
 		props: [
 			r('modelValue', 'string | number | (string | number)[]', "''", '当前值（v-model）；multiple 时为数组'),
 			r('options', '{ value, label, disabled? }[]', '[]', '选项列表，value / label 支持字符串与数字'),
 			r('multiple', 'boolean', 'false', '多选，绑定值为数组，点选不关闭面板'),
 			r('disabled', 'boolean', 'false', '整体禁用'),
 			r('clearable', 'boolean', 'false', '有选中值时显示清空按钮'),
-			r('filterable', 'boolean', 'false', '可搜索：展开后触发区变为输入框，按 label 过滤'),
+			r('filterable', 'boolean', 'false', '可搜索：面板顶部显示搜索框，按 label 过滤'),
+			r('filterPlaceholder', 'string', "''", '搜索框占位文字，空串取内置文案'),
 			r('placeholder', 'string', "'请选择'", '占位文字'),
 			r('emptyText', 'string', "'暂无数据'", '无数据 / 过滤无结果时的文字'),
 			r('placement', 'bottom | top | auto', 'bottom', '弹出方向；auto 按面板估算高度与两侧空间自动翻转'),
@@ -892,7 +893,8 @@ const docs: Record<string, ComponentDoc> = {
 			r('wrap', 'boolean', 'false', '多选换行展示全部标签'),
 			r('collapseTags', 'boolean', 'false', '多选折叠标签，超出显示 +N（对齐 EP）'),
 			r('maxCollapseTags', 'number', '1', '折叠时展示的标签数量'),
-			r('multipleLimit', 'number', '0', '最多可选数量，0 不限制（对齐 EP）'),
+			r('multipleLimit', 'number', '0', '最多可选数量，0 不限制（对齐 EP）；达上限后未选中项置灰'),
+			r('limitToast', 'string | null', "''", '达上限 toast 文案，空串取内置文案，null 关闭提示（事件仍派发）'),
 			r('hideSuffix', 'boolean', 'false', '隐藏右侧箭头'),
 			r('zIndex', 'number', '1091', '弹层 z-index'),
 			r('customClass / customStyle', 'string', "''", '追加到根节点'),
@@ -904,6 +906,7 @@ const docs: Record<string, ComponentDoc> = {
 			r('close', '() => void', '', '面板收起'),
 			r('clear', '() => void', '', '点击清空按钮'),
 			r('removeTag', '(value: string | number) => void', '', '多选删除单个标签'),
+			r('limitExceed', '(limit: number) => void', '', '多选已达上限仍点选未选中项时触发，参数为上限值'),
 		],
 		slots: [
 			r('selected', '{ selectedItems: XqSelectOption[] }', '', '自定义触发区选中内容（对齐 EP 自定义标签）'),
