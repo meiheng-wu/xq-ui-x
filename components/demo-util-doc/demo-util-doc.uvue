@@ -1,26 +1,29 @@
 <template>
 	<view class="demo-util-doc">
+		<!-- 运行环境切换：语言 / 主题 / 暗黑模式 -->
+		<demo-env-switcher />
+
 		<!-- 头部：说明 + 签名 + 引入方式 -->
-		<demo-section title="说明">
+		<demo-section :title="t('utils.doc.summary')">
 			<text class="demo-util-doc__summary">{{ doc.summary }}</text>
 			<view class="demo-util-doc__meta">
-				<text class="demo-util-doc__meta-label">签名</text>
+				<text class="demo-util-doc__meta-label">{{ t('utils.doc.signature') }}</text>
 				<text class="demo-util-doc__meta-value" user-select>{{ doc.signature }}</text>
 			</view>
 			<view class="demo-util-doc__meta">
-				<text class="demo-util-doc__meta-label">引入</text>
+				<text class="demo-util-doc__meta-label">{{ t('utils.doc.import') }}</text>
 				<text class="demo-util-doc__meta-value" user-select>{{ doc.importLine }}</text>
 			</view>
 		</demo-section>
 
 		<!-- 参数表 -->
-		<demo-section v-if="doc.params.length > 0" title="参数" :padding="false">
+		<demo-section v-if="doc.params.length > 0" :title="t('utils.doc.params')" :padding="false">
 			<view class="demo-util-doc__table">
 				<view class="demo-util-doc__row demo-util-doc__row--head">
-					<text class="demo-util-doc__cell demo-util-doc__cell--name demo-util-doc__cell--head">参数</text>
-					<text class="demo-util-doc__cell demo-util-doc__cell--type demo-util-doc__cell--head">类型</text>
-					<text class="demo-util-doc__cell demo-util-doc__cell--default demo-util-doc__cell--head">默认</text>
-					<text class="demo-util-doc__cell demo-util-doc__cell--desc demo-util-doc__cell--head">说明</text>
+					<text class="demo-util-doc__cell demo-util-doc__cell--name demo-util-doc__cell--head">{{ t('utils.doc.params') }}</text>
+					<text class="demo-util-doc__cell demo-util-doc__cell--type demo-util-doc__cell--head">{{ t('utils.doc.type') }}</text>
+					<text class="demo-util-doc__cell demo-util-doc__cell--default demo-util-doc__cell--head">{{ t('utils.doc.default') }}</text>
+					<text class="demo-util-doc__cell demo-util-doc__cell--desc demo-util-doc__cell--head">{{ t('utils.doc.desc') }}</text>
 				</view>
 				<view v-for="(p, idx) in doc.params" :key="idx" class="demo-util-doc__row">
 					<text class="demo-util-doc__cell demo-util-doc__cell--name">{{ p.name }}</text>
@@ -30,14 +33,14 @@
 				</view>
 			</view>
 		</demo-section>
-		<demo-section v-else title="参数" :padding="false">
+		<demo-section v-else :title="t('utils.doc.params')" :padding="false">
 			<view class="demo-util-doc__empty">
-				<text class="demo-util-doc__empty-text">无参数</text>
+				<text class="demo-util-doc__empty-text">{{ t('utils.doc.noParams') }}</text>
 			</view>
 		</demo-section>
 
 		<!-- 返回值 -->
-		<demo-section title="返回值">
+		<demo-section :title="t('utils.doc.returns')">
 			<text class="demo-util-doc__summary" user-select>{{ doc.returns }}</text>
 		</demo-section>
 
@@ -54,18 +57,18 @@
 		</demo-section>
 
 		<!-- 用例列表 -->
-		<demo-section title="用例" :description="t('utils.tryNote')">
+		<demo-section :title="t('utils.doc.cases')" :description="t('utils.tryNote')">
 			<view v-for="(c, idx) in doc.cases" :key="idx" class="demo-util-doc__case">
 				<view class="demo-util-doc__case-head">
 					<text class="demo-util-doc__case-title">{{ idx + 1 }}. {{ c.title }}</text>
-					<xq-button size="mini" type="primary" plain @click="runCase(c, idx)">{{ t('utils.run') }}</xq-button>
+					<xq-button size="mini" type="primary" plain @click="runCase(c, idx)">{{ t('utils.doc.run') }}</xq-button>
 				</view>
 				<text class="demo-util-doc__case-desc">{{ c.desc }}</text>
 				<view class="demo-util-doc__code">
 					<text class="demo-util-doc__code-text" user-select>{{ c.code }}</text>
 				</view>
 				<view v-if="results[idx] !== undefined" class="demo-util-doc__result">
-					<text class="demo-util-doc__result-label">{{ t('utils.result') }}</text>
+					<text class="demo-util-doc__result-label">{{ t('utils.doc.result') }}</text>
 					<text class="demo-util-doc__result-text" user-select>{{ results[idx] }}</text>
 				</view>
 			</view>
@@ -120,7 +123,8 @@
 			const out = await c.run()
 			results[idx] = String(out)
 		} catch (e) {
-			results[idx] = `出错：${JSON.stringify(e)}`
+			const err = e as { message?: string }
+			results[idx] = `出错：${err && err.message ? err.message : JSON.stringify(e)}`
 		}
 	}
 

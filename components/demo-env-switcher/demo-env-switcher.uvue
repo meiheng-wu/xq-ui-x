@@ -1,0 +1,146 @@
+<template>
+	<view class="demo-env">
+		<!-- 语言切换 -->
+		<view class="demo-env__row">
+			<text class="demo-env__label">{{ t('utils.doc.langLabel') }}</text>
+			<view class="demo-env__chips">
+				<view :class="chipClasses('zh')" @click="onLang('zh-CN')"><text class="demo-env__chip-text">中文</text></view>
+				<view :class="chipClasses('en')" @click="onLang('en-US')"><text class="demo-env__chip-text">English</text></view>
+			</view>
+		</view>
+
+		<!-- 主题切换 -->
+		<view class="demo-env__row">
+			<text class="demo-env__label">{{ t('utils.doc.themeLabel') }}</text>
+			<view class="demo-env__chips">
+				<view
+					v-for="th in themes"
+					:key="th.name"
+					:class="themeClasses(th.name)"
+					@click="onTheme(th.name)"
+				>
+					<view class="demo-env__dot" :style="`background-color: ${themeDots[th.name] || '#4080ff'}`" />
+					<text class="demo-env__chip-text">{{ th.label || th.name }}</text>
+				</view>
+			</view>
+		</view>
+
+		<!-- 暗黑模式 -->
+		<view class="demo-env__row">
+			<text class="demo-env__label">{{ t('utils.doc.darkLabel') }}</text>
+			<view class="demo-env__chips">
+				<view :class="chipClasses(isDark ? '' : 'on')" @click="onDark(false)"><text class="demo-env__chip-text">{{ t('utils.doc.darkOff') }}</text></view>
+				<view :class="chipClasses(isDark ? 'on' : '')" @click="onDark(true)"><text class="demo-env__chip-text">{{ t('utils.doc.darkOn') }}</text></view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { useLang } from '../../common/useLang'
+	import { useTheme } from '@/uni_modules/xq-ui'
+
+	/**
+	 * 运行环境切换条：语言（vue-i18n）、主题（useTheme.setTheme）、暗黑模式。
+	 * demo-util-doc 每个工具页顶部挂载，边点边看当前页联动效果。
+	 */
+	const { t, lang, switchLang } = useLang()
+	const { themes, currentTheme, isDark, setTheme, toggleDarkMode } = useTheme()
+
+	const themeDots: Record<string, string> = {
+		xq: '#4080ff',
+		purple: '#8a5cf6',
+		green: '#28a745',
+		orange: '#fd7e14',
+		deepblue: '#1e3a8a',
+	}
+
+	const chipClasses = (state: string): string => {
+		return ['demo-env__chip', state === 'on' ? 'demo-env__chip--on' : ''].filter(Boolean).join(' ')
+	}
+
+	const themeClasses = (name: string): string => {
+		return ['demo-env__chip', currentTheme.value?.name === name ? 'demo-env__chip--on' : ''].filter(Boolean).join(' ')
+	}
+
+	const onLang = (name: 'zh-CN' | 'en-US') => {
+		switchLang(name)
+	}
+
+	const onTheme = (name: string) => {
+		setTheme(name)
+	}
+
+	const onDark = (dark: boolean) => {
+		if (isDark.value !== dark) toggleDarkMode()
+	}
+</script>
+
+<style lang="scss">
+	.demo-env {
+		display: flex;
+		flex-direction: column;
+		margin: 0 16px 12px;
+		padding: 10px 12px;
+		border-radius: 10px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-env__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 8px;
+	}
+
+	.demo-env__row:last-child {
+		margin-bottom: 0;
+	}
+
+	.demo-env__label {
+		width: 64px;
+		flex-shrink: 0;
+		font-size: 11px;
+		line-height: 1.4;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-env__chips {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		flex: 1;
+	}
+
+	.demo-env__chip {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin: 0 6px 4px 0;
+		padding: 3px 8px;
+		border-radius: 999px;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.demo-env__chip-text {
+		font-size: 11px;
+		line-height: 1.4;
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.demo-env__chip--on {
+		background-color: var(--xq-color-primary-light, #ecf3ff);
+	}
+
+	.demo-env__chip--on .demo-env__chip-text {
+		color: var(--xq-color-primary, #4080ff);
+		font-weight: bold;
+	}
+
+	.demo-env__dot {
+		width: 8px;
+		height: 8px;
+		margin-right: 4px;
+		border-radius: 4px;
+	}
+</style>
