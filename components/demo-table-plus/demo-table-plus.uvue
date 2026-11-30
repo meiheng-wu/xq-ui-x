@@ -1,0 +1,326 @@
+<template>
+	<view class="demo-table-plus">
+		<demo-section title="基础用法" description="columns 定义列，data 传行数据；未设置 width 的列均分宽度">
+			<xq-table-plus :columns="basicColumns" :data="goods" />
+		</demo-section>
+
+		<demo-section title="边框与对齐" description="border 显示纵向边框；align 控制表头与单元格对齐；width 指定列宽（px）">
+			<xq-table-plus :columns="alignColumns" :data="orders" border />
+		</demo-section>
+
+		<demo-section title="序号列与格式化" description="type=index 显示序号（index 可换算分页偏移）；formatter 格式化单元格内容">
+			<xq-table-plus :columns="indexColumns" :data="goods" />
+		</demo-section>
+
+		<demo-section title="多选" description="type=selection 开启多选，需传 rowKey；表头复选框支持全选 / 半选">
+			<view class="demo-table-plus__bar">
+				<xq-button size="small" custom-style="margin-right: 8px" @click="toggleAll">切换全选</xq-button>
+				<xq-button size="small" custom-style="margin-right: 8px" @click="clearSelected">清空</xq-button>
+				<xq-button size="small" @click="selectFirst">选中第一行</xq-button>
+			</view>
+			<xq-table-plus
+				ref="selectionRef"
+				:columns="selectionColumns"
+				:data="goods"
+				row-key="id"
+				:selectable="isSelectable"
+				@selection-change="onSelectionChange"
+			/>
+			<text class="demo-table-plus__tip">已选 {{ selectedIds }}（库存为 0 的行不可选）</text>
+		</demo-section>
+
+		<demo-section title="排序" description="点击表头：升序 → 降序 → 取消。sortable=true 组件内排序；'custom' 仅触发事件（如服务端排序）。图标为上下双三角，激活方向高亮；sortAscIcon / sortDescIcon 可自定义">
+			<xq-table-plus :columns="sortColumns" :data="goods" @sort-change="onSortChange" />
+			<text class="demo-table-plus__tip">{{ sortTip }}</text>
+		</demo-section>
+
+		<demo-section title="自定义排序图标" description="列设置 sortAscIcon / sortDescIcon（xq-icon 内置名或图片地址），不传用默认双三角">
+			<xq-table-plus :columns="customIconColumns" :data="goods" />
+		</demo-section>
+
+		<demo-section title="表头筛选" description="列设置 filters 后表头显示筛选图标，点击弹出复选面板；确定后按选中值过滤，重置清空；filterWidth / filterMaxHeight 定制面板尺寸">
+			<xq-table-plus :columns="filterColumns" :data="filterGoods" @filter-change="onFilterChange" />
+			<text class="demo-table-plus__tip">{{ filterTip }}</text>
+		</demo-section>
+
+		<demo-section title="固定表头（吸顶）" description="fixedHeader 时表格自身不滚动，表头吸到外层滚动容器顶部；外层用 direction=all 的 scroll-view 同时提供横向 / 纵向滚动，表头与表体同容器天然同步">
+			<scroll-view class="demo-table-plus__sticky-scroller" direction="all" :show-scrollbar="false">
+				<xq-table-plus :columns="stickyColumns" :data="manyGoods" fixed-header border />
+			</scroll-view>
+			<text class="demo-table-plus__tip">上方容器高 260px 可横向、纵向滚动，表头吸在容器顶部</text>
+		</demo-section>
+
+		<demo-section title="自定义单元格与表头" description="列设置 slot=true 后内容交给 #cell 插槽，按 column.prop 分支；#header 自定义表头">
+			<xq-table-plus :columns="slotColumns" :data="orders">
+				<template #header="{ column }">
+					<text class="demo-table-plus__header">{{ column.title }}</text>
+				</template>
+				<template #cell="{ row, column }">
+					<view class="demo-table-plus__cell">
+						<xq-tag
+							v-if="column.prop === 'status'"
+							:text="row.status === 1 ? '已支付' : '待发货'"
+							:type="row.status === 1 ? 'success' : 'warning'"
+							size="mini"
+						/>
+						<xq-button v-else-if="column.prop === 'action'" size="mini" @click="onEdit(row)">编辑</xq-button>
+					</view>
+				</template>
+			</xq-table-plus>
+		</demo-section>
+
+		<demo-section title="固定表头（内部滚动）" description="height 设置表体高度（px），表头固定、表体内部滚动，横向滚动时表头同步">
+			<xq-table-plus :columns="scrollColumns" :data="manyGoods" :height="220" border />
+		</demo-section>
+
+		<demo-section title="多行省略" description="lines 控制最多显示行数，超出省略；默认单行省略">
+			<xq-table-plus :columns="wrapColumns" :data="goods" />
+		</demo-section>
+
+		<demo-section title="加载中与空数据" description="loading 显示遮罩；emptyText 自定义空数据文案">
+			<view class="demo-table-plus__bar">
+				<xq-button size="small" custom-style="margin-right: 8px" @click="loading = !loading">切换加载</xq-button>
+				<xq-button size="small" @click="emptyVisible = !emptyVisible">切换空数据</xq-button>
+			</view>
+			<xq-table-plus :columns="basicColumns" :data="emptyVisible ? [] : goods" :loading="loading" :empty-text="emptyVisible ? '还没有商品，先去添加吧' : ''" />
+		</demo-section>
+
+		<demo-section title="配合分页" description="大数据量建议分页展示：xq-pagination 切页，表格只渲染当前页">
+			<xq-table-plus :columns="pageColumns" :data="pageGoods" row-key="id" />
+			<xq-pagination v-model="page" :total="manyGoods.length" :page-size="pageSize" />
+		</demo-section>
+
+		<demo-api name="tablePlus" />
+	</view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useToast } from '@/uni_modules/xq-ui'
+import type { XqTableColumn, XqTablePlusInstance, XqTableRow } from '@/uni_modules/xq-ui/components/xq-table-plus/types'
+
+const { show } = useToast()
+
+const basicColumns: XqTableColumn[] = [
+	{ prop: 'name', title: '商品' },
+	{ prop: 'stock', title: '库存' },
+	{ prop: 'sales', title: '销量' },
+]
+
+const alignColumns: XqTableColumn[] = [
+	{ prop: 'order', title: '订单号', width: 160 },
+	{ prop: 'amount', title: '金额', align: 'right' },
+	{ prop: 'status', title: '状态', align: 'center', width: 80 },
+]
+
+const indexColumns: XqTableColumn[] = [
+	{ type: 'index', title: '序号' },
+	{ prop: 'name', title: '商品' },
+	{ prop: 'price', title: '单价', align: 'right', formatter: (row: XqTableRow) => `¥${row.price}` },
+	{ prop: 'stock', title: '库存', align: 'right', formatter: (row: XqTableRow) => (row.stock === 0 ? '缺货' : String(row.stock)) },
+]
+
+/** 分页示例：序号列按当前页换算 */
+const pageColumns: XqTableColumn[] = [
+	{ type: 'index', title: '序号', index: (index: number) => (page.value - 1) * pageSize + index + 1 },
+	{ prop: 'name', title: '商品' },
+	{ prop: 'stock', title: '库存', align: 'right' },
+	{ prop: 'sales', title: '销量', align: 'right' },
+	{ prop: 'shop', title: '门店' },
+]
+
+const selectionColumns: XqTableColumn[] = [
+	{ type: 'selection', title: '选择' },
+	{ prop: 'name', title: '商品' },
+	{ prop: 'stock', title: '库存', align: 'right' },
+]
+
+const sortColumns: XqTableColumn[] = [
+	{ prop: 'name', title: '商品', sortable: true },
+	{ prop: 'sales', title: '销量', sortable: true, align: 'right' },
+	{ prop: 'stock', title: '库存（服务端排序）', sortable: 'custom', align: 'right' },
+]
+
+/** 自定义排序图标：升序用 arrow-up，降序用 arrow-down（均为 xq-icon 内置名） */
+const customIconColumns: XqTableColumn[] = [
+	{ prop: 'name', title: '商品', sortable: true, sortAscIcon: 'arrow-up', sortDescIcon: 'arrow-down' },
+	{ prop: 'stock', title: '库存', sortable: true, align: 'right', sortAscIcon: 'arrow-up', sortDescIcon: 'arrow-down' },
+]
+
+/** 筛选示例：按门店、库存状态筛 */
+const filterColumns: XqTableColumn[] = [
+	{ prop: 'name', title: '商品' },
+	{
+		prop: 'shop',
+		title: '门店',
+		filters: [
+			{ text: '旗舰店', value: '旗舰店' },
+			{ text: '体验店', value: '体验店' },
+		],
+	},
+	{
+		prop: 'stock',
+		title: '库存',
+		align: 'right',
+		filters: [
+			{ text: '有货', value: 'in' },
+			{ text: '缺货', value: 'out' },
+		],
+		filterMultiple: false,
+		filterMethod: (row: XqTableRow, values: (string | number)[]): boolean => {
+			if (values.indexOf('in') > -1) return row.stock > 0
+			if (values.indexOf('out') > -1) return row.stock === 0
+			return true
+		},
+	},
+]
+
+/** 吸顶固定表示例 */
+const stickyColumns: XqTableColumn[] = [
+	{ type: 'index', title: '序号' },
+	{ prop: 'name', title: '商品', width: 140 },
+	{ prop: 'stock', title: '库存', width: 90, align: 'right' },
+	{ prop: 'shop', title: '门店', width: 150 },
+]
+
+const slotColumns: XqTableColumn[] = [
+	{ prop: 'order', title: '订单号', width: 140 },
+	{ prop: 'amount', title: '金额', align: 'right', width: 80 },
+	{ prop: 'status', title: '状态', align: 'center', slot: true },
+	{ prop: 'action', title: '操作', align: 'center', slot: true },
+]
+
+const scrollColumns: XqTableColumn[] = [
+	{ type: 'index', title: '序号' },
+	{ prop: 'name', title: '商品', width: 140 },
+	{ prop: 'stock', title: '库存', width: 90, align: 'right' },
+	{ prop: 'sales', title: '销量', width: 90, align: 'right' },
+	{ prop: 'shop', title: '门店', width: 150 },
+]
+
+const wrapColumns: XqTableColumn[] = [
+	{ prop: 'name', title: '商品', width: 100 },
+	{ prop: 'desc', title: '描述', lines: 2 },
+]
+
+const goods: XqTableRow[] = [
+	{ id: 1, name: 'iPhone 17', stock: 321, sales: 1024, price: 6999 },
+	{ id: 2, name: 'Mate 80 Pro', stock: 0, sales: 869, price: 6499 },
+	{ id: 3, name: 'Xiaomi 15', stock: 455, sales: 733, price: 4499 },
+	{ id: 4, name: 'Pixel 10', stock: 208, sales: 1560, price: 5999 },
+]
+
+const orders: XqTableRow[] = [
+	{ order: 'SO2026112901', amount: '¥399.00', status: 1 },
+	{ order: 'SO2026112902', amount: '¥1299.00', status: 0 },
+	{ order: 'SO2026112903', amount: '¥59.00', status: 1 },
+]
+
+/** 固定表头 / 分页示例用的长数据 */
+const manyGoods: XqTableRow[] = Array.from({ length: 23 }, (_, i): XqTableRow => {
+	return {
+		id: i + 1,
+		name: `商品 ${i + 1}`,
+		stock: (i * 37) % 200,
+		sales: 1000 - i * 23,
+		shop: i % 2 === 0 ? '旗舰店' : '体验店',
+	}
+})
+
+/* 多选 */
+const selectionRef = ref<XqTablePlusInstance | null>(null)
+const selectedIds = ref('无')
+
+const isSelectable = (row: XqTableRow): boolean => row.stock !== 0
+
+const onSelectionChange = (rows: XqTableRow[]): void => {
+	selectedIds.value = rows.length === 0 ? '无' : rows.map((row) => String(row.id)).join('、')
+}
+
+const toggleAll = (): void => {
+	selectionRef.value?.toggleAllSelection()
+}
+
+const clearSelected = (): void => {
+	selectionRef.value?.clearSelection()
+}
+
+const selectFirst = (): void => {
+	if (goods.length > 0) selectionRef.value?.toggleRowSelection(goods[0], true)
+}
+
+/* 排序 */
+const sortTip = ref('点击表头排序')
+
+const onSortChange = (prop: string, order: string): void => {
+	sortTip.value = order === '' ? `取消排序（${prop}）` : `排序字段：${prop}，方向：${order}`
+	if (prop === 'stock' && order !== '') show('stock 为服务端排序示例，此处仅提示')
+}
+
+/* 筛选 */
+const filterTip = ref('点击表头筛选图标')
+/** 筛选示例用数据：门店字段区分，库存 0 / 非 0 区分 */
+const filterGoods: XqTableRow[] = [
+	{ id: 1, name: 'iPhone 17', stock: 321, shop: '旗舰店' },
+	{ id: 2, name: 'Mate 80 Pro', stock: 0, shop: '旗舰店' },
+	{ id: 3, name: 'Xiaomi 15', stock: 455, shop: '体验店' },
+	{ id: 4, name: 'Pixel 10', stock: 208, shop: '体验店' },
+	{ id: 5, name: 'vivo X200', stock: 0, shop: '旗舰店' },
+]
+
+const onFilterChange = (filters: Record<string, (string | number)[]>): void => {
+	const keys = Object.keys(filters)
+	filterTip.value = keys.length === 0 ? '未筛选（显示全部）' : `当前筛选：${keys.map((k) => `${k}=${filters[k].join('/')}`).join('，')}`
+}
+
+/* 插槽 */
+const onEdit = (row: XqTableRow): void => {
+	show(`编辑订单 ${row.order}`)
+}
+
+/* 加载 / 空数据 */
+const loading = ref(false)
+const emptyVisible = ref(false)
+
+/* 分页 */
+const page = ref(1)
+const pageSize = 5
+const pageGoods = computed<XqTableRow[]>(() => manyGoods.slice((page.value - 1) * pageSize, page.value * pageSize))
+</script>
+
+<style lang="scss">
+.demo-table-plus {
+	display: flex;
+	flex-direction: column;
+}
+
+.demo-table-plus__bar {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	margin-bottom: 12px;
+}
+
+.demo-table-plus__tip {
+	margin-top: 8px;
+	font-size: var(--xq-font-size-sm, 12px);
+	color: var(--xq-text-color-tips, #909399);
+}
+
+.demo-table-plus__header {
+	font-size: var(--xq-font-size-sm, 12px);
+	font-weight: bold;
+	color: var(--xq-color-primary, #4080ff);
+}
+
+.demo-table-plus__cell {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+}
+
+/* 吸顶示例的滚动容器：表头 sticky 相对此容器内部的滚动区生效，链路上不能再有 overflow:hidden 的祖先 */
+.demo-table-plus__sticky-scroller {
+	height: 260px;
+}
+</style>

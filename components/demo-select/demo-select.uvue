@@ -1,0 +1,238 @@
+<template>
+	<view class="demo-select">
+		<demo-section title="基础用法" description="options 传选项数组，v-model 绑定值，默认向下弹出">
+			<view class="demo-select__row">
+				<xq-select v-model="value1" :options="options" placeholder="请选择运动" @change="onChange1" />
+			</view>
+			<view class="demo-select__tip">
+				<xq-text :text="'当前值：' + value1" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="弹出方向" description="placement 可选 bottom / top / auto（空间不足自动翻转）">
+			<view class="demo-select__row">
+				<xq-select v-model="value2" :options="longOptions" placement="bottom" custom-style="margin-bottom: 12px" />
+				<xq-select v-model="value3" :options="longOptions" placement="top" custom-style="margin-bottom: 12px" />
+				<xq-select v-model="value4" :options="longOptions" placement="auto" :max-height="200" />
+			</view>
+		</demo-section>
+
+		<demo-section title="可搜索" description="filterable 展开后输入关键词按 label 过滤">
+			<view class="demo-select__row">
+				<xq-select v-model="value5" :options="longOptions" filterable />
+			</view>
+		</demo-section>
+
+		<demo-section title="多选" description="multiple 开启多选；wrap 换行展示全部标签 / collapseTags 折叠为 +N">
+			<view class="demo-select__row">
+				<xq-select v-model="multi1" :options="options" multiple collapse-tags :max-collapse-tags="2" custom-style="margin-bottom: 12px" />
+				<xq-select v-model="multi2" :options="options" multiple wrap />
+			</view>
+			<view class="demo-select__tip">
+				<xq-text :text="'已选：' + multi1.join('、')" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="多选数量限制" description="multiple-limit 限制最多可选 2 项">
+			<view class="demo-select__row">
+				<xq-select v-model="multi3" :options="options" multiple wrap :multiple-limit="2" />
+			</view>
+		</demo-section>
+
+		<demo-section title="可清空" description="clearable 显示清空按钮，clear 事件回调">
+			<view class="demo-select__row">
+				<xq-select v-model="value6" :options="options" clearable @clear="onClear" />
+			</view>
+			<view class="demo-select__tip">
+				<xq-text :text="clearText" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="边框样式与对齐" description="mode 可选 default / underline / none；align 控制文字对齐">
+			<view class="demo-select__row">
+				<xq-select v-model="value7" :options="options" mode="underline" custom-style="margin-bottom: 12px" />
+				<xq-select v-model="value8" :options="options" mode="none" align="center" />
+			</view>
+		</demo-section>
+
+		<demo-section title="尺寸" description="size 可选 small / normal / large">
+			<view class="demo-select__row">
+				<xq-select v-model="value9" :options="options" size="small" custom-style="margin-bottom: 12px" />
+				<xq-select v-model="value9" :options="options" custom-style="margin-bottom: 12px" />
+				<xq-select v-model="value9" :options="options" size="large" />
+			</view>
+		</demo-section>
+
+		<demo-section title="禁用" description="disabled 整体禁用；选项可单独 disabled">
+			<view class="demo-select__row">
+				<xq-select :model-value="1" :options="disabledOptions" disabled />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义选项与空状态" description="option 插槽自定义选项行，empty 插槽自定义空数据">
+			<view class="demo-select__row">
+				<xq-select v-model="value10" :options="options">
+					<template #option="{ item, selected }">
+						<view class="demo-select__option">
+							<text class="demo-select__option-label" :class="{ 'demo-select__option-label--on': selected }">{{ item.label }}</text>
+							<text class="demo-select__option-value">value: {{ item.value }}</text>
+						</view>
+					</template>
+					<template #empty>
+						<view class="demo-select__empty">
+							<text class="demo-select__empty-text">没有匹配的运动</text>
+						</view>
+					</template>
+				</xq-select>
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义选中展示" description="selected 插槽自定义触发区内容（对齐 Element Plus 自定义标签）">
+			<view class="demo-select__row">
+				<xq-select v-model="value11" :options="options">
+					<template #selected="{ selectedItems }">
+						<text class="demo-select__selected">已选：{{ selectedItems.length > 0 ? selectedItems[0].label : '无' }}</text>
+					</template>
+				</xq-select>
+			</view>
+		</demo-section>
+
+		<demo-section title="事件" description="open / close / remove-tag 事件回调">
+			<view class="demo-select__row">
+				<xq-select v-model="multi4" :options="options" multiple collapse-tags @open="onOpen" @close="onClose" @remove-tag="onRemoveTag" />
+			</view>
+			<view class="demo-select__tip">
+				<xq-text :text="eventText" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-api name="select" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import type { XqSelectOption } from '@/uni_modules/xq-ui/components/xq-select/types'
+
+	const value1 = ref<string | number>('')
+	const value2 = ref<string | number>('')
+	const value3 = ref<string | number>('')
+	const value4 = ref<string | number>('')
+	const value5 = ref<string | number>('')
+	const value6 = ref<string | number>('')
+	const value7 = ref<string | number>('')
+	const value8 = ref<string | number>('')
+	const value9 = ref<string | number>('')
+	const value10 = ref<string | number>('')
+	const value11 = ref<string | number>('')
+	const multi1 = ref<(string | number)[]>([0, 2])
+	const multi2 = ref<(string | number)[]>([1])
+	const multi3 = ref<(string | number)[]>([])
+	const multi4 = ref<(string | number)[]>([])
+	const clearText = ref('尚未清空')
+	const eventText = ref('尚未交互')
+
+	const options: XqSelectOption[] = [
+		{ value: 0, label: '篮球' },
+		{ value: 1, label: '足球' },
+		{ value: 2, label: '游泳' },
+		{ value: 3, label: '跑步', disabled: true },
+		{ value: 4, label: '网球' },
+	]
+
+	const disabledOptions: XqSelectOption[] = [
+		{ value: 0, label: '篮球' },
+		{ value: 1, label: '足球', disabled: true },
+		{ value: 2, label: '游泳' },
+	]
+
+	const longOptions: XqSelectOption[] = [
+		{ value: 1, label: '选项一' },
+		{ value: 2, label: '选项二' },
+		{ value: 3, label: '选项三' },
+		{ value: 4, label: '选项四' },
+		{ value: 5, label: '选项五' },
+		{ value: 6, label: '选项六' },
+		{ value: 7, label: '选项七' },
+		{ value: 8, label: '选项八' },
+	]
+
+	const onChange1 = (value: string | number, items: XqSelectOption[]) => {
+		const label = items.length > 0 ? items[0].label : ''
+		eventText.value = `change：${label}（${value}）`
+	}
+
+	const onClear = () => {
+		clearText.value = '已清空'
+	}
+
+	const onOpen = () => {
+		eventText.value = 'open'
+	}
+
+	const onClose = () => {
+		eventText.value = 'close'
+	}
+
+	const onRemoveTag = (value: string | number) => {
+		eventText.value = `remove-tag：${value}`
+	}
+</script>
+
+<style lang="scss">
+	.demo-select {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-select__row {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-select__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
+	}
+
+	.demo-select__option {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.demo-select__option-label {
+		font-size: 14px;
+		color: #303133;
+	}
+
+	.demo-select__option-label--on {
+		color: #4080ff;
+		font-weight: bold;
+	}
+
+	.demo-select__option-value {
+		font-size: 12px;
+		color: #909399;
+	}
+
+	.demo-select__empty {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		padding: 12px 0;
+	}
+
+	.demo-select__empty-text {
+		font-size: 12px;
+		color: #909399;
+	}
+
+	.demo-select__selected {
+		font-size: 14px;
+		color: #4080ff;
+	}
+</style>

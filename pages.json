@@ -164,7 +164,13 @@
 		{ "path": "pages/library/formatPrice", "style": { "navigationBarTitleText": "formatPrice" } },
 		{ "path": "pages/library/getRect", "style": { "navigationBarTitleText": "getRect" } },
 		{ "path": "pages/library/clipboard", "style": { "navigationBarTitleText": "clipboard" } },
-		{ "path": "pages/library/toStyle", "style": { "navigationBarTitleText": "toStyle" } }
+		{ "path": "pages/library/toStyle", "style": { "navigationBarTitleText": "toStyle" } },
+		{ "path": "pages/library/sleep", "style": { "navigationBarTitleText": "sleep" } },
+		{ "path": "pages/library/sys", "style": { "navigationBarTitleText": "sys" } },
+		{ "path": "pages/library/isEmpty", "style": { "navigationBarTitleText": "isEmpty" } },
+		{ "path": "pages/hooks/useEmitter", "style": { "navigationBarTitleText": "useEmitter" } },
+		{ "path": "pages/hooks/useWindowInfo", "style": { "navigationBarTitleText": "useWindowInfo" } },
+		{ "path": "pages/hooks/useLocale", "style": { "navigationBarTitleText": "useLocale" } }
 	],
 	"subPackages": [
 		{
@@ -181,12 +187,15 @@
 				{ "path": "radio/index", "style": { "navigationBarTitleText": "Radio 单选框" } },
 				{ "path": "numberBox/index", "style": { "navigationBarTitleText": "NumberBox 步进器" } },
 				{ "path": "slider/index", "style": { "navigationBarTitleText": "Slider 滑块" } },
+				{ "path": "rate/index", "style": { "navigationBarTitleText": "Rate 评分" } },
 				{ "path": "picker/index", "style": { "navigationBarTitleText": "Picker 选择器" } },
+				{ "path": "select/index", "style": { "navigationBarTitleText": "Select 选择器" } },
 				{ "path": "search/index", "style": { "navigationBarTitleText": "Search 搜索" } },
 				{ "path": "keyboard/index", "style": { "navigationBarTitleText": "Keyboard 键盘" } },
 				{ "path": "calendar/index", "style": { "navigationBarTitleText": "Calendar 日历" } },
 				{ "path": "upload/index", "style": { "navigationBarTitleText": "Upload 上传" } },
-				{ "path": "verificationCode/index", "style": { "navigationBarTitleText": "VerificationCode 验证码" } }
+				{ "path": "verificationCode/index", "style": { "navigationBarTitleText": "VerificationCode 验证码" } },
+				{ "path": "inputOtp/index", "style": { "navigationBarTitleText": "InputOtp 一次性密码输入框" } }
 			]
 		},
 		{
@@ -236,8 +245,9 @@
 				{ "path": "countDown/index", "style": { "navigationBarTitleText": "CountDown 倒计时" } },
 				{ "path": "countTo/index", "style": { "navigationBarTitleText": "CountTo 数字滚动" } },
 				{ "path": "swiper/index", "style": { "navigationBarTitleText": "Swiper 轮播" } },
-				{ "path": "noticeBar/index", "style": { "navigationBarTitleText": "NoticeBar 通知栏" } },
+				{ "path": "noticeBar/index", "style": { "navigationBarTitleText": "NoticeBar 通告栏" } },
 				{ "path": "table/index", "style": { "navigationBarTitleText": "Table 表格" } },
+				{ "path": "table-plus/index", "style": { "navigationBarTitleText": "TablePlus 数据表格" } },
 				{ "path": "pagination/index", "style": { "navigationBarTitleText": "Pagination 分页" } },
 				{ "path": "timeLine/index", "style": { "navigationBarTitleText": "TimeLine 时间线" } },
 				{ "path": "waterfall/index", "style": { "navigationBarTitleText": "Waterfall 瀑布流" } },

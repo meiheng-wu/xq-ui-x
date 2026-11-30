@@ -1,0 +1,99 @@
+<template>
+	<view class="demo-input-otp">
+		<demo-section title="基础用法" description="v-model 绑定字符串，默认 6 位、数字键盘">
+			<xq-input-otp v-model="otp1" />
+			<view class="demo-input-otp__tip">
+				<xq-text :text="'当前值：' + otp1" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义长度" description="length 设定位数">
+			<xq-input-otp v-model="otp2" :length="4" custom-style="margin-bottom: 10px" />
+			<xq-input-otp v-model="otp3" :length="8" />
+		</demo-section>
+
+		<demo-section title="展示类型" description="type 可选 outlined 描边 / filled 填充 / underlined 下划线">
+			<xq-input-otp v-model="otp4" type="outlined" custom-style="margin-bottom: 10px" />
+			<xq-input-otp v-model="otp4" type="filled" custom-style="margin-bottom: 10px" />
+			<xq-input-otp v-model="otp4" type="underlined" />
+		</demo-section>
+
+		<demo-section title="尺寸" description="size 可选 large / default / small">
+			<xq-input-otp v-model="otp5" size="large" custom-style="margin-bottom: 10px" />
+			<xq-input-otp v-model="otp5" size="default" custom-style="margin-bottom: 10px" />
+			<xq-input-otp v-model="otp5" size="small" />
+		</demo-section>
+
+		<demo-section title="禁用与只读" description="disabled 置灰不可交互；readonly 保持外观不可输入">
+			<xq-input-otp :model-value="123456" disabled custom-style="margin-bottom: 10px" />
+			<xq-input-otp :model-value="456" readonly />
+		</demo-section>
+
+		<demo-section title="密码模式" description="mask 后输入内容显示为圆点">
+			<xq-input-otp v-model="otp6" mask />
+		</demo-section>
+
+		<demo-section title="分隔符" description="separator 设定相邻格子之间的分隔符，空串不渲染">
+			<xq-input-otp v-model="otp7" separator="-" custom-style="margin-bottom: 10px" />
+			<xq-input-otp v-model="otp7" separator="/" />
+		</demo-section>
+
+		<demo-section title="自定义校验" description="validator 逐字符校验，不合法的字符不进入值">
+			<xq-input-otp v-model="otp8" :length="4" :validator="onlyNumber" custom-style="margin-bottom: 10px" />
+			<xq-input-otp v-model="otp9" :length="4" :validator="onlyLetter" inputmode="text" />
+		</demo-section>
+
+		<demo-section title="事件" description="finish 填满时触发，change 失焦且值变化时触发">
+			<xq-input-otp v-model="otp10" :length="4" @finish="onFinish" @change="onChange" />
+			<view class="demo-input-otp__tip">
+				<xq-text :text="'最后事件：' + lastEvent" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-api name="input-otp" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const otp1 = ref('')
+	const otp2 = ref('')
+	const otp3 = ref('')
+	const otp4 = ref('')
+	const otp5 = ref('')
+	const otp6 = ref('')
+	const otp7 = ref('')
+	const otp8 = ref('')
+	const otp9 = ref('')
+	const otp10 = ref('')
+	const lastEvent = ref('')
+
+	const onlyNumber = (value: string): boolean => /^\d$/.test(value)
+	const onlyLetter = (value: string): boolean => /^[a-zA-Z]$/.test(value)
+
+	const onFinish = (value: string) => {
+		lastEvent.value = `finish：${value}`
+		show(`已填满：${value}`)
+	}
+
+	const onChange = (value: string) => {
+		lastEvent.value = `change：${value}`
+	}
+</script>
+
+<style lang="scss">
+	.demo-input-otp {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-input-otp__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
+	}
+</style>

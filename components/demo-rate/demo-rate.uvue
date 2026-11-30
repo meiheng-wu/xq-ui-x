@@ -1,0 +1,99 @@
+<template>
+	<view class="demo-rate">
+		<demo-section title="基础用法" description="v-model 双向绑定分值，show-score 展示当前分值">
+			<xq-rate v-model="value1" show-score />
+			<view class="demo-rate__tip">
+				<xq-text :text="'当前分值：' + value1" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="尺寸" description="size 预设 small / normal / large，也可传入具体数值">
+			<xq-rate v-model="value2" size="small" show-score custom-style="margin-bottom: 10px" />
+			<xq-rate v-model="value2" size="normal" show-score custom-style="margin-bottom: 10px" />
+			<xq-rate v-model="value2" size="large" show-score custom-style="margin-bottom: 10px" />
+			<xq-rate v-model="value2" :size="30" show-score />
+		</demo-section>
+
+		<demo-section title="最大分值" description="max 设定星星总数，默认 5 颗">
+			<xq-rate v-model="value3" :max="10" show-score />
+		</demo-section>
+
+		<demo-section title="允许半选" description="allow-half 后可选择半颗星">
+			<xq-rate v-model="value4" allow-half show-score />
+			<view class="demo-rate__tip">
+				<xq-text :text="'当前分值：' + value4" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="辅助文字" description="show-text 配合 texts 按分值展示文案">
+			<xq-rate v-model="value5" show-text :texts="texts" />
+		</demo-section>
+
+		<demo-section title="可清空" description="clearable 后再次点击相同分值会清零">
+			<xq-rate v-model="value6" clearable show-score />
+		</demo-section>
+
+		<demo-section title="自定义图标" description="通过 void-icon / active-icon 替换图标，需图标库中存在对应名称">
+			<xq-rate v-model="value7" void-icon="heart" show-score custom-style="margin-bottom: 10px" />
+			<xq-rate v-model="value8" void-icon="thumb-up" show-score />
+		</demo-section>
+
+		<demo-section title="分段颜色" description="colors 长度为 3 时按 low-threshold / high-threshold 分段取色">
+			<xq-rate v-model="value9" :colors="colors" void-color="#e4e7ed" show-score />
+		</demo-section>
+
+		<demo-section title="只读" description="disabled 只展示分值，不响应点击">
+			<xq-rate :model-value="3.5" allow-half disabled show-score custom-style="margin-bottom: 10px" />
+			<xq-rate :model-value="4" disabled show-score />
+		</demo-section>
+
+		<demo-section title="事件" description="change 在点击或松手时触发，参数为当前分值">
+			<xq-rate v-model="value10" @change="onChange" />
+			<view class="demo-rate__tip">
+				<xq-text :text="'change 最后一次值：' + lastChanged" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-api name="rate" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const value1 = ref(3)
+	const value2 = ref(3)
+	const value3 = ref(6)
+	const value4 = ref(2.5)
+	const value5 = ref(4)
+	const value6 = ref(2)
+	const value7 = ref(3)
+	const value8 = ref(4)
+	const value9 = ref(4)
+	const value10 = ref(0)
+	const lastChanged = ref(0)
+
+	const texts = ref<string[]>(['极差', '失望', '一般', '满意', '惊喜'])
+	const colors = ref<string[]>(['#909399', '#ff9f1a', '#18b668'])
+
+	const onChange = (value: number) => {
+		lastChanged.value = value
+		show(`change：${value}`)
+	}
+</script>
+
+<style lang="scss">
+	.demo-rate {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-rate__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
+	}
+</style>
