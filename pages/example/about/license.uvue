@@ -40,8 +40,6 @@
 	]
 
 	const refs = [
-		{ name: 'uView Pro', desc: 'API 设计参考', license: 'MIT' },
-		{ name: 'Element Plus', desc: '组件交互范式参考', license: 'MIT' },
 		{ name: 'uni-app x', desc: '跨端框架基座', license: 'Apache-2.0' },
 	]
 </script>

@@ -1,7 +1,8 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="主题" experience-key="other-theme-index">
-			<demo-section title="预设主题切换" description="useTheme().setTheme 切换主色族，组件库 CSS 变量整体联动">
+		<demo-page :title="t('themePage.title')" :description="t('themePage.desc')" experience-key="other-theme-index">
+
+			<demo-section :title="t('themePage.presetTitle')" :description="t('themePage.presetDesc')">
 				<view class="theme-demo__themes">
 					<view
 						v-for="th in themes"
@@ -10,24 +11,55 @@
 						@click="onSelectTheme(th.name)"
 					>
 						<view class="theme-demo__dot" :style="`background-color: ${themeDots[th.name] || '#4080ff'}`" />
-						<text :class="themeTextClasses(th.name)">{{ th.label || th.name }}</text>
+						<text :class="themeTextClasses(th.name)">{{ themeLabel(th.name) }}</text>
 					</view>
 				</view>
-				<text class="theme-demo__current">当前主题：{{ currentTheme?.name || 'xq' }} · {{ isDark ? '暗黑' : '亮色' }}</text>
+				<text class="theme-demo__current">{{ t('themePage.current') }}：{{ themeLabel(currentTheme?.name || 'xq') }} · {{ darkModeText }}</text>
 			</demo-section>
 
-			<demo-section title="暗黑模式" description="toggleDarkMode 在亮/暗之间切换（auto 视系统）">
-				<view class="theme-demo__row">
-					<xq-button type="primary" @click="onToggleDark">{{ isDark ? '切换亮色' : '切换暗黑' }}</xq-button>
+			<demo-section :title="t('themePage.darkTitle')" :description="t('themePage.darkDesc')">
+				<view class="theme-demo__modes">
+					<view :class="modeClasses('auto')" @click="onSelectMode('auto')">
+						<text class="theme-demo__mode-text">{{ t('settings.auto') }}</text>
+					</view>
+					<view :class="modeClasses('light')" @click="onSelectMode('light')">
+						<text class="theme-demo__mode-text">{{ t('settings.light') }}</text>
+					</view>
+					<view :class="modeClasses('dark')" @click="onSelectMode('dark')">
+						<text class="theme-demo__mode-text">{{ t('settings.dark') }}</text>
+					</view>
+				</view>
+				<text class="theme-demo__hint">{{ darkModeHint }}</text>
+			</demo-section>
+
+			<demo-section :title="t('settings.customColor')" :description="t('settings.customColorNote')">
+				<xq-input
+					v-model="customColor"
+					:placeholder="t('settings.customColorPlaceholder')"
+					clearable
+					@input="onCustomColorInput"
+					@clear="onResetColor"
+				/>
+				<view class="theme-demo__swatches">
+					<view
+						v-for="c in swatches"
+						:key="c"
+						class="theme-demo__swatch"
+						:style="`background-color: ${c}`"
+						@click="onPickSwatch(c)"
+					/>
+				</view>
+				<view class="theme-demo__row theme-demo__row--gap">
+					<xq-button size="small" type="primary" plain @click="onResetColor">{{ t('settings.resetTheme') }}</xq-button>
 				</view>
 			</demo-section>
 
-			<demo-section title="config-provider 承载" description="主题类名与运行时变量由根容器下发，下方卡片颜色随主题联动">
+			<demo-section :title="t('themePage.providerTitle')" :description="t('themePage.providerDesc')">
 				<xq-config-provider custom-class="theme-demo__provider">
 					<view class="theme-demo__panel">
-						<xq-button type="primary" size="small">主色按钮</xq-button>
-						<xq-tag type="primary">主题标签</xq-tag>
-						<xq-text text="文字颜色跟随 --xq-text-color" size="sm" />
+						<xq-button type="primary" size="small">{{ t('common.confirm') }}</xq-button>
+						<xq-tag type="primary">{{ t('themePage.tagText') }}</xq-tag>
+						<xq-text :text="t('themePage.textSample')" size="sm" />
 					</view>
 				</xq-config-provider>
 			</demo-section>
@@ -38,35 +70,95 @@
 </template>
 
 <script setup lang="ts">
-	import { useTheme } from '@/uni_modules/xq-ui'
+import { computed, ref } from 'vue'
+import { useTheme } from '@/uni_modules/xq-ui'
+import { useLang } from '@/common/useLang'
+import type { DarkMode } from '@/uni_modules/xq-ui/types/global'
 
-	const { themes, currentTheme, isDark, setTheme, toggleDarkMode } = useTheme()
+/**
+ * 主题页：预设主题 / 三态暗黑模式 / 自定义主色，全部走 i18n。
+ */
+const { t } = useLang()
+const { themes, currentTheme, isDark, darkMode, setTheme, setDarkMode, setThemeColor } = useTheme()
 
-	const themeDots: Record<string, string> = {
-		xq: '#4080ff',
-		purple: '#8a5cf6',
-		green: '#28a745',
-		orange: '#fd7e14',
-		deepblue: '#1e3a8a',
+const customColor = ref('')
+
+const themeDots: Record<string, string> = {
+	xq: '#4080ff',
+	purple: '#8a5cf6',
+	green: '#28a745',
+	orange: '#fd7e14',
+	deepblue: '#1e3a8a',
+}
+
+/** 快捷色板，点一下即可预览 */
+const swatches: string[] = ['#4080ff', '#7c3aed', '#28a745', '#fd7e14', '#e83e8c', '#1e3a8a']
+
+/** 主题显示名：语言包 theme.* 的 key 与主题 name 一致 */
+const themeLabel = (name: string): string => {
+	const key = `theme.${name}`
+	const label = t(key)
+	return label === key ? name : label
+}
+
+const themeClasses = (name: string): string => {
+	return ['theme-demo__theme', currentTheme.value?.name === name ? 'theme-demo__theme--active' : '']
+		.filter(Boolean)
+		.join(' ')
+}
+
+const themeTextClasses = (name: string): string => {
+	return currentTheme.value?.name === name ? 'theme-demo__theme-text theme-demo__theme-text--active' : 'theme-demo__theme-text'
+}
+
+const modeClasses = (mode: DarkMode): string => {
+	return ['theme-demo__mode', darkMode.value === mode ? 'theme-demo__mode--active' : ''].filter(Boolean).join(' ')
+}
+
+const darkModeText = computed<string>(() => {
+	if (darkMode.value === 'auto') return `${t('settings.auto')} · ${isDark.value ? t('settings.dark') : t('settings.light')}`
+	return darkMode.value === 'dark' ? t('settings.dark') : t('settings.light')
+})
+
+const darkModeHint = computed<string>(() => {
+	if (darkMode.value === 'auto') return t('themePage.autoHint')
+	return darkMode.value === 'dark' ? t('themePage.darkHint') : t('themePage.lightHint')
+})
+
+const onSelectTheme = (name: string): void => {
+	setTheme(name)
+}
+
+const onSelectMode = (mode: DarkMode): void => {
+	setDarkMode(mode)
+}
+
+const isHexColor = (v: string): boolean => {
+	return /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/.test(v)
+}
+
+/** 输入合法色值即时生效；清空则恢复预设 */
+const onCustomColorInput = (v: string): void => {
+	const val = (v || '').trim()
+	if (!val) {
+		onResetColor()
+		return
 	}
-
-	const themeClasses = (name: string): string => {
-		return ['theme-demo__theme', currentTheme.value?.name === name ? 'theme-demo__theme--active' : '']
-			.filter(Boolean)
-			.join(' ')
+	if (isHexColor(val)) {
+		setThemeColor({ primary: val })
 	}
+}
 
-	const themeTextClasses = (name: string): string => {
-		return currentTheme.value?.name === name ? 'theme-demo__theme-text theme-demo__theme-text--active' : 'theme-demo__theme-text'
-	}
+const onPickSwatch = (c: string): void => {
+	customColor.value = c
+	setThemeColor({ primary: c })
+}
 
-	const onSelectTheme = (name: string): void => {
-		setTheme(name)
-	}
-
-	const onToggleDark = (): void => {
-		toggleDarkMode()
-	}
+/** 恢复当前预设主题的原始色板 */
+const onResetColor = (): void => {
+	customColor.value = ''
+	setTheme(currentTheme.value?.name || 'xq')
+}
 </script>
 
 <style lang="scss">
@@ -124,9 +216,68 @@
 		margin-top: 4px;
 	}
 
+	.theme-demo__modes {
+		display: flex;
+		flex-direction: row;
+	}
+
+	.theme-demo__mode {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex: 1;
+		padding: 8px 0;
+		border-radius: 999px;
+		margin-right: 8px;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.theme-demo__mode:last-child {
+		margin-right: 0;
+	}
+
+	.theme-demo__mode--active {
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.theme-demo__mode-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.theme-demo__mode--active .theme-demo__mode-text {
+		color: #ffffff;
+		font-weight: bold;
+	}
+
+	.theme-demo__hint {
+		margin-top: 8px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.theme-demo__swatches {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 12px;
+	}
+
+	.theme-demo__swatch {
+		width: 28px;
+		height: 28px;
+		border-radius: 999px;
+		margin: 0 10px 8px 0;
+	}
+
 	.theme-demo__row {
 		display: flex;
 		flex-direction: row;
+	}
+
+	.theme-demo__row--gap {
+		margin-top: 4px;
 	}
 
 	.theme-demo__provider {

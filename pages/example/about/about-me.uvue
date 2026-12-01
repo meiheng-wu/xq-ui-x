@@ -4,7 +4,7 @@
 			<demo-section title="项目介绍" description="跨端 uni-app x 组件库">
 				<view class="about-me__panel">
 					<text class="about-me__text">
-						Xq UI X 是一个面向 uni-app x 的组件库，API 设计借鉴 uView Pro 与 Element Plus 的成熟范式，代码全部原创。
+						Xq UI X 是一个面向 uni-app x 的组件库，代码全部原创。
 					</text>
 					<text class="about-me__text about-me__text--gap">
 						组件在 App 端（Android / iOS / HarmonyOS）以蒸汽模式字节码运行，Web 与小程序端走 VDOM，全部组件通过双端编译零 CSS 警告验证。

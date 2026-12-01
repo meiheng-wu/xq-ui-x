@@ -19,20 +19,31 @@
 				<view class="locale-demo__row locale-demo__row--gap">
 					<xq-button type="primary" plain @click="onModal">{{ t('common.confirm') }}</xq-button>
 				</view>
-				<xq-modal global />
-			</demo-section>
-		</demo-page>
-	</scroll-view>
+			<xq-modal global />
+		</demo-section>
+
+		<demo-section title="原文直译" description="中文原文做 key，切语言自动显示译文。点击查看配置与使用说明">
+			<view class="locale-demo__row locale-demo__row--gap">
+				<xq-button type="primary" plain @click="goTt">查看 $tt 用法</xq-button>
+			</view>
+		</demo-section>
+	</demo-page>
+</scroll-view>
 </template>
 
 <script setup lang="ts">
-	import { useLang } from '@/common/useLang'
-	import { useModal } from '@/uni_modules/xq-ui'
+import { useLang } from '@/common/useLang'
+import { useModal, useRouter } from '@/uni_modules/xq-ui'
 
-	const { t, locale, lang, switchLang } = useLang()
-	const modal = useModal()
+const { t, locale, lang, switchLang } = useLang()
+const modal = useModal()
+const router = useRouter()
 
-	const onModal = (): void => {
+const goTt = (): void => {
+	router.to('/pages/other/tt/index')
+}
+
+const onModal = (): void => {
 		modal.alert({ content: lang.value === 'zh' ? '当前语言下的弹窗文案' : 'Modal copy in current locale' })
 	}
 </script>

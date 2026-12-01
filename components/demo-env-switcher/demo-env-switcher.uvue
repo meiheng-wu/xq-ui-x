@@ -20,7 +20,7 @@
 					@click="onTheme(th.name)"
 				>
 					<view class="demo-env__dot" :style="`background-color: ${themeDots[th.name] || '#4080ff'}`" />
-					<text class="demo-env__chip-text">{{ th.label || th.name }}</text>
+					<text class="demo-env__chip-text">{{ themeLabel(th.name, th.label) }}</text>
 				</view>
 			</view>
 		</view>
@@ -53,6 +53,13 @@
 		green: '#28a745',
 		orange: '#fd7e14',
 		deepblue: '#1e3a8a',
+	}
+
+	/** 主题显示名：优先取语言包 theme.*（key 与主题 name 一致），缺失则回退到主题自带 label */
+	const themeLabel = (name: string, fallback: string): string => {
+		const key = `theme.${name}`
+		const label = t(key)
+		return label === key ? fallback || name : label
 	}
 
 	const chipClasses = (state: string): string => {

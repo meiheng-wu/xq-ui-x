@@ -4,53 +4,78 @@
 			<view class="demo-about__logo">
 				<text class="demo-about__logo-text">XQ</text>
 			</view>
-			<text class="demo-about__name">Xq UI X</text>
+			<text class="demo-about__name">{{ t('about.title') }}</text>
 			<text class="demo-about__version">{{ version }}</text>
-			<text class="demo-about__slogan">基于 Vue 3 + TypeScript 的 uni-app x 高质量组件库</text>
+			<text class="demo-about__slogan">{{ t('about.desc') }}</text>
 		</view>
 
-		<demo-section title="技术栈" description="一份代码，多端运行">
+		<demo-section :title="t('about.stack')" :description="t('about.stackDesc')">
 			<view class="demo-about__card">
-				<demo-list title="Vue 3.5+" description="组合式 API，`<script setup>` 写法" />
-				<demo-list title="TypeScript" description="全部源码 TS，类型声明随包提供" />
-				<demo-list title="uni-app x 蒸汽模式" description="Android / iOS / 鸿蒙走字节码渲染" />
-				<demo-list title="SCSS" description="主题与组件样式统一用 SCSS" />
+				<demo-list v-for="item in stack" :key="item.title" :title="item.title" :description="item.desc" />
 			</view>
 		</demo-section>
 
-		<demo-section title="支持平台" description="已编译验证">
+		<demo-section :title="t('about.platform')" description="Web / App / 小程序">
 			<view class="demo-about__card">
-				<demo-list title="Android / iOS / 鸿蒙" description="蒸汽模式 · 字节码" dot />
-				<demo-list title="Web / 微信小程序" description="VDOM 模式" dot />
+				<demo-list :title="t('about.platformApp')" description="Vapor · Bytecode" dot />
+				<demo-list :title="t('about.platformWeb')" description="VDOM" dot />
 			</view>
 		</demo-section>
 
-		<demo-section title="相关入口">
+		<demo-section :title="t('about.appearance')">
 			<view class="demo-about__card">
-				<demo-list title="主题设置" description="切换主题与暗黑模式" is-link @click="go('/pages/other/theme/index')" />
-				<demo-list title="语言设置" description="中英文切换" is-link @click="go('/pages/other/locale/index')" />
-				<demo-list title="色彩体系" description="色族与 CSS 变量" is-link @click="go('/pages/componentsC/color/index')" />
+				<demo-list :title="t('settings.theme')" :description="t('about.themeDesc')" is-link @click="go('/pages/other/theme/index')" />
+				<demo-list :title="t('about.colorSystem')" :description="t('about.colorDesc')" is-link @click="go('/pages/componentsC/color/index')" />
 			</view>
 		</demo-section>
 
-		<demo-section title="使用许可">
-			<text class="demo-about__license">示例工程与组件库代码可用于学习与商业项目，二次分发请保留出处。具体协议以仓库 LICENSE 为准。</text>
+		<demo-section :title="t('about.i18n')">
+			<view class="demo-about__card">
+				<demo-list :title="t('about.localeSwitch')" :description="t('about.localeDesc')" is-link @click="go('/pages/other/locale/index')" />
+				<demo-list :title="t('about.tt')" :description="t('about.ttDesc')" is-link @click="go('/pages/other/tt/index')" />
+			</view>
+		</demo-section>
+
+		<demo-section :title="t('about.more')">
+			<view class="demo-about__card">
+				<demo-list :title="t('about.guide')" is-link @click="go('/pages/example/about/guide')" />
+				<demo-list :title="t('about.faq')" is-link @click="go('/pages/example/about/faq')" />
+				<demo-list :title="t('about.settings')" is-link @click="go('/pages/example/about/settings')" />
+			</view>
+		</demo-section>
+
+		<demo-section :title="t('about.license')">
+			<text class="demo-about__license">{{ t('about.licenseText') }}</text>
 		</demo-section>
 	</view>
 </template>
 
 <script setup lang="ts">
-	import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useLang } from '../../common/useLang'
 
-	const emit = defineEmits<{
-		(e: 'navigate', path: string): void
-	}>()
+/**
+ * 关于页：技术栈 / 平台 / 入口分组（外观、多语言、更多）/ 许可。
+ * 全页文案走 i18n，切换语言后与全站联动。
+ */
+const emit = defineEmits<{
+	(e: 'navigate', path: string): void
+}>()
 
-	const version = ref('v0.1.0')
+const { t } = useLang()
 
-	const go = (path: string) => {
-		emit('navigate', path)
-	}
+const version = ref('v0.1.0')
+
+const stack = computed(() => [
+	{ title: 'Vue 3.5+', desc: t('about.stackVue') },
+	{ title: 'TypeScript', desc: t('about.stackTs') },
+	{ title: t('about.stackUniX'), desc: t('about.stackUniXDesc') },
+	{ title: 'SCSS', desc: t('about.stackScss') },
+])
+
+const go = (path: string) => {
+	emit('navigate', path)
+}
 </script>
 
 <style lang="scss">

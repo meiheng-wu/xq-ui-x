@@ -1,27 +1,27 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="设置" experience-key="example-about-settings">
-			<demo-section title="主题设置" description="预设主题与暗黑模式">
+		<demo-page :title="t('settings.title')" experience-key="example-about-settings">
+
+			<demo-section :title="t('settings.theme')" :description="t('settings.themeDesc')">
 				<xq-cell-group>
-					<xq-cell title="主题色" :value="themeLabel" @click="onPickTheme" />
-					<xq-cell title="暗黑模式" :value="isDark ? '深色' : '浅色'" @click="onToggleDark" />
+					<xq-cell :title="t('settings.themeColor')" :value="themeLabel" @click="showThemeSheet = true" />
+					<xq-cell :title="t('settings.darkMode')" :value="darkModeLabel" @click="showDarkSheet = true" />
+					<xq-cell :title="t('settings.language')" :value="lang === 'zh' ? '简体中文' : 'English'" @click="onSwitchLang" />
 				</xq-cell-group>
+				<view class="settings-demo__links">
+					<demo-list :title="t('about.themeDesc')" is-link @click="go('/pages/other/theme/index')" />
+					<demo-list :title="t('about.tt')" is-link @click="go('/pages/other/tt/index')" />
+				</view>
 			</demo-section>
 
-			<demo-section title="语言" description="界面文案语言">
+			<demo-section :title="t('settings.demoBehavior')" :description="t('settings.demoBehaviorDesc')">
 				<xq-cell-group>
-					<xq-cell title="界面语言" :value="lang === 'zh' ? '简体中文' : 'English'" @click="onSwitchLang" />
-				</xq-cell-group>
-			</demo-section>
-
-			<demo-section title="演示行为" description="影响演示页交互反馈">
-				<xq-cell-group>
-					<xq-cell title="操作反馈提示" label="切换时使用 toast 提示" :arrow="false">
+					<xq-cell :title="t('settings.feedback')" :label="t('settings.feedbackDesc')" :arrow="false">
 						<template #value>
 							<xq-switch v-model="feedback" />
 						</template>
 					</xq-cell>
-					<xq-cell title="调试日志" label="开启后控制台输出组件调试信息" :arrow="false">
+					<xq-cell :title="t('settings.debug')" :label="t('settings.debugDesc')" :arrow="false">
 						<template #value>
 							<xq-switch v-model="debug" />
 						</template>
@@ -29,56 +29,91 @@
 				</xq-cell-group>
 			</demo-section>
 
-			<demo-section title="关于" description="版本与协议信息">
+			<demo-section :title="t('about.more')" :description="t('settings.moreDesc')">
 				<xq-cell-group>
-					<xq-cell title="版本信息" value="v0.1.0" @click="go('pages/example/about/version')" />
-					<xq-cell title="开源协议" value="MIT" @click="go('pages/example/about/license')" />
-					<xq-cell title="常见问题" value="FAQ" @click="go('pages/example/about/faq')" />
+					<xq-cell :title="t('about.guide')" @click="go('/pages/example/about/guide')" />
+					<xq-cell :title="t('about.faq')" @click="go('/pages/example/about/faq')" />
+					<xq-cell :title="t('about.version')" :value="version" @click="go('/pages/example/about/version')" />
+					<xq-cell :title="t('about.license')" value="MIT" @click="go('/pages/example/about/license')" />
 				</xq-cell-group>
 			</demo-section>
 
-			<xq-modal global />
+			<xq-action-sheet v-model:show="showThemeSheet" :items="themeItems" @click="onPickTheme" />
+			<xq-action-sheet v-model:show="showDarkSheet" :items="darkItems" @click="onPickDark" />
 		</demo-page>
 	</scroll-view>
 </template>
 
 <script setup lang="ts">
-	import { computed, ref } from 'vue'
-	import { useTheme } from '@/uni_modules/xq-ui'
-	import { useLang } from '@/common/useLang'
-	import { useToast } from '@/uni_modules/xq-ui'
-	import { navigateTo } from '@/common/navigate'
+import { computed, ref } from 'vue'
+import { useTheme, useRouter, useToast } from '@/uni_modules/xq-ui'
+import { useLang } from '@/common/useLang'
+import type { DarkMode } from '@/uni_modules/xq-ui/types/global'
+import type { XqActionSheetItem } from '@/uni_modules/xq-ui/components/xq-action-sheet/types'
 
-	const { themes, currentTheme, setTheme, toggleDarkMode, isDark } = useTheme()
-	const { lang, switchLang } = useLang()
-	const toast = useToast()
+/**
+ * 设置页：主题 / 暗黑模式（三态）/ 语言 / 演示行为，全页走 i18n。
+ * 主题与暗黑用 actionSheet 选择，比原先的"点一下循环切下一个"更直观。
+ */
+const { t, lang, switchLang } = useLang()
+const { themes, currentTheme, darkMode, setTheme, setDarkMode } = useTheme()
+const toast = useToast()
+const router = useRouter()
 
-	const feedback = ref(true)
-	const debug = ref(false)
+const feedback = ref(true)
+const debug = ref(false)
+const version = 'v0.1.0'
 
-	const themeLabel = computed<string>(() => currentTheme.value?.label ?? '默认蓝')
+const showThemeSheet = ref(false)
+const showDarkSheet = ref(false)
 
-	const onPickTheme = (): void => {
-		const names = themes.value.map((t) => t.name)
-		const idx = names.indexOf(currentTheme.value?.name ?? 'xq')
-		const next = names[(idx + 1) % names.length]
-		setTheme(next)
-		if (feedback.value) toast.success(`已切换主题：${next}`)
-	}
+/** 主题显示名：语言包 theme.* 的 key 与主题 name 一致 */
+const themeLabelOf = (name: string): string => {
+	const key = `theme.${name}`
+	const label = t(key)
+	return label === key ? name : label
+}
 
-	const onToggleDark = (): void => {
-		toggleDarkMode()
-		if (feedback.value) toast.success(isDark.value ? '已切换暗黑' : '已切换亮色')
-	}
+const themeLabel = computed<string>(() => themeLabelOf(currentTheme.value?.name ?? 'xq'))
 
-	const onSwitchLang = (): void => {
-		switchLang()
-		if (feedback.value) toast.success(lang.value === 'zh' ? '已切换为中文' : 'Switched to English')
-	}
+const themeItems = computed<XqActionSheetItem[]>(() =>
+	themes.value.map((th) => ({ label: themeLabelOf(th.name), value: th.name }))
+)
 
-	const go = (path: string): void => {
-		navigateTo(`/${path}`)
-	}
+const darkItems = computed<XqActionSheetItem[]>(() => [
+	{ label: t('settings.auto'), value: 'auto' },
+	{ label: t('settings.light'), value: 'light' },
+	{ label: t('settings.dark'), value: 'dark' },
+])
+
+const darkModeLabel = computed<string>(() => {
+	if (darkMode.value === 'auto') return t('settings.auto')
+	return darkMode.value === 'dark' ? t('settings.dark') : t('settings.light')
+})
+
+const onPickTheme = (index: number): void => {
+	const item = themeItems.value[index]
+	if (!item) return
+	setTheme(item.value || item.label)
+	if (feedback.value) toast.success(`${t('settings.themeSwitched')}: ${item.label}`)
+}
+
+const onPickDark = (index: number): void => {
+	const item = darkItems.value[index]
+	if (!item) return
+	setDarkMode((item.value || 'auto') as DarkMode)
+	if (feedback.value) toast.success(`${t('settings.darkSwitched')}: ${item.label}`)
+}
+
+const onSwitchLang = (): void => {
+	switchLang()
+	const toEn = lang.value === 'zh'
+	if (feedback.value) toast.success(toEn ? 'Switched to English' : '已切换为中文')
+}
+
+const go = (path: string): void => {
+	router.to(path)
+}
 </script>
 
 <style lang="scss">
@@ -87,5 +122,14 @@
 		flex-direction: column;
 		flex: 1;
 		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.settings-demo__links {
+		display: flex;
+		flex-direction: column;
+		margin-top: 12px;
+		padding: 0 16px;
+		border-radius: var(--xq-border-radius-lg, 10px);
+		background-color: var(--xq-bg-color-white, #ffffff);
 	}
 </style>
