@@ -5,6 +5,7 @@ import { createSSRApp } from 'vue'
 import { xqUi } from '@/uni_modules/xq-ui'
 import themes from './xq-ui.theme'
 import i18n from './locales'
+import { TtPlugin } from './locales/tt'
 
 export function createApp() {
 	const app = createSSRApp(App)
@@ -25,6 +26,9 @@ export function createApp() {
 		},
 	})
 	app.use(i18n)
+	// 原文直译（演示应用层能力，与 xq-ui 组件库无关，业务方按需引入）
+	// 模板中可直接 {{ $tt('提交') }}；需要响应式联动时在 setup 里用 useTt()
+	app.use(TtPlugin as any)
 	return {
 		app
 	}

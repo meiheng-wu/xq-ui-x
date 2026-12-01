@@ -1,0 +1,211 @@
+<template>
+	<scroll-view class="xq-page" scroll-y>
+		<demo-page title="原文直译" description="中文原文做 key，切语言自动显示译文。这是给业务方用的工具，不属于 xq-ui 组件库" experience-key="other-tt-index">
+
+			<!-- 切换语言 -->
+			<demo-section title="切换语言" description="先切语言，下面所有示例会实时联动">
+				<view class="tt-demo__row">
+					<xq-button :type="lang === 'zh' ? 'primary' : 'default'" custom-style="margin-right: 12px" @click="switchLang('zh-CN')">
+						中文
+					</xq-button>
+					<xq-button :type="lang === 'en' ? 'primary' : 'default'" @click="switchLang('en-US')">English</xq-button>
+				</view>
+				<text class="tt-demo__current">当前：{{ locale.value === 'en-US' ? 'en-US' : 'zh-CN' }}</text>
+			</demo-section>
+
+			<!-- 第一步：注册插件 -->
+			<demo-section title="第一步 · 注册插件" description="main.ts 中安装 TtPlugin，模板里即可直接使用 $tt">
+				<view class="tt-demo__code">
+					<text class="tt-demo__code-text" user-select>{{ code.main }}</text>
+				</view>
+			</demo-section>
+
+			<!-- 第二步：登记译文 -->
+			<demo-section title="第二步 · 登记译文" description="在 locales/langs/zh-CN.text.ts 里写「中文 → 英文」。未登记的中文会原样显示，不会报错">
+				<view class="tt-demo__code">
+					<text class="tt-demo__code-text" user-select>{{ code.map }}</text>
+				</view>
+			</demo-section>
+
+			<!-- 第三步：使用 -->
+			<demo-section title="第三步 · 使用" description="三种用法，按场景选择">
+				<view class="tt-demo__case">
+					<text class="tt-demo__case-title">① 模板直接用（推荐）</text>
+					<text class="tt-demo__case-desc">需要响应式联动时，在 setup 里解构 useTt()</text>
+					<view class="tt-demo__code">
+						<text class="tt-demo__code-text" user-select>{{ code.setupUse }}</text>
+					</view>
+					<view class="tt-demo__preview">
+						<text class="tt-demo__preview-text">{{ $tt('提交') }}</text>
+						<text class="tt-demo__preview-text">{{ $tt('删除') }}</text>
+						<text class="tt-demo__preview-text">{{ $tt('暂无数据') }}</text>
+					</view>
+				</view>
+
+				<view class="tt-demo__case">
+					<text class="tt-demo__case-title">② 组件内使用</text>
+					<text class="tt-demo__case-desc">按钮、标题等任意位置</text>
+					<view class="tt-demo__code">
+						<text class="tt-demo__code-text" user-select>{{ code.inComp }}</text>
+					</view>
+					<view class="tt-demo__row tt-demo__row--gap">
+						<xq-button type="primary" custom-style="margin-right: 12px">{{ $tt('提交') }}</xq-button>
+						<xq-button type="default">{{ $tt('取消') }}</xq-button>
+					</view>
+				</view>
+
+				<view class="tt-demo__case">
+					<text class="tt-demo__case-title">③ 脚本中使用</text>
+					<text class="tt-demo__case-desc">toast、接口报错等非模板场景，用非响应式的 tt()</text>
+					<view class="tt-demo__code">
+						<text class="tt-demo__code-text" user-select>{{ code.inScript }}</text>
+					</view>
+					<view class="tt-demo__row">
+						<xq-button type="primary" plain @click="onToast">{{ $tt('提交成功') }}</xq-button>
+					</view>
+				</view>
+			</demo-section>
+
+			<!-- 未登记回退 -->
+			<demo-section title="漏翻保护" description="这句中文没有登记译文，切到英文也原样显示，不会出现乱码 key">
+				<view class="tt-demo__preview">
+					<text class="tt-demo__preview-text">{{ $tt('这句话没有登记翻译') }}</text>
+				</view>
+			</demo-section>
+
+			<!-- 注意事项 -->
+			<demo-section title="注意事项">
+				<view class="tt-demo__tips">
+					<text class="tt-demo__tip">· 全局 $tt 不具备响应式，切语言后已渲染的内容不会自动刷新；需要联动请用 useTt()</text>
+					<text class="tt-demo__tip">· 源语言固定为 zh-CN，中文环境直接返回原文，不查表</text>
+					<text class="tt-demo__tip">· 这是演示应用层工具，与 xq-ui 组件库内置的 useLocale 相互独立</text>
+					<text class="tt-demo__tip">· 运行时可用 registerTextMap(locale, map) 追加译文</text>
+				</view>
+			</demo-section>
+		</demo-page>
+	</scroll-view>
+</template>
+
+<script setup lang="ts">
+import { useLang } from '@/common/useLang'
+import { useTt } from '@/locales/tt'
+import { useToast } from '@/uni_modules/xq-ui'
+
+/**
+ * 原文直译（$tt）使用说明页。
+ * 页面自身就用 $tt 渲染，切语言即可看到联动效果，做到"页面即示例"。
+ * 代码示例放在 script 数据里，避免模板静态文本含裸花括号导致小程序编译报错。
+ */
+const { locale, lang, switchLang } = useLang()
+const { $tt } = useTt()
+const toast = useToast()
+
+const code = {
+	main: `// main.ts
+import { TtPlugin } from '@/locales/tt'
+
+app.use(i18n)          // vue-i18n，先装
+app.use(TtPlugin)      // 再装 $tt`,
+	map: `// locales/langs/zh-CN.text.ts
+export default {
+	'提交': 'Submit',
+	'删除': 'Delete',
+	'暂无数据': 'No data',
+} as const`,
+	setupUse: `// 页面 setup
+import { useTt } from '@/locales/tt'
+const { $tt } = useTt()`,
+	inComp: `<xq-button>{{ $tt('提交') }}</xq-button>`,
+	inScript: `import { tt } from '@/locales/tt'
+uni.showToast({ title: tt('提交成功') })`,
+}
+
+const onToast = (): void => {
+	toast.show($tt('提交成功'))
+}
+</script>
+
+<style lang="scss">
+	.xq-page {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.tt-demo__row {
+		display: flex;
+		flex-direction: row;
+	}
+
+	.tt-demo__row--gap {
+		margin-top: 12px;
+	}
+
+	.tt-demo__current {
+		margin-top: 10px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.tt-demo__code {
+		display: flex;
+		flex-direction: column;
+		padding: 10px 12px;
+		border-radius: 6px;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.tt-demo__code-text {
+		font-size: 11px;
+		line-height: 1.7;
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.tt-demo__case {
+		display: flex;
+		flex-direction: column;
+		margin-bottom: 16px;
+	}
+
+	.tt-demo__case-title {
+		margin-bottom: 4px;
+		font-size: var(--xq-font-size-base, 14px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.tt-demo__case-desc {
+		margin-bottom: 8px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.tt-demo__preview {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 12px;
+	}
+
+	.tt-demo__preview-text {
+		margin: 0 8px 8px 0;
+		padding: 4px 10px;
+		border-radius: 4px;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+
+	.tt-demo__tips {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.tt-demo__tip {
+		margin-bottom: 6px;
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.6;
+		color: var(--xq-text-color-content, #606266);
+	}
+</style>
