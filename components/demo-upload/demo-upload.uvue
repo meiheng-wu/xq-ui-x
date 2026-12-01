@@ -1,26 +1,67 @@
 <template>
 	<view class="demo-upload">
-		<demo-section title="基础用法" description="点击加号选图，不传 action 仅本地预览">
-			<xq-upload v-model="urls1" :max-count="4" add-text="添加图片" />
+		<demo-section title="基础用法" description="默认 picture-card 图片卡片；不传 action 仅本地预览，成功文件点击可预览大图">
+			<xq-upload v-model:file-list="basicList" :max-size="500 * 1024" @oversize="onOversize" />
 			<view class="demo-upload__tip">
-				<xq-text :text="'成功列表：' + urls1.length + ' 张'" size="sm" color="#909399" />
+				<xq-text :text="'成功 ' + successCount(basicList) + ' / 共 ' + basicList.length + ' 个'" size="sm" color="#909399" />
 			</view>
 		</demo-section>
 
-		<demo-section title="数量与大小限制" description="maxCount 限制数量；maxSize 限制单张体积（字节）">
-			<xq-upload v-model="urls2" :max-count="3" :max-size="500 * 1024" @oversize="onOversize" />
+		<demo-section title="数量限制" description="limit 限制数量，超出触发 exceed（on-exceed）；columns 自定义每行卡片数">
+			<xq-upload v-model:file-list="limitList" :limit="3" :columns="4" @exceed="onExceed" />
 		</demo-section>
 
-		<demo-section title="自定义列数与文案" description="columns 每行数量；loadingText / failText 自定义状态提示">
-			<xq-upload v-model="urls3" :columns="4" :max-count="8" loading-text="上传中…" fail-text="上传失败" />
+		<demo-section title="上传前拦截" description="before-upload 返回 false 阻止上传：演示拦截大于 1MB 的文件">
+			<xq-upload v-model:file-list="hookList" :before-upload="beforeUpload" />
 		</demo-section>
 
-		<demo-section title="事件" description="add / remove / success / error / oversize">
-			<xq-upload v-model="urls4" :max-count="3" @add="onAdd" @remove="onRemove" />
+		<demo-section title="删除前确认" description="before-remove 返回 false 阻止删除：演示文件名含 keep 的不可删除">
+			<xq-upload v-model:file-list="removeList" :before-remove="beforeRemove" />
+			<view class="demo-upload__tip">
+				<xq-text text="内置文件 keep-me.png 无法删除，其余可删" size="sm" color="#909399" />
+			</view>
 		</demo-section>
 
-		<demo-section title="禁用" description="disabled 隐藏删除按钮，不可增删">
-			<xq-upload :model-value="staticUrls" disabled />
+		<demo-section title="手动上传" description="auto-upload 为 false 时文件先为待上传，调 submit() 开始上传，clearFiles() 清空">
+			<xq-upload ref="manualRef" v-model:file-list="manualList" :auto-upload="false" :limit="3" action="https://example.com/upload" />
+			<view class="demo-upload__btns">
+				<xq-button size="small" @click="onManualSubmit">上传到服务器</xq-button>
+				<xq-button size="small" type="info" plain @click="onManualClear">清空列表</xq-button>
+				<xq-button size="small" type="warning" plain @click="onManualAbort">取消上传</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义上传" description="http-request 覆盖默认上传：模拟 1 秒后成功，进度走 onProgress">
+			<xq-upload v-model:file-list="customList" :http-request="mockRequest" :limit="2" />
+		</demo-section>
+
+		<demo-section title="文件列表（text）" description="list-type 为 text 时走系统文件选择，文件行展示状态与删除">
+			<xq-upload v-model:file-list="textList" list-type="text" trigger-text="选择文件" />
+		</demo-section>
+
+		<demo-section title="预置与禁用" description="file-list 预置已上传文件（status 默认 success），disabled 隐藏增删入口">
+			<xq-upload v-model:file-list="presetList" disabled />
+			<view class="demo-upload__btns">
+				<xq-button size="small" plain @click="togglePresetDisabled">{{ presetDisabled ? '解除禁用' : '禁用' }}</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义触发内容" description="trigger 插槽替换加号卡片 / 触发按钮，tip 插槽展示提示">
+			<xq-upload v-model:file-list="slotList" :limit="4">
+				<template #trigger>
+					<view class="demo-upload__trigger-slot">
+						<xq-icon name="camera" size="22px" color="#909399" />
+						<xq-text text="拍照上传" size="xs" color="#909399" />
+					</view>
+				</template>
+				<template #tip>
+					<xq-text text="仅支持 jpg / png，单张不超过 500KB" size="xs" color="#c0c4cc" />
+				</template>
+			</xq-upload>
+		</demo-section>
+
+		<demo-section title="事件" description="change / success / error / remove / preview / progress">
+			<xq-upload v-model:file-list="eventList" :limit="3" @change="onChange" @success="onSuccess" @remove="onRemove" @preview="onPreview" />
 		</demo-section>
 
 		<demo-api name="upload" />
@@ -30,25 +71,106 @@
 <script setup lang="ts">
 	import { ref } from 'vue'
 	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqUploadFile, XqUploadUserFile } from '@/uni_modules/xq-ui/components/xq-upload/types'
 
 	const { show } = useToast()
 
-	const urls1 = ref<string[]>([])
-	const urls2 = ref<string[]>([])
-	const urls3 = ref<string[]>([])
-	const urls4 = ref<string[]>([])
-	const staticUrls = ref<string[]>([])
-
+	// ---- 基础 ----
+	const basicList = ref<XqUploadUserFile[]>([])
+	const successCount = (list: XqUploadUserFile[]): number => {
+		return list.filter((f) => (f.status ?? 'success') === 'success').length
+	}
 	const onOversize = () => {
 		show('图片超出 500KB 限制')
 	}
 
-	const onAdd = (urls: string[]) => {
-		show(`已选择 ${urls.length} 张`)
+	// ---- 数量限制 ----
+	const limitList = ref<XqUploadUserFile[]>([])
+	const onExceed = () => {
+		show('最多上传 3 个文件')
 	}
 
-	const onRemove = (index: number, url: string) => {
-		show(`已删除第 ${index + 1} 张`)
+	// ---- 上传前拦截 ----
+	const hookList = ref<XqUploadUserFile[]>([])
+	const beforeUpload = (file: XqUploadFile): boolean => {
+		if (file.size !== undefined && file.size > 1024 * 1024) {
+			show(`${file.name} 超过 1MB，已拦截`)
+			return false
+		}
+		return true
+	}
+
+	// ---- 删除前确认 ----
+	const removeList = ref<XqUploadUserFile[]>([
+		{ name: 'keep-me.png', url: '/static/logo.png' },
+	])
+	const beforeRemove = (file: XqUploadFile): boolean => {
+		if (file.name.indexOf('keep') >= 0) {
+			show('该文件不允许删除')
+			return false
+		}
+		return true
+	}
+
+	// ---- 手动上传 ----
+	const manualRef = ref<{ submit: () => void; clearFiles: () => void; abort: () => void } | null>(null)
+	const manualList = ref<XqUploadUserFile[]>([])
+	const onManualSubmit = () => {
+		manualRef.value?.submit()
+		show('开始上传')
+	}
+	const onManualClear = () => {
+		manualRef.value?.clearFiles()
+	}
+	const onManualAbort = () => {
+		manualRef.value?.abort()
+	}
+
+	// ---- 自定义上传 ----
+	const customList = ref<XqUploadUserFile[]>([])
+	const mockRequest = (file: XqUploadFile, options: { onSuccess: (r?: string) => void; onError: (m: string) => void; onProgress: (p: number) => void }) => {
+		let percent = 0
+		const timer = setInterval(() => {
+			percent += 20
+			if (percent >= 100) {
+				clearInterval(timer)
+				options.onProgress(100)
+				options.onSuccess(`{ "url": "${file.url}", "uid": ${file.uid} }`)
+				show(`${file.name} 上传成功`)
+				return
+			}
+			options.onProgress(percent)
+		}, 200)
+	}
+
+	// ---- text 模式 ----
+	const textList = ref<XqUploadUserFile[]>([])
+
+	// ---- 预置与禁用 ----
+	const presetDisabled = ref<boolean>(true)
+	const presetList = ref<XqUploadUserFile[]>([
+		{ name: 'logo.png', url: '/static/logo.png' },
+	])
+	const togglePresetDisabled = () => {
+		presetDisabled.value = !presetDisabled.value
+	}
+
+	// ---- 插槽 ----
+	const slotList = ref<XqUploadUserFile[]>([])
+
+	// ---- 事件 ----
+	const eventList = ref<XqUploadUserFile[]>([])
+	const onChange = (payload: { file: XqUploadFile }) => {
+		show(`change：${payload.file.name} → ${payload.file.status}`)
+	}
+	const onSuccess = (payload: { file: XqUploadFile }) => {
+		show(`success：${payload.file.name}`)
+	}
+	const onRemove = (payload: { file: XqUploadFile }) => {
+		show(`remove：${payload.file.name}`)
+	}
+	const onPreview = (file: XqUploadFile) => {
+		show(`preview：${file.name}`)
 	}
 </script>
 
@@ -62,5 +184,20 @@
 		display: flex;
 		flex-direction: row;
 		margin-top: 6px;
+	}
+
+	.demo-upload__btns {
+		display: flex;
+		flex-direction: row;
+		margin-top: 12px;
+	}
+
+	.demo-upload__trigger-slot {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		height: 100%;
 	}
 </style>

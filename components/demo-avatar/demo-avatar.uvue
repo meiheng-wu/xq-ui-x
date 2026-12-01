@@ -59,7 +59,7 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="图片适应方式" description="fit 同 uni image 的 mode，对齐 Element Plus fit">
+		<demo-section title="图片适应方式" description="fit 同 uni image 的 mode">
 			<view class="demo-avatar__row">
 				<view class="demo-avatar__fit-item">
 					<xq-avatar src="/static/logo.png" shape="square" size="large" fit="aspectFill" />

@@ -54,7 +54,7 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="ref 直接调用" description="页面内挂载页面级 xq-toast 实例，通过 ref.show() / ref.hide() 调用（同 uView Pro）">
+		<demo-section title="ref 直接调用" description="页面内挂载页面级 xq-toast 实例，通过 ref.show() / ref.hide() 调用">
 			<view class="demo-toast__row">
 				<xq-button type="success" @click="onRefShow" custom-style="margin-right: 12px">ref.show()</xq-button>
 				<xq-button type="warning" @click="onRefShowDurationZero" custom-style="margin-right: 12px">ref 常驻</xq-button>

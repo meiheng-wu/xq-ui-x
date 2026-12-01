@@ -1,6 +1,6 @@
 <template>
 	<view class="demo-button">
-		<demo-section title="按钮类型" description="type 控制颜色；danger 为 error 别名（对齐 Element Plus）">
+		<demo-section title="按钮类型" description="type 控制颜色；danger 为 error 别名">
 			<view class="demo-button__row">
 				<xq-button custom-style="margin-right: 12px">默认</xq-button>
 				<xq-button type="primary" custom-style="margin-right: 12px">主要</xq-button>

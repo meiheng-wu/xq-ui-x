@@ -1,36 +1,57 @@
 <template>
 	<view class="demo-search">
-		<demo-section title="基础用法" description="v-model 双向绑定，键盘搜索键触发 search">
-			<xq-search v-model="value1" placeholder="请输入关键词" @search="onSearch" />
+		<demo-section title="基础用法" description="v-model 双向绑定，键盘搜索键触发 search，点击右侧按钮触发 custom">
+			<xq-search v-model="value1" @search="onSearch" @custom="onCustom" />
 			<view class="demo-search__tip">
 				<xq-text :text="'当前值：' + (value1 === '' ? '（空）' : value1)" size="sm" color="#909399" />
 			</view>
 		</demo-section>
 
-		<demo-section title="背景样式" description="bg 可选 white / gray / transparent">
-			<xq-search v-model="value2" bg="white" placeholder="white 白底描边" custom-style="margin-bottom: 8px" />
-			<xq-search v-model="value2" bg="gray" placeholder="gray 灰底" custom-style="margin-bottom: 8px" />
-			<xq-search v-model="value2" bg="transparent" placeholder="transparent 透明底" />
+		<demo-section title="形状 shape" description="square 小圆角（4px，默认）/ round 胶囊">
+			<xq-search v-model="value2" shape="square" placeholder="square 方角" custom-style="margin-bottom: 8px" />
+			<xq-search v-model="value2" shape="round" placeholder="round 胶囊" />
 		</demo-section>
 
-		<demo-section title="形状与尺寸" description="shape 可选 round / square；size 可选 small / normal / large">
-			<xq-search v-model="value3" shape="round" placeholder="round 圆角" custom-style="margin-bottom: 8px" />
-			<xq-search v-model="value3" shape="square" placeholder="square 方角" custom-style="margin-bottom: 8px" />
-			<xq-search v-model="value3" size="small" placeholder="small 32px" custom-style="margin-bottom: 8px" />
-			<xq-search v-model="value3" size="large" placeholder="large 48px" />
+		<demo-section title="背景样式 bg" description="gray 灰底（默认）/ white 白底描边 / transparent 透明，bgColor 可指定任意背景色">
+			<xq-search v-model="value3" bg="gray" placeholder="gray 灰底" custom-style="margin-bottom: 8px" />
+			<xq-search v-model="value3" bg="white" placeholder="white 白底描边" custom-style="margin-bottom: 8px" />
+			<xq-search v-model="value3" bg="transparent" placeholder="transparent 透明底" custom-style="margin-bottom: 8px" />
+			<xq-search v-model="value3" bg-color="#eef4ff" placeholder="bgColor 自定义背景" />
 		</demo-section>
 
-		<demo-section title="清空与隐藏图标" description="clearable 显示清空按钮；hideIcon 隐藏放大镜">
-			<xq-search v-model="keyword" placeholder="输入后右侧出现清空" clearable @clear="onClear" custom-style="margin-bottom: 8px" />
-			<xq-search v-model="value4" hide-icon placeholder="无图标" />
+		<demo-section title="清除控件 clearabled" description="聚焦且输入内容时显示清除图标（默认开启），点击触发 clear">
+			<xq-search v-model="keyword" placeholder="聚焦后点右侧 ✕ 试试" @clear="onClear" />
 		</demo-section>
 
-		<demo-section title="右侧操作文字" description="actionText 显示右侧文字，点击触发 clickAction">
-			<xq-search v-model="value5" placeholder="请输入关键词" action-text="搜索" @click-action="onAction" />
+		<demo-section title="右侧控件 show-action" description="show-action 显示右侧搜索按钮，点击触发 custom；animation 开启后聚焦展开、失焦收起">
+			<xq-search v-model="value4" placeholder="常驻右侧按钮" @custom="onCustom" custom-style="margin-bottom: 8px" />
+			<xq-search v-model="value4" placeholder="聚焦时展开按钮" :animation="true" @custom="onCustom" />
 		</demo-section>
 
-		<demo-section title="禁用" description="disabled 禁用输入">
-			<xq-search :model-value="'禁用状态'" disabled placeholder="请输入关键词" />
+		<demo-section title="对齐方式 input-align" description="输入框内容水平对齐：left / center / right">
+			<xq-search v-model="value5" input-align="center" placeholder="居中对齐" custom-style="margin-bottom: 8px" />
+			<xq-search v-model="value5" input-align="right" placeholder="右对齐" />
+		</demo-section>
+
+		<demo-section title="尺寸与自定义样式" description="size 档位 + height/margin/颜色类属性精调">
+			<xq-search v-model="value6" size="small" placeholder="small 32px" custom-style="margin-bottom: 8px" />
+			<xq-search v-model="value6" size="large" placeholder="large 48px" custom-style="margin-bottom: 8px" />
+			<xq-search
+				v-model="value6"
+				placeholder="自定义颜色与高度"
+				:height="44"
+				color="#fa3534"
+				placeholder-color="#c0c4cc"
+				search-icon-color="#fa3534"
+				border-color="#fa3534"
+				bg="white"
+				custom-style="margin-bottom: 8px"
+			/>
+			<xq-search v-model="value6" placeholder="图标隐藏" hide-icon />
+		</demo-section>
+
+		<demo-section title="禁用" description="disabled 禁用输入，此时点击整个组件触发 click">
+			<xq-search :model-value="'禁用状态'" disabled placeholder="请输入关键词" @click="onDisabledClick" />
 		</demo-section>
 
 		<demo-api name="search" />
@@ -48,18 +69,23 @@
 	const value3 = ref('')
 	const value4 = ref('')
 	const value5 = ref('')
+	const value6 = ref('')
 	const keyword = ref('可清空的内容')
 
 	const onSearch = (value: string) => {
 		show(value === '' ? '请输入关键词' : `搜索：${value}`)
 	}
 
+	const onCustom = (value: string) => {
+		show(value === '' ? '请输入关键词' : `点击右侧按钮：${value}`)
+	}
+
 	const onClear = () => {
 		show('已清空')
 	}
 
-	const onAction = () => {
-		show(value5.value === '' ? '请输入关键词' : `搜索：${value5.value}`)
+	const onDisabledClick = () => {
+		show('搜索框被禁用，点击了组件')
 	}
 </script>
 

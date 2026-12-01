@@ -54,7 +54,7 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="隐藏按钮" description="controls=false 只保留输入框（对齐 EP）">
+		<demo-section title="隐藏按钮" description="controls=false 只保留输入框">
 			<view class="demo-number-box__row">
 				<xq-number-box v-model="value9" :controls="false" :value-width="80" placeholder="0 - 100" :min="0" :max="100" />
 			</view>

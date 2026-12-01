@@ -90,7 +90,7 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="自定义选中展示" description="selected 插槽自定义触发区内容（对齐 Element Plus 自定义标签）">
+		<demo-section title="自定义选中展示" description="selected 插槽自定义触发区内容">
 			<view class="demo-select__row">
 				<xq-select v-model="value11" :options="options">
 					<template #selected="{ selectedItems }">

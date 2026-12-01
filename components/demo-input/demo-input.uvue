@@ -17,7 +17,7 @@
 			<xq-input v-model="keyword" placeholder="自定义清除图标" clearable clear-icon="close" />
 		</demo-section>
 
-		<demo-section title="密码框" description="showPassword 显示明文 / 密文切换图标（对齐 EP show-password）">
+		<demo-section title="密码框" description="showPassword 显示明文 / 密文切换图标">
 			<xq-input v-model="password" show-password placeholder="请输入密码" />
 		</demo-section>
 

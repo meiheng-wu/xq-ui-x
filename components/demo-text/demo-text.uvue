@@ -37,7 +37,7 @@
 
 		<demo-section title="链接模式" description="mode=link 展示为链接样式，跳转配合 click 事件处理">
 			<view class="demo-text__column">
-				<xq-text mode="link" href="https://uviewpro.cn" text="uView Pro 官网" @click="onLinkClick" />
+				<xq-text mode="link" href="https://uniapp.dcloud.net.cn" text="uni-app x 官网" @click="onLinkClick" />
 			</view>
 		</demo-section>
 

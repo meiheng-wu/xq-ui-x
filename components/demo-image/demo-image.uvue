@@ -4,7 +4,7 @@
 			<xq-image :src="imgA" :height="180" mode="aspectFit" />
 		</demo-section>
 
-		<demo-section title="fit 填充模式" description="EP 语义：fill 拉伸 / contain 完整显示 / cover 裁剪填充 / scale-down 长边完整">
+		<demo-section title="fit 填充模式" description="fill 拉伸 / contain 完整显示 / cover 裁剪填充 / scale-down 长边完整">
 			<view class="demo-image__row">
 				<view class="demo-image__col">
 					<xq-image :src="imgA" :height="100" fit="fill" />
