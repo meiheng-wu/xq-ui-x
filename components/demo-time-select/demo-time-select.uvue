@@ -1,0 +1,209 @@
+<template>
+	<view class="demo-time-select">
+		<demo-section title="基础用法" description="start / end / step 生成固定时间点，v-model 绑定 HH:mm 格式值，默认 09:00-18:30 每半小时">
+			<view class="demo-time-select__row">
+				<xq-time-select v-model="value1" start="08:30" end="18:30" step="00:30" placeholder="选择时间" @change="onChange1" />
+			</view>
+			<view class="demo-time-select__tip">
+				<xq-text :text="'当前值：' + (value1 === '' ? '空' : value1)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="时间步长" description="step 控制选项间隔，00:15 表示每 15 分钟一个选项">
+			<view class="demo-time-select__row">
+				<xq-time-select v-model="value2" start="09:00" end="12:00" step="00:15" />
+			</view>
+		</demo-section>
+
+		<demo-section title="固定时间范围" description="开始时间选后，结束时间的 min-time 联动禁用早于开始的时间点">
+			<view class="demo-time-select__row">
+				<xq-time-select
+					v-model="startRange"
+					start="08:30"
+					end="18:30"
+					step="00:15"
+					placeholder="开始时间"
+					:max-time="endRange"
+					custom-style="margin-bottom: 12px"
+				/>
+				<xq-time-select
+					v-model="endRange"
+					start="08:30"
+					end="18:30"
+					step="00:15"
+					placeholder="结束时间"
+					:min-time="startRange"
+				/>
+			</view>
+			<view class="demo-time-select__tip">
+				<xq-text :text="'范围：' + (startRange === '' ? '未选' : startRange) + ' ~ ' + (endRange === '' ? '未选' : endRange)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="时间格式" description="format 支持 HH:mm 与 HH:mm:ss">
+			<view class="demo-time-select__row">
+				<xq-time-select v-model="value3" start="00:00" end="23:59" step="00:30" format="HH:mm:ss" custom-style="margin-bottom: 12px" />
+				<xq-time-select v-model="value4" start="00:00" end="23:59" step="00:30" />
+			</view>
+		</demo-section>
+
+		<demo-section title="可搜索" description="filterable 面板顶部显示搜索框，按时间文本过滤">
+			<view class="demo-time-select__row">
+				<xq-time-select v-model="value5" start="00:00" end="23:59" step="00:30" filterable />
+			</view>
+		</demo-section>
+
+		<demo-section title="可清空" description="clearable 有值时显示清空按钮，clear 事件回调">
+			<view class="demo-time-select__row">
+				<xq-time-select v-model="value6" start="09:00" end="18:00" clearable @clear="onClear" />
+			</view>
+			<view class="demo-time-select__tip">
+				<xq-text :text="clearText" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="边框样式与对齐" description="mode 可选 default / underline / none；align 控制文字对齐">
+			<view class="demo-time-select__row">
+				<xq-time-select v-model="value7" mode="underline" custom-style="margin-bottom: 12px" />
+				<xq-time-select v-model="value8" mode="none" align="center" />
+			</view>
+		</demo-section>
+
+		<demo-section title="尺寸" description="size 可选 small / normal / large">
+			<view class="demo-time-select__row">
+				<xq-time-select v-model="value9" size="small" custom-style="margin-bottom: 12px" />
+				<xq-time-select v-model="value9" custom-style="margin-bottom: 12px" />
+				<xq-time-select v-model="value9" size="large" />
+			</view>
+		</demo-section>
+
+		<demo-section title="禁用与禁用时间" description="disabled 整体禁用；min-time / max-time 把范围外的时间点置灰">
+			<view class="demo-time-select__row">
+				<xq-time-select model-value="10:00" disabled custom-style="margin-bottom: 12px" />
+				<xq-time-select v-model="value10" start="09:00" end="18:00" min-time="12:00" max-time="15:00" />
+			</view>
+			<view class="demo-time-select__tip">
+				<xq-text text="仅 12:00 ~ 15:00 可选，其余置灰" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义选项与空状态" description="option 插槽自定义选项行，empty 插槽自定义空数据（过滤无结果时）">
+			<view class="demo-time-select__row">
+				<xq-time-select v-model="value11" start="09:00" end="12:00" step="01:00" filterable>
+					<template #option="{ item, selected }">
+						<view class="demo-time-select__option">
+							<text class="demo-time-select__option-label" :class="{ 'demo-time-select__option-label--on': selected }">{{ item.label }}</text>
+							<text class="demo-time-select__option-tag">{{ parseInt(item.value) < 12 ? '上午' : '下午' }}</text>
+						</view>
+					</template>
+					<template #empty>
+						<view class="demo-time-select__empty">
+							<text class="demo-time-select__empty-text">没有匹配的时间</text>
+						</view>
+					</template>
+				</xq-time-select>
+			</view>
+		</demo-section>
+
+		<demo-section title="事件" description="open / close / change 事件回调">
+			<view class="demo-time-select__row">
+				<xq-time-select v-model="value12" start="09:00" end="12:00" @open="onOpen" @close="onClose" />
+			</view>
+			<view class="demo-time-select__tip">
+				<xq-text :text="eventText" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-api name="timeSelect" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+
+	const value1 = ref('')
+	const value2 = ref('')
+	const value3 = ref('')
+	const value4 = ref('')
+	const value5 = ref('')
+	const value6 = ref('11:30')
+	const value7 = ref('10:00')
+	const value8 = ref('10:00')
+	const value9 = ref('10:00')
+	const value10 = ref('')
+	const value11 = ref('10:00')
+	const value12 = ref('')
+	const startRange = ref('')
+	const endRange = ref('')
+	const clearText = ref('尚未清空')
+	const eventText = ref('尚未交互')
+
+	const onChange1 = (value: string) => {
+		eventText.value = `change：${value}`
+	}
+
+	const onClear = () => {
+		clearText.value = '已清空'
+	}
+
+	const onOpen = () => {
+		eventText.value = 'open'
+	}
+
+	const onClose = () => {
+		eventText.value = 'close'
+	}
+</script>
+
+<style lang="scss">
+	.demo-time-select {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-time-select__row {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-time-select__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
+	}
+
+	.demo-time-select__option {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.demo-time-select__option-label {
+		font-size: 14px;
+		color: #303133;
+	}
+
+	.demo-time-select__option-label--on {
+		color: #4080ff;
+		font-weight: bold;
+	}
+
+	.demo-time-select__option-tag {
+		font-size: 12px;
+		color: #909399;
+	}
+
+	.demo-time-select__empty {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		padding: 12px 0;
+	}
+
+	.demo-time-select__empty-text {
+		font-size: 12px;
+		color: #909399;
+	}
+</style>

@@ -1,0 +1,166 @@
+<template>
+	<view class="demo-color-picker">
+		<demo-section title="基础用法" description="v-model 双向绑定颜色字符串，支持 hex / rgba / hsl / hsv 等格式">
+			<view class="demo-color-picker__row">
+				<xq-color-picker v-model="color1" />
+				<view class="demo-color-picker__preview" :style="`background-color: ${color1 === '' ? 'transparent' : color1};`"></view>
+			</view>
+			<view class="demo-color-picker__tip">
+				<xq-text :text="'当前值：' + (color1 === '' ? '（空）' : color1)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="选择透明度" description="showAlpha 开启透明度滑块，输出 rgba 格式">
+			<view class="demo-color-picker__row">
+				<xq-color-picker v-model="color2" show-alpha />
+				<view class="demo-color-picker__preview" :style="`background-color: ${color2 === '' ? 'transparent' : color2};`"></view>
+			</view>
+			<view class="demo-color-picker__tip">
+				<xq-text :text="'当前值：' + (color2 === '' ? '（空）' : color2)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="不同尺寸" description="size 可选 small / normal / large">
+			<view class="demo-color-picker__row">
+				<xq-color-picker v-model="color3" size="small" />
+				<xq-color-picker v-model="color3" />
+				<xq-color-picker v-model="color3" size="large" />
+			</view>
+		</demo-section>
+
+		<demo-section title="预定义颜色" description="predefine 提供常用色块，点击后立即应用">
+			<xq-color-picker v-model="color4" show-alpha :predefine="predefineColors" />
+			<view class="demo-color-picker__tip">
+				<xq-text :text="'当前值：' + (color4 === '' ? '（空）' : color4)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="输出格式" description="colorFormat 指定写入 v-model 的颜色格式">
+			<view class="demo-color-picker__column">
+				<xq-color-picker v-model="color5" color-format="hex" custom-style="margin-bottom: 8px;" />
+				<xq-color-picker v-model="color6" color-format="hsl" custom-style="margin-bottom: 8px;" />
+				<xq-color-picker v-model="color7" color-format="rgba" show-alpha />
+			</view>
+			<view class="demo-color-picker__tip">
+				<xq-text :text="'hex：' + (color5 === '' ? '（空）' : color5)" size="sm" color="#909399" />
+			</view>
+			<view class="demo-color-picker__tip">
+				<xq-text :text="'hsl：' + (color6 === '' ? '（空）' : color6)" size="sm" color="#909399" />
+			</view>
+			<view class="demo-color-picker__tip">
+				<xq-text :text="'rgba：' + (color7 === '' ? '（空）' : color7)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="内联面板" description="ColorPickerPanel 可单独内联使用，适合做设置页的取色区">
+			<xq-color-picker-panel v-model="color8" show-alpha :predefine="predefineColors" />
+			<view class="demo-color-picker__tip">
+				<xq-text :text="'当前值：' + color8" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="事件" description="active-change 拖动实时触发，change 拖动结束 / 点选预定义色触发，clear 清空触发">
+			<view class="demo-color-picker__row">
+				<xq-color-picker v-model="color9" show-alpha @active-change="onActiveChange" @change="onChange" @clear="onClear" />
+				<view class="demo-color-picker__preview" :style="`background-color: ${color9 === '' ? 'transparent' : color9};`"></view>
+			</view>
+			<view class="demo-color-picker__tip">
+				<xq-text :text="'active-change ' + activeCount + ' 次，change 最后值：' + lastChanged" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="禁用" description="disabled 后无法打开面板与清空">
+			<view class="demo-color-picker__row">
+				<xq-color-picker model-value="#4080ff" disabled />
+				<xq-color-picker model-value="" disabled />
+			</view>
+		</demo-section>
+
+		<demo-api name="color-picker" />
+		<demo-api name="color-picker-panel" title="ColorPickerPanel 属性" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const color1 = ref('#409eff')
+	const color2 = ref('rgba(19, 206, 102, 0.8)')
+	const color3 = ref('#4080ff')
+	const color4 = ref('rgba(255, 69, 0, 0.68)')
+	const color5 = ref('#ff6900')
+	const color6 = ref('hsl(181, 100%, 37%)')
+	const color7 = ref('rgba(64, 128, 255, 0.6)')
+	const color8 = ref('#4080ff')
+	const color9 = ref('#ff4500')
+
+	const predefineColors = [
+		'#ff4500',
+		'#ff8c00',
+		'#ffd700',
+		'#90ee90',
+		'#00ced1',
+		'#1e90ff',
+		'#c71585',
+		'rgba(255, 69, 0, 0.68)',
+		'rgb(255, 120, 0)',
+		'hsv(51, 100, 98)',
+		'hsva(120, 40, 94, 0.5)',
+		'hsl(181, 100%, 37%)',
+		'hsla(209, 100%, 56%, 0.73)',
+		'#c7158577',
+	]
+
+	const activeCount = ref(0)
+	const lastChanged = ref('')
+
+	const onActiveChange = (value: string) => {
+		activeCount.value++
+		lastChanged.value = value
+	}
+
+	const onChange = (value: string) => {
+		lastChanged.value = value
+	}
+
+	const onClear = () => {
+		show('已清空')
+	}
+</script>
+
+<style lang="scss">
+	.demo-color-picker {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-color-picker__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.demo-color-picker__column {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-color-picker__preview {
+		width: 48px;
+		height: 24px;
+		margin-left: 12px;
+		border-radius: 4px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+	}
+
+	.demo-color-picker__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
+	}
+</style>

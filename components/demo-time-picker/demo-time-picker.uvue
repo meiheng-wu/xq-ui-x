@@ -1,0 +1,157 @@
+<template>
+	<view class="demo-time-picker">
+		<demo-section title="基础用法" description="v-model 绑定 'HH:mm:ss'，默认提供时分秒三列滚轮，点确认后回写">
+			<view class="demo-time-picker__row">
+				<xq-time-picker v-model="value1" @change="onChange1" />
+			</view>
+			<view class="demo-time-picker__tip">
+				<xq-text :text="'当前值：' + (value1 === '' ? '（未选择）' : value1)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="任意时间点（默认值）" description="defaultValue 打开面板时的默认定位时间，外部赋值 v-model 直接回显">
+			<view class="demo-time-picker__row">
+				<xq-time-picker v-model="value2" default-value="09:30:00" />
+			</view>
+			<view class="demo-time-picker__tip">
+				<xq-text :text="'当前值：' + (value2 === '' ? '（未选择）' : value2)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="时分格式" description="format 去掉 ss 即为时分两列（HH 时 mm 分），绑定值形如 'HH:mm'">
+			<view class="demo-time-picker__row">
+				<xq-time-picker v-model="value3" format="HH:mm" />
+			</view>
+			<view class="demo-time-picker__tip">
+				<xq-text :text="'当前值：' + (value3 === '' ? '（未选择）' : value3)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="时间范围" description="is-range 开启范围选择：面板顶部开始 / 结束分段切换，绑定 [开始, 结束] 数组；编辑开始端时晚于结束的时间置灰，编辑结束端时早于开始的时间置灰，无法选出倒挂范围">
+			<view class="demo-time-picker__row">
+				<xq-time-picker v-model="range1" is-range separator="—" />
+			</view>
+			<view class="demo-time-picker__tip">
+				<xq-text :text="'当前值：' + rangeText" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="限制可选时间" description="min-time / max-time 限制可选范围；disabled-hours / disabled-minutes 置灰禁用（滚轮落点自动弹回最近可用值）">
+			<view class="demo-time-picker__row">
+				<xq-time-picker v-model="value4" :min-time="'09:00'" :max-time="'18:00'" :disabled-hours="disabledHours" custom-style="margin-bottom: 12px" />
+				<xq-time-picker v-model="value5" :disabled-minutes="[15, 30, 45]" />
+			</view>
+			<view class="demo-time-picker__tip">
+				<xq-text :text="'工作时间：' + (value4 === '' ? '（未选择）' : value4) + '，避开整刻：' + (value5 === '' ? '（未选择）' : value5)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="内嵌模式" description="inline 直接嵌入页面流展示滚轮，不弹层；确认按钮回写 v-model">
+			<view class="demo-time-picker__row">
+				<xq-time-picker v-model="value6" inline />
+			</view>
+			<view class="demo-time-picker__tip">
+				<xq-text :text="'当前值：' + (value6 === '' ? '（未选择）' : value6)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="尺寸与边框" description="size 可选 small / normal / large；mode 可选 default / underline / none；align 控制对齐">
+			<view class="demo-time-picker__row">
+				<xq-time-picker v-model="value7" size="small" custom-style="margin-bottom: 12px" />
+				<xq-time-picker v-model="value7" mode="underline" align="center" custom-style="margin-bottom: 12px" />
+				<xq-time-picker v-model="value7" mode="none" align="right" />
+			</view>
+		</demo-section>
+
+		<demo-section title="禁用与只读" description="disabled 整体禁用；readonly 保留回显但不可交互">
+			<view class="demo-time-picker__row">
+				<xq-time-picker model-value="12:30:00" disabled custom-style="margin-bottom: 12px" />
+				<xq-time-picker model-value="18:45:00" readonly />
+			</view>
+		</demo-section>
+
+		<demo-section title="可清空" description="clearable 有值时显示清空按钮，clear 事件回调">
+			<view class="demo-time-picker__row">
+				<xq-time-picker v-model="value8" clearable @clear="onClear" />
+			</view>
+			<view class="demo-time-picker__tip">
+				<xq-text :text="clearText" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="事件" description="open / close / confirm / change 事件回调">
+			<view class="demo-time-picker__row">
+				<xq-time-picker v-model="value9" @open="onOpen" @close="onClose" @confirm="onConfirm" />
+			</view>
+			<view class="demo-time-picker__tip">
+				<xq-text :text="eventText" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-api name="time-picker" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref } from 'vue'
+
+	const value1 = ref('')
+	const value2 = ref('')
+	const value3 = ref('12:30')
+	const value4 = ref('')
+	const value5 = ref('')
+	const value6 = ref('')
+	const value7 = ref('')
+	const value8 = ref('')
+	const value9 = ref('')
+	const range1 = ref<string[]>(['', ''])
+	const clearText = ref('尚未清空')
+	const eventText = ref('尚未交互')
+
+	const disabledHours = [0, 1, 2, 3, 4, 5, 6, 7, 8, 19, 20, 21, 22, 23]
+
+	const rangeText = computed<string>(() => {
+		const start = range1.value.length > 0 ? range1.value[0] : ''
+		const end = range1.value.length > 1 ? range1.value[1] : ''
+		if (start === '' && end === '') return '（未选择）'
+		return `${start === '' ? '？' : start} 至 ${end === '' ? '？' : end}`
+	})
+
+	const onChange1 = (value: string | string[]) => {
+		eventText.value = `change：${value}`
+	}
+
+	const onClear = () => {
+		clearText.value = '已清空'
+	}
+
+	const onOpen = () => {
+		eventText.value = 'open'
+	}
+
+	const onClose = () => {
+		eventText.value = 'close'
+	}
+
+	const onConfirm = (value: string | string[]) => {
+		eventText.value = `confirm：${value}`
+	}
+</script>
+
+<style lang="scss">
+	.demo-time-picker {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-time-picker__row {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-time-picker__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
+	}
+</style>

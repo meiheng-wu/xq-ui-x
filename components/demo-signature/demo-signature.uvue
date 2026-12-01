@@ -1,0 +1,247 @@
+<template>
+	<view class="demo-signature">
+		<demo-section title="基础用法" description="在签名区手写，点击「确定」通过 submit 事件回传 base64 图片，弹窗预览">
+			<xq-signature @submit="onSubmit" />
+		</demo-section>
+
+		<demo-section title="自定义画笔" description="lineColor 与 lineWidth 控制笔迹颜色与粗细，已落下的笔画保持原有颜色与粗细">
+			<xq-signature line-color="#fa3534" :line-width="6" @submit="onSubmit" />
+		</demo-section>
+
+		<demo-section title="提示语" description="tips / tipsSize / tipsColor 自定义提示文案与样式；showTips=false 关闭提示层">
+			<xq-signature tips="请在此签名确认" :tips-size="20" tips-color="rgba(144, 147, 153, 0.45)" custom-style="margin-bottom: 8px" @submit="onSubmit" />
+			<xq-signature :show-tips="false" @submit="onSubmit" />
+		</demo-section>
+
+		<demo-section title="按钮配置" description="showClear / showRevoke / showConfirm 控制按钮显隐，clearText / revokeText / confirmText 自定义文案">
+			<xq-signature :show-revoke="true" clear-text="重写" revoke-text="撤销" confirm-text="保存" @submit="onSubmit" />
+		</demo-section>
+
+		<demo-section title="实例方法" description="关闭内置按钮后，可通过 ref 调用 clear / revoke / done 自行控制">
+			<xq-signature ref="signatureRef" :height="160" :show-clear="false" :show-confirm="false" :show-revoke="false" />
+			<view class="demo-signature__actions">
+				<view class="demo-signature__action">
+					<xq-button size="small" @click="onClear">清空</xq-button>
+				</view>
+				<view class="demo-signature__action">
+					<xq-button size="small" type="warning" @click="onRevoke">撤销</xq-button>
+				</view>
+				<view class="demo-signature__action">
+					<xq-button size="small" type="primary" @click="onDone">导出</xq-button>
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="背景与导出格式" description="exportBgColor 会写入导出图，jpeg 的透明区域会变黑务必设置导出底色；bgColor 只做签名区容器底色不参与导出">
+			<xq-signature
+				export-bg-color="#ffffff"
+				line-color="#303133"
+				tips="背景色 #ffffff · jpeg"
+				export-format="jpeg"
+				:quality="0.6"
+				custom-style="margin-bottom: 8px"
+				@submit="onSubmit"
+			/>
+			<xq-signature export-bg-color="#f8f8f8" line-color="#303133" tips="背景色 #f8f8f8" @submit="onSubmit" />
+		</demo-section>
+
+		<demo-section title="自定义尺寸" description="width 支持百分比与带单位字符串，height 控制签名区高度">
+			<xq-signature width="80%" :height="140" @submit="onSubmit" />
+		</demo-section>
+
+		<demo-section title="禁用书写" description="disabled=true 时不可手写，按钮与导出不受影响">
+			<xq-signature :disabled="true" @submit="onSubmit" />
+		</demo-section>
+
+		<demo-section title="格子类型" description="gridType 可选 mi 米字格、tian 田字格、nine 九宫格，外框实线、内部参考线为虚线；不传则不显示格线">
+			<xq-signature grid-type="mi" guide-text="米字格" :height="160" export-bg-color="#ffffff" line-color="#303133" :show-tips="false" custom-style="margin-bottom: 8px" @submit="onSubmit" />
+			<xq-signature grid-type="tian" guide-text="田字格" :height="160" export-bg-color="#ffffff" line-color="#303133" :show-tips="false" custom-style="margin-bottom: 8px" @submit="onSubmit" />
+			<xq-signature grid-type="nine" guide-text="九宫格" :height="160" export-bg-color="#ffffff" line-color="#303133" :show-tips="false" @submit="onSubmit" />
+		</demo-section>
+
+		<demo-section title="格子大小" description="gridSize 控制格子边长（自动钳制在 24-120），格子越大每行格数越少">
+			<xq-signature grid-type="mi" :grid-size="32" :height="140" :show-tips="false" custom-style="margin-bottom: 8px" @submit="onSubmit" />
+			<xq-signature grid-type="mi" :grid-size="64" :height="140" :show-tips="false" custom-style="margin-bottom: 8px" @submit="onSubmit" />
+			<xq-signature grid-type="mi" :grid-size="96" :height="140" :show-tips="false" @submit="onSubmit" />
+		</demo-section>
+
+		<demo-section title="网格与描红颜色" description="gridColor 控制网格线颜色，guideColor 控制描红文字颜色；默认都是参考线红，换成蓝或灰可得钢笔、铅笔字帖的观感">
+			<xq-signature
+				grid-type="tian"
+				guide-text="水墨"
+				grid-color="rgba(64, 158, 255, 0.75)"
+				guide-color="rgba(64, 158, 255, 0.35)"
+				:height="140"
+				export-bg-color="#ffffff"
+				line-color="#1f2d3d"
+				:show-tips="false"
+				custom-style="margin-bottom: 8px"
+				@submit="onSubmit"
+			/>
+			<xq-signature
+				grid-type="mi"
+				guide-text="听雨"
+				grid-color="#c0c4cc"
+				guide-color="rgba(96, 98, 102, 0.35)"
+				:height="140"
+				export-bg-color="#f7f8fa"
+				line-color="#303133"
+				:show-tips="false"
+				@submit="onSubmit"
+			/>
+		</demo-section>
+
+		<demo-section title="描红内容" description="guideText 逐字写入格子，行数随文字长度增加，默认整块垂直居中；超出画布能容纳的字数自动截断">
+			<xq-signature grid-type="mi" guide-text="永" :height="140" export-bg-color="#ffffff" line-color="#303133" :show-tips="false" custom-style="margin-bottom: 8px" @submit="onSubmit" />
+			<xq-signature grid-type="mi" guide-text="书山有路勤为径学海无涯苦作舟" :height="140" export-bg-color="#ffffff" line-color="#303133" :show-tips="false" @submit="onSubmit" />
+		</demo-section>
+
+		<demo-section title="格线对齐" description="gridAlign 控制格线的垂直位置：默认 center 居中，设为 top 顶对齐适合字帖式多行从上往下书写">
+			<xq-signature grid-type="mi" guide-text="居中" :height="160" export-bg-color="#ffffff" line-color="#303133" :show-tips="false" custom-style="margin-bottom: 8px" @submit="onSubmit" />
+			<xq-signature grid-type="mi" guide-text="顶齐" grid-align="top" :height="160" export-bg-color="#ffffff" line-color="#303133" :show-tips="false" @submit="onSubmit" />
+		</demo-section>
+
+		<demo-section title="导出与撤销" description="格线在画布内，撤销、清空后自动重铺，导出图保留网格；描红文字只作屏幕提示不写入导出图">
+			<xq-signature
+				grid-type="mi"
+				guide-text="签名练习"
+				:show-revoke="true"
+				export-bg-color="#ffffff"
+				line-color="#303133"
+				:show-tips="false"
+				custom-style="margin-bottom: 8px"
+				@submit="onSubmit"
+			/>
+			<xq-signature grid-type="mi" guide-text="签到" :height="140" :show-tips="false" @submit="onSubmit" />
+		</demo-section>
+
+		<demo-section title="导出笔迹（不含格）" description="exportGrid 默认 true 导出保留网格与笔迹；设为 false 只导出底色与笔迹，描红始终不写入导出图">
+			<xq-signature
+				grid-type="mi"
+				guide-text="签名练习"
+				:export-grid="false"
+				export-bg-color="#ffffff"
+				line-color="#303133"
+				:show-tips="false"
+				custom-style="margin-bottom: 8px"
+				@submit="onSubmit"
+			/>
+			<xq-signature
+				grid-type="mi"
+				guide-text="签名练习"
+				:export-grid="true"
+				export-bg-color="#ffffff"
+				line-color="#303133"
+				:show-tips="false"
+				@submit="onSubmit"
+			/>
+		</demo-section>
+
+		<demo-section title="事件" description="start 落笔触发，signing 书写过程持续触发，end 抬笔触发">
+			<xq-signature @start="onStart" @signing="onSigning" @end="onEnd" />
+			<view class="demo-signature__tip">
+				<xq-text :text="'落笔 ' + startCount + ' 次，移动 ' + moveCount + ' 次，抬笔 ' + endCount + ' 次'" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-api name="signature" />
+
+		<xq-modal v-model="showPreview" title="签名图片" confirm-text="关闭" :show-cancel-button="true" cancel-text="复制 base64" @confirm="showPreview = false" @cancel="onCopy">
+			<image v-if="preview !== ''" class="demo-signature__preview" :src="preview" mode="widthFix" />
+		</xq-modal>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqSignatureExpose } from '@/uni_modules/xq-ui/components/xq-signature/types'
+
+	const { show } = useToast()
+
+	const showPreview = ref(false)
+	const preview = ref('')
+	const signatureRef = ref<XqSignatureExpose | null>(null)
+
+	const startCount = ref(0)
+	const moveCount = ref(0)
+	const endCount = ref(0)
+
+	const onSubmit = (image: string): void => {
+		if (image === '') {
+			show('请先手写')
+			return
+		}
+		preview.value = image
+		showPreview.value = true
+	}
+
+	const onClear = (): void => {
+		signatureRef.value?.clear()
+	}
+
+	const onRevoke = (): void => {
+		signatureRef.value?.revoke()
+	}
+
+	const onDone = (): void => {
+		const image = signatureRef.value?.done() ?? ''
+		if (image === '') {
+			show('请先手写')
+			return
+		}
+		preview.value = image
+		showPreview.value = true
+	}
+
+	const onStart = (): void => {
+		startCount.value++
+	}
+
+	const onSigning = (): void => {
+		moveCount.value++
+	}
+
+	const onEnd = (): void => {
+		endCount.value++
+	}
+
+	const onCopy = (): void => {
+		uni.setClipboardData({
+			data: preview.value,
+			success: () => {
+				show('已复制')
+			},
+		})
+		showPreview.value = false
+	}
+</script>
+
+<style lang="scss">
+	.demo-signature {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-signature__actions {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-end;
+		margin-top: 12px;
+	}
+
+	.demo-signature__action {
+		margin-left: 10px;
+	}
+
+	.demo-signature__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
+	}
+
+	.demo-signature__preview {
+		width: 100%;
+	}
+</style>

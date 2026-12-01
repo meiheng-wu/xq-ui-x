@@ -1,0 +1,159 @@
+<template>
+	<view class="demo-date-picker-pane">
+		<demo-section title="基础用法" description="直接嵌入页面流的日期面板，v-model 即选即得">
+			<xq-date-picker-pane v-model="date1" />
+			<view class="demo-date-picker-pane__tip">
+				<xq-text :text="'当前值：' + (date1 === '' ? '未选择' : date1)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="无边框" description="border=false 常用于嵌入卡片场景">
+			<xq-date-picker-pane v-model="date2" :border="false" />
+		</demo-section>
+
+		<demo-section title="月 / 年面板" description="type=month / type=year，或点头部标签切换视图">
+			<xq-date-picker-pane v-model="month1" type="month" />
+			<xq-date-picker-pane v-model="year1" type="year" />
+		</demo-section>
+
+		<demo-section title="日期范围 daterange" description="双面板联动，先点起点再点终点，自动交换顺序">
+			<xq-date-picker-pane v-model="range1" type="daterange" />
+			<view class="demo-date-picker-pane__tip">
+				<xq-text :text="'范围：' + (range1.length === 2 ? range1[0] + ' ~ ' + range1[1] : '未完成')" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="月 / 年范围" description="monthrange / yearrange，右面板默认展示下一格 / 下十年">
+			<xq-date-picker-pane v-model="range2" type="monthrange" />
+			<xq-date-picker-pane v-model="range3" type="yearrange" />
+		</demo-section>
+
+		<demo-section title="多选日期 / 月份" description="type=dates / months，连续勾选，数组值">
+			<xq-date-picker-pane v-model="multi1" type="dates" />
+			<view class="demo-date-picker-pane__tip">
+				<xq-text :text="'已选 ' + multi1.length + ' 天' + (multi1.length > 0 ? '：' + multi1.join('、') : '')" size="sm" color="#909399" />
+			</view>
+			<xq-date-picker-pane v-model="multi2" type="months" />
+		</demo-section>
+
+		<demo-section title="unlink-panels 双面板独立" description="左右面板各自翻页">
+			<xq-date-picker-pane v-model="range4" type="daterange" :unlink-panels="true" />
+		</demo-section>
+
+		<demo-section title="single-panel 单面板范围" description="单面板顺序选起止">
+			<xq-date-picker-pane v-model="range5" type="daterange" :single-panel="true" />
+		</demo-section>
+
+		<demo-section title="快捷选项" description="shortcuts 左侧列，点击直接选中">
+			<xq-date-picker-pane v-model="date3" :shortcuts="shortcuts" />
+		</demo-section>
+
+		<demo-section title="禁用日期" description="minDate / maxDate 与 disabledDate 函数">
+			<xq-date-picker-pane v-model="date4" min-date="2026-12-01" max-date="2026-12-31" />
+			<xq-date-picker-pane v-model="date5" :disabled-date="disableWeekend" />
+		</demo-section>
+
+		<demo-section title="确定按钮" description="show-confirm 后底部出现确定，点击派发 confirm">
+			<xq-date-picker-pane v-model="date6" :show-confirm="true" @confirm="onConfirm" />
+		</demo-section>
+
+		<demo-section title="禁用与清除" description="disabled 整面板置灰；clearable 在有值时显示清除">
+			<xq-date-picker-pane model-value="2026-12-10" disabled />
+			<xq-date-picker-pane v-model="date7" />
+		</demo-section>
+
+		<demo-section title="cellClassName 自定义单元格" description="cellClassName 给周末格子加自定义类名">
+			<xq-date-picker-pane v-model="date9" :cell-class-name="markWeekend" custom-class="demo-pane-mark" />
+		</demo-section>
+
+		<demo-section title="panel-change 事件" description="翻年 / 翻月 / 切换视图时触发">
+			<xq-date-picker-pane v-model="date8" @panel-change="onPanelChange" />
+			<view class="demo-date-picker-pane__tip">
+				<xq-text :text="'最近视图：' + lastPanel" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-api name="datePickerPane" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqDatePickerShortcut } from '@/uni_modules/xq-ui/components/xq-date-picker-pane/types'
+	import type { XqDatePickerPanePanelChange } from '@/uni_modules/xq-ui/components/xq-date-picker-pane/types'
+
+	const { show } = useToast()
+
+	const date1 = ref('')
+	const date2 = ref('2026-12-05')
+	const date3 = ref('')
+	const date4 = ref('')
+	const date5 = ref('')
+	const date6 = ref('')
+	const date7 = ref('2026-12-18')
+	const date8 = ref('')
+	const date9 = ref('')
+	const month1 = ref('')
+	const year1 = ref('')
+	const range1 = ref<string[]>([])
+	const range2 = ref<string[]>([])
+	const range3 = ref<string[]>([])
+	const range4 = ref<string[]>([])
+	const range5 = ref<string[]>([])
+	const multi1 = ref<string[]>([])
+	const multi2 = ref<string[]>([])
+	const lastPanel = ref('')
+
+	const pad = (n: number): string => (n < 10 ? `0${n}` : String(n))
+	const formatDay = (offset: number): string => {
+		const d = new Date()
+		d.setDate(d.getDate() + offset)
+		return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+	}
+
+	const shortcuts: XqDatePickerShortcut[] = [
+		{ label: '今天', value: formatDay(0) },
+		{ label: '明天', value: formatDay(1) },
+		{ label: '一周后', value: formatDay(7) },
+		{ label: '一月后', value: formatDay(30) },
+	]
+
+	const disableWeekend = (date: string): boolean => {
+		const d = new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)))
+		return d.getDay() === 0 || d.getDay() === 6
+	}
+
+	const markWeekend = (ctx: { weekday: number }): string => {
+		return ctx.weekday === 0 || ctx.weekday === 6 ? 'demo-pane-weekend' : ''
+	}
+
+	const onConfirm = (value: string) => {
+		show(`确定：${value}`)
+	}
+
+	const onPanelChange = (result: XqDatePickerPanePanelChange) => {
+		lastPanel.value = `${result.year} 年 ${result.month} 月（${result.mode}）`
+	}
+</script>
+
+<style lang="scss">
+	.demo-date-picker-pane {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.demo-date-picker-pane__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
+	}
+</style>
+
+<style lang="scss">
+	/* cellClassName 注入的自定义类（需全局样式） */
+	.demo-pane-mark .demo-pane-weekend {
+		background-color: rgba(255, 153, 0, 0.12);
+	}
+</style>

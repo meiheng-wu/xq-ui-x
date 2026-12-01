@@ -121,6 +121,12 @@
 			}
 		},
 		{
+			"path": "pages/other/tt/index",
+			"style": {
+				"navigationBarTitleText": "原文直译"
+			}
+		},
+		{
 			"path": "pages/hooks/useToast",
 			"style": {
 				"navigationBarTitleText": "useToast"
@@ -187,12 +193,20 @@
 				{ "path": "radio/index", "style": { "navigationBarTitleText": "Radio 单选框" } },
 				{ "path": "numberBox/index", "style": { "navigationBarTitleText": "NumberBox 步进器" } },
 				{ "path": "slider/index", "style": { "navigationBarTitleText": "Slider 滑块" } },
+				{ "path": "colorPicker/index", "style": { "navigationBarTitleText": "ColorPicker 颜色选择器" } },
+				{ "path": "signature/index", "style": { "navigationBarTitleText": "Signature 签名板" } },
 				{ "path": "rate/index", "style": { "navigationBarTitleText": "Rate 评分" } },
 				{ "path": "picker/index", "style": { "navigationBarTitleText": "Picker 选择器" } },
 				{ "path": "select/index", "style": { "navigationBarTitleText": "Select 选择器" } },
+				{ "path": "treeSelect/index", "style": { "navigationBarTitleText": "TreeSelect 树形选择" } },
+				{ "path": "time-select/index", "style": { "navigationBarTitleText": "TimeSelect 时间选择" } },
+				{ "path": "timePicker/index", "style": { "navigationBarTitleText": "TimePicker 时间选择器" } },
+				{ "path": "transfer/index", "style": { "navigationBarTitleText": "Transfer 穿梭框" } },
 				{ "path": "search/index", "style": { "navigationBarTitleText": "Search 搜索" } },
 				{ "path": "keyboard/index", "style": { "navigationBarTitleText": "Keyboard 键盘" } },
 				{ "path": "calendar/index", "style": { "navigationBarTitleText": "Calendar 日历" } },
+				{ "path": "datePicker/index", "style": { "navigationBarTitleText": "DatePicker 日期选择器" } },
+				{ "path": "datePickerPane/index", "style": { "navigationBarTitleText": "DatePickerPane 日期选择器面板" } },
 				{ "path": "upload/index", "style": { "navigationBarTitleText": "Upload 上传" } },
 				{ "path": "verificationCode/index", "style": { "navigationBarTitleText": "VerificationCode 验证码" } },
 				{ "path": "inputOtp/index", "style": { "navigationBarTitleText": "InputOtp 一次性密码输入框" } }

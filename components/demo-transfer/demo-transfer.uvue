@@ -1,0 +1,210 @@
+<template>
+	<view class="demo-transfer">
+		<demo-section title="基础用法" description="data 传全量数据，v-model 绑定右侧 key 集合；勾选后点中间按钮迁移，change 回传方向与迁移项">
+			<view class="demo-transfer__row">
+				<xq-transfer v-model="value1" :data="data" @change="onChange1" />
+			</view>
+			<view class="demo-transfer__tip">
+				<xq-text :text="changeText1" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="可搜索" description="filterable 在两个面板顶部显示搜索框，按 label 过滤；头部全选框按过滤结果计算">
+			<view class="demo-transfer__row">
+				<xq-transfer v-model="value2" :data="data" filterable />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义标题与列表高度" description="leftTitle / rightTitle 自定义面板标题；listHeight 调列表高度；面板默认 flex 自适应父容器宽度，width 传正数固定 px 宽度">
+			<view class="demo-transfer__row">
+				<xq-transfer v-model="value3" :data="data" left-title="全部城市" right-title="已选城市" :list-height="180" />
+			</view>
+		</demo-section>
+
+		<demo-section title="超长文本省略" description="label 超出面板宽度时单行省略（...），不换行不撑破布局；后期计划：鼠标 hover / 长按弹出完整内容">
+			<view class="demo-transfer__row">
+				<xq-transfer v-model="value6" :data="longLabelData" />
+			</view>
+		</demo-section>
+
+		<demo-section title="禁用" description="disabled 禁用整个穿梭框；data 的 disabled 单独禁用某行（不可勾选、不可迁移）">
+			<view class="demo-transfer__row">
+				<xq-transfer :model-value="[1, 3]" :data="disabledData" disabled />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义选项与空状态" description="left-option / right-option 插槽自定义选项行，left-empty / right-empty 自定义空数据">
+			<view class="demo-transfer__row">
+				<xq-transfer v-model="value4" :data="data" filterable>
+					<template #left-option="{ item }">
+						<view class="demo-transfer__option">
+							<text class="demo-transfer__option-label">{{ item.label }}</text>
+							<text class="demo-transfer__option-value">key: {{ item.key }}</text>
+						</view>
+					</template>
+					<template #right-option="{ item }">
+						<view class="demo-transfer__option">
+							<text class="demo-transfer__option-label">{{ item.label }}</text>
+							<text class="demo-transfer__option-tag">已选</text>
+						</view>
+					</template>
+					<template #right-empty>
+						<view class="demo-transfer__empty">
+							<text class="demo-transfer__empty-text">还没有选中任何城市</text>
+						</view>
+					</template>
+				</xq-transfer>
+			</view>
+		</demo-section>
+
+		<demo-section title="事件与 expose" description="left-check / right-check 勾选回调；ref 调 clearQuery 清空搜索、clearChecked 清空勾选">
+			<view class="demo-transfer__row">
+				<xq-transfer ref="transferRef" v-model="value5" :data="data" filterable @left-check="onLeftCheck" @right-check="onRightCheck" />
+			</view>
+			<view class="demo-transfer__tip">
+				<xq-text :text="eventText" size="sm" color="#909399" />
+			</view>
+			<view class="demo-transfer__btns">
+				<xq-button size="small" :custom-style="btnStyle" @click="onClearQuery">清空搜索</xq-button>
+				<xq-button size="small" :custom-style="btnStyle" @click="onClearChecked">清空勾选</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-api name="transfer" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import type { XqTransferItem } from '@/uni_modules/xq-ui/components/xq-transfer/types'
+
+	const value1 = ref<(string | number)[]>([1, 4])
+	const value2 = ref<(string | number)[]>([])
+	const value3 = ref<(string | number)[]>([2])
+	const value4 = ref<(string | number)[]>([])
+	const value5 = ref<(string | number)[]>([])
+	const value6 = ref<(string | number)[]>([])
+	const changeText1 = ref('尚未迁移')
+	const eventText = ref('尚未交互')
+	const transferRef = ref<{ clearQuery: (side?: 'left' | 'right' | 'both') => void; clearChecked: () => void } | null>(null)
+
+	const data: XqTransferItem[] = [
+		{ key: 1, label: '北京' },
+		{ key: 2, label: '上海' },
+		{ key: 3, label: '广州' },
+		{ key: 4, label: '深圳' },
+		{ key: 5, label: '杭州' },
+		{ key: 6, label: '成都' },
+		{ key: 7, label: '武汉' },
+		{ key: 8, label: '南京' },
+	]
+
+	const longLabelData: XqTransferItem[] = [
+		{ key: 1, label: '内蒙古自治区呼和浩特市赛罕区' },
+		{ key: 2, label: '新疆维吾尔自治区伊犁哈萨克自治州' },
+		{ key: 3, label: '甘肃省临夏回族自治州积石山保安族东乡族撒拉族自治县' },
+		{ key: 4, label: '云南省西双版纳傣族自治州勐腊县' },
+		{ key: 5, label: '上海' },
+	]
+
+	const disabledData: XqTransferItem[] = [
+		{ key: 1, label: '北京' },
+		{ key: 2, label: '上海', disabled: true },
+		{ key: 3, label: '广州' },
+		{ key: 4, label: '深圳' },
+	]
+
+	const onChange1 = (value: (string | number)[], direction: 'left' | 'right', movedItems: XqTransferItem[]) => {
+		const labels = movedItems.map((item) => item.label).join('、')
+		changeText1.value = `change：${direction === 'right' ? '右移' : '左移'} ${labels}，当前值 [${value.join(', ')}]`
+	}
+
+	const onLeftCheck = (keys: (string | number)[]) => {
+		eventText.value = `left-check：[${keys.join(', ')}]`
+	}
+
+	const onRightCheck = (keys: (string | number)[]) => {
+		eventText.value = `right-check：[${keys.join(', ')}]`
+	}
+
+	const onClearQuery = () => {
+		transferRef.value?.clearQuery()
+		eventText.value = 'clearQuery 已调用'
+	}
+
+	const onClearChecked = () => {
+		transferRef.value?.clearChecked()
+		eventText.value = 'clearChecked 已调用'
+	}
+
+	const btnStyle = 'margin-right: 8px'
+</script>
+
+<style lang="scss">
+	.demo-transfer {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-transfer__row {
+		display: flex;
+		flex-direction: row;
+	}
+
+	.demo-transfer__tip {
+		margin-top: 8px;
+	}
+
+	.demo-transfer__btns {
+		display: flex;
+		flex-direction: row;
+		margin-top: 8px;
+	}
+
+	.demo-transfer__option {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+	}
+
+	.demo-transfer__option-label {
+		flex: 1;
+		min-width: 0;
+		font-size: 14px;
+		color: var(--xq-text-color, #303133);
+		lines: 1;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		overflow: hidden;
+	}
+
+	.demo-transfer__option-value {
+		flex-shrink: 0;
+		margin-left: 8px;
+		font-size: 11px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-transfer__option-tag {
+		flex-shrink: 0;
+		margin-left: 8px;
+		font-size: 11px;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-transfer__empty {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.demo-transfer__empty-text {
+		font-size: 12px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+</style>

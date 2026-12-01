@@ -1,0 +1,185 @@
+<template>
+	<view class="demo-date-picker">
+		<demo-section title="基础用法" description="点击字段框弹出面板，选完即回填并收起">
+			<xq-date-picker v-model="date1" />
+			<view class="demo-date-picker__tip">
+				<xq-text :text="'当前值：' + (date1 === '' ? '未选择' : date1)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="展示格式 format" description="YYYY-MM-DD / YYYY/M/D / YYYY年M月D日">
+			<xq-date-picker v-model="date2" format="YYYY/MM/DD" placeholder="斜杠格式" />
+			<xq-date-picker v-model="date3" format="YYYY年M月D日" placeholder="中文格式" />
+		</demo-section>
+
+		<demo-section title="月 / 年选择" description="type=month 选到月，type=year 选到年">
+			<xq-date-picker v-model="month1" type="month" title="选择月份" placeholder="选择月份" />
+			<xq-date-picker v-model="year1" type="year" title="选择年份" placeholder="选择年份" />
+		</demo-section>
+
+		<demo-section title="日期范围 daterange" description="双面板联动，选起止两端自动交换顺序">
+			<xq-date-picker v-model="range1" type="daterange" title="选择日期范围" />
+			<view class="demo-date-picker__tip">
+				<xq-text :text="'范围：' + (range1.length === 2 ? range1[0] + ' ~ ' + range1[1] : '未完成')" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="月 / 年范围" description="type=monthrange / yearrange，右面板默认展示下一格">
+			<xq-date-picker v-model="range2" type="monthrange" title="选择月份范围" start-placeholder="开始月份" end-placeholder="结束月份" />
+			<xq-date-picker v-model="range3" type="yearrange" title="选择年份范围" />
+		</demo-section>
+
+		<demo-section title="多选日期 / 月份 / 年份" description="type=dates / months / years，连续勾选不关闭，数组回显">
+			<xq-date-picker v-model="multi1" type="dates" title="多选日期" />
+			<xq-date-picker v-model="multi2" type="months" title="多选月份" />
+		</demo-section>
+
+		<demo-section title="unlink-panels 双面板独立" description="左右面板各自翻页，不再联动">
+			<xq-date-picker v-model="range4" type="daterange" :unlink-panels="true" title="独立翻页" />
+		</demo-section>
+
+		<demo-section title="single-panel 单面板范围" description="强制单面板顺序选择起止">
+			<xq-date-picker v-model="range5" type="daterange" :single-panel="true" title="单面板范围" />
+		</demo-section>
+
+		<demo-section title="范围 + 最早最晚限制" description="minDate / maxDate 限制起止两端，范围外置灰">
+			<xq-date-picker
+				v-model="range6"
+				type="daterange"
+				title="限制范围"
+				min-date="2026-12-01"
+				max-date="2026-12-31"
+			/>
+		</demo-section>
+
+		<demo-section title="calendar-change 过程事件" description="选起点 / 完成两端都会派发">
+			<xq-date-picker v-model="range7" type="daterange" :single-panel="true" title="过程事件" @calendar-change="onCalendarChange" />
+			<view class="demo-date-picker__tip">
+				<xq-text :text="lastCalendar" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="确定模式" description="showConfirm 后选完不关闭，需点右上角确定">
+			<xq-date-picker v-model="date4" :show-confirm="true" :hide-on-pick="false" title="确认选择" />
+		</demo-section>
+
+		<demo-section title="快捷选项" description="shortcuts 点击直接选中并关闭">
+			<xq-date-picker
+				v-model="date5"
+				title="快捷选择"
+				:shortcuts="shortcuts"
+				:disabled-date="disableWeekend"
+			/>
+		</demo-section>
+
+		<demo-section title="禁用日期" description="minDate / maxDate 与 disabledDate 函数，范围外置灰">
+			<xq-date-picker
+				v-model="date6"
+				title="限制范围"
+				min-date="2026-12-01"
+				max-date="2026-12-31"
+			/>
+			<xq-date-picker
+				v-model="date7"
+				title="禁用周末"
+				:disabled-date="disableWeekend"
+			/>
+		</demo-section>
+
+		<demo-section title="禁用 / 只读 / 清除" description="disabled 禁弹面板，readonly 只读不可清，clearable 显示清除">
+			<xq-date-picker model-value="2026-12-10" disabled />
+			<xq-date-picker model-value="2026-12-11" readonly />
+			<xq-date-picker v-model="date8" />
+		</demo-section>
+
+		<demo-section title="事件" description="confirm / cancel / clear / open / close">
+			<xq-date-picker v-model="date9" title="事件演示" @confirm="onConfirm" @cancel="onCancel" @clear="onClear" />
+		</demo-section>
+
+		<demo-api name="datePicker" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqDatePickerShortcut } from '@/uni_modules/xq-ui/components/xq-date-picker/types'
+	import type { XqDatePickerPaneCalendarChange } from '@/uni_modules/xq-ui/components/xq-date-picker-pane/types'
+
+	const { show } = useToast()
+
+	const date1 = ref('')
+	const date2 = ref('2026-12-01')
+	const date3 = ref('')
+	const date4 = ref('')
+	const date5 = ref('')
+	const date6 = ref('')
+	const date7 = ref('')
+	const date8 = ref('2026-12-15')
+	const date9 = ref('')
+	const month1 = ref('')
+	const year1 = ref('')
+	const range1 = ref<string[]>([])
+	const range2 = ref<string[]>([])
+	const range3 = ref<string[]>([])
+	const range4 = ref<string[]>([])
+	const range5 = ref<string[]>([])
+	const range6 = ref<string[]>([])
+	const range7 = ref<string[]>([])
+	const multi1 = ref<string[]>([])
+	const multi2 = ref<string[]>([])
+	const lastCalendar = ref('尚未选择')
+
+	const pad = (n: number): string => (n < 10 ? `0${n}` : String(n))
+	const formatDay = (offset: number): string => {
+		const d = new Date()
+		d.setDate(d.getDate() + offset)
+		return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+	}
+
+	const shortcuts: XqDatePickerShortcut[] = [
+		{ label: '今天', value: formatDay(0) },
+		{ label: '明天', value: formatDay(1) },
+		{ label: '一周后', value: formatDay(7) },
+	]
+
+	const disableWeekend = (date: string): boolean => {
+		const d = new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)))
+		return d.getDay() === 0 || d.getDay() === 6
+	}
+
+	const onConfirm = (result: { value: string | string[] }) => {
+		const text = Array.isArray(result.value) ? result.value.join(' ~ ') : result.value
+		show(`确认：${text}`)
+	}
+
+	const onCancel = () => {
+		show('已取消')
+	}
+
+	const onClear = () => {
+		show('已清除')
+	}
+
+	const onCalendarChange = (result: XqDatePickerPaneCalendarChange) => {
+		if (result.selecting) {
+			lastCalendar.value = `已选起点：${result.rangeStart}，请选终点`
+		} else {
+			lastCalendar.value = `完成：${result.rangeStart} ~ ${result.rangeEnd}`
+		}
+	}
+</script>
+
+<style lang="scss">
+	.demo-date-picker {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.demo-date-picker__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
+	}
+</style>

@@ -1,0 +1,378 @@
+<template>
+	<view class="demo-tree-select">
+		<demo-section title="基础用法" description="data 传树形数组，v-model 绑定叶子节点 key；有子节点的节点点击行为是展开 / 收起">
+			<view class="demo-tree-select__row">
+				<xq-tree-select v-model="value1" :data="treeData" placeholder="请选择城市" @change="onChange1" />
+			</view>
+			<view class="demo-tree-select__tip">
+				<xq-text :text="'当前值：' + valueText1" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="选中任意层级" description="leafOnly 为 false 时父节点也可选中（点击父节点会同时展开）；checkStrictly 单选无展开联动">
+			<view class="demo-tree-select__row">
+				<xq-tree-select v-model="value2" :data="treeData" :leaf-only="false" custom-style="margin-bottom: 12px" />
+				<xq-tree-select v-model="value3" :data="treeData" check-strictly />
+			</view>
+			<view class="demo-tree-select__tip">
+				<xq-text :text="'leafOnly=false：' + valueText2 + '；checkStrictly：' + valueText3" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="可搜索" description="filterable 面板顶部显示搜索框，命中节点的子树整体保留，祖先链自动展开；filterMethod 可自定义匹配">
+			<view class="demo-tree-select__row">
+				<xq-tree-select v-model="value4" :data="bigTree" filterable />
+			</view>
+		</demo-section>
+
+		<demo-section title="多选级联" description="multiple + showFooter 确认模式：勾选父节点带动全部子节点，父节点显示全选 / 半选，绑定值为叶子 key 数组">
+			<view class="demo-tree-select__row">
+				<xq-tree-select v-model="multi1" :data="treeData" multiple collapse-tags :max-collapse-tags="2" show-footer @check="onCheck" />
+			</view>
+			<view class="demo-tree-select__tip">
+				<xq-text :text="'已选：' + multiText1" size="sm" color="#909399" />
+			</view>
+			<view class="demo-tree-select__tip">
+				<xq-text :text="checkText" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="多选（无底部按钮）" description="不开 showFooter 时点选即时回写 v-model，面板不关闭；wrap 换行展示全部标签">
+			<view class="demo-tree-select__row">
+				<xq-tree-select v-model="multi2" :data="treeData" multiple wrap />
+			</view>
+			<view class="demo-tree-select__tip">
+				<xq-text :text="'已选：' + multiText2" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="父子不关联多选" description="checkStrictly 父子勾选互不影响，任意层级节点独立勾选，绑定值含父节点 key">
+			<view class="demo-tree-select__row">
+				<xq-tree-select v-model="multi3" :data="treeData" multiple show-footer check-strictly :default-expanded-keys="expandedAll" />
+			</view>
+			<view class="demo-tree-select__tip">
+				<xq-text :text="'已选：' + multiText3" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="多选数量限制" description="multiple-limit 限制最多勾选 2 个叶子；达上限后未选项置灰，继续点选触发 limit-exceed 并 toast 提示">
+			<view class="demo-tree-select__row">
+				<xq-tree-select v-model="multi4" :data="treeData" multiple wrap :multiple-limit="2" @limit-exceed="onLimitExceed" />
+			</view>
+			<view class="demo-tree-select__tip">
+				<xq-text :text="limitText" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="默认展开与手风琴" description="defaultExpandedKeys 指定初始展开节点；accordion 同级互斥展开；indent 控制缩进距离">
+			<view class="demo-tree-select__row">
+				<xq-tree-select v-model="value5" :data="treeData" :default-expanded-keys="[1]" custom-style="margin-bottom: 12px" />
+				<xq-tree-select v-model="value6" :data="treeData" accordion :indent="24" />
+			</view>
+		</demo-section>
+
+		<demo-section title="弹出方向与尺寸" description="placement 可选 bottom / top / auto；size 可选 small / normal / large；mode 可选 default / underline / none">
+			<view class="demo-tree-select__row">
+				<xq-tree-select v-model="value7" :data="bigTree" placement="auto" :max-height="220" custom-style="margin-bottom: 12px" />
+				<xq-tree-select v-model="value7" :data="treeData" size="small" custom-style="margin-bottom: 12px" />
+				<xq-tree-select v-model="value7" :data="treeData" size="large" mode="underline" />
+			</view>
+		</demo-section>
+
+		<demo-section title="可清空与禁用" description="clearable 有选中值时显示清空按钮；disabled 整体禁用，节点可单独 disabled">
+			<view class="demo-tree-select__row">
+				<xq-tree-select v-model="value8" :data="treeData" clearable custom-style="margin-bottom: 12px" />
+				<xq-tree-select :model-value="13" :data="treeData" disabled />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义节点与空状态" description="node 插槽自定义节点行，empty 插槽自定义空数据">
+			<view class="demo-tree-select__row">
+				<xq-tree-select v-model="value9" :data="treeData" filterable>
+					<template #node="{ node }">
+						<view class="demo-tree-select__custom">
+							<text class="demo-tree-select__custom-label">{{ customLabel(node) }}</text>
+							<text v-if="customCount(node) > 0" class="demo-tree-select__custom-tag">{{ customCount(node) }} 个子节点</text>
+						</view>
+					</template>
+					<template #empty>
+						<view class="demo-tree-select__empty">
+							<text class="demo-tree-select__empty-text">没有匹配的节点</text>
+						</view>
+					</template>
+				</xq-tree-select>
+			</view>
+		</demo-section>
+
+		<demo-section title="事件" description="open / close / node-click / change 事件回调">
+			<view class="demo-tree-select__row">
+				<xq-tree-select v-model="value10" :data="treeData" @open="onOpen" @close="onClose" @node-click="onNodeClick" />
+			</view>
+			<view class="demo-tree-select__tip">
+				<xq-text :text="eventText" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-api name="treeSelect" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref, watch } from 'vue'
+	import type { XqTreeNodeData } from '@/uni_modules/xq-ui/components/xq-tree-select/types'
+
+	const value1 = ref<string | number | null>(null)
+	const value2 = ref<string | number | null>(null)
+	const value3 = ref<string | number | null>(null)
+	const value4 = ref<string | number | null>(null)
+	const value5 = ref<string | number | null>(null)
+	const value6 = ref<string | number | null>(null)
+	const value7 = ref<string | number | null>(null)
+	const value8 = ref<string | number | null>(null)
+	const value9 = ref<string | number | null>(null)
+	const value10 = ref<string | number | null>(null)
+	const multi1 = ref<(string | number)[]>([])
+	const multi2 = ref<(string | number)[]>([])
+	const multi3 = ref<(string | number)[]>([])
+	const multi4 = ref<(string | number)[]>([])
+
+	const valueText1 = ref('null')
+	const valueText2 = ref('null')
+	const valueText3 = ref('null')
+	const multiText1 = ref('空')
+	const multiText2 = ref('空')
+	const multiText3 = ref('空')
+	const checkText = ref('尚未勾选')
+	const limitText = ref('尚未达到上限')
+	const eventText = ref('尚未交互')
+
+	const expandedAll = [1, 2, 3, 4]
+
+	const treeData: XqTreeNodeData[] = [
+		{
+			id: 1,
+			label: '华东地区',
+			children: [
+				{ id: 11, label: '上海' },
+				{ id: 12, label: '杭州' },
+				{ id: 13, label: '南京', disabled: true },
+			],
+		},
+		{
+			id: 2,
+			label: '华南地区',
+			children: [
+				{ id: 21, label: '广州' },
+				{ id: 22, label: '深圳' },
+			],
+		},
+		{
+			id: 3,
+			label: '华北地区',
+			children: [
+				{ id: 31, label: '北京' },
+				{ id: 32, label: '天津' },
+			],
+		},
+		{
+			id: 4,
+			label: '西部地区',
+			children: [
+				{
+					id: 41,
+					label: '川渝地区',
+					children: [
+						{ id: 411, label: '成都' },
+						{ id: 412, label: '重庆' },
+					],
+				},
+			],
+		},
+	]
+
+	const bigTree: XqTreeNodeData[] = [
+		{
+			id: 'food',
+			label: '食品生鲜',
+			children: [
+				{ id: 'food-fruit', label: '水果' },
+				{ id: 'food-vegetable', label: '蔬菜' },
+				{ id: 'food-meat', label: '肉禽蛋' },
+				{ id: 'food-sea', label: '海鲜水产' },
+			],
+		},
+		{
+			id: 'digital',
+			label: '数码电器',
+			children: [
+				{ id: 'digital-phone', label: '手机通讯' },
+				{ id: 'digital-computer', label: '电脑办公' },
+				{ id: 'digital-camera', label: '摄影摄像' },
+				{ id: 'digital-home', label: '家用电器' },
+			],
+		},
+		{
+			id: 'clothes',
+			label: '服饰鞋帽',
+			children: [
+				{ id: 'clothes-man', label: '男装' },
+				{ id: 'clothes-woman', label: '女装' },
+				{ id: 'clothes-child', label: '童装' },
+			],
+		},
+		{
+			id: 'sports',
+			label: '运动户外',
+			children: [
+				{ id: 'sports-run', label: '跑步' },
+				{ id: 'sports-ball', label: '球类' },
+				{ id: 'sports-camp', label: '露营装备' },
+			],
+		},
+		{
+			id: 'book',
+			label: '图书文娱',
+			children: [
+				{ id: 'book-novel', label: '小说' },
+				{ id: 'book-tech', label: '科技' },
+			],
+		},
+	]
+
+	const keyOf = (node: XqTreeNodeData): string => String(node['id'] ?? '')
+	const labelOf = (node: XqTreeNodeData): string => String(node['label'] ?? '')
+
+	const labelById = (key: string | number): string => {
+		const find = (list: XqTreeNodeData[]): string => {
+			let result = ''
+			list.forEach((item) => {
+				if (result !== '') return
+				if (keyOf(item) === String(key)) {
+					result = labelOf(item)
+					return
+				}
+				const children = Array.isArray(item['children']) ? (item['children'] as XqTreeNodeData[]) : []
+				result = find(children)
+			})
+			return result
+		}
+		return find(treeData)
+	}
+
+	const valuesText = (values: (string | number)[]): string => {
+		if (values.length === 0) return '空'
+		return values
+			.map((k) => labelById(k))
+			.filter((s) => s !== '')
+			.join('、')
+	}
+
+	const onChange1 = (value: string | number | null) => {
+		valueText1.value = value === null ? 'null' : `${labelById(value)}（${value}）`
+	}
+	watchValueText(value2, valueText2)
+	watchValueText(value3, valueText3)
+
+	function watchValueText(source: typeof value2, target: typeof valueText2) {
+		watch(
+			source,
+			(v) => {
+				target.value = v === null ? 'null' : `${labelById(v)}（${v}）`
+			},
+			{ immediate: true }
+		)
+	}
+
+	watchValueArray(multi1, multiText1)
+	watchValueArray(multi2, multiText2)
+	watchValueArray(multi3, multiText3)
+
+	function watchValueArray(source: typeof multi1, target: typeof multiText1) {
+		watch(
+			source,
+			(v) => {
+				target.value = valuesText(v)
+			},
+			{ immediate: true, deep: true }
+		)
+	}
+
+	const onCheck = (keys: (string | number)[]) => {
+		checkText.value = `check：${keys.length > 0 ? keys.join('、') : '空'}`
+	}
+
+	const onLimitExceed = (limit: number) => {
+		limitText.value = `已达上限：最多可选 ${limit} 项（limit-exceed 已回调）`
+	}
+
+	const onOpen = () => {
+		eventText.value = 'open'
+	}
+
+	const onClose = () => {
+		eventText.value = 'close'
+	}
+
+	const onNodeClick = (node: XqTreeNodeData) => {
+		eventText.value = `node-click：${labelOf(node)}`
+	}
+
+	const customLabel = (node: XqTreeNodeData): string => labelOf(node)
+
+	const customCount = (node: XqTreeNodeData): number => {
+		const children = node['children']
+		return Array.isArray(children) ? children.length : 0
+	}
+</script>
+
+<style lang="scss">
+	.demo-tree-select {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-tree-select__row {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-tree-select__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
+	}
+
+	.demo-tree-select__custom {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+	}
+
+	.demo-tree-select__custom-label {
+		font-size: 14px;
+		color: #303133;
+	}
+
+	.demo-tree-select__custom-tag {
+		margin-left: 8px;
+		padding: 1px 6px;
+		border-radius: 4px;
+		font-size: 10px;
+		color: #4080ff;
+		background-color: #ecf3ff;
+	}
+
+	.demo-tree-select__empty {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		padding: 12px 0;
+	}
+
+	.demo-tree-select__empty-text {
+		font-size: 12px;
+		color: #909399;
+	}
+</style>
