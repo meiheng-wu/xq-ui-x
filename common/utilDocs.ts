@@ -251,7 +251,7 @@ export const utilDocs: Record<string, UtilDoc> = {
 	},
 	timeFormat: {
 		name: 'timeFormat 时间格式化',
-		summary: '把 Date / 时间戳 / 时间字符串格式化为占位符模板，不依赖 dayjs。兼容 uView（yyyy-mm-dd hh:MM:ss）与常见（YYYY-MM-DD HH:mm:ss）两套占位符。',
+		summary: '把 Date / 时间戳 / 时间字符串格式化为占位符模板，不依赖 dayjs。兼容经典（yyyy-mm-dd hh:MM:ss）与常见（YYYY-MM-DD HH:mm:ss）两套占位符。',
 		signature: 'timeFormat(date, format?) → string',
 		importLine: "import { timeFormat } from '@/uni_modules/xq-ui'",
 		params: [
@@ -261,8 +261,8 @@ export const utilDocs: Record<string, UtilDoc> = {
 		returns: '格式化后的时间字符串',
 		cases: [
 			{
-				title: 'uView 风格',
-				desc: '含 yyyy 时按 uView 风格解析：mm=月、MM=分、hh=时',
+				title: '经典风格',
+				desc: '含 yyyy 时按经典风格解析：mm=月、MM=分、hh=时',
 				code: `timeFormat(Date.now(), 'yyyy-mm-dd hh:MM:ss')`,
 				run: () => timeFormat(Date.now(), 'yyyy-mm-dd hh:MM:ss'),
 			},
@@ -929,7 +929,7 @@ export const utilDocs: Record<string, UtilDoc> = {
 	},
 	useRouter: {
 		name: 'useRouter 路由',
-		summary: '路由跳转 hook（对齐 uView 的 route）：统一 navigateTo / redirectTo / switchTab / reLaunch / back，参数自动序列化拼接，支持全局拦截器。',
+		summary: '路由跳转 hook：统一 navigateTo / redirectTo / switchTab / reLaunch / back，参数自动序列化拼接，支持全局拦截器。',
 		signature: 'useRouter() → { route, to, redirect, tab, reLaunch, back, setConfig, getConfig, setInterceptor }',
 		importLine: "import { useRouter } from '@/uni_modules/xq-ui'",
 		params: [],
