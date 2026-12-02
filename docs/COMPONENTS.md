@@ -1,0 +1,1023 @@
+# Xq UI X 组件使用文档
+
+> 适用版本 `0.1.0`。**82 个组件目录全部完成**，每个组件的完整 API 表（属性/事件/插槽/expose）由示例工程 `Xq UI X/common/docs.ts` 维护并在组件文档页内联渲染（`<demo-api name="xxx" />`），演示代码见 `Xq UI X/components/demo-<组件名>/`，可直接运行。
+> 规划与架构见 [docs/PLAN.md](PLAN.md)，改动记录见 [docs/CHANGELOG-2026-11-28.md](CHANGELOG-2026-11-28.md)。
+
+## 目录
+
+- [快速上手](#快速上手)
+- [全局配置](#全局配置)
+- [主题系统](#主题系统)
+- [组件总览](#组件总览)
+- [基础组件](#基础组件)：[xq-button](#xq-button-按钮) / [xq-button-group](#xq-button-group-按钮组) / [xq-icon](#xq-icon-图标) / [xq-tag](#xq-tag-标签) / [xq-divider](#xq-divider-分割线)
+- [布局组件](#布局组件)：xq-cell / xq-cell-group
+- [反馈组件](#反馈组件)：[xq-popup](#xq-popup-弹出层)
+- [Composable](#composable)：[useTheme](#usetheme) / [useToast](#usetoast) / [useModal](#usemodal)
+- [工具函数](#工具函数)
+- [注意事项与已知限制](#注意事项与已知限制)
+
+---
+
+## 组件总览
+
+全部组件已随示例工程提供演示页与内联 API 表；下表按功能分组列出（去掉 `xq-` 前缀）：
+
+| 分类 | 组件 |
+|---|---|
+| 基础 | badge / button / button-group / icon / tag / divider / text / link / image / lazy-load / avatar / avatar-group / avatar-cropper |
+| 布局 | row / col / cell / cell-group / card / grid / layout（栅格）/ gap |
+| 导航 | navbar / tabbar / tabs / subsection / index-list / index-item / dropdown / dropdown-menu / dropdown-item / tooltip / pagination / back-top / fab |
+| 表单 | input / textarea / search / number-box / switch / checkbox / checkbox-group / radio / radio-group / slider / picker / calendar / date-picker / date-picker-pane / keyboard / upload / verification-code / form / form-item / transfer |
+| 反馈 | toast / modal / action-sheet / popup / tour / mask / loading / loading-popup / skeleton / progress / circle-progress / notice-bar / steps / time-line / time-line-item / empty / no-network / alert-tips / top-tips / transition / read-more / count-down / count-to |
+| 数据展示 | table / table-plus / tr / th / td / tree / waterfall / collapse / collapse-item / descriptions / descriptions-item / section / statistic |
+| 特殊 | swiper / sticky / full-screen / root-portal / status-bar / safe-bottom / config-provider |
+
+数据展示类组件（table / table-plus / tree / tr / th / td / waterfall / lazy-load / read-more / image 等）与容器子件（collapse-item / time-line-item / index-item / dropdown-item / cell-group / tour-step / \*-group）的 API 已并入各自演示页的 `<demo-api>` 表格。其中 `table` 为 xq-table 的组合式 / 声明式双模式表格（组合式：xq-tr / xq-th / xq-td 自由拼装；声明式：xq-table-column 声明列，支持多选 / 排序 / 筛选 / formatter），`table-plus` 为基于其二次封装的数据驱动表格（columns 配置式）；两者演示页与 API 文档相互独立（Table 页含 table / tableColumn / tr / th / td 条目，TablePlus 页为 tablePlus 条目）。`tree` 树形控件：复选框级联 / 半选、checkStrictly、手风琴、默认展开与勾选、过滤、懒加载、自定义节点插槽，并提供 append / remove / insertBefore / insertAfter 等实例方法（拖拽归入暂不支持项）。
+
+---
+
+## 快速上手
+
+### 1. 安装入口（`main.ts`）
+
+```ts
+import App from './App.uvue'
+import { createSSRApp } from 'vue'
+// 必须使用命名导入
+import { xqUi } from '@/uni_modules/xq-ui'
+
+export function createApp() {
+	const app = createSSRApp(App)
+	app.use(xqUi, {
+		config: {
+			unit: 'px',
+			theme: { defaultMode: 'auto', force: false },
+		},
+	})
+	return { app }
+}
+```
+
+### 2. 引入主题并初始化（`App.uvue`）
+
+```vue
+<script setup lang="ts">
+	import { initTheme } from '@/uni_modules/xq-ui'
+
+	onLaunch(() => {
+		initTheme()
+	})
+</script>
+
+<style lang="scss">
+	@import '@/uni_modules/xq-ui/theme/index.scss';
+</style>
+```
+
+### 3. 使用组件
+
+组件按 easycom 规范自动注册，模板直接使用，无需 import：
+
+```vue
+<template>
+	<xq-button type="primary" @click="onTap">主要按钮</xq-button>
+</template>
+```
+
+**环境要求**：HBuilderX ≥ 5.25；uni-app x 蒸汽模式（`"uni-app-x": { "vapor": true }`）；仅 TS / JS；目标平台 Android + iOS。
+
+## 全局配置
+
+`app.use(xqUi, { config })` 支持的字段：
+
+| 字段 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `config.unit` | `'px' \| 'rpx'` | `'px'` | 数字尺寸默认补的单位（`addUnit` 等使用） |
+| `config.theme.defaultMode` | `'auto' \| 'light' \| 'dark'` | `'auto'` | 首次启动（本地无保存值）使用的主题模式 |
+| `config.theme.force` | `boolean` | `false` | `true` 时每次启动强制 `defaultMode`，忽略用户已保存的选择 |
+
+运行时也可用 `getConfig()` / `setConfig(partial)` 读取与合并更新。
+
+## 主题系统
+
+### 原理
+
+- 变量定义在 `theme/index.scss`（SCSS 源码：亮/暗 token 各放一个 map，mixin 展开为变量声明，保证亮暗两侧变量集一致）编译后的 `page` 选择器下（App 端不支持 `:root`），暗黑值写在 `@media (prefers-color-scheme: dark)` 里；所有变量都是拍平的具体色值（App 端变量值里不能再套 `var()`）。
+- 组件内一律消费 `var(--xq-xxx, 回退值)`，回退值与亮色取值一致。
+
+### 三种模式
+
+| 模式 | App 端 | Web 端 |
+|---|---|---|
+| `auto` | `uni.setAppTheme` 联动系统 + 媒体查询 | `prefers-color-scheme` 媒体查询 + `uni.onHostThemeChange` |
+| `light` / `dark` 强制 | `uni.setAppTheme` 强制 | 给 `body` 与 `uni-page-body` 追加 `xq-theme-light/dark` 类（`!important` 覆盖） |
+
+用户手动切换后持久化到 `uni.setStorageSync('xq-ui-theme-mode')`，下次启动恢复。
+
+### 使用变量
+
+```vue
+<style>
+	.my-box {
+		background-color: var(--xq-bg-color-white, #ffffff);
+		color: var(--xq-text-color, #303133);
+		border-radius: var(--xq-border-radius-base, 6px);
+	}
+</style>
+```
+
+**必须带回退值**——App 端要求 `var()` 第二参数兜底。
+
+### 常用变量速查
+
+| 分组 | 变量 |
+|---|---|
+| 类型色 | `--xq-color-primary / -success / -warning / -error / -info`，各带 `-dark`、`-disabled`、`-light` 派生 |
+| 文字 | `--xq-text-color`（标题）、`--xq-text-color-content`（正文）、`--xq-text-color-tips`（提示）、`--xq-text-color-light`（占位）、`--xq-text-color-inverse`（反色） |
+| 背景 | `--xq-bg-color`（页面底）、`--xq-bg-color-white`（卡片）、`--xq-bg-color-gray-light` |
+| 边框 / 分隔 | `--xq-border-color`、`--xq-divider-color`、`--xq-mask-color` |
+| 字号 | `--xq-font-size-xs(10px) / -sm(12px) / -base(14px) / -md(15px) / -lg(16px) / -xl(18px)` |
+| 圆角 | `--xq-border-radius-sm(4px) / -base(6px) / -lg(10px) / -round(999px)` |
+| 间距 | `--xq-spacing-xs(4px) / -sm(8px) / -md(12px) / -lg(16px) / -xl(24px)` |
+| 组件尺寸 | `--xq-button-height(-large/-small/-mini)`、`--xq-cell-padding` |
+| 主题标记 | `--xq-theme-mode`（`light` / `dark`，可用于样式判断） |
+
+### 覆盖变量
+
+把同名变量写在 `page` 选择器下即可（在引入库主题之后）：
+
+```css
+/* App.uvue <style> 中，@import 之后 */
+page {
+	--xq-color-primary: #7c3aed;
+	--xq-color-primary-light: #f1e9fe;
+	--xq-color-primary-dark: #5b21b6;
+	--xq-color-primary-disabled: #c4b0e8;
+	/* 暗黑值要一并写在 prefers-color-scheme 媒体查询里 */
+}
+```
+
+注意：换主色需同时覆盖 `-light` / `-dark` / `-disabled` 派生色，因为 App 端变量不能嵌套 `var()`，组件不会自动推导。
+
+### 边界
+
+原生导航栏、tabBar、`pages.json` 页面背景色不受 CSS 变量控制，需项目提供 `theme.json` 并用 `@变量` 引用。
+
+---
+
+## 基础组件
+
+**通用属性**：所有组件都支持 `customClass`（追加类名）与 `customStyle`（追加内联样式）。**外间距请用 `customStyle`**（样式隔离下页面类名不保证穿透组件根节点）。
+
+### xq-button 按钮
+
+API：七种类型（`danger` 为 `error` 别名）、四种尺寸、三种形状，`plain / text / link / dashed` 形态，`color` 主色派生，`height / fontSize / textColor` 精调，内置图标，加载文案与节流。
+
+```vue
+<template>
+	<!-- 类型：danger 为 error 别名 -->
+	<xq-button>默认</xq-button>
+	<xq-button type="primary">主要</xq-button>
+	<xq-button type="danger">危险</xq-button>
+
+	<!-- 形态：镂空 / 文字（bg 加浅底）/ 链接 / 虚线 -->
+	<xq-button plain type="primary">镂空</xq-button>
+	<xq-button text type="primary">文字按钮</xq-button>
+	<xq-button text type="primary" bg>文字+浅底</xq-button>
+	<xq-button link type="primary">链接按钮</xq-button>
+	<xq-button plain type="primary" dashed>虚线镂空</xq-button>
+
+	<!-- 自定义主色：普通态派生背景/边框，弱化态派生文字色 -->
+	<xq-button color="#7c3aed">紫色</xq-button>
+	<xq-button color="#7c3aed" plain>紫镂空</xq-button>
+
+	<!-- 精调：高度 / 字号 / 文字色 / 加粗 / 圆角 -->
+	<xq-button type="primary" height="56" font-size="18" bold>高56/字18</xq-button>
+	<xq-button type="primary" border-radius="4">圆角4</xq-button>
+
+	<!-- 内置图标：icon 传图标名，尺寸按按钮高度自动匹配 -->
+	<xq-button type="primary" icon="home">首页</xq-button>
+	<xq-button icon="search">搜索</xq-button>
+
+	<!-- 文本属性与自动插空格 -->
+	<xq-button type="primary" text-value="确定" auto-insert-space />
+
+	<!-- 加载文案与节流 -->
+	<xq-button type="primary" loading loading-text="提交中..." />
+	<xq-button type="primary" :throttle-time="1000" @click="onTap">1秒节流</xq-button>
+</template>
+
+<script setup lang="ts">
+	import { useToast } from '@/uni_modules/xq-ui'
+	const { show } = useToast()
+	const onTap = () => show('点击了按钮')
+</script>
+```
+
+| Props | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `type` | `'default' \| 'primary' \| 'success' \| 'warning' \| 'error' \| 'info' \| 'danger'` | `'default'` | 类型色，`danger` 为 `error` 别名 |
+| `size` | `'large' \| 'normal' \| 'small' \| 'mini'` | `'normal'` | 尺寸（高度 48 / 40 / 32 / 24px） |
+| `shape` | `'round' \| 'square' \| 'circle'` | `'round'` | 形状 |
+| `plain` | `boolean` | `false` | 镂空 |
+| `text` | `boolean` | `false` | 文字按钮：无边框，文字用类型色 |
+| `bg` | `boolean` | `false` | 文字按钮浅色背景，仅 `text` 时生效 |
+| `link` | `boolean` | `false` | 链接按钮：无背景无边框 |
+| `dashed` | `boolean` | `false` | 虚线边框；App 端退化实线 |
+| `hairline` | `boolean` | `true` | 细边框；`false` 时 2px |
+| `borderRadius` | `string \| number` | `''` | 自定义圆角，优先于 shape |
+| `color` | `string` | `''` | 自定义主色，派生背景/边框/文字 |
+| `textColor` | `string` | `''` | 文字颜色，优先于类型派生 |
+| `height` / `fontSize` | `string \| number` | `''` | 高度 / 字号，缺省按 size 档位 |
+| `bold` | `boolean` | `false` | 文字加粗 |
+| `textValue` | `string` | `''` | 按钮文本（与默认插槽等价，自动着色） |
+| `icon` / `iconSize` / `iconColor` / `iconTop` | `string \| number` | `''` / `0` | 内置图标名与微调；尺寸缺省按按钮高度自动匹配 |
+| `loading` / `loadingText` / `loadingSize` | `boolean / string / number` | `false / ''` | 加载态与文案；加载指示为 ring 转圈（border 圆环旋转动画） |
+| `disabled` | `boolean` | `false` | 禁用，半透明 0.5 |
+| `block` | `boolean` | `false` | 占满一行 |
+| `autoInsertSpace` | `boolean` | `false` | 两个中文字符间自动插空格（仅 `textValue`） |
+| `throttleTime` | `number` | `0` | 点击节流间隔（毫秒） |
+| `debounceTime` | `number` | `0` | 防抖延迟（毫秒）：停止点击后达到间隔才触发 |
+| `hoverClass` / `hoverStartTime` / `hoverStayTime` | `string / number` | `'' / 20 / 150` | 按压态类名与延时 |
+| `nativeType` / `formType` | `'button' \| 'submit' \| 'reset'` | `'button'` | 表单语义（uni-app x 无原生 form button，参数保留） |
+| `openType` | `string` | `''` | 小程序开放能力（参数保留；原生能力需外层承载，见下方注意） |
+| `customClass` / `customStyle` | `string` | `''` | 追加到根节点 |
+
+| Events | 回调参数 | 说明 |
+|---|---|---|
+| `click` | `event: UniPointerEvent` | 未禁用且非加载中时触发；受 `throttleTime` 节流 / `debounceTime` 防抖 |
+
+| Slots | 说明 |
+|---|---|
+| `default` | 按钮文字（组件自动包带色 text） |
+| `content` | 富内容：图标与文字混排，插槽内文字需自行着色 |
+| `icon` | 左侧图标（放 `<xq-icon>` 或图片），替代 `icon` 属性 |
+
+> **小程序开放能力说明**：uni-app x 组件以 `view` 为根节点，`open-type` / `form-type` 的原生能力（客服会话、获取手机号等）在微信/支付宝小程序端需用原生 `<button>` 承载后自行透传；本组件保留 `openType` 参数便于外层传递。
+
+### xq-button-group 按钮组
+
+包裹多个 `xq-button` 使其贴合为整体，子按钮建议用 `shape="square"`。
+
+```vue
+<template>
+	<xq-button-group>
+		<xq-button type="primary" shape="square">上一页</xq-button>
+		<xq-button type="primary" shape="square">当前页</xq-button>
+		<xq-button type="primary" shape="square">下一页</xq-button>
+	</xq-button-group>
+</template>
+```
+
+| Props | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `customClass` / `customStyle` | `string` | `''` | 追加到根节点 |
+
+### xq-icon 图标
+
+两种渲染形态，由 `name` 自动判断：**字体图标**（`name` 传内置图标名，渲染为 `<text>`）与**图片图标**（`name` 含 `/` 或以 `data:` 开头，渲染为 `<image>`）。
+
+内置 116 个图标，字体随组件库打包（Material Symbols Rounded 子集，Apache-2.0），无需自行引入；也可用 `unicode` 或默认插槽直传自定义字体的字符。图标名清单见 `uni_modules/xq-ui/libs/icon/codes.ts`（`iconNames`），演示页「图标列表」点击可复制名称。
+
+```vue
+<template>
+	<!-- 内置字体图标：name 直接传图标名 -->
+	<xq-icon name="home" :size="24" color="primary" />
+	<xq-icon name="star" :size="24" type="success" />
+	<xq-icon name="heart" :size="24" color="#fa5151" bold />
+
+	<!-- 垂直微调 -->
+	<xq-icon name="bell" :size="24" type="warning" :top="4" />
+
+	<!-- 图片图标 -->
+	<xq-icon name="/static/logo.png" :size="20" />
+	<xq-icon name="/static/logo.png" width="40px" height="20px" img-mode="aspectFill" />
+
+	<!-- 自定义字体图标：unicode / 默认插槽 + customPrefix -->
+	<xq-icon unicode="&#xe600;" custom-prefix="my-iconfont" :size="24" />
+	<xq-icon custom-prefix="my-iconfont" :size="24">&#xe601;</xq-icon>
+</template>
+```
+
+| Props | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `name` | `string` | `''` | 图标名（内置码点表）或图片地址；含 `/` 或以 `data:` 开头时渲染为图片 |
+| `unicode` | `string` | `''` | 字体图标 unicode 字符，优先于 `name` 的码点表查找 |
+| `customPrefix` | `string` | `''` | 自定义字体图标库的字体族名，覆盖内置图标字体 |
+| `fontFamily` | `string` | `''` | 字体族名（`customPrefix` 的别名，兼容旧用法） |
+| `type` | `'default' \| 'primary' \| 'success' \| 'warning' \| 'error' \| 'info'` | `'default'` | 主题色，`color` 优先 |
+| `color` | `string` | `''` | 颜色，可传主题色名（`primary` 等）或任意色值 |
+| `size` | `string \| number` | `'inherit'` | 字号；`inherit` 跟随父级（App 端不支持 `font-size: inherit`，此时不写字号即继承） |
+| `bold` | `boolean` | `false` | 加粗 |
+| `top` | `string \| number` | `0` | 垂直微调（`position: relative; top`） |
+| `width` / `height` | `string \| number` | `''` | 图片宽高，不传回退到 `size` |
+| `imgMode` | 同 uni-app `image` 的 `mode` | `'widthFix'` | 图片裁剪模式 |
+| `customClass` / `customStyle` | `string` | `''` | 追加到根节点 |
+
+| Events | 回调参数 |
+|---|---|
+| `click` | `event: UniPointerEvent` |
+| `touchstart` | `event: UniTouchEvent` |
+
+| Slots | 说明 |
+|---|---|
+| `default` | 直传自定义字体图标的 unicode 字符，优先于 `name` |
+
+### xq-badge 徽标
+
+按钮、图标右上角的数字/圆点状态标记。API：无默认插槽时按独立徽标展示（不绝对定位，`position`/`offset`/`isCenter` 不生效）。
+
+```vue
+<template>
+	<!-- 默认贴右上角，超过 max 显示 max+ -->
+	<xq-badge :value="200" :max="99"><xq-icon name="shopping_cart" /></xq-badge>
+	<!-- 小圆点 -->
+	<xq-badge dot><xq-button>消息</xq-button></xq-badge>
+	<!-- 指定贴左下角，中心与角点重合 -->
+	<xq-badge value="new" position="bottom-left" is-center><xq-button>消息</xq-button></xq-badge>
+	<!-- 独立徽标（无插槽内容时不绝对定位） -->
+	<xq-badge value="99+" />
+	<!-- 自定义徽标内容 -->
+	<xq-badge><template #content><xq-icon name="star" size="10" /></template><xq-button>收藏</xq-button></xq-badge>
+</template>
+```
+
+| Props | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `value` | `string \| number` | `''` | 显示的数字或文字，超过 `max` 显示为 `max+` |
+| `max` | `number` | `99` | 最大值，超出显示 `max+` |
+| `dot` / `isDot` | `boolean` | `false` | 显示为小圆点（不显示内容），任一生效 |
+| `show` | `boolean` | `true` | 是否显示 |
+| `hidden` | `boolean` | `false` | 是否隐藏（优先于 `show`） |
+| `showZero` | `boolean` | `true` | 值为 0 时是否显示 |
+| `absolute` | `boolean` | `true` | 贴在内容角上；无默认插槽时自动按独立徽标展示 |
+| `position` | `'top-right' \| 'top-left' \| 'bottom-right' \| 'bottom-left'` | `'top-right'` | 贴附的角 |
+| `offset` | `number[]` | `[]` | 偏移 `[top, right]`（px）；未传项用内置基准（凸出角上一半） |
+| `isCenter` | `boolean` | `false` | 徽标中心与所贴角点重合，生效时 `offset` 失效 |
+| `type` | `'default' \| 'primary' \| 'success' \| 'warning' \| 'error' \| 'info'` | `'error'` | 颜色类型 |
+| `size` | `'normal' \| 'small' \| 'mini'` | `'normal'` | 尺寸，`mini` 整体缩小（scale 0.8） |
+| `fontSize` | `string \| number` | `''` | 自定义字号 |
+| `bgColor` | `string` | `''` | 自定义背景色，优先于 `type` |
+| `textColor` | `string` | `''` | 自定义文字颜色 |
+| `badgeClass` / `badgeStyle` | `string` | `''` | 追加到徽标节点的类名 / 内联样式 |
+| `customClass` / `customStyle` | `string` | `''` | 追加到根节点的类名 / 内联样式 |
+
+| Slots | 说明 |
+|---|---|
+| `default` | 被标记的内容 |
+| `content` | 自定义徽标内容，优先于 `value` 文本 |
+
+> 徽标凸出角外的可见性需要**祖先链配合**：组件根节点已内置 `overflow: visible`，但 uni-app x 的 view 默认裁切溢出内容（Web 端来自框架基础样式 `uni-app uni-view { overflow: hidden }`）。若包裹徽标的容器贴得很紧（如 flex 行内直接包裹），请在包裹容器上显式加 `overflow: visible`，否则凸出部分会被裁掉；容器有内边距且凸出量落在 padding box 内时无需处理。
+
+### xq-tag 标签
+
+API：六种类型（`danger` 为 `error` 别名）、四档尺寸、四种形状，`light / dark / plain` 三种主题，自定义颜色与字号精调，可关闭、可禁用。
+
+```vue
+<template>
+	<!-- 类型：danger 为 error 别名 -->
+	<xq-tag text="标签" />
+	<xq-tag text="成功" type="success" />
+	<xq-tag text="危险" type="error" />
+
+	<!-- 主题：light 浅色底 / dark 实底反白 / plain 白底描边；plain 属性等价 effect="plain" -->
+	<xq-tag text="浅色" effect="light" />
+	<xq-tag text="实底" effect="dark" type="success" />
+	<xq-tag text="镂空" type="error" plain />
+
+	<!-- 尺寸与形状：roundLeft / roundRight 单侧胶囊 -->
+	<xq-tag text="小号" size="small" />
+	<xq-tag text="直角" shape="square" />
+	<xq-tag text="左圆角" shape="roundLeft" />
+
+	<!-- 自定义颜色：color 作背景与描边（深色底配 text-color），border-color 单改描边 -->
+	<xq-tag text="紫色底" color="#7c3aed" />
+	<xq-tag text="主题色底" color="primary" text-color="#ffffff" />
+	<xq-tag text="自定义边框" border-color="#fa3534" text-color="#fa3534" />
+
+	<!-- 精调与状态 -->
+	<xq-tag text="加粗" font-size="14" bold />
+	<xq-tag text="可关闭" closeable @close="onClose" />
+	<xq-tag text="禁用" disabled />
+	<!-- 默认插槽替代 text -->
+	<xq-tag>插槽文本</xq-tag>
+</template>
+```
+
+| Props | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `text` | `string \| number` | `''` | 标签文本（`default` 插槽可替代） |
+| `type` | `'default' \| 'primary' \| 'success' \| 'warning' \| 'error' \| 'danger' \| 'info'` | `'primary'` | 类型色，`danger` 为 `error` 别名 |
+| `size` | `'large' \| 'normal' \| 'small' \| 'mini'` | `'normal'` | 尺寸（高 32 / 24 / 20 / 16px） |
+| `shape` | `'round' \| 'square' \| 'roundLeft' \| 'roundRight'` | `'round'` | 形状，单侧胶囊 |
+| `effect` | `'light' \| 'dark' \| 'plain'` | `'light'` | 主题：浅色底 / 实底反白 / 白底描边 |
+| `plain` | `boolean` | `false` | 镂空，等价 `effect="plain"`；显式 `effect` 优先 |
+| `hairline` | `boolean` | `true` | 是否描边 |
+| `closeable` | `boolean` | `false` | 显示关闭按钮 ✕ |
+| `color` | `string` | `''` | 自定义主色作背景与描边，主题色名或色值；深色底配 `textColor` |
+| `bgColor` | `string` | `''` | 自定义背景色，优先于 `color` |
+| `borderColor` | `string` | `''` | 自定义边框色，`plain` 模式常用 |
+| `textColor` | `string` | `''` | 文字与关闭图标颜色，优先于类型/效果派生 |
+| `fontSize` | `string \| number` | `''` | 文字字号，缺省按 size 档位 |
+| `bold` | `boolean` | `false` | 文字加粗 |
+| `borderRadius` | `string \| number` | `''` | 自定义圆角，优先于 shape |
+| `disabled` | `boolean` | `false` | 禁用：半透明置灰，不派发 `click` / `close` |
+| `customClass` / `customStyle` | `string` | `''` | 追加到根节点 |
+
+| Events | 说明 |
+|---|---|
+| `click` | 点击标签；`disabled` 时不触发 |
+| `close` | 点击关闭按钮（`.stop` 阻断冒泡，不会触发 `click`）；`disabled` 时不触发 |
+
+### xq-divider 分割线
+
+```vue
+<template>
+	<xq-divider />
+	<xq-divider text="标题文字" />
+	<xq-divider text="居左" content-position="left" />
+	<xq-divider text="居右" content-position="right" />
+	<xq-divider dashed />
+	<xq-divider text="自定义颜色" line-color="primary" text-color="#fa5151" />
+</template>
+```
+
+| Props | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `text` | `string` | `''` | 文本（`default` 插槽可替代） |
+| `contentPosition` | `'left' \| 'center' \| 'right'` | `'center'` | 文本位置（两侧 flex 比例 1:9 / 5:5 / 9:1） |
+| `dashed` | `boolean` | `false` | 虚线 |
+| `lineColor` | `string` | `''` | 线色，主题色名或色值 |
+| `textColor` | `string` | `''` | 文本色，主题色名或色值 |
+| `textSize` | `string \| number` | `'inherit'` | 文本字号 |
+| `customClass` / `customStyle` | `string` | `''` | 追加到根节点 |
+
+默认上下 `margin: 16px 0`，可用 `custom-style="margin: 8px 0"` 调整。
+
+### xq-image 图片
+
+API：`fit` 五值（内部映射 uni `mode`，`mode` 原样保留，`fit` 优先），内置加载占位与失败重试，`placeholder` / `error` 插槽自定义。预览走**官方 `uni.previewImage`**（决策见项目记忆与 `docs/PLAN-image-preview.md`）：多图自动定位当前图（修复多图永远从第一张开始的问题），`indicator` / `loop` / 长按菜单仅 App 端生效。
+
+```vue
+<template>
+	<!-- 基础 -->
+	<xq-image src="/static/logo.png" :height="180" mode="aspectFit" />
+
+	<!-- fit 填充模式（优先于 mode） -->
+	<xq-image src="/static/logo.png" :height="100" fit="contain" />
+	<xq-image src="/static/logo.png" :height="100" fit="cover" />
+
+	<!-- 点击预览：单图 preview；多图传 preview-src-list -->
+	<xq-image src="/static/a.png" :height="100" preview />
+	<xq-image src="/static/a.png" :height="100" preview :preview-src-list="[a, b, c]" />
+
+	<!-- 自定义占位与失败态 -->
+	<xq-image src="/static/a.png" :height="120">
+		<template #placeholder><text class="my-tip">加载中…</text></template>
+	</xq-image>
+	<xq-image src="/static/bad.png" :height="120">
+		<template #error><text class="my-tip">出错了</text></template>
+	</xq-image>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	interface XqImageInstance {
+		showPreview: (index?: number) => void
+		closePreview: () => void
+	}
+	const imgRef = ref<XqImageInstance | null>(null)
+	// 手动打开预览
+	// imgRef.value?.showPreview(1)
+</script>
+```
+
+| Props | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `src` | `string` | `''` | 图片地址 |
+| `fit` | `'fill' \| 'contain' \| 'cover' \| 'none' \| 'scale-down'` 或原生 mode | `''` | 填充模式，优先于 `mode`；`scale-down` / `none` 以 contain 近似 |
+| `mode` | `string` | `'aspectFill'` | uni 原生 image mode，`fit` 为空串时生效 |
+| `width` / `height` | `string \| number` | `'100%' / 200` | 宽高，数字按 px，`height='auto'` 由内容撑开 |
+| `radius` | `number` | `0` | 圆角 px |
+| `showLoading` | `boolean` | `true` | 显示加载中动画 |
+| `retry` | `boolean` | `true` | 失败后点击可重试 |
+| `lazy` | `boolean` | `false` | 懒加载，透传原生 `lazy-load` |
+| `showMenuByLongpress` | `boolean` | `false` | 长按显示识别菜单（透传原生，平台差异见官方文档） |
+| `preview` | `boolean` | `false` | 点击全屏预览（官方 `uni.previewImage`） |
+| `previewSrcList` | `string[]` | `[]` | 预览图片列表，优先于 `previews` |
+| `previews` | `string[]` | `[]` | 预览图片列表（兼容），默认 `[src]` |
+| `initialIndex` | `number` | `-1` | 初始预览索引；`-1` 时自动取 `src` 在列表中的位置 |
+| `previewOptions` | `XqImagePreviewOptions` | `{}` | `indicator`（default 圆点/number 数字/none）、`loop`、`longPressActions`，均仅 App 端生效 |
+| `customClass` | `string` | `''` | 追加到根节点 |
+
+| Events | 说明 |
+|---|---|
+| `loading` | 开始加载 |
+| `load` / `loaded` | 加载完成 |
+| `error` | 加载失败 |
+| `show` | 预览层打开 |
+| `click` | 点击（`preview=false` 时） |
+
+| Slots | 说明 |
+|---|---|
+| `placeholder` | 加载中自定义占位，替代默认 ring 动画 |
+| `error` | 加载失败自定义内容，替代默认失败态 |
+
+| Expose | 说明 |
+|---|---|
+| `showPreview(index?)` | 手动打开预览，`index` 缺省按 `src` 定位 |
+| `closePreview()` | 关闭官方预览层（`uni.closePreviewImage`） |
+
+> **预览说明**：预览层为系统原生界面，不支持自定义 UI（缩放/旋转/下载等自定义能力暂不做，规划留档 `docs/PLAN-image-preview.md`）；多图预览必须能定位到当前图——组件已自动传 `current` 索引。`indicator` / `loop` 仅 App 端生效，Web 端不支持 `loop`。
+
+---
+
+## 布局组件
+
+### xq-cell 单元格 / xq-cell-group 单元格分组
+
+```vue
+<template>
+	<!-- 基础：title / label / value -->
+	<xq-cell title="单元格" />
+	<xq-cell title="单元格" label="描述信息" />
+	<xq-cell title="单元格" value="内容" />
+
+	<!-- 可点击 + 箭头 -->
+	<xq-cell title="可点击" is-link @click="onTap" />
+	<xq-cell title="必填" required is-link />
+	<xq-cell title="箭头向下" is-link arrow="down" />
+
+	<!-- 图标 -->
+	<xq-cell title="图片图标" icon="/static/logo.png" is-link />
+	<xq-cell title="插槽图标" is-link>
+		<template #icon><view class="my-dot" /></template>
+	</xq-cell>
+
+	<!-- 插槽 -->
+	<xq-cell is-link>
+		<template #title><text class="my-title">插槽标题</text></template>
+		<template #value><text class="my-value">插槽内容</text></template>
+	</xq-cell>
+
+	<!-- 分组 -->
+	<xq-cell-group title="分组标题">
+		<xq-cell title="单元格" is-link />
+		<xq-cell title="单元格" is-link :border="false" />
+	</xq-cell-group>
+</template>
+```
+
+xq-cell：
+
+| Props | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `title` / `label` / `value` | `string` | `''` | 标题 / 描述 / 右侧内容（同名插槽可替代） |
+| `icon` | `string` | `''` | 左侧图片地址（`icon` 插槽可替代） |
+| `isLink` | `boolean` | `false` | 显示右侧箭头并允许点击 |
+| `arrow` | `'right' \| 'left' \| 'up' \| 'down'` | `'right'` | 箭头方向（边框方块旋转实现，不依赖图标字体） |
+| `border` | `boolean` | `true` | 底部 1px 分隔线（左侧留白 16px） |
+| `center` | `boolean` | `false` | 垂直居中（多行 label 场景） |
+| `required` | `boolean` | `false` | 标题前红色必填星号 |
+| `clickable` | `boolean` | `false` | 仅可点击（不显示箭头） |
+| `customClass` / `customStyle` | `string` | `''` | 追加到根节点 |
+
+| Events | 说明 |
+|---|---|
+| `click` | `clickable` 或 `isLink` 为真时才触发 |
+
+| Slots | 说明 |
+|---|---|
+| `icon` / `title` / `label` / `value` | 替代对应属性，可放任意节点 |
+
+xq-cell-group：
+
+| Props | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `title` | `string` | `''` | 分组标题（小字灰色） |
+| `border` | `boolean` | `false` | 底部 8px 分隔条（页面底色） |
+
+---
+
+## 反馈组件
+
+### xq-popup 弹出层
+
+弹出层容器，只提供容器本身，内部内容由使用方自定义。五个弹出方向 + `inline` 内嵌、进场 / 退场过渡、遮罩定制、关闭图标、安全区适配、下拉关闭、关闭前拦截、受控关闭。同时保留本项目旧有的 `position` / `maskClosable` / `round` / `maxHeight` 兼容别名。
+
+```vue
+<template>
+	<!-- 五个方向 + v-model:show；length 对 left/right 是宽度，对 top/bottom 是高度 -->
+	<xq-button @click="show = true">底部弹出</xq-button>
+	<xq-popup v-model:show="show" mode="bottom" length="50%" :border-radius="12" closeable @opened="onOpened" @closed="onClosed">
+		<text class="title">弹窗内容</text>
+		<xq-button block type="primary" @click="show = false">关闭弹窗</xq-button>
+	</xq-popup>
+
+	<!-- 居中定宽高 + 背景色 + 纵向偏移；zoom 只在 center 生效 -->
+	<xq-popup v-model:show="centerShow" mode="center" width="70%" height="38%" bg-color="#eaf2ff" margin-top="-40" :z-index="2000">
+		<text class="title">居中弹窗</text>
+	</xq-popup>
+
+	<!-- 遮罩：不显示 / 点击不关闭 / 自定义遮罩样式 -->
+	<xq-popup v-model:show="a" mode="top" length="45%" :mask="false" />
+	<xq-popup v-model:show="b" mode="top" length="45%" :mask-close-able="false" />
+	<xq-popup v-model:show="c" mode="center" :mask-custom-style="{ 'background-color': 'rgba(24,144,255,.35)' }" />
+
+	<!-- 关闭图标：名称 / 位置 / 颜色 / 大小 -->
+	<xq-popup v-model:show="d" mode="bottom" closeable close-icon="close-circle" close-icon-position="top-right" close-icon-color="primary" :close-icon-size="22" />
+
+	<!-- 下拉关闭：把手恒可下拉；内容区需 close-on-slide-down；自带 scroll-view 必须传 scroll-id 并在 @scroll 同步 -->
+	<xq-popup ref="popupRef" v-model:show="e" mode="bottom" length="65%" show-drag-bar close-on-slide-down :slide-down-threshold="80" scroll-id="list">
+		<scroll-view id="list" scroll-y @scroll="onScroll">...</scroll-view>
+	</xq-popup>
+
+	<!-- 关闭前拦截：返回 false（或 Promise<false>）取消本次关闭 -->
+	<xq-popup v-model:show="f" :before-close="guard" closeable>...</xq-popup>
+
+	<!-- 受控关闭：只派发 close，不回写 v-model，由父层自行关闭 -->
+	<xq-popup v-model:show="g" :popup="false" @close="g = false">...</xq-popup>
+
+	<!-- 内嵌面板：不进浮层，直接参与页面布局 -->
+	<xq-popup mode="inline" width="100%" :border-radius="8">...</xq-popup>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { XqPopupBeforeClose } from '@/uni_modules/xq-ui/components/xq-popup/types'
+
+const show = ref(false)
+const popupRef = ref<UniElement | null>(null)
+
+// 内容区滚动位置同步给组件，决定下拉手势归属
+const onScroll = (event: UniScrollEvent) => {
+	const inst = popupRef.value as unknown as { setScrollTop?: (top: number) => void } | null
+	inst?.setScrollTop?.(event.detail.scrollTop)
+}
+
+// 第一次关闭被拦下，第二次才放行
+let count = 0
+const guard: XqPopupBeforeClose = () => {
+	count += 1
+	if (count === 1) return false
+	count = 0
+	return true
+}
+</script>
+```
+
+| Props | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `show` | `boolean` | `false` | 是否显示（`v-model:show`） |
+| `mode` | `'top' \| 'bottom' \| 'left' \| 'right' \| 'center' \| 'inline'` | `'bottom'` | 弹出方向；`inline` 不进浮层、直接作为普通内容嵌入页面流 |
+| `position` | `'bottom' \| 'top' \| 'left' \| 'right' \| 'center'` | `'bottom'` | `mode` 的兼容别名；显式传值时优先。**@deprecated** |
+| `mask` | `boolean` | `true` | 是否显示遮罩 |
+| `maskCloseAble` | `boolean` | `true` | 点击遮罩是否关闭 |
+| `maskClosable` | `boolean` | `true` | `maskCloseAble` 的兼容别名，任一为 `false` 即不关闭。**@deprecated** |
+| `length` | `string \| number` | `'auto'` | 抽屉宽度（`left\|right`）或高度（`top\|bottom`）；数字按 px，支持 `auto` / 百分比 |
+| `width` | `string` | `''` | 弹窗宽度；优先于 `length`（`center` 默认按内容宽度） |
+| `height` | `string` | `''` | 弹窗高度；优先于 `length`（`center` 默认 `auto`） |
+| `zoom` | `boolean` | `true` | 居中缩放动画，只在 `mode=center` 生效 |
+| `safeAreaInsetBottom` | `boolean` | `true` | 底部安全区适配：`bottom\|left\|right` 且安全区高度 > 0 时加 `padding-bottom` |
+| `safeAreaInsetTop` | `boolean` | `true` | 顶部安全区适配：`top\|left\|right` 时加 `padding-top` 避让状态栏（取 `statusBarHeight`） |
+| `borderRadius` | `string \| number` | `0` | 圆角值，数字按 px；只加在朝向屏幕内侧的边；> 0 时加 `overflow:hidden` 裁角 |
+| `round` | `boolean` | `true` | `borderRadius` 的兼容开关（`true` 取 12，`false` 取 0）；显式 `borderRadius` 优先。默认 `true` 用于兼容旧版视觉，新用法请用 `borderRadius` |
+| `zIndex` | `string \| number` | `10075` | 弹窗层级；留空走全局 `zIndex.popup` |
+| `closeable` | `boolean` | `false` | 是否显示关闭图标 |
+| `closeIcon` | `string` | `'close'` | 关闭图标名称（`xq-icon` 内置名或图片地址） |
+| `closeIconPosition` | `'top-left' \| 'top-right' \| 'bottom-left' \| 'bottom-right'` | `'top-right'` | 关闭图标位置 |
+| `closeIconPos` | 同上 | `'top-right'` | `closeIconPosition` 的别名 |
+| `closeIconColor` | `string` | `''` | 关闭图标颜色，主题色名或色值；留空取提示文字色 |
+| `closeIconSize` | `string \| number` | `16` | 关闭图标大小，数字按 px |
+| `marginTop` | `string \| number` | `0` | 中部弹出时的纵向偏移：正值下移、负值上移；仅 `center` 生效 |
+| `bgColor` | `string` | `''` | 弹窗背景色；留空走 `--xq-bg-color-white` |
+| `maskCustomStyle` | `Record<string, string>` | `{}` | 遮罩自定义样式（键用连字符） |
+| `duration` | `string \| number` | `300` | 过渡时长（ms）；`0` 无过渡 |
+| `showDragBar` | `boolean` | `false` | 顶部拖拽条把手（仅 `bottom`）；一经渲染恒可下拉关闭 |
+| `closeOnSlideDown` | `boolean` | `false` | 内容区下拉关闭（仅 `bottom`）；不影响把手 |
+| `slideDownThreshold` | `number` | `40` | 下拉关闭位移阈值（px），把手与内容区共用；只判位移不判速度 |
+| `scrollId` | `string` | `''` | 内容区滚动容器 id；不传视为「已在顶部」，内容区下拉会被接管成关闭动作 |
+| `beforeClose` | `() => boolean \| Promise<boolean> \| void` | — | 关闭前拦截，返回 `false` 取消；只拦截组件内部关闭路径 |
+| `popup` | `boolean` | `true` | `true` 关闭由本组件回写 `v-model`；`false` 只派发 `close` |
+| `maxHeight` | `string \| number` | `''` | 面板最大高度。**@deprecated**，请改用 `height` |
+| `customClass` / `customStyle` | `string` | `''` | 追加到弹窗内容节点 |
+
+| Events | 说明 |
+|---|---|
+| `update:show` | 显示状态变化 |
+| `open` | 开始打开（起始态已绘制、终态写入前） |
+| `opened` | 进场动画播完 |
+| `close` | 开始收起（终态已写回起始值）；`popup=false` 时由父层据此回写 |
+| `closed` | 退场动画播完、节点卸载 |
+| `click-mask` | 点击遮罩（无论 `maskCloseAble` 是否为 `true` 都派发） |
+
+| Slots | 说明 |
+|---|---|
+| `default` | 弹窗内容 |
+| `drag` | 自定义顶部拖拽条（默认渲染横条把手） |
+
+| Expose | 说明 |
+|---|---|
+| `setScrollTop(top)` | 在内容区 `scroll-view` 的 `@scroll` 里调用，同步滚动位置以决定下拉手势归属 |
+
+**注意事项**
+
+1. 内容区自带 `scroll-view` 时必须传 `scroll-id` 并在 `@scroll` 里调 `setScrollTop`，否则下拉手势会被接管、长列表滚不动；滚动容器还需有确定高度（父级受限 + `flex:1`）。
+2. `before-close` 只拦截组件内部的关闭路径（关闭图标 / 遮罩 / 下拉）；父层直接回写 `v-model` 不经过拦截。
+3. `popup=false` 时组件只派发 `close`、不回写 `v-model`，必须由父层回写 `false` 才会退场。
+4. App 端弹层通过 `root-portal` 挂到窗口根节点，脱离页面 `scroll-view` 裁剪；内容层没有 `max-height` / `overflow` 兜底，超长内容需自行处理滚动。
+
+### xq-action-sheet 操作菜单
+
+基于 `xq-popup`（`mode="bottom"`）从底部弹出的操作菜单，用 `items` 数组描述选项，支持副标题 `subText`、`disabled` 禁用与逐项配色，顶部可加 `tips` 提示、底部可关掉取消按钮。点击选项派发 `select` / `click(index)` 后默认自动关闭，传 `asyncClose` 可改为由调用方自行关闭；`items` 为空时改用默认插槽承载自定义内容。
+
+```vue
+<template>
+	<!-- 基础用法：items 配置选项，点击触发 click -->
+	<xq-button @click="show = true">打开操作菜单</xq-button>
+	<xq-action-sheet v-model:show="show" :items="items" @click="onItemClick" />
+
+	<!-- 顶部提示 + 副标题 + 禁用与危险项 -->
+	<xq-action-sheet
+		v-model:show="rich"
+		tips="选择操作方式"
+		:items="[
+			{ label: '拍照', subText: '拍摄一张新照片' },
+			{ label: '从相册选择', subText: '从手机相册中选择' },
+			{ label: '删除', color: 'error' },
+			{ label: '已归档，不可操作', disabled: true },
+		]"
+		@click="onItemClick"
+	/>
+
+	<!-- 异步关闭：点击选项不自动收起，由调用方回写 show -->
+	<xq-action-sheet v-model:show="asyncShow" :items="asyncItems" async-close @click="onAsyncClick" />
+
+	<!-- 无取消按钮；取消键文字/颜色自定义 -->
+	<xq-action-sheet v-model:show="plain" :items="items" :cancel-btn="false" />
+	<xq-action-sheet v-model:show="titled" :items="items" cancel-text="关闭面板" cancel-color="error" />
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { XqActionSheetItem } from '@/uni_modules/xq-ui/components/xq-action-sheet/types'
+
+const show = ref(false)
+const items: XqActionSheetItem[] = [{ label: '拍照' }, { label: '从相册选择' }]
+
+// asyncClose：等待二次确认或异步任务后再关闭
+const asyncShow = ref(false)
+const onAsyncClick = () => {
+	setTimeout(() => {
+		asyncShow.value = false
+	}, 1000)
+}
+</script>
+```
+
+| Props | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `show` | `boolean` | `false` | 是否显示（`v-model:show`） |
+| `items` | `XqActionSheetItem[]` | `[]` | 菜单项数组：`label` / `value` / `subText` / `description` / `disabled` / `color` / `fontSize`；为空时渲染默认插槽 |
+| `tips` | `string` | `''` | 顶部提示文字，为空不渲染 |
+| `tipsColor` | `string` | `''` | 提示文字颜色，主题色名或色值 |
+| `tipsFontSize` | `string \| number` | `13` | 提示文字大小，数字按 px |
+| `cancelBtn` | `boolean` | `true` | 是否显示底部取消按钮（含上方灰色分隔条） |
+| `cancelText` | `string` | `''` | 取消按钮文字，留空取内置文案（i18n） |
+| `cancelColor` | `string` | `''` | 取消按钮文字颜色，主题色名或色值 |
+| `color` | `string` | `''` | 菜单项文字颜色，留空取主题正文色；单项 `color` 优先 |
+| `fontSize` | `string \| number` | `16` | 菜单项文字大小，数字按 px；单项 `fontSize` 优先 |
+| `asyncClose` | `boolean` | `false` | 是否异步关闭：`true` 时点击选项只派发 `select` / `click`，由调用方回写 `show` 关闭 |
+| `maskCloseAble` | `boolean` | `true` | 是否允许点击遮罩关闭 |
+| `safeAreaInsetBottom` | `boolean` | `true` | 是否开启底部安全区适配 |
+| `borderRadius` | `string \| number` | `0` | 弹层圆角，数字按 px（加在顶部两角） |
+| `zIndex` | `string \| number` | `''` | 弹出层级，留空走全局 `popup` 层级 |
+| `length` | `string \| number` | `'auto'` | 面板高度，数字按 px；默认 `auto` 由内容撑开 |
+| `customClass` / `customStyle` | `string` / `Record<string, string> \| string` | `''` | 追加到弹层内容节点 |
+
+| Events | 说明 |
+|---|---|
+| `update:show` | 显示状态变化 |
+| `select` | 点击菜单项，携带 `(item, index)`；禁用项不触发 |
+| `click` | 点击菜单项，携带 `index`；禁用项不触发 |
+| `cancel` | 点击取消按钮，随后自动关闭 |
+| `close` | 面板开始收起，携带来源 `'cancel' \| 'mask' \| 'slide-down' \| 'programmatic'`；点击选项关闭不派发（对齐参考实现） |
+
+| Slots | 说明 |
+|---|---|
+| `default` | `items` 为空时的自定义菜单内容 |
+
+| Expose | 说明 |
+|---|---|
+| `close()` | 关闭面板（等价于把 `show` 置 `false`） |
+
+**注意事项**
+
+1. `asyncClose` 只作用于「点击选项」：点选项后不自动收起，需自行回写 `v-model:show`；取消按钮、遮罩、下拉手势始终立即收起。
+2. `disabled: true` 的选项点击被拦截，不派发 `select` / `click`，整项置灰（透明度 0.4）。
+3. 副标题字段 `subText` 优先，旧字段 `description` 兼容可用。
+4. 取消按钮点击派发 `cancel` + `close('cancel')` 并自动关闭，不带出选项下标。
+5. 一轮收起只派发一次 `close`；父层直接把 `show` 置 `false` 时组件兜底补发 `close('programmatic')`。
+
+---
+
+## Composable
+
+### useTheme
+
+```ts
+import { useTheme } from '@/uni_modules/xq-ui'
+
+const { mode, appTheme, isDark, setThemeMode, toggleDark, isInDarkMode } = useTheme()
+
+setThemeMode('dark')   // 切换并持久化
+setThemeMode('auto')   // 恢复跟随系统
+toggleDark()           // 亮暗互换（auto 时切到 dark）
+```
+
+| 成员 | 类型 | 说明 |
+|---|---|---|
+| `mode` | `Ref<'auto' \| 'light' \| 'dark'>` | 当前主题模式设置 |
+| `appTheme` | `Ref<'light' \| 'dark'>` | 实际生效主题（`auto` 时按系统判定） |
+| `isDark` | `ComputedRef<boolean>` | 是否暗黑态 |
+| `setThemeMode(mode)` | 函数 | 切换并写入 storage |
+| `toggleDark()` | 函数 | 亮暗互换 |
+| `isInDarkMode()` | 函数 | 非响应式读取是否暗黑 |
+
+初始化：`initTheme()` 只需在 `App.uvue` 的 `onLaunch` 调用一次。
+
+### useToast
+
+函数式 Toast。需要页面挂载 `<xq-toast global />` 实例承接（组件库配套的 `demo-page` 演示容器已内置）；未挂载实例时自动回退官方 `uni.showToast`。
+
+```ts
+import { useToast } from '@/uni_modules/xq-ui'
+
+const { show, success, error, loading, close } = useToast()
+show('提交成功')                                  // 简写，默认居中
+show({ title: '顶部提示', position: 'top' })       // 完整参数
+success('操作成功')                               // 对勾图标
+error('操作失败')                                 // 叉图标
+loading('加载中')                                 // 旋转图标，常驻需 close()
+close()                                           // 手动关闭
+```
+
+| `XqToastPayload` | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `title` | `string` | 必填 | 提示内容 |
+| `type` | `'success' \| 'error' \| 'warning' \| 'info' \| 'loading' \| 'none'` | `'none'` | 图标类型（内置图标集渲染） |
+| `duration` | `number` | `1500` | 显示时长（ms），`0` 表示常驻 |
+| `position` | `'top' \| 'center' \| 'bottom'` | `'center'` | 位置 |
+| `mask` | `boolean` | `false` | 显示半透明遮罩并阻止穿透点击，点击遮罩立即关闭 |
+| `icon` | `string` | `''` | 自定义图片地址（仅 `type` 为 `none` 时生效） |
+| `customClass` / `customStyle` | `string` | `''` | 追加到实例 |
+
+### xq-toast 轻提示容器
+
+`useToast` 的事件承接实例。**每个需要 toast 的页面挂载一次**（全局实例监听全局事件，页面内多个实例会重复显示）：
+
+```vue
+<template>
+	<view>
+		<!-- 页面内容 -->
+		<xq-toast global />
+	</view>
+</template>
+```
+
+也支持页面级实例通过 ref 直接调用：
+
+```ts
+const toastRef = ref<XqToastExpose | null>(null)
+toastRef.value?.show({ title: '成功', type: 'success', duration: 2000 })
+toastRef.value?.show({ title: '常驻', duration: 0 }) // duration<=0 不自动关闭
+toastRef.value?.hide() // 手动关闭，不触发 callback / 跳转
+```
+
+| Props | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `global` | `boolean` | `false` | 监听全局事件；`false` 时监听页面事件（`useToast({ global: false })` 配对） |
+| `zIndex` | `number` | `1000` | 层级 z-index（show(options) 传 `zIndex` 可覆盖） |
+| `customClass` / `customStyle` | `string` | `''` | 追加到根节点 |
+| `loading` | `boolean` | `false` | 常驻加载态：置 true 后每次 show 都是 loading 且不自动关闭 |
+
+| ref 方法 | 签名 | 说明 |
+|---|---|---|
+| `show(options?)` | `(options?: string \| Partial<XqToastPayload>) => void` | 显示，合并组件 props 作为默认值 |
+| `hide()` | `() => void` | 手动关闭，不触发 callback / url / back |
+| `close()` | `() => void` | `hide()` 别名 |
+
+### useModal
+
+默认封装 `uni.showModal`，Promise 化。
+
+```ts
+import { useModal } from '@/uni_modules/xq-ui'
+
+const { alert, confirm } = useModal()
+
+await alert({ content: '提交成功' })                  // 只有确定，resolve 恒为 true
+const ok = await confirm({ content: '确定删除吗？' })  // 确定 true / 取消 false
+if (ok) {
+	// 执行删除
+}
+await confirm({
+	title: '警告',
+	content: '内容',
+	confirmText: '删除',
+	cancelText: '再想想',
+	confirmColor: '#fa5151',
+})
+```
+
+| `XqModalOptions` | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `content` | `string` | 必填 | 内容 |
+| `title` | `string` | `'提示'` | 标题 |
+| `showCancel` | — | — | 不直接暴露；`alert` 无取消键，`confirm` 有 |
+| `confirmText` / `cancelText` | `string` | `'确定'` / `'取消'` | 按钮文字（官方限制最多 4 字） |
+| `confirmColor` | `string` | 官方默认 | 确认按钮颜色 |
+
+---
+
+## 工具函数
+
+全部从入口导出：`import { formatDate, debounce, ... } from '@/uni_modules/xq-ui'`。
+
+| 函数 | 签名 | 说明 |
+|---|---|---|
+| `addUnit` | `(value: string \| number, unit = 'px') => string` | 数字补单位（`20` → `'20px'`；带单位的字符串原样返回） |
+| `resolveThemeColor` | `(color: string) => string` | 主题色名（`primary` 等）→ `var(--xq-color-*, 回退值)`；其他值原样返回 |
+| `createNamespace` | BEM 命名 | 生成组件块/元素/修饰符类名（库内部使用） |
+| `debounce` | `(fn, delay = 300, immediate = false)` | 防抖：`delay` 内重复调用只执行最后一次 |
+| `throttle` | `(fn, delay = 300): T & { cancel() }` | 节流：`delay` 内最多执行一次，返回带 `cancel()` 的包装 |
+| `deepClone` | `<T>(value: T): T` | 深拷贝（对象、数组、嵌套结构） |
+| `deepMerge` | `<T>(target: T, source): T` | 深合并，`source` 中的嵌套对象递归覆盖 `target` |
+| `isEmpty` | `(value: unknown): boolean` | 空值判断：`null` / `undefined` / 空字符串 / 空数组 / 无字段的普通对象返回 `true`（`0`、`false` 返回 `false`） |
+| `isPlainObject` | `(value: unknown): value is Record<string, unknown>` | 是否纯对象 |
+| `formatDate` | `(date: Date \| number \| string, format = 'YYYY-MM-DD HH:mm:ss'): string` | 日期格式化；非法日期返回 `''`；支持 `YYYY MM DD HH mm ss` 占位符 |
+
+示例（取自 `demo-utils`）：
+
+```ts
+const fn = debounce(() => console.log('fired'), 500)
+fn(); fn(); fn()          // 500ms 后只输出一次
+
+const cloned = deepClone({ a: 1, list: [1, 2, { b: 'x' }] })
+cloned.list[2].b = 'changed'   // 原 source.list[2].b 仍为 'x'
+
+formatDate(new Date(), 'YYYY-MM-DD HH:mm:ss')   // '2026-11-28 10:30:00'
+isEmpty('')                                     // true
+```
+
+---
+
+## 注意事项与已知限制
+
+### 样式书写规范（App 端硬限制）
+
+1. 只用 class 选择器；标签 / ID / 属性 / 伪类 / 关系选择器在 App 端编译报错或无效。
+2. 文字必须放在 `<text>` 里，文字样式写在 `<text>` 上（App 端样式不继承）。
+3. 容器显式写 `display: flex` 与 `flex-direction`（App 端默认纵向 flex，勿依赖默认值）。
+4. 不用 `gap`（不生效，用 `margin` / `padding`）、不用伪元素、不用 `@keyframes`（动画用 `UniElement.animate`）。
+5. CSS 变量一律带回退值；变量值里不能再套 `var()`。
+6. 外间距用 `customStyle` 传入，不要依赖页面类名穿透。
+7. 只用组合式 API（蒸汽模式不支持选项式与 mixin）。
+
+### 已知限制
+
+- 内置图标为单色 outline 风格（无 `-fill` 变体）；如需填充风格，可自行用 `customPrefix` 接入自定义字体。
+- `xq-button` 纯图标按钮对图标字体行盒做 0.09em 垂直补偿（像素实测校准），更换图标字体后如出现偏移可调 `ICON_VERTICAL_OFFSET_EM`；加载态为 view + 单边 border 圆环旋转动画。
+- 自定义主题色（设置页换色）为 **Web 专属**，App 端主题切换经 `xq-config-provider` 承载预设主题类名与运行时变量。
+- `xq-toast` / `xq-modal` 均已实现（函数式 + `<xq-toast global />` / `<xq-modal global />` 承接实例，未挂载时回退官方 API）。
+- 已完成 Web + Android 蒸汽模式编译验证（全部 113 个页面 0 CSS 警告）；iOS / HarmonyOS / 微信小程序编译与真机验证待环境接入。
+
+### 组件扩展约定
+
+新增组件放 `uni_modules/xq-ui/components/xq-<name>/`，含 `xq-<name>.uvue` + `types.ts`；props 用 `withDefaults(defineProps<Props>())`；事件用 `defineEmits<{ (e: 'xxx', ...) }>()`。新增演示页四件套：`components/demo-<name>/` 演示页（分区示例 + `<demo-api name="<name>" />`）+ `common/docs.ts` 文档记录 + `pages.json` 页面注册 + `components/demo-home/` 分组入口。
+
+API 文档记录格式（`common/docs.ts`）：
+
+```ts
+'<name>': {
+	summary: '一句话说明',
+	props: [r('prop', 'type', 'default', '说明')],
+	events: [r('event', '(payload) => void', '', '说明')],
+	slots: [r('default', '', '', '说明')],
+	expose: [r('method', '() => void', '', '说明')], // 可选
+}
+```
+
+### 演示应用结构
+
+```
+Xq UI X/
+├── common/            # docs.ts 组件 API 表 / utilDocs.ts 工具用法注册表 / navigate / useLang
+├── components/        # demo-* 演示组件（demo-page / demo-section / demo-api 为基础容器）
+├── pages/
+│   ├── componentsA/B/C/   # 组件文档页（按字母分组路由）
+│   ├── hooks/ library/    # useXxx / 工具函数用法页（demo-util-doc 渲染 + 在线运行用例）
+│   ├── scenes/            # 实用场景：dashboard / todo / notes / favorites
+│   └── example/ other/    # 模板示例 / 主题 / 语言 / 关于（7 个子页全部实现）
+└── uni_modules/xq-ui/     # 组件库本体（独立 git 仓库）
+```
