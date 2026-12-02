@@ -1,0 +1,266 @@
+<template>
+	<view class="demo-file-preview">
+		<!-- 隐藏入口：承载免列表的单文件 preview() 调用 -->
+		<xq-file-preview ref="previewRef" mode="none" @error="onError" />
+
+		<demo-section title="基础用法" description="files 传文件列表，点击卡片进入全屏查看器；类型按扩展名自动识别">
+			<xq-file-preview :files="basicFiles" @open="onOpen" @error="onError" />
+		</demo-section>
+
+		<demo-section title="图片（URL / Data URL / base64）" description="图片支持三种来源：网络地址、Data URL、裸 base64 串；小程序端 Data URL 会自动落盘后渲染">
+			<xq-file-preview :files="imageFiles" mode="grid" />
+		</demo-section>
+
+		<demo-section title="Markdown 完整语法" description="内联 markdown 内容：标题、粗斜体、列表、任务列表、引用、代码块、表格、链接、分隔线">
+			<xq-button type="primary" size="small" @click="previewMd">预览 Markdown</xq-button>
+		</demo-section>
+
+		<demo-section title="文本类（txt / json / 代码）" description="文本内容等宽排版；json 自动格式化缩进；wrap=false 时横向滚动">
+			<view class="demo-file-preview__row">
+				<xq-button type="primary" size="small" plain @click="previewText">预览 txt</xq-button>
+				<xq-button type="primary" size="small" plain custom-style="margin-left: 8px" @click="previewJson">预览 json</xq-button>
+				<xq-button type="primary" size="small" plain custom-style="margin-left: 8px" @click="previewCode">预览代码（不换行）</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="CSV 表格" description="按 RFC 4180 解析为只读表格，自动识别分隔符，超宽横向滚动">
+			<xq-button type="primary" size="small" plain @click="previewCsv">预览 csv</xq-button>
+		</demo-section>
+
+		<demo-section title="二进制 ArrayBuffer 来源" description="接口 responseType: 'arraybuffer' 返回的二进制直接传入 data，组件内部落盘后渲染；必须传 name 含扩展名">
+			<view class="demo-file-preview__row">
+				<xq-button type="primary" size="small" @click="previewBinaryText">二进制文本（.txt）</xq-button>
+				<xq-button type="primary" size="small" plain custom-style="margin-left: 8px" @click="previewBinaryImage">二进制图片（.png）</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="PDF / Office" description="App / 小程序 / 鸿蒙：下载后交系统应用或内置查看器打开；Web：不支持在线预览，提供下载">
+			<xq-file-preview :files="docFiles" />
+		</demo-section>
+
+		<demo-section title="真实文件样例" description="static/sample 下的真实 PDF 与 xlsx：Web 端显示下载引导；App / 小程序端经 openDocument 交系统应用打开">
+			<xq-file-preview :files="realFiles" />
+		</demo-section>
+
+		<demo-section title="本地文件（上传后未提交）" description="上传 / 选图返回的本地临时路径可直接预览，不需要公网地址">
+			<view class="demo-file-preview__row">
+				<xq-button type="primary" size="small" plain @click="chooseAndPreview">选择本地图片并预览</xq-button>
+			</view>
+			<text v-if="localPath !== ''" class="demo-file-preview__meta">{{ localPath }}</text>
+		</demo-section>
+
+		<demo-section title="未知格式 / 失败态" description="无法识别的类型走降级：App / 鸿蒙尝试 openDocument，其他端给出明确文案 + 下载；下载失败提供重试">
+			<xq-file-preview :files="fallbackFiles" />
+		</demo-section>
+
+		<demo-section title="空状态与自定义卡片" description="空列表显示空态；item 插槽完全接管卡片">
+			<xq-file-preview ref="slotRef" :files="basicFiles">
+				<template #item="{ item, index }">
+					<view class="demo-file-preview__custom" @click="openByIndex(index)">
+						<xq-icon name="attach" :size="18" />
+						<text class="demo-file-preview__custom-name">{{ item.name }}</text>
+					</view>
+				</template>
+			</xq-file-preview>
+		</demo-section>
+
+		<demo-api name="filePreview" />
+	</view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { bytesToBase64, utf8Encode } from '@/uni_modules/xq-ui/libs/function/base64'
+import type { XqFileItem } from '@/uni_modules/xq-ui/components/xq-file-viewer/types'
+
+defineOptions({ name: 'demo-file-preview' })
+
+/** xq-file-preview 对外方法（与 defineExpose 对齐） */
+interface XqFilePreviewRef {
+	open: (index?: number) => void
+	close: () => void
+	preview: (item: XqFileItem | string) => void
+	getFileTypes: () => string[]
+}
+
+const emit = defineEmits<{
+	(e: 'log', message: string): void
+}>()
+
+/** 1x1 红色像素 PNG 的 base64 */
+const PNG_1PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+
+/** 最小合法单页 PDF（590 字节，含正确 xref 偏移）的 base64；demo 不依赖外网即可演示 PDF 来源 */
+const PDF_MIN = 'JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCAzMDAgMjAwXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgPj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCA0NiA+PgpzdHJlYW0KQlQgL0YxIDE4IFRmIDQwIDEyMCBUZCAoeHEtZmlsZS1wcmV2aWV3KSBUaiBFVAplbmRzdHJlYW0KZW5kb2JqCjUgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhID4+CmVuZG9iagp4cmVmCjAgNgowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1OCAwMDAwMCBuIAowMDAwMDAwMTE1IDAwMDAwIG4gCjAwMDAwMDAyNDEgMDAwMDAgbiAKMDAwMDAwMDMzNyAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDYgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjQwNwolJUVPRgo='
+
+/*
+ * 示例文件全部自洽：本地静态资源 + 内联 base64，不依赖外网、也不触发跨域。
+ * （跨域示例会在浏览器控制台持续产生 CORS 错误日志，且离线 / 内网环境下无法演示）
+ */
+const basicFiles = ref<Array<string | Record<string, string>>>([
+	'/static/logo.png',
+	{ url: `data:image/png;base64,${PNG_1PX}`, name: 'pixel.png' },
+	{ base64: PDF_MIN, name: 'demo.pdf' },
+])
+
+const imageFiles = ref<Array<string | Record<string, string>>>([
+	{ url: `data:image/png;base64,${PNG_1PX}`, name: 'pixel.png' },
+	{ base64: PNG_1PX, name: 'raw.png' },
+	'/static/logo.png',
+])
+
+const docFiles = ref<Array<string | Record<string, string>>>([
+	{ base64: PDF_MIN, name: 'demo.pdf' },
+])
+
+/** 真实文件样例：随项目分发的静态资源，Web 走下载引导，App / 小程序走 openDocument */
+const realFiles = ref<Array<Record<string, string>>>([
+	{ url: '/static/sample/A4-Y-205-100.pdf', name: 'A4-Y-205-100.pdf' },
+	{ url: '/static/sample/sample.xlsx', name: 'sample.xlsx' },
+])
+
+const fallbackFiles = ref<Array<Record<string, string>>>([
+	// 未知格式：内联二进制，零网络请求
+	{ base64: PNG_1PX, name: 'archive.xyz' },
+	// 失败态：同源路径确定 404，触发干净的 HTTP 404（不是跨域错误）
+	{ url: '/static/not-exists-404.pdf', name: '404.pdf' },
+])
+
+const mdContent = `# xq-file-preview
+
+一个**来源无关**的多格式文件预览组件，支持 *URL*、~~本地路径~~、二进制与 base64。
+
+## 特性
+
+- 标题 / 段落 / 引用 / 分隔线
+- [x] 支持任务列表
+- [ ] 支持 ~~音视频~~（暂不做）
+- 行内代码 \`resolveFileSource()\`
+- 链接 [官方文档](https://doc.dcloud.net.cn/uni-app-x/)
+
+> 任何格式 × 任何端都有明确出口，不允许白屏。
+
+### 表格
+
+| 格式 | Web | App |
+|:--|:-:|--:|
+| 图片 | 支持 | 支持 |
+| PDF | 下载 | 支持 |
+
+### 代码
+
+\`\`\`ts
+const resolved = await resolveFileSource({ data: buf, name: 'a.pdf' })
+\`\`\`
+
+---
+
+**结束**`
+
+const textContent = `xq-file-preview 文本预览
+第二行：等宽字体，保留缩进。
+    缩进四格
+结束。`
+
+const jsonContent = '{"name":"xq-ui","version":"0.1.0","components":90,"tags":["uni-app x","vue3"],"nested":{"ok":true}}'
+
+const codeContent = `export const resolveFileSource = async (item: XqFileSource, needText: boolean = false): Promise<ResolvedFile> => {
+\tconst resolved = await resolve(item)
+\treturn resolved
+}`
+
+const csvContent = `姓名,部门,工资,入职日期
+张三,研发,20000,2024-01-15
+李四,设计,18000,2024-03-02
+"王,五",产品,22000,2023-11-20`
+
+const previewRef = ref<XqFilePreviewRef | null>(null)
+const slotRef = ref<XqFilePreviewRef | null>(null)
+
+const onOpen = (payload: { file: Record<string, unknown>; index: number }): void => {
+	emit('log', `open: ${JSON.stringify(payload.file.name ?? '')} #${payload.index}`)
+}
+
+const onError = (payload: { stage: string; message: string }): void => {
+	emit('log', `error[${payload.stage}]: ${payload.message}`)
+}
+
+const openByIndex = (index: number): void => {
+	slotRef.value?.open(index)
+}
+
+const previewMd = (): void => {
+	previewRef.value?.preview({ base64: bytesToBase64(utf8Encode(mdContent)), name: 'README.md' })
+}
+const previewText = (): void => {
+	previewRef.value?.preview({ data: utf8Encode(textContent).buffer as ArrayBuffer, name: 'note.txt' })
+}
+const previewJson = (): void => {
+	previewRef.value?.preview({ base64: bytesToBase64(utf8Encode(jsonContent)), name: 'package.json' })
+}
+const previewCode = (): void => {
+	previewRef.value?.preview({ data: utf8Encode(codeContent).buffer as ArrayBuffer, name: 'source.ts' })
+}
+const previewCsv = (): void => {
+	previewRef.value?.preview({ base64: bytesToBase64(utf8Encode(csvContent)), name: 'salary.csv' })
+}
+const previewBinaryText = (): void => {
+	previewRef.value?.preview({ data: new Uint8Array([72, 101, 108, 108, 111]).buffer as ArrayBuffer, name: 'hello.txt' })
+}
+const previewBinaryImage = (): void => {
+	previewRef.value?.preview({ base64: PNG_1PX, name: 'pixel.png' })
+}
+
+const localPath = ref('')
+/** 选择本地图片：返回的临时路径直接作为本地来源预览 */
+const chooseAndPreview = (): void => {
+	uni.chooseImage({
+		count: 1,
+		success: (res) => {
+			const path = (res as unknown as { tempFilePaths?: string[] }).tempFilePaths?.[0] ?? ''
+			if (path === '') return
+			localPath.value = path
+			previewRef.value?.preview({ url: path })
+		},
+		fail: () => {
+			emit('log', 'chooseImage 已取消')
+		},
+	} as unknown as UniApp.ChooseImageOptions)
+}
+</script>
+
+<style lang="scss">
+.demo-file-preview {
+	display: flex;
+	flex-direction: column;
+}
+
+.demo-file-preview__row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-wrap: wrap;
+}
+
+.demo-file-preview__meta {
+	margin-top: 8px;
+	font-size: 12px;
+	color: var(--xq-color-secondary, #909399);
+}
+
+.demo-file-preview__custom {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	padding: 10px 12px;
+	margin-bottom: 8px;
+	border-radius: 8px;
+	background-color: var(--xq-bg-color, #ffffff);
+}
+
+.demo-file-preview__custom-name {
+	margin-left: 8px;
+	font-size: 14px;
+	color: var(--xq-text-color, #303133);
+}
+</style>

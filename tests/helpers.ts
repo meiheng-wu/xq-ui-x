@@ -6,6 +6,10 @@ import XqButton from '../uni_modules/xq-ui/components/xq-button/xq-button.uvue'
 import XqPopup from '../uni_modules/xq-ui/components/xq-popup/xq-popup.uvue'
 import XqDatePickerPane from '../uni_modules/xq-ui/components/xq-date-picker-pane/xq-date-picker-pane.uvue'
 import XqProgress from '../uni_modules/xq-ui/components/xq-progress/xq-progress.uvue'
+import XqLoading from '../uni_modules/xq-ui/components/xq-loading/xq-loading.uvue'
+import XqEmpty from '../uni_modules/xq-ui/components/xq-empty/xq-empty.uvue'
+import XqMdInline from '../uni_modules/xq-ui/components/xq-md-inline/xq-md-inline.uvue'
+import XqFileViewer from '../uni_modules/xq-ui/components/xq-file-viewer/xq-file-viewer.uvue'
 
 export const flush = (t = 0) => new Promise<void>((r) => setTimeout(r, t))
 
@@ -20,6 +24,10 @@ export const XQ_COMPONENTS: Record<string, Component> = {
   'xq-popup': XqPopup,
   'xq-date-picker-pane': XqDatePickerPane,
   'xq-progress': XqProgress,
+  'xq-loading': XqLoading,
+  'xq-empty': XqEmpty,
+  'xq-md-inline': XqMdInline,
+  'xq-file-viewer': XqFileViewer,
 }
 
 export function mountXq(comp: Component, options: MountingOptions<any> = {}) {

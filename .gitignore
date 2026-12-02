@@ -15,12 +15,13 @@ Thumbs.db
 
 uni_modules/*
 !uni_modules/xq-ui
-【支持鸿蒙】uView Pro｜基于Vue3+TS的高质量UI组件库，支持多主题、暗黑模式、多语言-sample
-.workbuddy
 .tmp-progress-build
 .codewiki
 .codeartsdoer
-.codebuddy
 
 # 测试覆盖率产物
 coverage/
+
+# 文档站（xq-ui-docs，位于仓库外层的独立项目）
+../xq-ui-docs/node_modules/
+../xq-ui-docs/dist/

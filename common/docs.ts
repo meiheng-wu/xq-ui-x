@@ -2571,6 +2571,37 @@ const docs: Record<string, ComponentDoc> = {
 			r('refresh', '() => void', '', '重新生成（value 不变时一般无需调用）'),
 		],
 	},
+	filePreview: {
+		summary:
+			'多格式文件预览：图片 / PDF / Office / Markdown / 文本 / CSV / 未知格式降级。来源无关——同一套 API 支持 http(s) URL、本地临时路径、ArrayBuffer 二进制、base64（Data URL 或裸串）四种来源，组件内部归一化（App / 小程序 / 鸿蒙落盘为临时文件，Web 用 Blob URL）。不依赖公网地址、不依赖任何在线转换服务与第三方解析库。Markdown 为库内纯 TS 解析器（标题 / 粗斜体 / 列表 / 任务列表 / 引用 / 代码块 / 表格 / 链接 / 图片），五端渲染一致。',
+		props: [
+			r('files', '(XqFileItem | string)[]', '[]', '文件列表；纯字符串自动包装为 { url }。对象项 url / data / base64 至少一项，data / base64 来源必须传 name（含扩展名，类型只按扩展名识别）'),
+			r('mode', "'list' | 'grid' | 'none'", "'list'", 'list 卡片列表 / grid 宫格（图片显示缩略图）/ none 不渲染列表，仅 ref 方法可用'),
+			r('initialIndex', 'number', '-1', '初始自动打开的索引；-1 不自动打开'),
+			r('downloadable', 'boolean', 'true', '失败 / 不支持态是否展示「下载文件」入口'),
+			r('wrap', 'boolean', 'true', '文本类是否自动换行；false 时横向滚动（适合代码）'),
+			r('zIndex', 'number', '0', '查看器层级；0 取全局 z-index 配置（fileViewer，默认 10078）'),
+			r('customClass', 'string', "''", '追加到根节点的类名'),
+		],
+		events: [
+			r('open', '(payload: { file: XqFileItem, index: number }) => void', '', '打开查看器；index 为列表索引，单文件 preview() 时为 -1'),
+			r('close', '() => void', '', '查看器关闭'),
+			r('error', '(payload: { file: XqFileItem, stage: resolve | download | parse | open, message: string }) => void', '', '归一化 / 下载 / 解析 / 打开失败；界面同时展示失败原因与重试'),
+			r('download', '(file: XqFileItem) => void', '', '点击「下载文件」；Web 端组件已自动触发浏览器下载，其他端交由业务处理'),
+		],
+		slots: [
+			r('item', '{ item: XqFileItem, index: number }', '', '完全接管卡片；调用 ref.open(index) 打开'),
+			r('empty', '—', '', '空列表占位（仅 list 模式）'),
+			r('viewer-top', '{ current: XqFileItem }', '', '查看器顶栏右侧扩展区（可放自定义操作按钮）'),
+		],
+		expose: [
+			r('open', '(index?: number) => void', '', '打开列表中第 index 个文件，默认 0'),
+			r('close', '() => void', '', '关闭查看器'),
+			r('preview', '(item: XqFileItem | string) => void', '', '免列表单文件直开；item 支持 { url } / { data: ArrayBuffer, name } / { base64, name }'),
+			r('getFileTypes', '() => string[]', '', '列表内全部扩展名（去重、小写）'),
+			r('getCurrentIndex', '() => number', '', '当前打开的文件索引；单文件 preview 时为 -1'),
+		],
+	},
 	swiper: {
 		summary:
 			'轮播：基于原生 swiper 封装。list 支持图片对象与纯文本字符串；指示器形态（rect/dot/round/none）与数字胶囊（showNumber）两个独立属性任意组合，数字可单独出现，numberPos 独立定位、numberStyle 自定义样式、number 插槽完全接管；七个方位 + 外部渲染 + 插槽自定义；effect3d 立体效果、card 卡片模式、垂直方向、固定式左右箭头（可配图标/插槽）、固定/跟随标题；ref 暴露 setActiveItem/prev/next。',

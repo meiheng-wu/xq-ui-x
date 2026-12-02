@@ -21,21 +21,20 @@
 ## 目录结构
 
 ```
-xq-uniappx-ui/
-├── Xq UI X/                        # HBuilderX 工程（uni-app x 蒸汽模式示例应用）
-│   ├── uni_modules/xq-ui/          # 组件库本体（可独立发布）
-│   │   ├── components/             # 112 个组件目录（xq-<name>/xq-<name>.uvue + types.ts）
-│   │   ├── libs/                   # config / css / function / hooks / icon / request / store / util
-│   │   ├── locale/                 # 内置文案（zh-CN / en-US）
-│   │   ├── theme/                  # SCSS 主题变量与入口
-│   │   ├── types/                  # 全局类型（XqTheme / XqOptions 等）
-│   │   └── index.ts                # 安装入口 xqUi
-│   ├── components/demo-*/          # 104 个演示组件（每个组件一个演示页四件套之一）
-│   ├── pages/                      # 53 个主包页面 + componentsA/B/C 三个分包（91 页）
-│   ├── common/docs.ts              # 全量组件 API 文档记录（演示页内联渲染）
-│   ├── tests/                      # vitest 单测（59 文件 / 1003 例）
-│   └── xq-ui.theme.ts              # 演示应用主题列表（默认蓝 / 霞光紫等）
-├── docs/                           # 项目文档（见下表）
+Xq UI X/                             # 仓库根（HBuilderX 工程，uni-app x 蒸汽模式）
+├── uni_modules/xq-ui/               # 组件库本体（可独立发布插件市场；含嵌套 .git 独立历史）
+│   ├── components/                  # 112 个组件目录（xq-<name>/xq-<name>.uvue + types.ts）
+│   ├── libs/                        # config / css / function / hooks / icon / request / store / util
+│   ├── locale/                      # 内置文案（zh-CN / en-US）
+│   ├── theme/                       # SCSS 主题变量与入口
+│   ├── types/                       # 全局类型（XqTheme / XqOptions 等）
+│   └── index.ts                     # 安装入口 xqUi
+├── components/demo-*/               # 104 个演示组件（每个组件一个演示页四件套之一）
+├── pages/                           # 53 个主包页面 + componentsA/B/C 三个分包（91 页）
+├── common/docs.ts                   # 全量组件 API 文档记录（演示页 + 文档站共用的数据源）
+├── tests/                           # vitest 单测（59 文件 / 1003 例）
+├── docs/                            # 项目文档（PLAN / COMPONENTS / CHANGELOG 等）
+├── docs-site/                       # VitePress 文档站（独立 npm 项目，见下方「文档站」）
 └── README.md
 ```
 
@@ -153,6 +152,23 @@ export function createApp() {
 | 特殊 | swiper / sticky / full-screen / root-portal / status-bar / safe-bottom / config-provider |
 
 所有组件支持 `customStyle`（根节点内联样式）与 `customClass`（根节点类名）；外间距请用 `customStyle` 传入。
+
+## 文档站（docs-site）
+
+VitePress 文档站，组件 API 表格直接读取 `common/docs.ts`（单一数据源，改组件 + 改 `docs.ts` 一次 push，线上文档实时更新）。
+
+```bash
+cd docs-site
+npm install
+
+npm run docs:dev      # 本地开发（自动生成组件页 + 热更新）
+npm run docs:build    # 构建 → docs/.vitepress/dist（纯静态）
+npm run docs:preview  # 本地预览构建产物
+```
+
+**GitHub Pages 自动部署**：已配置 `.github/workflows/deploy-docs.yml`，push 到 main/master 且改动涉及 `docs-site/**` 或 `common/docs.ts` 时自动构建发布到 GitHub Pages（需在仓库 Settings → Pages → Build and deployment → Source 选择 **GitHub Actions**）。站点地址：`https://<用户名>.github.io/<仓库名>/`。
+
+> 部署到 GitHub Pages（子路径）需在 `docs-site/docs/.vitepress/config.mts` 设置 `base: '/<仓库名>/'`；部署到自定义域名或 EdgeOne Pages 用默认 `base: '/'`。
 
 ## 平台支持
 

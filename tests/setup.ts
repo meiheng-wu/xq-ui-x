@@ -39,6 +39,14 @@ const sys = {
   pageScrollTo: noop,
   vibrateShort: (o?: any) => { o && o.success && o.success({}) },
   $emit: noop, $on: noop, $off: noop,
+  openDocument: (o: any) => { o && o.success && o.success({}) },
+  downloadFile: (o: any) => { o && o.success && o.success({ statusCode: 200, tempFilePath: '/tmp/xq_dl_' + Date.now() }) },
+  env: { USER_DATA_PATH: '/tmp/xq_user_data' },
+  getFileSystemManager: () => ({
+    writeFile: (o: any) => { o && o.success && o.success({}) },
+    readFile: (o: any) => { o && o.success && o.success({ data: 'stub-text' }) },
+    unlink: (o: any) => { o && o.success && o.success({}) },
+  }),
 }
 ;(globalThis as any).getCurrentPages = () => []
 ;(globalThis as any).getApp = () => ({ globalData: {} })

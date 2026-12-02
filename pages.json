@@ -177,13 +177,7 @@
 		{ "path": "pages/hooks/useEmitter", "style": { "navigationBarTitleText": "useEmitter" } },
 		{ "path": "pages/hooks/useWindowInfo", "style": { "navigationBarTitleText": "useWindowInfo" } },
 		{ "path": "pages/hooks/useLocale", "style": { "navigationBarTitleText": "useLocale" } }
-	,{
-    "path": "uni_modules/rice-ui/pages/action-sheet/action-sheet"
-}
-,{
-    "path": "uni_modules/rice-ui/pages/dialog/dialog"
-}
-],
+	],
 	"subPackages": [
 		{
 			"root": "pages/componentsA",
@@ -266,6 +260,7 @@
 				{ "path": "empty/index", "style": { "navigationBarTitleText": "Empty 空状态" } },
 				{ "path": "progress/index", "style": { "navigationBarTitleText": "Progress 进度条" } },
 				{ "path": "qrcode/index", "style": { "navigationBarTitleText": "Qrcode 二维码" } },
+				{ "path": "filePreview/index", "style": { "navigationBarTitleText": "FilePreview 文件预览" } },
 				{ "path": "watermark/index", "style": { "navigationBarTitleText": "Watermark 水印" } },
 				{ "path": "skeleton/index", "style": { "navigationBarTitleText": "Skeleton 骨架屏" } },
 				{ "path": "collapse/index", "style": { "navigationBarTitleText": "Collapse 折叠面板" } },
