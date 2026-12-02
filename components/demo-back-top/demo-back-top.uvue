@@ -1,34 +1,85 @@
 <template>
 	<view class="demo-back-top">
-		<demo-section title="基础用法" description="滚动超过阈值显示，点击后页面用 pageScrollTo 回滚">
+		<demo-section
+			title="基础用法"
+			description="滚动超过 top（默认 200px）后渐显，点击回顶。本页内容在 scroll-view 容器内，回顶由页面驱动（duration=0 + back）；页面级滚动场景保持默认 duration 即可内置回顶"
+		>
 			<view class="demo-back-top__pad">
 				<xq-text text="↓ 向下滚动页面，滚过 200px 后右下角出现按钮" size="sm" color="#909399" />
 			</view>
+			<xq-back-top :scroll-top="scrollTop" :top="200" :duration="0" @back="onBackTop" />
+		</demo-section>
+
+		<demo-section title="自定义形状 shape" description="square 小圆角（4px，默认）/ circle 正圆；文案超宽时按钮随 tips 加宽">
+			<view class="demo-back-top__pad">
+				<xq-text text="右侧两枚按钮分别为 square 与 circle，点击回顶" size="sm" color="#909399" />
+			</view>
+			<xq-back-top
+				:scroll-top="scrollTop"
+				:top="200"
+				:bottom="180"
+				:right="20"
+				:duration="0"
+				shape="square"
+				tips="小圆角"
+				@back="onBackTop"
+			/>
+			<xq-back-top
+				:scroll-top="scrollTop"
+				:top="200"
+				:bottom="180"
+				:right="100"
+				:duration="0"
+				shape="circle"
+				tips="正圆"
+				@back="onBackTop"
+			/>
+		</demo-section>
+
+		<demo-section title="提示文字 tips" description="通过 tips 设置按钮下方的提示文字">
+			<view class="demo-back-top__pad">
+				<xq-text text="指定 tips 后按钮下方显示文字" size="sm" color="#909399" />
+			</view>
+			<xq-back-top :scroll-top="scrollTop" :top="200" :bottom="260" tips="顶部" :duration="0" @back="onBackTop" />
+		</demo-section>
+
+		<demo-section title="自定义位置 bottom / right" description="单位 px，按需调整按钮停靠位置">
+			<view class="demo-back-top__pad">
+				<xq-text text="该按钮 bottom=150、right=170" size="sm" color="#909399" />
+			</view>
+			<xq-back-top :scroll-top="scrollTop" :top="200" :bottom="150" :right="170" :duration="0" @back="onBackTop" />
+		</demo-section>
+
+		<demo-section title="自定义图标与样式" description="icon-style 调图标颜色 / 字号；custom-style 覆盖背景与边框，也可用 bg-color / color">
+			<view class="demo-back-top__pad">
+				<xq-text text="左侧蓝色图标用 icon-style；右侧蓝底白字用 custom-style" size="sm" color="#909399" />
+			</view>
+			<xq-back-top
+				:scroll-top="scrollTop"
+				:top="200"
+				:bottom="260"
+				:right="100"
+				:duration="0"
+				:icon-style="iconStyle"
+				@back="onBackTop"
+			/>
+			<xq-back-top
+				:scroll-top="scrollTop"
+				:top="200"
+				:bottom="150"
+				:right="250"
+				:duration="0"
+				shape="circle"
+				custom-style="background-color: #2979ff; border-color: #2979ff;"
+				color="#ffffff"
+				@back="onBackTop"
+			/>
 		</demo-section>
 
 		<demo-section title="占位内容" description="撑出滚动空间用于演示">
 			<view v-for="n in 14" :key="n" class="demo-back-top__row">
 				<xq-text :text="'内容块 ' + n" size="sm" color="#606266" />
 			</view>
-		</demo-section>
-
-		<demo-section title="按钮形态" description="circle 圆形 / round 横条（带文字）">
-			<xq-back-top :scroll-top="scrollTop" @click="onBackTop" />
-			<xq-back-top :scroll-top="scrollTop" text="顶部" shape="round" :bottom="140" @click="onBackTop" />
-		</demo-section>
-
-		<demo-section title="自定义颜色与阈值" description="bgColor/color/threshold 自定义">
-			<xq-back-top
-				:scroll-top="scrollTop"
-				:threshold="400"
-				bg-color="primary"
-				color="#ffffff"
-				text="TOP"
-				shape="round"
-				:right="20"
-				:bottom="200"
-				@click="onBackTop"
-			/>
 		</demo-section>
 
 		<demo-api name="back-top" />
@@ -43,20 +94,28 @@
 
 	const scrollTop = ref(0)
 
+	const iconStyle = {
+		color: '#2979ff',
+		fontSize: '21px',
+	}
+
+	// 回滚由页面驱动（scroll-view 容器场景），demo 通过 emit 通知页面
+	const emit = defineEmits<{ (e: 'back'): void }>()
+
 	const onBackTop = () => {
-		uni.pageScrollTo({
-			scrollTop: 0,
-			duration: 300,
-		})
+		emit('back')
 		show('回到顶部')
 	}
 
-	// 页面滚动同步给 back-top 组件
-	const onPageScroll = (event: { scrollTop: number }) => {
-		scrollTop.value = event.scrollTop
+	/**
+	 * 页面 scroll-view 容器滚动时由页面转发（demo 页包在 scroll-view 里，
+	 * 页面级 onPageScroll 收不到容器滚动），驱动按钮显隐。
+	 */
+	const touchScroll = (top: number) => {
+		scrollTop.value = top
 	}
 
-	defineExpose({ onPageScroll })
+	defineExpose({ touchScroll })
 </script>
 
 <style lang="scss">
@@ -81,6 +140,6 @@
 		padding-left: 12px;
 		border-bottom-width: 1px;
 		border-bottom-style: solid;
-		border-bottom-color: var(--xq-border-color-light, #ebeef5);
+		border-bottom-color: var(--xq-border-color, #dcdfe6);
 	}
 </style>

@@ -1,12 +1,62 @@
 <template>
 	<view class="demo-safe-bottom">
-		<demo-section title="基础用法" description="占位底部安全区，配合 fixed 底部操作条使用">
-			<view class="demo-safe-bottom__bar">
-				<xq-button type="primary" block @click="onSubmit">提交订单</xq-button>
+		<demo-section title="基础用法" description="自动占位底部安全区，非全面屏机型高度为 0、不占位">
+			<view class="demo-safe-bottom__stage">
+				<view class="demo-safe-bottom__content">
+					<xq-text text="内容区域" size="sm" color="#909399" />
+				</view>
+				<view class="demo-safe-bottom__bar">
+					<xq-button type="primary" block @click="onSubmit">提交订单</xq-button>
+				</view>
+				<xq-safe-bottom bg-color="#4080ff" />
 			</view>
-			<xq-safe-bottom bg-color="#ffffff" />
 			<view class="demo-safe-bottom__tip">
-				<xq-text text="操作条下方灰色区域 = 安全区占位（全面屏真机可见效果）" size="sm" color="#909399" />
+				<xq-text text="操作条下方蓝色区域 = 安全区占位（全面屏真机可见效果）" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="背景色 bg-color" description="fixed 底部操作条 + 安全区同色背景，避免指示条区域露出页面内容">
+			<view class="demo-safe-bottom__stage">
+				<view class="demo-safe-bottom__content">
+					<xq-text text="内容区域" size="sm" color="#909399" />
+				</view>
+				<view class="demo-safe-bottom__bar">
+					<xq-button type="primary" block @click="onSubmit">提交订单</xq-button>
+				</view>
+				<xq-safe-bottom bg-color="#ffffff" />
+			</view>
+			<view class="demo-safe-bottom__tip">
+				<xq-text text="操作条与安全区同色，全面屏真机上白色一直延伸到屏幕底部" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义样式 custom-style" description="custom-style 支持字符串或键值对（Map），设置背景色等样式">
+			<view class="demo-safe-bottom__stage">
+				<view class="demo-safe-bottom__content">
+					<xq-text text="内容区域" size="sm" color="#909399" />
+				</view>
+				<view class="demo-safe-bottom__bar">
+					<xq-button type="primary" block @click="onSubmit">提交订单</xq-button>
+				</view>
+				<xq-safe-bottom :custom-style="mapStyle" />
+			</view>
+			<view class="demo-safe-bottom__tip">
+				<xq-text text="custom-style 传键值对，背景红色" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义类名 custom-class" description="custom-class 追加自定义样式类">
+			<view class="demo-safe-bottom__stage">
+				<view class="demo-safe-bottom__content">
+					<xq-text text="内容区域" size="sm" color="#909399" />
+				</view>
+				<view class="demo-safe-bottom__bar">
+					<xq-button type="primary" block @click="onSubmit">提交订单</xq-button>
+				</view>
+				<xq-safe-bottom custom-class="demo-safe-bottom__custom" />
+			</view>
+			<view class="demo-safe-bottom__tip">
+				<xq-text text="custom-class 追加样式类，背景蓝色" size="sm" color="#909399" />
 			</view>
 		</demo-section>
 
@@ -22,12 +72,30 @@
 	const onSubmit = () => {
 		show('提交订单')
 	}
+
+	const mapStyle = { 'background-color': '#f56c6c' }
 </script>
 
 <style lang="scss">
 	.demo-safe-bottom {
 		display: flex;
 		flex-direction: column;
+	}
+
+	.demo-safe-bottom__stage {
+		display: flex;
+		flex-direction: column;
+		border-radius: var(--xq-border-radius-md, 8px);
+		overflow: hidden;
+	}
+
+	.demo-safe-bottom__content {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		height: 100px;
+		background-color: #f2f3f5;
 	}
 
 	.demo-safe-bottom__bar {
@@ -41,5 +109,9 @@
 		display: flex;
 		flex-direction: row;
 		margin-top: 8px;
+	}
+
+	.demo-safe-bottom__custom {
+		background-color: #2979ff;
 	}
 </style>

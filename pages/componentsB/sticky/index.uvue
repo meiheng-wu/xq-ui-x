@@ -1,12 +1,23 @@
 <template>
-	<scroll-view class="xq-page" scroll-y>
+	<scroll-view class="xq-page" scroll-y @scroll="onScroll">
 		<demo-page title="Sticky 吸顶" experience-key="sticky">
-			<demo-sticky />
+			<demo-sticky ref="demoRef" />
 		</demo-page>
 	</scroll-view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+
+	/**
+	 * demo 内容包在 scroll-view 里：页面级 onPageScroll 收不到容器滚动，
+	 * 需用 @scroll 拿容器 scrollTop 转发给 demo，再传给各吸附实例做判定。
+	 */
+	const demoRef = ref<{ touchScroll: (top: number) => void } | null>(null)
+
+	const onScroll = (event: { detail: { scrollTop: number } }) => {
+		demoRef.value?.touchScroll(event.detail.scrollTop)
+	}
 </script>
 
 <style lang="scss">

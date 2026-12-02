@@ -1,0 +1,223 @@
+<template>
+	<view class="demo-config-provider">
+		<demo-section title="基础用法" description="包裹子内容即注入当前主题的 CSS 变量，子内容可直接使用 var(--xq-*)">
+			<xq-config-provider>
+				<view class="demo-config-provider__banner">
+					<xq-text text="主题变量已注入：背景色与文字色随全局主题联动" size="sm" />
+				</view>
+			</xq-config-provider>
+		</demo-section>
+
+		<demo-section title="主题注入 current-theme" description="切换主题名称，初始化与变化都会调用全局 setTheme（整个应用生效）">
+			<xq-config-provider :current-theme="currentTheme">
+				<view class="demo-config-provider__row">
+					<xq-button
+						v-for="th in themeList"
+						:key="th.name"
+						:type="currentTheme === th.name ? 'primary' : 'default'"
+						size="small"
+						:custom-style="btnStyle"
+						@click="switchTheme(th.name)"
+					>
+						{{ themeLabel(th) }}
+					</xq-button>
+				</view>
+			</xq-config-provider>
+		</demo-section>
+
+		<demo-section title="暗黑模式 dark-mode" description="控制 light / dark / auto 三种模式，非法值会被忽略，空串表示不干预">
+			<xq-config-provider :dark-mode="currentMode">
+				<view class="demo-config-provider__row">
+					<xq-button
+						v-for="m in modes"
+						:key="m.value"
+						:type="currentMode === m.value ? 'primary' : 'default'"
+						size="small"
+						:custom-style="btnStyle"
+						@click="switchMode(m.value)"
+					>
+						{{ m.label }}
+					</xq-button>
+				</view>
+			</xq-config-provider>
+		</demo-section>
+
+		<demo-section title="国际化 current-locale" description="切换语言名称（zh-CN / en-US），组件内置文案随之切换">
+			<xq-config-provider :current-locale="currentLocale">
+				<view class="demo-config-provider__row">
+					<xq-button
+						:type="currentLocale === 'zh-CN' ? 'primary' : 'default'"
+						size="small"
+						:custom-style="btnStyle"
+						@click="switchLocale('zh-CN')"
+					>
+						简体中文
+					</xq-button>
+					<xq-button
+						:type="currentLocale === 'en-US' ? 'primary' : 'default'"
+						size="small"
+						:custom-style="btnStyle"
+						@click="switchLocale('en-US')"
+					>
+						English
+					</xq-button>
+				</view>
+			</xq-config-provider>
+		</demo-section>
+
+		<demo-section title="事件回调" description="主题或暗黑模式变化时触发 theme-change / mode-change，下方显示最新事件（首次挂载不补发初始值）">
+			<xq-config-provider
+				:current-theme="currentTheme"
+				:dark-mode="currentMode"
+				@theme-change="onThemeChange"
+				@mode-change="onModeChange"
+			>
+				<view class="demo-config-provider__events">
+					<xq-text :text="eventText" size="sm" color="#909399" />
+				</view>
+			</xq-config-provider>
+		</demo-section>
+
+		<demo-section title="全局尺寸 size" description="size 写入全局配置 config.size，作为组件默认尺寸基准">
+			<xq-config-provider :size="currentSize" custom-class="demo-config-provider__block">
+				<view class="demo-config-provider__row">
+					<xq-button
+						v-for="s in sizes"
+						:key="s"
+						:type="currentSize === s ? 'primary' : 'default'"
+						size="small"
+						:custom-style="btnStyle"
+						@click="switchSize(s)"
+					>
+						{{ s === '' ? '未设置' : s }}
+					</xq-button>
+				</view>
+				<view class="demo-config-provider__events">
+					<xq-text :text="'当前 config.size：' + (configSize === '' ? '未设置' : configSize)" size="sm" color="#909399" />
+				</view>
+			</xq-config-provider>
+		</demo-section>
+
+		<demo-section title="全局 z-index 基准" description="调整弹层类组件的 z-index 基准（默认 1000），各弹层相对次序保持不变">
+			<xq-config-provider :z-index="currentZIndex" custom-class="demo-config-provider__block">
+				<view class="demo-config-provider__row">
+					<xq-button
+						v-for="z in zIndexOptions"
+						:key="String(z.value)"
+						:type="currentZIndex === z.value ? 'primary' : 'default'"
+						size="small"
+						:custom-style="btnStyle"
+						@click="switchZIndex(z.value)"
+					>
+						{{ z.label }}
+					</xq-button>
+				</view>
+				<view class="demo-config-provider__events">
+					<xq-text :text="'弹层基准：' + (currentZIndex === '' ? '1000' : String(currentZIndex))" size="sm" color="#909399" />
+				</view>
+			</xq-config-provider>
+		</demo-section>
+
+		<demo-section title="多 Provider 提示" description="currentTheme / darkMode / currentLocale 都调用全局 setter，作用于整个应用而非局部作用域，多处挂载且取值不同时会互相覆盖">
+			<xq-text text="建议只在应用根或页面根挂载一个 Provider，避免状态互相覆盖。" size="sm" color="#909399" />
+		</demo-section>
+
+		<demo-api name="config-provider" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref } from 'vue'
+	import { useTheme, config } from '@/uni_modules/xq-ui'
+	import { useLang } from '@/common/useLang'
+	import type { XqTheme } from '@/uni_modules/xq-ui/types/global'
+	import type { XqProviderSize } from '@/uni_modules/xq-ui/components/xq-config-provider/types'
+
+	const { t } = useLang()
+	const { themes, getCurrentTheme } = useTheme()
+
+	const btnStyle = 'margin-right: 8px; margin-bottom: 8px'
+
+	const themeList = themes
+	const currentTheme = ref<string>(getCurrentTheme()?.name || '')
+	const currentMode = ref<string>('')
+	const currentLocale = ref<string>('')
+	const currentSize = ref<XqProviderSize | ''>('')
+	const currentZIndex = ref<string | number>('')
+
+	const modes = [
+		{ value: 'light', label: '亮色' },
+		{ value: 'dark', label: '暗黑' },
+		{ value: 'auto', label: '自动' },
+	]
+	const sizes: Array<XqProviderSize | ''> = ['', 'small', 'normal', 'large']
+	const zIndexOptions: Array<{ value: string | number; label: string }> = [
+		{ value: '', label: '默认 1000' },
+		{ value: 2000, label: '2000' },
+		{ value: 3000, label: '3000' },
+	]
+
+	const configSize = computed<string>(() => config.size)
+	const eventText = ref('暂无事件')
+
+	const themeLabel = (th: XqTheme): string => {
+		const key = `theme.${th.name}`
+		const label = t(key)
+		return label === key ? th.label || th.name : label
+	}
+
+	const switchTheme = (name: string) => {
+		currentTheme.value = name
+	}
+	const switchMode = (mode: string) => {
+		currentMode.value = mode
+	}
+	const switchLocale = (name: string) => {
+		currentLocale.value = name
+	}
+	const switchSize = (s: XqProviderSize | '') => {
+		currentSize.value = s
+	}
+	const switchZIndex = (v: string | number) => {
+		currentZIndex.value = v
+	}
+
+	const onThemeChange = (name: string) => {
+		eventText.value = 'theme-change：' + name
+	}
+	const onModeChange = (mode: string) => {
+		eventText.value = 'mode-change：' + mode
+	}
+</script>
+
+<style lang="scss">
+	.demo-config-provider {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-config-provider__banner {
+		display: flex;
+		flex-direction: row;
+		padding: 12px 15px;
+		border-radius: 6px;
+		background-color: var(--xq-color-primary-light, #ecf5ff);
+	}
+
+	.demo-config-provider__row {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.demo-config-provider__block {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-config-provider__events {
+		display: flex;
+		flex-direction: column;
+		margin-top: 8px;
+	}
+</style>

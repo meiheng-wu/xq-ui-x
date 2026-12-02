@@ -1,37 +1,157 @@
 <template>
 	<view class="demo-card">
-		<demo-section title="基础用法" description="title + extra + 内容区，点击整卡触发 click">
-			<xq-card title="卡片标题" extra="更多 ›" @click="onClick">
-				<xq-text text="这是一个基础卡片，包含标题、附加信息和内容区域。" size="sm" color="#606266" />
-			</xq-card>
+		<demo-section title="基础用法" description="title / sub-title 组成默认头部，默认插槽填充主体；点击整张卡片派发 click">
+			<view class="demo-card__canvas">
+				<xq-card margin="10px" title="卡片标题" sub-title="副标题" @click="onClick">
+					<xq-text text="卡片主体区域可放任意内容；标题超长时按 200px 限宽并以省略号截断。" size="sm" color="#606266" />
+				</xq-card>
+			</view>
 		</demo-section>
 
-		<demo-section title="带头图" description="thumb 传图片地址，展示图文卡片">
-			<xq-card title="图文卡片" extra="NEW" thumb="/static/logo.png">
-				<xq-text text="头图 + 标题 + 内容的经典电商卡片布局。" size="sm" color="#606266" />
-			</xq-card>
+		<demo-section title="缩略图 thumb" description="thumb 在标题左侧显示缩略图，thumb-width 控制边长（正方形），thumb-circle 切换圆形">
+			<view class="demo-card__canvas">
+				<xq-card margin="10px" title="方形缩略图" sub-title="28px" thumb="/static/logo.png" :thumb-width="28">
+					<xq-text text="缩略图仅在 title 非空时显示，未设置 thumb-circle 时为 6px 圆角。" size="sm" color="#606266" />
+				</xq-card>
+				<xq-card
+					margin="10px"
+					title="圆形缩略图"
+					sub-title="圆形"
+					thumb="/static/logo.png"
+					:thumb-width="32"
+					thumb-circle
+					:border="true"
+				>
+					<xq-text text="thumb-circle 为 true 时按 999px 圆角裁切成圆形。" size="sm" color="#606266" />
+				</xq-card>
+			</view>
 		</demo-section>
 
-		<demo-section title="自定义标题与底部" description="title/footer 插槽，贴边内容 padding=false">
-			<xq-card>
-				<template #title>
-					<view class="demo-card__title-wrap">
-						<xq-icon name="star" :size="16" color="warning" />
-						<xq-text text="插槽标题" size="base" bold custom-style="margin-left: 6px" />
+		<demo-section title="自定义头部与底部" description="head 插槽整体替换默认头部，foot 插槽填充底部并自动补上上边框">
+			<view class="demo-card__canvas">
+				<xq-card margin="10px" :border-radius="12" box-shadow="0 6px 18px rgba(0, 0, 0, 0.08)">
+					<template #head>
+						<view class="demo-card__feed-head">
+							<text class="demo-card__feed-title">设计分享圈</text>
+							<text class="demo-card__feed-follow">+ 关注</text>
+						</view>
+					</template>
+					<view class="demo-card__author">
+						<image class="demo-card__avatar" src="/static/logo.png" mode="aspectFill" />
+						<view class="demo-card__author-meta">
+							<text class="demo-card__author-name">Xq 设计</text>
+							<text class="demo-card__author-time">3 分钟前</text>
+						</view>
 					</view>
-				</template>
-				<xq-text text="标题与底部都是插槽，可放任意内容。" size="sm" color="#606266" />
-				<template #footer>
-					<xq-button size="small" type="primary" custom-style="margin-right: 8px">关注</xq-button>
-					<xq-button size="small" plain>稍后</xq-button>
-				</template>
-			</xq-card>
+					<text class="demo-card__content">今晚分享一套新的配色方案，主打暖橙渐变，适合电商促销场景……</text>
+					<template #foot>
+						<view class="demo-card__actions">
+							<text class="demo-card__action">点赞 128</text>
+							<text class="demo-card__action">评论 32</text>
+							<text class="demo-card__action">转发 12</text>
+						</view>
+					</template>
+				</xq-card>
+			</view>
 		</demo-section>
 
-		<demo-section title="无外边框" description="border=false 纯色卡片">
-			<xq-card :border="false" title="无边框卡片" custom-style="background-color: #eaf2ff">
-				<xq-text text="适合嵌在深色或彩色背景里使用。" size="sm" color="#4080ff" />
-			</xq-card>
+		<demo-section title="阴影与圆角" description="box-shadow 传入 CSS 阴影字符串，border-radius 设置整体圆角（数字按 px）">
+			<view class="demo-card__canvas">
+				<xq-card
+					margin="10px"
+					title="数据概览"
+					sub-title="今日"
+					:border-radius="12"
+					box-shadow="0 6px 18px rgba(0, 0, 0, 0.08)"
+				>
+					<view class="demo-card__stats">
+						<view class="demo-card__stat">
+							<text class="demo-card__stat-num">128</text>
+							<text class="demo-card__stat-label">今日访问</text>
+						</view>
+						<view class="demo-card__stat-divider" />
+						<view class="demo-card__stat">
+							<text class="demo-card__stat-num">3.2w</text>
+							<text class="demo-card__stat-label">累计订单</text>
+						</view>
+						<view class="demo-card__stat-divider" />
+						<view class="demo-card__stat">
+							<text class="demo-card__stat-num">209</text>
+							<text class="demo-card__stat-label">会员数</text>
+						</view>
+					</view>
+				</xq-card>
+				<xq-card margin="10px" title="直角卡片" sub-title="border-radius=0" :border-radius="0">
+					<xq-text text="border-radius 为 0 时是直角，主体内容按直角裁切。" size="sm" color="#606266" />
+				</xq-card>
+			</view>
+		</demo-section>
+
+		<demo-section title="边框 border" description="border 控制卡片外部边框，默认关闭；与圆角一起生效">
+			<view class="demo-card__canvas">
+				<xq-card margin="10px" title="显示边框" sub-title="border=true" :border="true">
+					<xq-text text="适合在白色背景上弱化阴影、用 1px 描边勾勒卡片轮廓。" size="sm" color="#606266" />
+				</xq-card>
+				<xq-card margin="10px" title="无边框" sub-title="border=false">
+					<xq-text text="默认无边框，配合背景色或阴影使用，避免卡片层层嵌套显得拥挤。" size="sm" color="#606266" />
+				</xq-card>
+			</view>
+		</demo-section>
+
+		<demo-section title="全屏无间距 full" description="full=true 时外边距归零、宽度占满父级，margin 属性不再生效">
+			<view class="demo-card__canvas demo-card__canvas--flush">
+				<xq-card full :border="true" title="全屏卡片" sub-title="full">
+					<xq-text text="卡片与页面两侧不再留空隙，常用于信息流首屏或通栏列表。" size="sm" color="#606266" />
+				</xq-card>
+			</view>
+		</demo-section>
+
+		<demo-section title="区域点击事件" description="click 为整卡点击，head-click / body-click / foot-click 细分区域；index 原样回传">
+			<view class="demo-card__canvas">
+				<xq-card
+					margin="10px"
+					index="region"
+					title="点击不同区域"
+					sub-title="头部 / 主体 / 底部"
+					@click="onCardClick"
+					@head-click="onRegionClick('头部')"
+					@body-click="onRegionClick('主体')"
+					@foot-click="onRegionClick('底部')"
+				>
+					<xq-text text="主体区域：点击派发 body-click，同时冒泡触发 click；底部有 foot 插槽时才渲染。" size="sm" color="#606266" />
+					<template #foot>
+						<text class="demo-card__foot-text">底部区域：点击派发 foot-click</text>
+					</template>
+				</xq-card>
+				<xq-card
+					v-for="(item, idx) in cardList"
+					:key="idx"
+					margin="10px"
+					:index="idx"
+					:title="item.title"
+					@click="onListClick"
+				>
+					<xq-text :text="item.desc" size="sm" color="#606266" />
+				</xq-card>
+			</view>
+		</demo-section>
+
+		<demo-section title="内边距与自定义样式" description="padding 统一控制头部 / 主体 / 底部内边距，head-style / body-style / foot-style 可继续覆盖">
+			<view class="demo-card__canvas">
+				<xq-card margin="10px" title="紧凑内边距" sub-title="padding=8" padding="8">
+					<xq-text text="padding 传数字按 px，头部与主体留白同步收紧；传 false 等价 0。" size="sm" color="#606266" />
+				</xq-card>
+				<xq-card
+					margin="10px"
+					title="自定义头部样式"
+					sub-title="head-border-bottom=false"
+					:head-border-bottom="false"
+					:head-style="headStyle"
+					:body-style="bodyStyle"
+				>
+					<xq-text text="head-style 合并进头部内联样式，body-style 单独换主体底色。" size="sm" color="#606266" />
+				</xq-card>
+			</view>
 		</demo-section>
 
 		<demo-api name="card" />
@@ -40,11 +160,42 @@
 
 <script setup lang="ts">
 	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqCardIndex } from '@/uni_modules/xq-ui/components/xq-card/types'
 
 	const { show } = useToast()
 
-	const onClick = () => {
-		show('点击了卡片')
+	interface CardItem {
+		title: string
+		desc: string
+	}
+
+	const cardList: CardItem[] = [
+		{ title: '列表卡片 1', desc: '点击整卡派发 click，index=0' },
+		{ title: '列表卡片 2', desc: '点击整卡派发 click，index=1' },
+	]
+
+	const headStyle: Record<string, any> = {
+		backgroundColor: '#eef4ff',
+	}
+
+	const bodyStyle: Record<string, any> = {
+		backgroundColor: '#f7f8fa',
+	}
+
+	const onClick = (index: XqCardIndex): void => {
+		show(`点击卡片 index=${index}`)
+	}
+
+	const onCardClick = (index: XqCardIndex): void => {
+		show(`click index=${index}`)
+	}
+
+	const onRegionClick = (region: string): void => {
+		show(`点击了${region}区域`)
+	}
+
+	const onListClick = (index: XqCardIndex): void => {
+		show(`点击了第 ${Number(index) + 1} 张卡片`)
 	}
 </script>
 
@@ -54,9 +205,122 @@
 		flex-direction: column;
 	}
 
-	.demo-card__title-wrap {
+	.demo-card__canvas {
+		display: flex;
+		flex-direction: column;
+		padding: 4px;
+		border-radius: var(--xq-border-radius-lg, 10px);
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.demo-card__canvas--flush {
+		padding: 0;
+		overflow: hidden;
+	}
+
+	.demo-card__feed-head {
 		display: flex;
 		flex-direction: row;
 		align-items: center;
+		justify-content: space-between;
+		width: 100%;
+	}
+
+	.demo-card__feed-title {
+		font-size: 15px;
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-card__feed-follow {
+		font-size: 13px;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-card__author {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 10px;
+	}
+
+	.demo-card__avatar {
+		width: 36px;
+		height: 36px;
+		margin-right: 10px;
+		border-radius: 999px;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.demo-card__author-meta {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-card__author-name {
+		font-size: 14px;
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-card__author-time {
+		margin-top: 2px;
+		font-size: 12px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-card__content {
+		font-size: 14px;
+		line-height: 21px;
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.demo-card__actions {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.demo-card__action {
+		margin-right: 24px;
+		font-size: 13px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-card__stats {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		width: 100%;
+	}
+
+	.demo-card__stat {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		flex: 1;
+	}
+
+	.demo-card__stat-num {
+		font-size: 20px;
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-card__stat-label {
+		margin-top: 4px;
+		font-size: 12px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-card__stat-divider {
+		width: 1px;
+		height: 30px;
+		background-color: var(--xq-divider-color, #e4e7ed);
+	}
+
+	.demo-card__foot-text {
+		font-size: 13px;
+		color: var(--xq-text-color-tips, #909399);
 	}
 </style>

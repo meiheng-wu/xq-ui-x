@@ -1,0 +1,19 @@
+<template>
+	<scroll-view class="xq-page" scroll-y>
+		<demo-page title="Tour 漫游式引导" experience-key="tour">
+			<demo-tour />
+		</demo-page>
+	</scroll-view>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.xq-page {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+</style>

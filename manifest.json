@@ -14,7 +14,7 @@
     "quickapp" : {},
     /* 小程序特有相关 */
     "mp-weixin" : {
-        "appid" : "wx000000000000",
+        "appid" : "wx0000000000000000",
         "setting" : {
             "urlCheck" : false
         },

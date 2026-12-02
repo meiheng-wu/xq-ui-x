@@ -1,30 +1,71 @@
 <template>
 	<view class="demo-tabs">
-		<demo-section title="基础用法" description="v-model 绑定索引，line 下划线形态">
+		<demo-section title="基础用法" description="默认滚动模式，激活项自动居中，v-model 绑定索引">
 			<xq-tabs v-model="tab1" :items="items1" @change="onChange1" />
 			<view class="demo-tabs__tip">
 				<xq-text :text="'当前：' + items1[tab1].label" size="sm" color="#909399" />
 			</view>
 		</demo-section>
 
+		<demo-section title="禁止滚动" description="isScroll=false 时标签均分宽度，不可左右滑动">
+			<xq-tabs v-model="tab2" :items="items1" :is-scroll="false" />
+		</demo-section>
+
+		<demo-section title="自定义颜色" description="activeColor / inactiveColor 传主题色名或色值">
+			<xq-tabs
+				v-model="tab3"
+				:items="items1"
+				:is-scroll="false"
+				active-color="warning"
+				inactive-color="#909399"
+			/>
+		</demo-section>
+
+		<demo-section title="徽标" description="badge 显示角标（99+ 截断），isDot 圆点，offset 微调位置">
+			<xq-tabs v-model="tab4" :items="items2" :is-scroll="false" />
+			<xq-tabs v-model="tab5" :items="items3" :is-scroll="false" :is-dot="true" :offset="[2, 6]" />
+		</demo-section>
+
 		<demo-section title="卡片形态" description="type=card，灰底容器内白色浮起">
-			<xq-tabs v-model="tab2" :items="items1" type="card" />
+			<xq-tabs v-model="tab6" :items="items1" :is-scroll="false" type="card" />
 		</demo-section>
 
 		<demo-section title="按钮组形态" description="type=button，独立按钮，选中填色">
-			<xq-tabs v-model="tab3" :items="items1" type="button" />
+			<xq-tabs v-model="tab7" :items="items1" :is-scroll="false" type="button" />
 		</demo-section>
 
-		<demo-section title="角标与禁用" description="badge 显示角标（99+ 截断），disabled 置灰不可点">
-			<xq-tabs v-model="tab4" :items="items2" />
+		<demo-section title="自定义滑块" description="barWidth / barHeight / barStyle / showBar 控制滑块">
+			<xq-tabs
+				v-model="tab8"
+				:items="items4"
+				:bar-width="40"
+				:bar-height="4"
+				:bar-style="{ 'border-radius': '0px' }"
+			/>
+			<view class="demo-tabs__gap"></view>
+			<xq-tabs v-model="tab9" :items="items4" :show-bar="false" />
 		</demo-section>
 
-		<demo-section title="自定义激活色" description="activeColor 传主题色名或色值">
-			<xq-tabs v-model="tab5" :items="items1" active-color="success" />
+		<demo-section title="尺寸与样式" description="height / fontSize / gutter / bold / activeItemStyle">
+			<xq-tabs
+				v-model="tab10"
+				:items="items4"
+				:height="44"
+				:font-size="16"
+				:gutter="40"
+				:active-item-style="{ 'font-style': 'italic' }"
+			/>
 		</demo-section>
 
-		<demo-section title="隐藏下划线" description="line=false，仅文字变色">
-			<xq-tabs v-model="tab6" :items="items1" :line="false" />
+		<demo-section title="背景色" description="bgColor 定制导航栏背景">
+			<xq-tabs v-model="tab11" :items="items1" bg-color="#f5f7fa" />
+		</demo-section>
+
+		<demo-section title="禁用与隐藏" description="disabled 置灰不可点，hidden 隐藏标签">
+			<xq-tabs v-model="tab12" :items="items5" />
+			<view class="demo-tabs__tip">
+				<xq-text :text="'当前：' + activeLabel5" size="sm" color="#909399" />
+			</view>
 		</demo-section>
 
 		<demo-api name="tabs" />
@@ -32,7 +73,7 @@
 </template>
 
 <script setup lang="ts">
-	import { ref } from 'vue'
+	import { computed, ref } from 'vue'
 	import { useToast } from '@/uni_modules/xq-ui'
 	import type { XqTabsItem } from '@/uni_modules/xq-ui/components/xq-tabs/types'
 
@@ -45,13 +86,43 @@
 		{ label: '已归档', disabled: true },
 		{ label: '草稿' },
 	]
+	const items3: XqTabsItem[] = [
+		{ label: '待办', badge: 3 },
+		{ label: '通知', badge: 1 },
+		{ label: '其他' },
+	]
+	const items4: XqTabsItem[] = [
+		{ label: '精选' },
+		{ label: '订阅' },
+		{ label: '关注' },
+		{ label: '推荐' },
+		{ label: '热榜' },
+		{ label: '视频' },
+	]
+	const items5: XqTabsItem[] = [
+		{ label: '全部' },
+		{ label: '待付款' },
+		{ label: '已失效', hidden: true },
+		{ label: '已完成', disabled: true },
+	]
 
 	const tab1 = ref(0)
 	const tab2 = ref(1)
 	const tab3 = ref(0)
 	const tab4 = ref(0)
-	const tab5 = ref(2)
-	const tab6 = ref(0)
+	const tab5 = ref(0)
+	const tab6 = ref(1)
+	const tab7 = ref(0)
+	const tab8 = ref(0)
+	const tab9 = ref(0)
+	const tab10 = ref(0)
+	const tab11 = ref(0)
+	const tab12 = ref(0)
+
+	const activeLabel5 = computed<string>(() => {
+		const item = items5[tab12.value]
+		return item ? item.label : ''
+	})
 
 	const onChange1 = (index: number, item: XqTabsItem) => {
 		show(`切换到 ${item.label}（索引 ${index}）`)
@@ -68,5 +139,9 @@
 		display: flex;
 		flex-direction: row;
 		margin-top: 6px;
+	}
+
+	.demo-tabs__gap {
+		height: 12px;
 	}
 </style>

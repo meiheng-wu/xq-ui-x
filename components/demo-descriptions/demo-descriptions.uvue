@@ -1,0 +1,151 @@
+<template>
+	<view class="demo-descriptions">
+		<demo-section title="基础用法" description="移动端建议单列展示，labelWidth 对齐标签宽">
+			<xq-descriptions title="用户信息" :column="1" label-width="76">
+				<xq-descriptions-item label="用户名">kooriookami</xq-descriptions-item>
+				<xq-descriptions-item label="手机号">18100000000</xq-descriptions-item>
+				<xq-descriptions-item label="居住地">苏州市</xq-descriptions-item>
+				<xq-descriptions-item label="备注">学校</xq-descriptions-item>
+				<xq-descriptions-item label="联系地址">江苏省苏州市吴中区吴中大道 1188 号</xq-descriptions-item>
+			</xq-descriptions>
+		</demo-section>
+
+		<demo-section title="带边框" description="border 开启表格线与标签底色，类似详情表">
+			<xq-descriptions title="订单详情" border :column="1" label-width="76">
+				<template #extra><text class="demo-descriptions__extra">更多</text></template>
+				<xq-descriptions-item label="订单号">XQ202612010001</xq-descriptions-item>
+				<xq-descriptions-item label="状态">
+					<text class="demo-descriptions__status">已发货</text>
+				</xq-descriptions-item>
+				<xq-descriptions-item label="金额">¥ 299.00</xq-descriptions-item>
+				<xq-descriptions-item label="收货人">张三</xq-descriptions-item>
+				<xq-descriptions-item label="联系电话">18100000000</xq-descriptions-item>
+				<xq-descriptions-item label="收货地址">江苏省苏州市吴中区吴中大道 1188 号</xq-descriptions-item>
+			</xq-descriptions>
+		</demo-section>
+
+		<demo-section title="短字段两列" description="短内容可用 column=2 提升空间利用">
+			<xq-descriptions title="商品信息" border :column="2">
+				<xq-descriptions-item label="颜色">深空灰</xq-descriptions-item>
+				<xq-descriptions-item label="内存">256G</xq-descriptions-item>
+				<xq-descriptions-item label="成色">99 新</xq-descriptions-item>
+				<xq-descriptions-item label="保修">180 天</xq-descriptions-item>
+			</xq-descriptions>
+		</demo-section>
+
+		<demo-section title="不同尺寸" description="size 控制单元格内边距与文字档位">
+			<xq-descriptions title="Large" size="large" border :column="1" label-width="76">
+				<xq-descriptions-item label="用户名">kooriookami</xq-descriptions-item>
+				<xq-descriptions-item label="手机号">18100000000</xq-descriptions-item>
+			</xq-descriptions>
+			<view class="demo-descriptions__gap" />
+			<xq-descriptions title="Default" border :column="1" label-width="76">
+				<xq-descriptions-item label="用户名">kooriookami</xq-descriptions-item>
+				<xq-descriptions-item label="手机号">18100000000</xq-descriptions-item>
+			</xq-descriptions>
+			<view class="demo-descriptions__gap" />
+			<xq-descriptions title="Small" size="small" border :column="1" label-width="76">
+				<xq-descriptions-item label="用户名">kooriookami</xq-descriptions-item>
+				<xq-descriptions-item label="手机号">18100000000</xq-descriptions-item>
+			</xq-descriptions>
+		</demo-section>
+
+		<demo-section title="垂直列表" description="direction=vertical：标签在上、内容在下">
+			<xq-descriptions title="垂直列表（带边框）" direction="vertical" border :column="2">
+				<xq-descriptions-item label="用户名">kooriookami</xq-descriptions-item>
+				<xq-descriptions-item label="手机号">18100000000</xq-descriptions-item>
+				<xq-descriptions-item label="备注">学校</xq-descriptions-item>
+				<xq-descriptions-item label="联系地址">江苏省苏州市吴中区吴中大道 1188 号</xq-descriptions-item>
+			</xq-descriptions>
+			<view class="demo-descriptions__gap" />
+			<xq-descriptions title="垂直列表（无边框）" direction="vertical" :column="1">
+				<xq-descriptions-item label="用户名">kooriookami</xq-descriptions-item>
+				<xq-descriptions-item label="联系地址">江苏省苏州市吴中区吴中大道 1188 号</xq-descriptions-item>
+			</xq-descriptions>
+		</demo-section>
+
+		<demo-section title="跨列与跨行" description="span 占多列、rowspan 跨多行，最后一项自动补满整行">
+			<xq-descriptions title="横向跨列" border :column="2">
+				<xq-descriptions-item label="商品" :span="2">Xq UI X 组件库年度会员</xq-descriptions-item>
+				<xq-descriptions-item label="数量">1 件</xq-descriptions-item>
+				<xq-descriptions-item label="金额">¥ 299.00</xq-descriptions-item>
+				<xq-descriptions-item label="门店" :span="2">苏州工业园区店（周末门店自提）</xq-descriptions-item>
+			</xq-descriptions>
+			<view class="demo-descriptions__gap" />
+			<xq-descriptions title="跨行" border :column="2">
+				<xq-descriptions-item label="照片" :rowspan="2">
+					<text class="demo-descriptions__photo">IMG</text>
+				</xq-descriptions-item>
+				<xq-descriptions-item label="用户名">kooriookami</xq-descriptions-item>
+				<xq-descriptions-item label="手机号">18100000000</xq-descriptions-item>
+			</xq-descriptions>
+		</demo-section>
+
+		<demo-section title="自定义样式" description="labelWidth 统一标签宽，align / labelAlign 控制对齐">
+			<xq-descriptions title="自定义样式" border label-width="120" :column="1">
+				<xq-descriptions-item label="用户名" align="center">kooriookami</xq-descriptions-item>
+				<xq-descriptions-item label="手机号" label-align="center">18100000000</xq-descriptions-item>
+				<xq-descriptions-item label="居住地" align="right">苏州市</xq-descriptions-item>
+			</xq-descriptions>
+		</demo-section>
+
+		<demo-section title="插槽自定义" description="#label 与 #default 插槽自由组合内容">
+			<xq-descriptions border :column="2">
+				<xq-descriptions-item label="库存状态">
+					<text class="demo-descriptions__tag demo-descriptions__tag--ok">充足</text>
+				</xq-descriptions-item>
+				<xq-descriptions-item>
+					<template #label><text class="demo-descriptions__hot">热度</text></template>
+					<text>99+</text>
+				</xq-descriptions-item>
+			</xq-descriptions>
+		</demo-section>
+
+		<demo-api name="descriptions" />
+	</view>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.demo-descriptions {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-descriptions__gap {
+		height: 16px;
+	}
+
+	.demo-descriptions__extra {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-descriptions__status {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-color-success, #18b668);
+	}
+
+	.demo-descriptions__photo {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-descriptions__hot {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-color-warning, #ff9f1a);
+	}
+
+	.demo-descriptions__tag {
+		font-size: var(--xq-font-size-sm, 12px);
+		padding: 2px 8px;
+		border-radius: var(--xq-border-radius-round, 999px);
+	}
+
+	.demo-descriptions__tag--ok {
+		color: var(--xq-color-success, #18b668);
+		background-color: var(--xq-color-success-light, #e6f8ee);
+	}
+</style>

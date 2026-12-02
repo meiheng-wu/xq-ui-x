@@ -1,8 +1,11 @@
 import { mount, type MountingOptions } from '@vue/test-utils'
 import type { Component } from 'vue'
 import XqIcon from '../uni_modules/xq-ui/components/xq-icon/xq-icon.uvue'
+import XqBadge from '../uni_modules/xq-ui/components/xq-badge/xq-badge.uvue'
+import XqButton from '../uni_modules/xq-ui/components/xq-button/xq-button.uvue'
 import XqPopup from '../uni_modules/xq-ui/components/xq-popup/xq-popup.uvue'
 import XqDatePickerPane from '../uni_modules/xq-ui/components/xq-date-picker-pane/xq-date-picker-pane.uvue'
+import XqProgress from '../uni_modules/xq-ui/components/xq-progress/xq-progress.uvue'
 
 export const flush = (t = 0) => new Promise<void>((r) => setTimeout(r, t))
 
@@ -12,8 +15,11 @@ export const flush = (t = 0) => new Promise<void>((r) => setTimeout(r, t))
  */
 export const XQ_COMPONENTS: Record<string, Component> = {
   'xq-icon': XqIcon,
+  'xq-badge': XqBadge,
+  'xq-button': XqButton,
   'xq-popup': XqPopup,
   'xq-date-picker-pane': XqDatePickerPane,
+  'xq-progress': XqProgress,
 }
 
 export function mountXq(comp: Component, options: MountingOptions<any> = {}) {

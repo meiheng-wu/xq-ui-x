@@ -1,18 +1,170 @@
 <template>
 	<view class="demo-swiper">
-		<demo-section title="基础用法" description="v-model 绑定索引，默认插槽渲染图片卡片，圆点指示器">
-			<xq-swiper v-model="cur1" :items="banners" :height="150" @change="onChange" />
+		<demo-section title="基础用法" description="list 传图片对象（图片字段默认 image），自动播放 + 循环衔接，底部圆角长条指示器">
+			<xq-swiper :list="banners" :height="150" @change="onChange" @click="onItemClick" />
 			<view class="demo-swiper__tip">
 				<xq-text :text="'当前第 ' + (cur1 + 1) + ' / ' + banners.length + ' 张'" size="sm" color="#909399" />
 			</view>
 		</demo-section>
 
-		<demo-section title="指示器在顶部" description="indicator-position=top">
-			<xq-swiper v-model="cur2" :items="banners" :height="150" indicator-position="top" />
+		<demo-section title="指示器模式 mode + 数字 showNumber" description="mode 管形态（rect 矩形 / dot 圆点 / round 圆条 / none 无）；showNumber 独立控制数字胶囊，任意组合，mode=none + showNumber 数字可单独出现">
+			<xq-radio-group v-model="mode" direction="horizontal" @change="onModeChange">
+				<xq-radio name="round" label="圆条" />
+				<xq-radio name="dot" label="圆点" />
+				<xq-radio name="rect" label="矩形" />
+				<xq-radio name="none" label="无" />
+			</xq-radio-group>
+			<view class="demo-swiper__row demo-swiper__gap">
+				<xq-switch v-model="withNumber" size="small" />
+				<xq-text text="显示数字" size="sm" color="#909399" />
+			</view>
+			<view class="demo-swiper__gap" />
+			<xq-swiper v-model="cur2" :list="banners" :height="130" :mode="mode" :show-number="withNumber" />
 		</demo-section>
 
-		<demo-section title="自定义面板" description="作用域插槽自定渲染任意内容">
-			<xq-swiper v-model="cur3" :items="cards" :height="120" :autoplay="false" indicator-color="success">
+		<demo-section title="指示器位置 indicatorPos" description="支持底部/顶部 × 左/中/右 六个方位，out 渲染在容器外部">
+			<xq-radio-group v-model="pos" direction="horizontal" @change="onPosChange">
+				<xq-radio name="bottomCenter" label="底中" />
+				<xq-radio name="bottomLeft" label="底左" />
+				<xq-radio name="bottomRight" label="底右" />
+				<xq-radio name="topCenter" label="顶中" />
+				<xq-radio name="out" label="外部" />
+			</xq-radio-group>
+			<view class="demo-swiper__gap" />
+			<xq-swiper v-model="cur3" :list="banners" :height="130" :indicator-pos="pos" indicator-color="success" />
+		</demo-section>
+
+		<demo-section title="指示器颜色" description="indicatorColor 激活色 + indicatorInactiveColor 非激活色（深色图片上默认半透明白发灰时可自定义）">
+			<xq-swiper
+				v-model="curColor"
+				:list="banners"
+				:height="130"
+				indicator-color="warning"
+				indicator-inactive-color="rgba(0, 0, 0, 0.25)"
+			/>
+		</demo-section>
+
+		<demo-section title="3D 效果 effect3d" description="previous/next-margin 露出两侧，非激活项纵向压缩">
+			<xq-swiper v-model="cur4" :list="banners" :height="150" effect3d :effect3d-previous-margin="25" />
+		</demo-section>
+
+		<demo-section title="卡片模式 type=card" description="type=card：非激活项缩小居中，cardScale 控制缩放比例">
+			<xq-swiper v-model="cur5" :list="banners" :height="150" type="card" :card-scale="0.85" indicator-color="warning" />
+		</demo-section>
+
+		<demo-section title="垂直方向 direction" description="direction=vertical 纵向轮播，右上角数字单独出现（mode=none + showNumber）">
+			<xq-swiper
+				v-model="cur6"
+				:list="banners"
+				:height="200"
+				direction="vertical"
+				mode="none"
+				show-number
+				indicator-pos="topRight"
+			/>
+		</demo-section>
+
+		<demo-section title="切换箭头 arrow" description="arrow=always 恒显示左右箭头，固定在容器两侧不随图片滑动；非循环态边缘箭头弱化">
+			<view class="demo-swiper__row">
+				<xq-switch v-model="allowLoop" size="small" />
+				<xq-text text="循环播放" size="sm" color="#909399" />
+			</view>
+			<view class="demo-swiper__gap" />
+			<xq-swiper v-model="cur7" :list="banners" :height="150" arrow="always" :circular="allowLoop" />
+		</demo-section>
+
+		<demo-section title="箭头图标与插槽" description="prevIcon/nextIcon 传内置图标名替换默认 > 形箭头；prev/next 插槽完全自定义">
+			<xq-radio-group v-model="arrowStyle" direction="horizontal" @change="onArrowStyleChange">
+				<xq-radio name="default" label="默认 >" />
+				<xq-radio name="icon" label="icon 图标" />
+				<xq-radio name="slot" label="自定义插槽" />
+			</xq-radio-group>
+			<view class="demo-swiper__gap" />
+			<xq-swiper v-model="curArrow" :list="banners" :height="130" arrow="always" :prev-icon="prevIconName" :next-icon="nextIconName">
+				<template v-if="arrowStyle === 'slot'" #prev>
+					<view class="demo-swiper__arrow-text">&lt;</view>
+				</template>
+				<template v-if="arrowStyle === 'slot'" #next>
+					<view class="demo-swiper__arrow-text">&gt;</view>
+				</template>
+			</xq-swiper>
+		</demo-section>
+
+		<demo-section title="数字胶囊样式 numberStyle" description="numberStyle 对象完全接管数字胶囊样式（背景 / 边框等），color/fontSize 等文字样式自动下发到内层文字">
+			<view class="demo-swiper__gap" />
+			<xq-swiper
+				v-model="curNum"
+				:list="banners"
+				:height="130"
+				mode="dot"
+				show-number
+				:number-style="{ backgroundColor: 'rgba(24, 182, 104, 0.9)', color: '#ffffff' }"
+			/>
+		</demo-section>
+
+		<demo-section title="数字分离定位 numberPos" description="numberPos 传入后数字脱离指示器独立渲染在指定方位（七方位同 indicatorPos），指示器与数字可分居顶部 / 底部">
+			<view class="demo-swiper__gap" />
+			<xq-swiper
+				v-model="curNumPos"
+				:list="banners"
+				:height="130"
+				mode="rect"
+				show-number
+				number-pos="topRight"
+				indicator-pos="bottomLeft"
+			/>
+		</demo-section>
+
+		<demo-section title="数字插槽 #number" description="number 插槽 { current, count } 完全自定义数字内容（分段进度、高亮当前页等）">
+			<view class="demo-swiper__gap" />
+			<xq-swiper v-model="curNumSlot" :list="banners" :height="130" mode="none" show-number number-pos="bottomCenter">
+				<template #number="{ current, count }">
+					<view class="demo-swiper__number-custom">
+						<view
+							v-for="i in count"
+							:key="i"
+							class="demo-swiper__number-seg"
+							:class="{ 'demo-swiper__number-seg--active': i - 1 === current }"
+						/>
+						<text class="demo-swiper__number-count">{{ current + 1 }}/{{ count }}</text>
+					</view>
+				</template>
+			</xq-swiper>
+		</demo-section>
+
+		<demo-section title="标题叠加 title" description="title=true 底部叠加半透明黑底白字；titleFixed 默认 true 固定不随图片滑动，false 跟随每张图片">
+			<view class="demo-swiper__row">
+				<xq-switch v-model="titleFollow" size="small" />
+				<xq-text text="标题跟随图片滑动" size="sm" color="#909399" />
+			</view>
+			<view class="demo-swiper__gap" />
+			<xq-swiper v-model="cur8" :list="banners" :height="150" title :title-fixed="!titleFollow" />
+		</demo-section>
+
+		<demo-section title="自定义指示器插槽" description="indicator 插槽 { current, count } 完全自定义指示器（缩略图、进度条等）">
+			<xq-swiper v-model="curSlot" :list="banners" :height="130" indicator-pos="out">
+				<template #indicator="{ current, count }">
+					<view class="demo-swiper__indicators">
+						<view
+							v-for="i in count"
+							:key="i"
+							class="demo-swiper__indicator-custom"
+							:class="{ 'demo-swiper__indicator-custom--active': i - 1 === current }"
+							@click="curSlot = i - 1"
+						>
+							<xq-text :text="String(i)" size="xs" :color="i - 1 === current ? '#ffffff' : '#303133'" />
+						</view>
+					</view>
+				</template>
+			</xq-swiper>
+		</demo-section>
+
+		<demo-section title="纯文本轮播" description="list 直接传字符串数组，渲染文字面板；arrow=always + 点击指示器切换">
+			<xq-swiper v-model="cur9" :list="texts" :height="120" mode="dot" indicator-color="error" arrow="always" />
+		</demo-section>
+
+		<demo-section title="作用域插槽" description="默认插槽 { item, index } 自定义面板渲染任意内容">
+			<xq-swiper v-model="cur10" :list="banners" :height="120" :autoplay="false" mode="rect">
 				<template #default="{ item }">
 					<view class="demo-swiper__card">
 						<xq-text :text="item.text" size="base" bold color="#18b668" />
@@ -22,35 +174,103 @@
 			</xq-swiper>
 		</demo-section>
 
+		<demo-section title="方法 setActiveItem / prev / next" description="ref 调用手动切换；activeIndex 只读当前索引">
+			<xq-swiper ref="ctrlRef" v-model="cur11" :list="banners" :height="130" :autoplay="false" mode="dot" />
+			<view class="demo-swiper__row demo-swiper__gap">
+				<xq-button size="small" custom-style="margin-right: 12px" @click="onPrev">上一张</xq-button>
+				<xq-button size="small" custom-style="margin-right: 12px" @click="onNext">下一张</xq-button>
+				<xq-button size="small" type="primary" @click="onJump">跳到第 3 张</xq-button>
+			</view>
+			<view class="demo-swiper__tip">
+				<xq-text :text="'activeIndex = ' + cur11" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="背景色与圆角" description="bgColor 轮播底色、borderRadius 圆角、interval/duration 节奏">
+			<xq-swiper
+				v-model="cur12"
+				:list="banners"
+				:height="130"
+				bg-color="#303133"
+				:border-radius="16"
+				:interval="4000"
+				:duration="800"
+			/>
+		</demo-section>
+
 		<demo-api name="swiper" />
 	</view>
 </template>
 
 <script setup lang="ts">
-	import { ref } from 'vue'
+	import { ref, computed } from 'vue'
 	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqSwiperItem, XqSwiperMode, XqSwiperIndicatorPosition } from '@/uni_modules/xq-ui/components/xq-swiper/types'
 
 	const { show } = useToast()
 
-	const banners = [
-		{ text: '新品首发', image: '/static/logo.png' },
-		{ text: '限时折扣', image: '/static/logo.png' },
-		{ text: '会员专享', image: '/static/logo.png' },
+	const banners: XqSwiperItem[] = [
+		{ image: '/static/logo.png', text: '新品首发', title: '风景一' },
+		{ image: '/static/logo.png', text: '限时折扣', title: '风景二' },
+		{ image: '/static/logo.png', text: '会员专享', title: '风景三' },
 	]
 
-	const cards = [
-		{ text: '卡片一' },
-		{ text: '卡片二' },
-		{ text: '卡片三' },
-	]
+	const texts = ['第一张', '第二张', '第三张']
 
 	const cur1 = ref(0)
 	const cur2 = ref(0)
 	const cur3 = ref(0)
+	const cur4 = ref(0)
+	const cur5 = ref(0)
+	const cur6 = ref(0)
+	const cur7 = ref(0)
+	const cur8 = ref(0)
+	const cur9 = ref(0)
+	const cur10 = ref(0)
+	const cur11 = ref(0)
+	const cur12 = ref(0)
+	const curNum = ref(0)
+	const curNumPos = ref(0)
+	const curNumSlot = ref(0)
+
+	const mode = ref<XqSwiperMode>('round')
+	const withNumber = ref(true)
+	const pos = ref<XqSwiperIndicatorPosition>('bottomCenter')
+	const allowLoop = ref(true)
+	const titleFollow = ref(false)
+	const arrowStyle = ref('default')
+	const curArrow = ref(0)
+	const curSlot = ref(0)
+	const curColor = ref(0)
+	const ctrlRef = ref<{ setActiveItem: (i: number) => void; prev: () => void; next: () => void } | null>(null)
+
+	const prevIconName = computed(() => (arrowStyle.value === 'icon' ? 'arrow-left' : ''))
+	const nextIconName = computed(() => (arrowStyle.value === 'icon' ? 'arrow-right' : ''))
 
 	const onChange = (index: number) => {
+		cur1.value = index
 		show(`切换到第 ${index + 1} 张`)
 	}
+
+	const onItemClick = (index: number) => {
+		show(`点击第 ${index + 1} 张`)
+	}
+
+	const onModeChange = (v: string) => {
+		mode.value = v as XqSwiperMode
+	}
+
+	const onPosChange = (v: string) => {
+		pos.value = v as XqSwiperIndicatorPosition
+	}
+
+	const onArrowStyleChange = (v: string) => {
+		arrowStyle.value = v
+	}
+
+	const onPrev = () => ctrlRef.value?.prev()
+	const onNext = () => ctrlRef.value?.next()
+	const onJump = () => ctrlRef.value?.setActiveItem(2)
 </script>
 
 <style lang="scss">
@@ -65,6 +285,16 @@
 		margin-top: 8px;
 	}
 
+	.demo-swiper__gap {
+		margin-top: 12px;
+	}
+
+	.demo-swiper__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
 	.demo-swiper__card {
 		display: flex;
 		flex-direction: column;
@@ -73,5 +303,65 @@
 		width: 100%;
 		height: 100%;
 		background-color: var(--xq-color-success-light, #e6f7ef);
+	}
+
+	.demo-swiper__arrow-text {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		height: 100%;
+		font-size: 18px;
+		font-weight: bold;
+		color: #ffffff;
+	}
+
+	.demo-swiper__indicators {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.demo-swiper__indicator-custom {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 24px;
+		height: 24px;
+		margin: 0 4px;
+		border-radius: 12px;
+		background-color: rgba(255, 255, 255, 0.9);
+	}
+
+	.demo-swiper__indicator-custom--active {
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-swiper__number-custom {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 2px 10px;
+		border-radius: 999px;
+		background-color: rgba(0, 0, 0, 0.35);
+	}
+
+	.demo-swiper__number-seg {
+		width: 12px;
+		height: 3px;
+		margin: 0 2px;
+		border-radius: 2px;
+		background-color: rgba(255, 255, 255, 0.4);
+	}
+
+	.demo-swiper__number-seg--active {
+		background-color: #18b668;
+	}
+
+	.demo-swiper__number-count {
+		margin-left: 6px;
+		font-size: 12px;
+		color: #ffffff;
 	}
 </style>

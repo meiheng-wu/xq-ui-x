@@ -1,0 +1,209 @@
+<template>
+	<view class="demo-avatar-cropper">
+		<demo-section title="基础用法" description="visible 控制裁剪层；未传 src 打开时自动拉起选图。拖动 / 双指缩放调整取景 → 点「确定」把当前取景固化为新图（可继续裁剪，每次结果入栈，可「上一步」回退）→ 点「完成」结束整个流程并回传 base64；确定后出现「保存」（Web 下载 / App 与小程序写入相册）">
+			<view class="demo-avatar-cropper__row">
+				<xq-avatar v-if="base !== ''" :src="base" size="large" />
+				<xq-avatar v-else icon="user" size="large" />
+				<xq-button size="small" type="primary" @click="baseVisible = true">裁剪头像</xq-button>
+			</view>
+			<xq-avatar-cropper v-model:visible="baseVisible" :export-size="160" :show-save="true" @confirm="onBaseConfirm" @save="onSaveResult" />
+		</demo-section>
+
+		<demo-section title="方形裁剪" description="shape 默认 circle 圆形，设为 square 方形；事件计数区可看 choose / cancel 触发">
+			<view class="demo-avatar-cropper__row">
+				<xq-image v-if="square !== ''" class="demo-avatar-cropper__square" :src="square" :width="56" :height="56" />
+				<xq-button size="small" @click="squareVisible = true">方形裁剪</xq-button>
+			</view>
+			<xq-avatar-cropper v-model:visible="squareVisible" shape="square" :export-size="160" @confirm="onSquareConfirm" />
+		</demo-section>
+
+		<demo-section title="裁剪框尺寸" description="cropSize 数字按 px，字符串支持百分比（相对屏幕短边）；过大自动钳制到屏幕内">
+			<view class="demo-avatar-cropper__actions">
+				<xq-button size="small" @click="sizeVisible = true">裁剪框 260px</xq-button>
+				<xq-button size="small" @click="sizePercentVisible = true">裁剪框 55%</xq-button>
+			</view>
+			<xq-avatar-cropper v-model:visible="sizeVisible" :crop-size="260" :export-size="160" @confirm="onSizeConfirm" />
+			<xq-avatar-cropper v-model:visible="sizePercentVisible" :crop-size="'55%'" :export-size="160" @confirm="onSizeConfirm" />
+		</demo-section>
+
+		<demo-section title="导出格式与底色" description="exportFormat jpeg 时透明区域会变黑，务必设置 exportBgColor；quality 控制 jpeg 压缩质量">
+			<view class="demo-avatar-cropper__actions">
+				<xq-button size="small" @click="jpegVisible = true">jpeg + 白底</xq-button>
+				<xq-button size="small" @click="pngVisible = true">png 默认</xq-button>
+			</view>
+			<xq-avatar-cropper v-model:visible="jpegVisible" export-format="jpeg" export-bg-color="#ffffff" :quality="0.6" :export-size="160" @confirm="onJpegConfirm" />
+			<xq-avatar-cropper v-model:visible="pngVisible" :export-size="160" @confirm="onSizeConfirm" />
+		</demo-section>
+
+		<demo-section title="参考线与遮罩" description="showGrid=false 关闭九宫格参考线；maskColor 自定义遮罩颜色，borderColor 自定义裁剪框边框">
+			<view class="demo-avatar-cropper__actions">
+				<xq-button size="small" @click="gridVisible = true">无参考线</xq-button>
+				<xq-button size="small" @click="maskVisible = true">自定义遮罩</xq-button>
+			</view>
+			<xq-avatar-cropper v-model:visible="gridVisible" :show-grid="false" :export-size="160" @confirm="onSizeConfirm" />
+			<xq-avatar-cropper v-model:visible="maskVisible" mask-color="rgba(17, 24, 39, 0.8)" border-color="#4080ff" :export-size="160" @confirm="onSizeConfirm" />
+		</demo-section>
+
+		<demo-section title="实例方法" description="关闭自动选图后，可通过 ref 调用 choose 拉起选图、reset 重置缩放、crop 主动导出、save 保存到下载 / 相册">
+			<view class="demo-avatar-cropper__row">
+				<xq-avatar v-if="manual !== ''" :src="manual" size="large" />
+				<xq-avatar v-else icon="user" size="large" />
+				<xq-button size="small" type="primary" @click="openManual">选图并裁剪</xq-button>
+				<xq-button size="small" @click="onManualSave">保存</xq-button>
+			</view>
+			<xq-avatar-cropper ref="cropperRef" v-model:visible="manualVisible" :auto-choose="false" :export-size="160" @confirm="onManualConfirm" @save="onSaveResult" />
+		</demo-section>
+
+		<demo-section title="文案与事件" description="title / cancelText / confirmText / rechooseText 自定义文案；choose 选图成功、cancel 取消时触发">
+			<view class="demo-avatar-cropper__actions">
+				<xq-button size="small" @click="textVisible = true">自定义文案</xq-button>
+			</view>
+			<view class="demo-avatar-cropper__tip">
+				<xq-text :text="'选图 ' + chooseCount + ' 次，取消 ' + cancelCount + ' 次'" size="sm" color="#909399" />
+			</view>
+			<xq-avatar-cropper
+				v-model:visible="textVisible"
+				title="设置头像"
+				cancel-text="算了"
+				confirm-text="就它了"
+				rechoose-text="换一张"
+				:export-size="160"
+				@choose="onChoose"
+				@cancel="onCancelCount"
+				@confirm="onSizeConfirm"
+			/>
+		</demo-section>
+
+		<demo-api name="avatar-cropper" />
+
+		<xq-modal v-model="showPreview" title="裁剪结果" confirm-text="关闭" :show-cancel-button="true" cancel-text="复制 base64" @confirm="showPreview = false" @cancel="onCopy">
+			<image v-if="preview !== ''" class="demo-avatar-cropper__preview" :src="preview" mode="widthFix" />
+		</xq-modal>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqAvatarCropperExpose } from '@/uni_modules/xq-ui/components/xq-avatar-cropper/types'
+
+	const { show } = useToast()
+
+	const showPreview = ref(false)
+	const preview = ref('')
+	const cropperRef = ref<XqAvatarCropperExpose | null>(null)
+
+	const baseVisible = ref(false)
+	const squareVisible = ref(false)
+	const sizeVisible = ref(false)
+	const sizePercentVisible = ref(false)
+	const jpegVisible = ref(false)
+	const pngVisible = ref(false)
+	const gridVisible = ref(false)
+	const maskVisible = ref(false)
+	const manualVisible = ref(false)
+	const textVisible = ref(false)
+
+	const base = ref('')
+	const square = ref('')
+	const manual = ref('')
+	const chooseCount = ref(0)
+	const cancelCount = ref(0)
+
+	const showImage = (image: string): void => {
+		if (image === '') return
+		preview.value = image
+		showPreview.value = true
+	}
+
+	const onBaseConfirm = (image: string): void => {
+		base.value = image
+		showImage(image)
+	}
+
+	const onSquareConfirm = (image: string): void => {
+		square.value = image
+		showImage(image)
+	}
+
+	const onSizeConfirm = (image: string): void => {
+		showImage(image)
+	}
+
+	const onJpegConfirm = (image: string): void => {
+		showImage(image)
+	}
+
+	const openManual = (): void => {
+		manualVisible.value = true
+		cropperRef.value?.choose()
+	}
+
+	const onManualSave = (): void => {
+		cropperRef.value?.save()
+	}
+
+	const onSaveResult = (ok: boolean): void => {
+		show(ok ? '已保存' : '保存失败（相册权限或浏览器不支持）')
+	}
+
+	const onManualConfirm = (image: string): void => {
+		manual.value = image
+		showImage(image)
+	}
+
+	const onChoose = (): void => {
+		chooseCount.value++
+	}
+
+	const onCancelCount = (): void => {
+		cancelCount.value++
+	}
+
+	const onCopy = (): void => {
+		uni.setClipboardData({
+			data: preview.value,
+			success: () => {
+				show('已复制')
+			},
+		})
+		showPreview.value = false
+	}
+</script>
+
+<style lang="scss">
+	.demo-avatar-cropper {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-avatar-cropper__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		gap: 12px;
+	}
+
+	.demo-avatar-cropper__actions {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		gap: 10px;
+		flex-wrap: wrap;
+	}
+
+	.demo-avatar-cropper__square {
+		/* 尺寸走 xq-image 的 width / height props（内联样式优先），这里只补圆角 */
+		border-radius: var(--xq-border-radius-base, 6px);
+	}
+
+	.demo-avatar-cropper__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
+	}
+
+	.demo-avatar-cropper__preview {
+		width: 100%;
+	}
+</style>

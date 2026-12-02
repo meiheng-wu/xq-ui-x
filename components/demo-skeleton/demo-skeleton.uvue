@@ -1,20 +1,108 @@
 <template>
 	<view class="demo-skeleton">
-		<demo-section title="基础用法" description="loading=true 显示骨架段落，false 切换到插槽内容">
-			<xq-skeleton :loading="loading1" :rows="3">
-				<xq-text text="内容加载完成：uni-app x 是原生渲染的跨端框架。" size="sm" color="#606266" />
+		<demo-section title="基础用法" description="默认展示标题 + 段落占位图，loading=true 时显示骨架">
+			<xq-skeleton :loading="true" :rows="3" />
+		</demo-section>
+
+		<demo-section title="段落行数 rows" description="rows 控制段落占位图行数">
+			<xq-skeleton :loading="true" :rows="rows" />
+			<view class="demo-skeleton__btns">
+				<xq-button
+					v-for="item in rowsList"
+					:key="item.value"
+					size="small"
+					:type="rows === item.value ? 'primary' : 'default'"
+					custom-style="margin: 0 12px 8px 0"
+					@click="rows = item.value"
+				>
+					{{ item.label }}
+				</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义宽度/高度" description="rows-width / rows-height 支持数组按行设置，title-width / title-height 设置标题尺寸">
+			<xq-skeleton
+				:loading="true"
+				:rows="3"
+				:rows-width="['100%', '80%', '60%']"
+				:rows-height="['25', '25', '25']"
+				title-width="40%"
+				:title-height="30"
+			/>
+		</demo-section>
+
+		<demo-section title="头像 avatar" description="avatar=true 显示头像占位图，avatar-shape 支持 circle / square">
+			<xq-skeleton :loading="true" :rows="3" avatar :avatar-size="20" :avatar-shape="avatarShape" />
+			<view class="demo-skeleton__btns">
+				<xq-button
+					size="small"
+					:type="avatarShape === 'circle' ? 'primary' : 'default'"
+					custom-style="margin: 0 12px 8px 0"
+					@click="avatarShape = 'circle'"
+				>
+					circle
+				</xq-button>
+				<xq-button
+					size="small"
+					:type="avatarShape === 'square' ? 'primary' : 'default'"
+					custom-style="margin: 0 12px 8px 0"
+					@click="avatarShape = 'square'"
+				>
+					square
+				</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="动画开关 animate" description="animate 控制扫光动画，可切换开/关对比效果">
+			<xq-skeleton :loading="true" :rows="3" :animate="animate" />
+			<view class="demo-skeleton__btns">
+				<xq-button size="small" :type="animate ? 'primary' : 'default'" @click="animate = !animate">
+					{{ animate ? '关闭动画' : '开启动画' }}
+				</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="列表场景" description="模拟消息/文章列表骨架，多卡片各自扫光">
+			<view class="demo-skeleton__list">
+				<xq-skeleton
+					v-for="(item, index) in sceneList"
+					:key="index"
+					custom-class="demo-skeleton__card"
+					avatar
+					title
+					:rows="3"
+					:rows-width="['100%', '90%', '62%']"
+					:rows-height="['16', '16', '16']"
+					title-width="32%"
+					title-height="22"
+				/>
+			</view>
+		</demo-section>
+
+		<demo-section title="加载完成 loading" description="loading=false 时隐藏骨架，显示真实内容，结构与骨架一一对应">
+			<xq-skeleton
+				:loading="loading4"
+				title
+				avatar
+				:rows="3"
+				:rows-height="['18', '18', '40']"
+				title-height="22"
+			>
+				<view class="demo-skeleton__article">
+					<view class="demo-skeleton__article-avatar"></view>
+					<view class="demo-skeleton__article-body">
+						<text class="demo-skeleton__article-title">Xq UI X 组件库</text>
+						<text class="demo-skeleton__article-line">基于 uni-app x 的原生渲染跨端组件库，五端编译通过。</text>
+						<text class="demo-skeleton__article-line">组件功能完善，样式与全局主题均支持自定义，多主题与暗黑模式开箱即用。</text>
+						<text class="demo-skeleton__article-line">示例代码一键复制，快速集成进你的项目。</text>
+					</view>
+				</view>
 			</xq-skeleton>
-			<xq-button size="small" plain custom-style="margin-top: 12px" @click="onToggle">
-				{{ loading1 ? '加载完成' : '重新加载' }}
-			</xq-button>
-		</demo-section>
-
-		<demo-section title="头像段落" description="avatar 显示圆形头像块 + 文本行">
-			<xq-skeleton :loading="true" :rows="2" avatar />
-		</demo-section>
-
-		<demo-section title="关闭动画" description="animate=false 静态骨架">
-			<xq-skeleton :loading="true" :rows="3" :animate="false" />
+			<view class="demo-skeleton__btns">
+				<xq-button size="small" shape="round" :type="loading4 ? 'primary' : 'default'" @click="loading4 = !loading4">
+					{{ loading4 ? '加载完成' : '重新加载' }}
+				</xq-button>
+			</view>
 		</demo-section>
 
 		<demo-api name="skeleton" />
@@ -23,17 +111,87 @@
 
 <script setup lang="ts">
 	import { ref } from 'vue'
+	import type { XqSkeletonAvatarShape } from '@/uni_modules/xq-ui/components/xq-skeleton/types'
 
-	const loading1 = ref(true)
+	const rows = ref<number>(3)
+	const rowsList = [
+		{ value: 2, label: '2' },
+		{ value: 3, label: '3' },
+		{ value: 5, label: '5' },
+	]
 
-	const onToggle = () => {
-		loading1.value = !loading1.value
-	}
+	const avatarShape = ref<XqSkeletonAvatarShape>('circle')
+
+	const animate = ref<boolean>(true)
+
+	const sceneList = [1, 2, 3]
+
+	const loading4 = ref<boolean>(true)
 </script>
 
 <style lang="scss">
 	.demo-skeleton {
 		display: flex;
 		flex-direction: column;
+	}
+
+	.demo-skeleton__btns {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		margin-top: 8px;
+	}
+
+	.demo-skeleton__list {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-skeleton__card {
+		margin-bottom: 12px;
+		padding: 14px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		border-radius: var(--xq-border-radius-lg, 10px);
+	}
+
+	.demo-skeleton__article {
+		display: flex;
+		flex-direction: row;
+		align-items: flex-start;
+		width: 100%;
+		padding: 12px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		border-radius: var(--xq-border-radius-lg, 10px);
+	}
+
+	.demo-skeleton__article-avatar {
+		flex-shrink: 0;
+		width: 40px;
+		height: 40px;
+		margin-right: 12px;
+		border-radius: var(--xq-border-radius-round, 999px);
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-skeleton__article-body {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		flex: 1;
+	}
+
+	.demo-skeleton__article-title {
+		margin-bottom: 8px;
+		font-size: 16px;
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-skeleton__article-line {
+		margin-bottom: 4px;
+		font-size: 13px;
+		line-height: 20px;
+		color: var(--xq-text-color-content, #606266);
 	}
 </style>

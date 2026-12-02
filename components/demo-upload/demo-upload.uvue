@@ -7,8 +7,8 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="数量限制" description="limit 限制数量，超出触发 exceed（on-exceed）；columns 自定义每行卡片数">
-			<xq-upload v-model:file-list="limitList" :limit="3" :columns="4" @exceed="onExceed" />
+		<demo-section title="数量限制" description="limit 限制数量，超出触发 exceed（on-exceed）；card-size 自定义卡片边长（默认 96 正方形）">
+			<xq-upload v-model:file-list="limitList" :limit="3" :card-size="80" @exceed="onExceed" />
 		</demo-section>
 
 		<demo-section title="上传前拦截" description="before-upload 返回 false 阻止上传：演示拦截大于 1MB 的文件">

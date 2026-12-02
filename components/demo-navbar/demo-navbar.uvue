@@ -1,18 +1,40 @@
 <template>
 	<view class="demo-navbar">
-		<demo-section title="基础用法" description="返回键 + 标题，点击返回触发 back 事件（组件不自动导航）">
-			<xq-navbar title="页面标题" :back="false" :fixed="false" @back="onBack" />
+		<demo-section title="基础用法" description="back-text 显示返回辅助文字，title 显示标题；点击返回键触发 back 事件且自动返回上一页（演示页固定在文档流中展示）">
+			<xq-navbar back-text="返回" title="剑未配妥，出门已是江湖" :is-fixed="false" @back="onBack" />
 			<view class="demo-navbar__tip">
-				<xq-text text="上方为非固定模式演示" size="xs" color="#909399" />
+				<xq-text :text="'状态：' + lastEvent" size="sm" color="#909399" />
 			</view>
 		</demo-section>
 
-		<demo-section title="自定义颜色" description="bgColor / titleColor 覆盖默认白底黑字">
-			<xq-navbar title="主题色导航" back bg-color="primary" title-color="#ffffff" :fixed="false" />
+		<demo-section title="隐藏返回键" description="is-back=false 隐藏左侧返回图标与辅助文字区域，适用于 tabbar 等无返回逻辑的页面">
+			<xq-navbar title="无返回键" :is-back="false" :is-fixed="false" />
 		</demo-section>
 
-		<demo-section title="左右插槽" description="left / right 插槽放置操作按钮">
-			<xq-navbar title="消息中心" :back="false" :fixed="false">
+		<demo-section title="自定义返回图标" description="back-icon-name / back-icon-color / back-icon-size 调整返回图标">
+			<xq-navbar title="自定义图标" back-icon-name="chevron-left" back-icon-color="primary" :back-icon-size="20" :is-fixed="false" />
+		</demo-section>
+
+		<demo-section title="标题样式" description="title-width / title-size / title-color / title-bold，超宽自动省略">
+			<xq-navbar title="这是一条特别长的标题超出宽度会显示省略号" :title-width="150" :is-fixed="false" />
+			<view class="demo-navbar__gap"></view>
+			<xq-navbar title="蓝色加粗大标题" title-color="primary" :title-size="18" :title-bold="true" :is-fixed="false" />
+		</demo-section>
+
+		<demo-section title="导航栏高度" description="height 为本体高度（不含状态栏），数字按 px；小程序端受右侧胶囊限制固定为 iOS 44 / Android 48">
+			<xq-navbar title="加高导航栏" :height="56" :is-fixed="false" />
+		</demo-section>
+
+		<demo-section title="背景色" description="bg-color 快捷设置纯色背景（含主题色名），深色背景记得配合浅色文字">
+			<xq-navbar title="主题色导航" bg-color="primary" title-color="#ffffff" back-icon-color="#ffffff" :is-fixed="false" />
+		</demo-section>
+
+		<demo-section title="渐变与背景图" description="background 对象设置：backgroundColor 纯色 / backgroundImage 渐变 / background 背景图">
+			<xq-navbar title="渐变导航" :is-back="false" :background="gradientBg" title-color="#ffffff" :is-fixed="false" />
+		</demo-section>
+
+		<demo-section title="左右插槽" description="left / right 插槽放置操作内容，两侧自然宽度、内容多宽占多宽">
+			<xq-navbar title="消息中心" :is-back="false" :is-fixed="false">
 				<template #left>
 					<xq-text text="筛选" size="sm" color="#4080ff" />
 				</template>
@@ -22,15 +44,93 @@
 			</xq-navbar>
 		</demo-section>
 
-		<demo-section title="无边框与无返回键" description="borderBottom=false、back=false">
-			<xq-navbar title="沉浸式头部" :back="false" :border-bottom="false" bg-color="#f3f4f6" :fixed="false" />
+		<demo-section title="两侧不等宽仍居中" description="中间区域测量左右宽度差并以非对称 padding 补偿：两侧插槽宽度不同时，标题仍相对整条导航栏居中，且中间始终填满剩余空间">
+			<xq-navbar title="整栏居中" :is-fixed="false">
+				<template #left>
+					<xq-text text="长按钮文字" size="sm" color="#4080ff" />
+				</template>
+				<template #right>
+					<xq-text text="短" size="sm" color="#4080ff" />
+				</template>
+			</xq-navbar>
 		</demo-section>
 
-		<demo-section title="事件" description="点击返回键触发 back">
-			<xq-navbar title="返回事件" back :fixed="false" @back="onBack" />
-			<view class="demo-navbar__tip">
-				<xq-text :text="'状态：' + lastEvent" size="sm" color="#909399" />
-			</view>
+		<demo-section title="中间左对齐" description="center-align=left 时中间内容紧贴左侧排列（不补偿居中），仍占满剩余空间，适合搜索框、标签栏等场景">
+			<xq-navbar title="左对齐标题" center-align="left" :is-fixed="false">
+				<template #right>
+					<xq-text text="操作" size="sm" color="#4080ff" />
+				</template>
+			</xq-navbar>
+			<view class="demo-navbar__gap"></view>
+			<xq-navbar :is-back="false" title="" center-align="left" :is-fixed="false">
+				<template #center>
+					<view class="demo-navbar__search demo-navbar__search--wide">
+						<xq-text text="左对齐搜索框" size="sm" color="#909399" />
+					</view>
+				</template>
+				<template #right>
+					<xq-text text="搜索" size="sm" color="#4080ff" />
+				</template>
+			</xq-navbar>
+		</demo-section>
+
+		<demo-section title="多图标插槽" description="left / right 为自然宽度：传一个或多个图标都按内容自适应排列，标题居中不受影响">
+			<xq-navbar title="多图标" :is-fixed="false">
+				<template #left>
+					<view class="demo-navbar__icons">
+						<xq-icon name="chevron-left" :size="18" />
+						<xq-icon name="home" :size="16" />
+					</view>
+				</template>
+				<template #right>
+					<view class="demo-navbar__icons">
+						<xq-icon name="star" :size="16" />
+						<xq-icon name="share" :size="16" />
+						<xq-icon name="more-h" :size="16" />
+					</view>
+				</template>
+			</xq-navbar>
+		</demo-section>
+
+		<demo-section title="超长标题边界" description="标题超过 titleWidth（默认 250px）或剩余空间时自动省略号截断，不溢出不挤压两侧图标">
+			<xq-navbar title="这是一条极端特别特别长的标题文本远远超出可用空间必须被截断显示省略号" :is-fixed="false" />
+			<view class="demo-navbar__gap"></view>
+			<xq-navbar title="超长标题同时右侧还有一排图标按钮也不能被挤压" :is-fixed="false">
+				<template #right>
+					<view class="demo-navbar__icons">
+						<xq-icon name="star" :size="16" />
+						<xq-icon name="share" :size="16" />
+					</view>
+				</template>
+			</xq-navbar>
+		</demo-section>
+
+		<demo-section title="自定义中间内容" description="center 插槽替代整个标题区域；default 插槽同样渲染在中间">
+			<xq-navbar :is-back="false" title="" :is-fixed="false">
+				<template #center>
+					<view class="demo-navbar__search">
+						<xq-text text="搜索内容" size="sm" color="#909399" />
+					</view>
+				</template>
+			</xq-navbar>
+			<view class="demo-navbar__gap"></view>
+			<xq-navbar :is-back="false" title="" :is-fixed="false">
+				<view class="demo-navbar__slot-wrap">
+					<xq-text text="default 插槽内容" size="sm" color="#303133" />
+				</view>
+			</xq-navbar>
+		</demo-section>
+
+		<demo-section title="自定义返回逻辑" description="传入 custom-back 后点击返回只执行该函数，不再返回上一页（模板中函数名不加括号）">
+			<xq-navbar title="自定义返回" :custom-back="onCustomBack" :is-fixed="false" />
+		</demo-section>
+
+		<demo-section title="边框与层级" description="border-bottom=false 取消底边框（深色背景推荐）；z-index 调整吸顶层级">
+			<xq-navbar title="无边框" :border-bottom="false" bg-color="#f3f4f6" :is-fixed="false" />
+		</demo-section>
+
+		<demo-section title="固定吸顶与沉浸式" description="默认 is-fixed=true 吸顶并自动占位；immersive=true 允许导航栏塌陷进页面内容（仅 fixed 下生效）。演示页为避免遮挡均以非固定模式展示">
+			<xq-navbar title="吸顶效果说明" :is-back="false" :is-fixed="false" />
 		</demo-section>
 
 		<demo-api name="navbar" />
@@ -40,14 +140,23 @@
 <script setup lang="ts">
 	import { ref } from 'vue'
 	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqNavbarBackground } from '@/uni_modules/xq-ui/components/xq-navbar/types'
 
 	const { show } = useToast()
 
 	const lastEvent = ref('（未触发）')
 
+	const gradientBg: XqNavbarBackground = {
+		backgroundImage: 'linear-gradient(45deg, rgb(28, 187, 180), rgb(141, 198, 63))',
+	}
+
 	const onBack = () => {
 		lastEvent.value = 'back 已触发'
 		show('点击了返回按钮')
+	}
+
+	const onCustomBack = () => {
+		show('执行自定义返回逻辑')
 	}
 </script>
 
@@ -61,5 +170,39 @@
 		display: flex;
 		flex-direction: row;
 		margin-top: 6px;
+	}
+
+	.demo-navbar__gap {
+		height: 12px;
+	}
+
+	.demo-navbar__search {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 200px;
+		height: 32px;
+		background-color: #f2f3f5;
+		border-radius: 16px;
+	}
+
+	.demo-navbar__search--wide {
+		width: 100%;
+		justify-content: flex-start;
+		padding-left: 12px;
+	}
+
+	.demo-navbar__icons {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		gap: 12px;
+	}
+
+	.demo-navbar__slot-wrap {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
 	}
 </style>

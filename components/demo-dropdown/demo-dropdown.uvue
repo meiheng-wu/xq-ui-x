@@ -1,41 +1,179 @@
 <template>
 	<view class="demo-dropdown">
-		<demo-section title="基础用法" description="v-model 绑定选中索引，标题自动显示选中项">
-			<view class="demo-dropdown__box">
-				<xq-dropdown>
-					<xq-dropdown-item v-model="v1" :options="options1" />
-					<xq-dropdown-item v-model="v2" :options="options2" />
-				</xq-dropdown>
-				<view class="demo-dropdown__tip">
-					<xq-text :text="'分类：' + label1 + ' · 排序：' + label2" size="sm" color="#909399" />
+		<demo-section title="基础用法" description="默认插槽是触发元素，#dropdown 具名插槽放菜单；移动端无鼠标悬停，hover 与 click 行为一致">
+			<xq-dropdown @command="onCommand">
+				<view class="demo-dropdown__trigger">
+					<xq-text text="下拉菜单" size="sm" />
+					<xq-text text="▾" size="sm" color="#909399" />
 				</view>
+				<template #dropdown>
+					<xq-dropdown-menu>
+						<xq-dropdown-item command="action1">选项一</xq-dropdown-item>
+						<xq-dropdown-item command="action2">选项二</xq-dropdown-item>
+						<xq-dropdown-item command="action3">选项三</xq-dropdown-item>
+						<xq-dropdown-item command="action4">选项四</xq-dropdown-item>
+					</xq-dropdown-menu>
+				</template>
+			</xq-dropdown>
+			<view class="demo-dropdown__tip">
+				<xq-text :text="'最近指令：' + lastCommand" size="sm" color="#909399" />
 			</view>
 		</demo-section>
 
-		<demo-section title="自定义标题与激活色" description="title 固定标题，activeColor 换激活色">
-			<view class="demo-dropdown__box">
-				<xq-dropdown active-color="success">
-					<xq-dropdown-item title="品牌" v-model="v3" :options="options3" />
-					<xq-dropdown-item title="价格" v-model="v4" :options="options4" />
-					<xq-dropdown-item title="更多" v-model="v5" :options="options5" disabled />
+		<demo-section title="弹出位置" description="placement 六种位置：bottom / bottom-start / bottom-end / top / top-start / top-end；空间不足时自动向另一侧翻转">
+			<view class="demo-dropdown__row">
+				<xq-dropdown v-for="item in placements" :key="item.value" :placement="item.value" @command="onCommand">
+					<view class="demo-dropdown__chip">
+						<xq-text :text="item.label" size="sm" />
+					</view>
+					<template #dropdown>
+						<xq-dropdown-menu>
+							<xq-dropdown-item command="1">选项一</xq-dropdown-item>
+							<xq-dropdown-item command="2">选项二</xq-dropdown-item>
+						</xq-dropdown-menu>
+					</template>
 				</xq-dropdown>
 			</view>
 		</demo-section>
 
-		<demo-section title="不自动收起" description="auto-close=false，选中后菜单保持展开，可连续切换">
-			<view class="demo-dropdown__box">
-				<xq-dropdown>
-					<xq-dropdown-item v-model="v6" :options="options2" :auto-close="false" />
+		<demo-section title="按钮与按钮组" description="button 渲染为单个按钮；split-button 渲染为按钮组，左侧触发 click，右侧展开菜单，divided 在菜单项之间加分隔线">
+			<view class="demo-dropdown__row">
+				<xq-dropdown button type="primary" size="small" @command="onCommand">下拉菜单<template #dropdown>
+						<xq-dropdown-menu>
+							<xq-dropdown-item command="split-a">选项一</xq-dropdown-item>
+							<xq-dropdown-item command="split-b">选项二</xq-dropdown-item>
+						</xq-dropdown-menu>
+					</template>
+				</xq-dropdown>
+
+				<xq-dropdown split-button type="primary" size="small" @click="onSplitClick" @command="onCommand">下拉菜单<template #dropdown>
+						<xq-dropdown-menu>
+							<xq-dropdown-item command="btn1">选项一</xq-dropdown-item>
+							<xq-dropdown-item command="btn2">选项二</xq-dropdown-item>
+							<xq-dropdown-item command="btn3" divided>选项三</xq-dropdown-item>
+						</xq-dropdown-menu>
+					</template>
+				</xq-dropdown>
+			</view>
+			<view class="demo-dropdown__tip">
+				<xq-text :text="'最近指令：' + lastCommand" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="触发方式" description="trigger=click 点击展开；trigger=contextmenu 在移动端映射为长按（右击在移动端不可用）">
+			<view class="demo-dropdown__row">
+				<xq-dropdown trigger="click" @command="onCommand">
+					<view class="demo-dropdown__chip">
+						<xq-text text="click 触发" size="sm" />
+					</view>
+					<template #dropdown>
+						<xq-dropdown-menu>
+							<xq-dropdown-item command="click-1">选项一</xq-dropdown-item>
+							<xq-dropdown-item command="click-2">选项二</xq-dropdown-item>
+						</xq-dropdown-menu>
+					</template>
+				</xq-dropdown>
+
+				<xq-dropdown trigger="contextmenu" @command="onCommand">
+					<view class="demo-dropdown__chip">
+						<xq-text text="长按触发" size="sm" />
+					</view>
+					<template #dropdown>
+						<xq-dropdown-menu>
+							<xq-dropdown-item command="ctx-1">复制</xq-dropdown-item>
+							<xq-dropdown-item command="ctx-2">粘贴</xq-dropdown-item>
+						</xq-dropdown-menu>
+					</template>
 				</xq-dropdown>
 			</view>
 		</demo-section>
 
-		<demo-section title="点击遮罩关闭" description="展开后点击空白遮罩区域收起菜单">
-			<view class="demo-dropdown__box">
-				<xq-dropdown>
-					<xq-dropdown-item v-model="v7" :options="options1" />
+		<demo-section title="菜单隐藏方式" description="hide-on-click=false 时点击菜单项不收起菜单，可连续操作">
+			<view class="demo-dropdown__row">
+				<xq-dropdown :hide-on-click="hideOnClick" @command="onCommand">
+					<view class="demo-dropdown__chip">
+						<xq-text :text="hideOnClick ? '点击项后收起' : '点击项后不收起'" size="sm" />
+					</view>
+					<template #dropdown>
+						<xq-dropdown-menu>
+							<xq-dropdown-item command="keep-1">选项一</xq-dropdown-item>
+							<xq-dropdown-item command="keep-2">选项二</xq-dropdown-item>
+							<xq-dropdown-item command="keep-3">选项三</xq-dropdown-item>
+						</xq-dropdown-menu>
+					</template>
+				</xq-dropdown>
+				<xq-switch v-model="hideOnClick" size="small" />
+			</view>
+		</demo-section>
+
+		<demo-section title="手动开关" description="通过 ref 调用 handleOpen / handleClose 控制菜单，等价于 open / close 方法">
+			<view class="demo-dropdown__row">
+				<xq-dropdown ref="manualRef" placement="bottom-start" @command="onCommand">
+					<view class="demo-dropdown__chip">
+						<xq-text text="手动控制的菜单" size="sm" />
+					</view>
+					<template #dropdown>
+						<xq-dropdown-menu>
+							<xq-dropdown-item command="manual-1">选项一</xq-dropdown-item>
+							<xq-dropdown-item command="manual-2">选项二</xq-dropdown-item>
+						</xq-dropdown-menu>
+					</template>
+				</xq-dropdown>
+				<xq-button text-value="打开" size="small" @click="onManualOpen" />
+				<xq-button text-value="关闭" size="small" type="info" plain @click="onManualClose" />
+			</view>
+		</demo-section>
+
+		<demo-section title="尺寸" description="size 可选 large / default / small，同时作用于触发按钮">
+			<view class="demo-dropdown__row">
+				<xq-dropdown v-for="item in sizes" :key="item.value" button :size="item.value" @command="onCommand">{{ item.label }}<template #dropdown>
+						<xq-dropdown-menu>
+							<xq-dropdown-item command="1">选项一</xq-dropdown-item>
+							<xq-dropdown-item command="2">选项二</xq-dropdown-item>
+						</xq-dropdown-menu>
+					</template>
 				</xq-dropdown>
 			</view>
+		</demo-section>
+
+		<demo-section title="图标、禁用与分隔线" description="icon 显示菜单项图标（可用 #icon 插槽替换），disabled 禁用单项，divided 添加分隔线">
+			<xq-dropdown trigger="click" placement="bottom-start" @command="onCommand">
+				<view class="demo-dropdown__chip">
+					<xq-text text="带图标的菜单" size="sm" />
+				</view>
+				<template #dropdown>
+					<xq-dropdown-menu>
+						<xq-dropdown-item command="i1" icon="plus">新增</xq-dropdown-item>
+						<xq-dropdown-item command="i2" icon="edit">编辑</xq-dropdown-item>
+						<xq-dropdown-item command="i3" icon="delete" divided>删除</xq-dropdown-item>
+						<xq-dropdown-item command="i4" disabled>已禁用</xq-dropdown-item>
+					</xq-dropdown-menu>
+				</template>
+			</xq-dropdown>
+		</demo-section>
+
+		<demo-section title="暗色主题" description="effect=dark 切换菜单为深色主题">
+			<xq-dropdown trigger="click" effect="dark" @command="onCommand">
+				<view class="demo-dropdown__chip">
+					<xq-text text="dark 主题" size="sm" />
+				</view>
+				<template #dropdown>
+					<xq-dropdown-menu>
+						<xq-dropdown-item command="d1">选项一</xq-dropdown-item>
+						<xq-dropdown-item command="d2">选项二</xq-dropdown-item>
+						<xq-dropdown-item command="d3">选项三</xq-dropdown-item>
+					</xq-dropdown-menu>
+				</template>
+			</xq-dropdown>
+		</demo-section>
+
+		<demo-section title="菜单最大高度" description="max-height 限制菜单高度，超出后菜单内部滚动，超出窗口可用空间时自动压缩">
+			<xq-dropdown button :max-height="160" @command="onCommand">更多操作<template #dropdown>
+					<xq-dropdown-menu>
+						<xq-dropdown-item v-for="n in 12" :key="n" :command="'m' + n">选项 {{ n }}</xq-dropdown-item>
+					</xq-dropdown-menu>
+				</template>
+			</xq-dropdown>
 		</demo-section>
 
 		<demo-api name="dropdown" />
@@ -43,52 +181,42 @@
 </template>
 
 <script setup lang="ts">
-	import { computed, ref } from 'vue'
+	import { ref } from 'vue'
 
-	const options1 = [
-		{ label: '全部' },
-		{ label: '美食' },
-		{ label: '数码' },
-		{ label: '服饰' },
-	]
-	const options2 = [
-		{ label: '默认排序' },
-		{ label: '销量优先' },
-		{ label: '价格从低到高' },
-		{ label: '价格从高到低' },
-	]
-	const options3 = [
-		{ label: '不限' },
-		{ label: '苹果' },
-		{ label: '华为' },
-	]
-	const options4 = [
-		{ label: '不限' },
-		{ label: '0-100 元' },
-		{ label: '100-500 元' },
-		{ label: '500 元以上' },
-	]
-	const options5 = [
-		{ label: '包邮' },
-		{ label: '新品' },
+	const lastCommand = ref('无')
+	const hideOnClick = ref(true)
+	const manualRef = ref<any>(null)
+
+	const placements = [
+		{ value: 'bottom-start', label: 'bottom-start' },
+		{ value: 'bottom', label: 'bottom' },
+		{ value: 'bottom-end', label: 'bottom-end' },
+		{ value: 'top-start', label: 'top-start' },
+		{ value: 'top', label: 'top' },
+		{ value: 'top-end', label: 'top-end' },
 	]
 
-	const v1 = ref(0)
-	const v2 = ref(0)
-	const v3 = ref(0)
-	const v4 = ref(-1)
-	const v5 = ref(-1)
-	const v6 = ref(0)
-	const v7 = ref(-1)
+	const sizes = [
+		{ value: 'large', label: 'Large' },
+		{ value: 'default', label: 'Default' },
+		{ value: 'small', label: 'Small' },
+	]
 
-	const label1 = computed(() => {
-		const o = options1[v1.value]
-		return o ? o.label : '未选择'
-	})
-	const label2 = computed(() => {
-		const o = options2[v2.value]
-		return o ? o.label : '未选择'
-	})
+	const onCommand = (command: any) => {
+		lastCommand.value = `${command}`
+	}
+
+	const onSplitClick = () => {
+		lastCommand.value = '点击了左侧按钮'
+	}
+
+	const onManualOpen = () => {
+		manualRef.value?.handleOpen()
+	}
+
+	const onManualClose = () => {
+		manualRef.value?.handleClose()
+	}
 </script>
 
 <style lang="scss">
@@ -97,19 +225,39 @@
 		flex-direction: column;
 	}
 
-	.demo-dropdown__box {
+	.demo-dropdown__row {
 		display: flex;
-		flex-direction: column;
-		border-radius: var(--xq-border-radius-lg, 10px);
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+	}
+
+	.demo-dropdown__trigger {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 6px 12px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: var(--xq-border-radius-base, 6px);
 		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-dropdown__chip {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-right: 8px;
+		margin-bottom: 8px;
+		padding: 6px 12px;
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color, #f3f4f6);
 	}
 
 	.demo-dropdown__tip {
 		display: flex;
 		flex-direction: row;
-		padding: 10px 16px;
-		border-top-width: 1px;
-		border-top-style: solid;
-		border-top-color: var(--xq-border-color-light, #ebeef5);
+		margin-top: 10px;
 	}
 </style>

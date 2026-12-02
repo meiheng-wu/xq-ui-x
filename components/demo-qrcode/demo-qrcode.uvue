@@ -1,0 +1,213 @@
+<template>
+	<view class="demo-qrcode">
+		<demo-section title="基础用法" description="value 传入任意文本（链接、名片、WiFi 配置等），版本自动选择，默认纠错级别 M">
+			<view class="demo-qrcode__center">
+				<xq-qrcode value="https://example.com" :size="180" @generated="onGenerated" />
+			</view>
+			<text class="demo-qrcode__meta">moduleCount: {{ baseMeta.moduleCount }} · version: {{ baseMeta.version }} · mask: {{ baseMeta.maskPattern }}</text>
+		</demo-section>
+
+		<demo-section title="尺寸与静区" description="size 控制边长；margin 控制四周静区（模块数），规范建议 4，紧凑场景可调小">
+			<view class="demo-qrcode__row">
+				<xq-qrcode value="https://xq-ui.dev" :size="90" :margin="2" />
+				<xq-qrcode value="https://xq-ui.dev" :size="120" :margin="4" />
+				<xq-qrcode value="https://xq-ui.dev" :size="150" :margin="6" />
+			</view>
+		</demo-section>
+
+		<demo-section title="纠错级别 level" description="L 约 7% / M 约 15% / Q 约 25% / H 约 30% 可修正；级别越高抗遮挡越强，容量越小">
+			<view class="demo-qrcode__row">
+				<view class="demo-qrcode__col">
+					<xq-qrcode value="XQ-QRCODE-LEVEL" :size="90" level="L" />
+					<text class="demo-qrcode__label">L</text>
+				</view>
+				<view class="demo-qrcode__col">
+					<xq-qrcode value="XQ-QRCODE-LEVEL" :size="90" level="M" />
+					<text class="demo-qrcode__label">M</text>
+				</view>
+				<view class="demo-qrcode__col">
+					<xq-qrcode value="XQ-QRCODE-LEVEL" :size="90" level="Q" />
+					<text class="demo-qrcode__label">Q</text>
+				</view>
+				<view class="demo-qrcode__col">
+					<xq-qrcode value="XQ-QRCODE-LEVEL" :size="90" level="H" />
+					<text class="demo-qrcode__label">H</text>
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="颜色" description="fg-color / bg-color 支持主题色名与色值；bg-color 传空串为透明背景，可放在彩色卡片上">
+			<view class="demo-qrcode__row">
+				<xq-qrcode value="https://xq-ui.dev" :size="100" fg-color="primary" />
+				<xq-qrcode value="https://xq-ui.dev" :size="100" fg-color="#18b668" bg-color="#f6f8fa" />
+				<view class="demo-qrcode__brand-card">
+					<xq-qrcode value="https://xq-ui.dev" :size="84" bg-color="" fg-color="#ffffff" />
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="中央插槽" description="默认插槽内容叠加在二维码中央，适合放 logo；使用插槽时建议提高纠错级别到 Q / H">
+			<view class="demo-qrcode__row">
+				<xq-qrcode value="https://xq-ui.dev" :size="120" level="H">
+					<view class="demo-qrcode__logo">
+						<xq-text text="XQ" size="sm" bold color="#ffffff" />
+					</view>
+				</xq-qrcode>
+				<xq-qrcode value="https://xq-ui.dev" :size="120" level="Q">
+					<view class="demo-qrcode__logo demo-qrcode__logo--circle">
+						<xq-icon name="scan" :size="22" color="#ffffff" />
+					</view>
+				</xq-qrcode>
+			</view>
+		</demo-section>
+
+		<demo-section title="动态内容" description="修改内容实时重新生成；内容超出当前级别容量时触发 error 事件">
+			<view class="demo-qrcode__editor">
+				<xq-input v-model="dynamicValue" placeholder="输入二维码内容" clearable />
+				<view class="demo-qrcode__editor-row">
+					<xq-button size="small" plain @click="onPickUrl">URL</xq-button>
+					<xq-button size="small" plain custom-style="margin-left: 8px" @click="onPickText">长文本</xq-button>
+					<xq-button size="small" plain custom-style="margin-left: 8px" @click="onPickWifi">WiFi</xq-button>
+				</view>
+			</view>
+			<view class="demo-qrcode__center demo-qrcode__center--gap">
+				<xq-qrcode :value="dynamicValue" :size="180" level="Q" @error="onError" @generated="onDynamicGenerated" />
+			</view>
+			<text v-if="errorMsg !== ''" class="demo-qrcode__error">{{ errorMsg }}</text>
+			<text v-else class="demo-qrcode__meta">version: {{ dynamicMeta.version }} · {{ dynamicValue.length }} 字符</text>
+		</demo-section>
+
+		<demo-section title="深色模式" description="fg-color / bg-color 支持主题色名，跟随主题与暗黑模式自动切换">
+			<view class="demo-qrcode__row">
+				<xq-qrcode value="https://xq-ui.dev" :size="100" fg-color="mainColor" bg-color="bgGrayLight" />
+				<xq-qrcode value="https://xq-ui.dev" :size="100" fg-color="primary" bg-color="grayLight" />
+			</view>
+		</demo-section>
+
+		<demo-api name="qrcode" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { reactive, ref } from 'vue'
+
+	const baseMeta = reactive({ moduleCount: 0, version: 0, maskPattern: 0 })
+
+	const onGenerated = (payload: { moduleCount: number; version: number; maskPattern: number }) => {
+		baseMeta.moduleCount = payload.moduleCount
+		baseMeta.version = payload.version
+		baseMeta.maskPattern = payload.maskPattern
+	}
+
+	const dynamicValue = ref('https://xq-ui.dev/guide')
+	const errorMsg = ref('')
+	const dynamicMeta = reactive({ version: 0 })
+
+	const onDynamicGenerated = (payload: { version: number }) => {
+		errorMsg.value = ''
+		dynamicMeta.version = payload.version
+	}
+
+	const onError = (message: string) => {
+		errorMsg.value = `生成失败：${message}`
+	}
+
+	const onPickUrl = () => {
+		dynamicValue.value = 'https://xq-ui.dev/components/qrcode.html'
+	}
+
+	const onPickText = () => {
+		dynamicValue.value = 'XQ UI X 是一套基于 uni-app x 的高质量、易上手的跨端 UI 组件库，支持多主题与暗黑模式。'.repeat(3)
+	}
+
+	const onPickWifi = () => {
+		dynamicValue.value = 'WIFI:T:WPA;S:XQ-Office;P:12345678;;'
+	}
+</script>
+
+<style lang="scss">
+	.demo-qrcode {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-qrcode__center {
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+	}
+
+	.demo-qrcode__center--gap {
+		margin-top: 16px;
+	}
+
+	.demo-qrcode__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.demo-qrcode__col {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+
+	.demo-qrcode__label {
+		margin-top: 8px;
+		font-size: 12px;
+		color: var(--xq-color-secondary, #909399);
+	}
+
+	.demo-qrcode__meta {
+		margin-top: 8px;
+		font-size: 12px;
+		color: var(--xq-color-secondary, #909399);
+	}
+
+	.demo-qrcode__error {
+		margin-top: 8px;
+		font-size: 12px;
+		color: var(--xq-color-error, #fa5151);
+	}
+
+	.demo-qrcode__brand-card {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 120px;
+		height: 120px;
+		background-color: #1f2937;
+		border-radius: 12px;
+	}
+
+	.demo-qrcode__logo {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 36px;
+		height: 36px;
+		background-color: #4080ff;
+		border-radius: 8px;
+	}
+
+	.demo-qrcode__logo--circle {
+		border-radius: 50%;
+		background-color: #18b668;
+	}
+
+	.demo-qrcode__editor {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-qrcode__editor-row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-top: 8px;
+	}
+</style>

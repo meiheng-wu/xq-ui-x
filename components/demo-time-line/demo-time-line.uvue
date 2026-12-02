@@ -1,27 +1,149 @@
 <template>
 	<view class="demo-time-line">
-		<demo-section title="基础用法" description="xq-time-line 容器 + xq-time-line-item 节点，末项传 last">
+		<demo-section title="基础用法" description="时间轴按时间戳排列活动，timestamp 是它区别于 Steps 步骤条的特征">
 			<xq-time-line>
-				<xq-time-line-item title="订单已提交" time="10:01" color="primary">
-					<xq-text text="您的订单已提交，等待商家确认。" size="sm" color="#606266" />
-				</xq-time-line-item>
-				<xq-time-line-item title="商家已接单" time="10:05" color="primary">
-					<xq-text text="商家已接单，正在为您备货。" size="sm" color="#606266" />
-				</xq-time-line-item>
-				<xq-time-line-item title="骑手配送中" time="10:20" color="primary">
-					<xq-text text="骑手已取货，预计 12:00 前送达。" size="sm" color="#606266" />
-				</xq-time-line-item>
-				<xq-time-line-item title="已送达" time="11:52" color="success" last>
-					<xq-text text="订单完成，感谢您的信任！" size="sm" color="#606266" />
+				<xq-time-line-item v-for="(item, index) in activities" :key="index" :timestamp="item.timestamp">
+					<xq-text :text="item.content" color="#303133" />
 				</xq-time-line-item>
 			</xq-time-line>
 		</demo-section>
 
-		<demo-section title="多色节点" description="color 按节点状态区分">
+		<demo-section title="节点类型" description="type 设置节点主色：primary / success / warning / danger / info（danger 走主题色板的 error）">
 			<xq-time-line>
-				<xq-time-line-item title="问题提交" time="09:00" color="info" />
-				<xq-time-line-item title="处理中" time="09:30" color="warning" />
-				<xq-time-line-item title="已解决" time="10:10" color="success" last />
+				<xq-time-line-item
+					v-for="(item, index) in typedItems"
+					:key="index"
+					:timestamp="item.timestamp"
+					:type="item.type"
+				>
+					<xq-text :text="item.content" color="#303133" />
+				</xq-time-line-item>
+			</xq-time-line>
+		</demo-section>
+
+		<demo-section title="自定义节点样式" description="icon 图标节点、color 自定义颜色、size 大号节点、hollow 空心节点">
+			<xq-time-line>
+				<xq-time-line-item
+					v-for="(item, index) in customItems"
+					:key="index"
+					:timestamp="item.timestamp"
+					:icon="item.icon"
+					:type="item.type"
+					:color="item.color"
+					:size="item.size"
+					:hollow="item.hollow"
+				>
+					<xq-text :text="item.content" color="#303133" />
+				</xq-time-line-item>
+			</xq-time-line>
+		</demo-section>
+
+		<demo-section title="dot 插槽自定义节点" description="dot 插槽完全接管节点，可放任意内容（这里放文字圆点）">
+			<xq-time-line>
+				<xq-time-line-item timestamp="2026-12-01 09:00" type="success">
+					<template #dot>
+						<view class="demo-time-line__dot">1</view>
+					</template>
+					<xq-text text="使用 dot 插槽渲染自定义节点" color="#303133" />
+				</xq-time-line-item>
+				<xq-time-line-item timestamp="2026-12-01 10:30" type="warning">
+					<template #dot>
+						<view class="demo-time-line__dot demo-time-line__dot--warning">2</view>
+					</template>
+					<xq-text text="节点内容可以是任意组件组合" color="#303133" />
+				</xq-time-line-item>
+				<xq-time-line-item timestamp="2026-12-01 12:00">
+					<template #dot>
+						<view class="demo-time-line__dot demo-time-line__dot--plain">3</view>
+					</template>
+					<xq-text text="连接线仍由组件绘制" color="#303133" />
+				</xq-time-line-item>
+			</xq-time-line>
+		</demo-section>
+
+		<demo-section title="自定义时间戳" description="placement 控制时间戳在内容上 / 下；hide-timestamp 可整体隐藏">
+			<xq-time-line>
+				<xq-time-line-item timestamp="2018/4/12" placement="top">
+					<view class="demo-time-line__card">
+						<xq-text text="更新 Github 模板" bold color="#303133" />
+						<xq-text text="Tom 于 2018/4/12 20:46 提交" size="sm" color="#909399" />
+					</view>
+				</xq-time-line-item>
+				<xq-time-line-item timestamp="2018/4/3" placement="top">
+					<view class="demo-time-line__card">
+						<xq-text text="更新 Github 模板" bold color="#303133" />
+						<xq-text text="Tom 于 2018/4/3 20:46 提交" size="sm" color="#909399" />
+					</view>
+				</xq-time-line-item>
+				<xq-time-line-item timestamp="2018/4/2" placement="top" hide-timestamp>
+					<view class="demo-time-line__card">
+						<xq-text text="隐藏时间戳（hide-timestamp）" bold color="#303133" />
+						<xq-text text="只隐藏时间戳，节点与内容布局不变" size="sm" color="#909399" />
+					</view>
+				</xq-time-line-item>
+			</xq-time-line>
+		</demo-section>
+
+		<demo-section title="垂直居中" description="center 让节点与内容在垂直方向居中对齐，适合内容为多行卡片的场景">
+			<xq-time-line>
+				<xq-time-line-item center timestamp="2018/4/12" placement="top">
+					<view class="demo-time-line__card">
+						<xq-text text="更新 Github 模板" bold color="#303133" />
+						<xq-text text="Tom 于 2018/4/12 20:46 提交" size="sm" color="#909399" />
+					</view>
+				</xq-time-line-item>
+				<xq-time-line-item center timestamp="2018/4/3" placement="top">
+					<view class="demo-time-line__card">
+						<xq-text text="更新 Github 模板" bold color="#303133" />
+						<xq-text text="Tom 于 2018/4/3 20:46 提交" size="sm" color="#909399" />
+					</view>
+				</xq-time-line-item>
+				<xq-time-line-item center timestamp="2018/4/2" placement="top">
+					<xq-text text="活动开始" color="#303133" />
+				</xq-time-line-item>
+			</xq-time-line>
+		</demo-section>
+
+		<demo-section title="时间线与内容的相对位置" description="mode：start 内容在轴右 / alternate 左右交替 / alternate-reverse 反向交替 / end 内容在轴左；内容靠轴对齐">
+			<xq-subsection :list="modeList" v-model="modeIndex" custom-style="margin-bottom: 12px" />
+			<xq-time-line :mode="modes[modeIndex]">
+				<xq-time-line-item v-for="(item, index) in activities" :key="index" :timestamp="item.timestamp">
+					<text class="demo-time-line__text">{{ item.content }}</text>
+				</xq-time-line-item>
+			</xq-time-line>
+		</demo-section>
+
+		<demo-section title="逆序排列" description="reverse 不改变数据顺序，只把视觉顺序倒过来（最近的排在最上面）">
+			<view class="demo-time-line__row">
+				<xq-text text="reverse" size="sm" color="#909399" />
+				<xq-switch v-model="reverse" size="small" />
+			</view>
+			<view class="demo-time-line__gap"></view>
+			<xq-time-line :reverse="reverse">
+				<xq-time-line-item v-for="(item, index) in activities" :key="index" :timestamp="item.timestamp">
+					<xq-text :text="item.content" color="#303133" />
+				</xq-time-line-item>
+			</xq-time-line>
+		</demo-section>
+
+		<demo-section title="订单物流场景" description="组合 type / icon / 内容插槽，还原真实业务流程">
+			<xq-time-line>
+				<xq-time-line-item timestamp="10:01" type="success" icon="order">
+					<xq-text text="订单已提交" bold color="#303133" />
+					<xq-text text="您的订单已提交，等待商家确认。" size="sm" color="#606266" />
+				</xq-time-line-item>
+				<xq-time-line-item timestamp="10:05" type="success" icon="check">
+					<xq-text text="商家已接单" bold color="#303133" />
+					<xq-text text="商家已接单，正在为您备货。" size="sm" color="#606266" />
+				</xq-time-line-item>
+				<xq-time-line-item timestamp="10:20" type="primary" icon="map">
+					<xq-text text="骑手配送中" bold color="#303133" />
+					<xq-text text="骑手已取货，预计 12:00 前送达。" size="sm" color="#606266" />
+				</xq-time-line-item>
+				<xq-time-line-item timestamp="11:52" type="info" hollow>
+					<xq-text text="已送达" color="#909399" />
+					<xq-text text="订单完成，感谢您的信任！" size="sm" color="#909399" />
+				</xq-time-line-item>
 			</xq-time-line>
 		</demo-section>
 
@@ -30,11 +152,113 @@
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+	import type {
+		XqTimeLineItemSize,
+		XqTimeLineItemType,
+		XqTimeLineMode,
+	} from '@/uni_modules/xq-ui/components/xq-time-line/types'
+
+	interface DemoActivity {
+		content: string
+		timestamp: string
+	}
+
+	interface DemoTypeItem {
+		content: string
+		timestamp: string
+		type: XqTimeLineItemType
+	}
+
+	interface DemoCustomItem {
+		content: string
+		timestamp: string
+		icon: string
+		type: XqTimeLineItemType
+		color: string
+		size: XqTimeLineItemSize
+		hollow: boolean
+	}
+
+	const activities: DemoActivity[] = [
+		{ content: '活动开始', timestamp: '2018-04-15' },
+		{ content: '审核通过', timestamp: '2018-04-13' },
+		{ content: '发布成功', timestamp: '2018-04-11' },
+	]
+
+	const typedItems: DemoTypeItem[] = [
+		{ content: 'primary 主色节点', timestamp: '2026-12-01 09:00', type: 'primary' },
+		{ content: 'success 成功节点', timestamp: '2026-12-01 10:00', type: 'success' },
+		{ content: 'warning 警告节点', timestamp: '2026-12-01 11:00', type: 'warning' },
+		{ content: 'danger 危险节点', timestamp: '2026-12-01 12:00', type: 'danger' },
+		{ content: 'info 信息节点', timestamp: '2026-12-01 13:00', type: 'info' },
+	]
+
+	const customItems: DemoCustomItem[] = [
+		{ content: '自定义图标（icon + large）', timestamp: '2018-04-12 20:46', icon: 'star', type: 'primary', color: '', size: 'large', hollow: false },
+		{ content: '自定义颜色（color）', timestamp: '2018-04-03 20:46', icon: '', type: '', color: '#0bbd87', size: 'normal', hollow: false },
+		{ content: '大号节点（size=large）', timestamp: '2018-04-03 20:46', icon: '', type: '', color: '', size: 'large', hollow: false },
+		{ content: '空心节点（hollow）', timestamp: '2018-04-03 20:46', icon: '', type: 'primary', color: '', size: 'normal', hollow: true },
+		{ content: '默认节点', timestamp: '2018-04-03 20:46', icon: '', type: '', color: '', size: 'normal', hollow: false },
+	]
+
+	const modeList = [{ name: 'start' }, { name: 'alternate' }, { name: 'alternate-reverse' }, { name: 'end' }]
+	const modes: XqTimeLineMode[] = ['start', 'alternate', 'alternate-reverse', 'end']
+	const modeIndex = ref<number>(0)
+
+	const reverse = ref<boolean>(false)
 </script>
 
 <style lang="scss">
 	.demo-time-line {
 		display: flex;
 		flex-direction: column;
+	}
+
+	.demo-time-line__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.demo-time-line__gap {
+		height: 12px;
+	}
+
+	.demo-time-line__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-time-line__card {
+		display: flex;
+		flex-direction: column;
+		padding: 8px 10px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-divider-color, #e4e7ed);
+		border-radius: var(--xq-border-radius-base, 6px);
+	}
+
+	.demo-time-line__dot {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 20px;
+		height: 20px;
+		border-radius: 999px;
+		background-color: var(--xq-color-success, #18b668);
+		font-size: 11px;
+		color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-time-line__dot--warning {
+		background-color: var(--xq-color-warning, #ff9f1a);
+	}
+
+	.demo-time-line__dot--plain {
+		background-color: var(--xq-border-color, #dcdfe6);
 	}
 </style>

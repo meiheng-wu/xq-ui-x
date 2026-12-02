@@ -1,23 +1,45 @@
 <template>
 	<view class="demo-subsection">
-		<demo-section title="基础用法" description="v-model 绑定索引，button 描边形态">
-			<xq-subsection v-model="seg1" :options="options1" @change="onChange" />
+		<demo-section title="基础用法" description="list 传选项，v-model 绑定索引，滑块按钮式切换">
+			<xq-subsection :list="list1" v-model="seg1" @change="onChange" />
 			<view class="demo-subsection__tip">
-				<xq-text :text="'当前：' + options1[seg1]" size="sm" color="#909399" />
+				<xq-text :text="'当前：' + currentName1" size="sm" color="#909399" />
 			</view>
 		</demo-section>
 
-		<demo-section title="填充形态" description="mode=fill，灰底容器内选中项填白">
-			<xq-subsection v-model="seg2" :options="options1" mode="fill" />
+		<demo-section title="分段模式" description="mode=subsection，选项间边框分隔，选中项实心填充主色">
+			<xq-subsection :list="list1" v-model="seg2" mode="subsection" />
 		</demo-section>
 
-		<demo-section title="自定义激活色" description="activeColor 传主题色名或色值">
-			<xq-subsection v-model="seg3" :options="options2" active-color="success" custom-style="margin-bottom: 8px" />
-			<xq-subsection v-model="seg3" :options="options2" mode="fill" active-color="#18b668" />
+		<demo-section title="自定义颜色" description="activeColor / inactiveColor 传主题色名或色值">
+			<xq-subsection :list="list2" v-model="seg3" active-color="error" inactive-color="#909399" custom-style="margin-bottom: 8px" />
+			<xq-subsection :list="list2" v-model="seg3" mode="subsection" active-color="#18b668" />
 		</demo-section>
 
-		<demo-section title="列表视图切换" description="配合列表模拟视图切换场景">
-			<xq-subsection v-model="view" :options="['列表', '网格']" mode="fill" custom-style="margin-bottom: 12px" />
+		<demo-section title="关闭动画" description="animation=false，滑块瞬移无过渡">
+			<xq-subsection :list="list1" v-model="seg4" :animation="false" />
+		</demo-section>
+
+		<demo-section title="自定义样式" description="fontSize / height / bgColor / buttonColor 组合定制">
+			<xq-subsection
+				:list="list3"
+				v-model="seg5"
+				:font-size="12"
+				:height="30"
+				bg-color="#ecf5ff"
+				button-color="#2979ff"
+				active-color="#ffffff"
+				inactive-color="#2979ff"
+			/>
+		</demo-section>
+
+		<demo-section title="禁用状态" description="disabled 禁用整个分段器；单项 disabled:true 该项不可点">
+			<xq-subsection :list="list1" v-model="seg6" disabled custom-style="margin-bottom: 8px" />
+			<xq-subsection :list="list4" v-model="seg6" active-color="error" />
+		</demo-section>
+
+		<demo-section title="视图切换" description="配合列表模拟视图模式切换场景">
+			<xq-subsection :list="viewList" v-model="view" mode="subsection" custom-style="margin-bottom: 12px" />
 			<view v-if="view === 0" class="demo-subsection__list">
 				<xq-text v-for="n in 3" :key="n" :text="'列表项 ' + n" size="sm" color="#606266" />
 			</view>
@@ -33,18 +55,31 @@
 </template>
 
 <script setup lang="ts">
-	import { ref } from 'vue'
+	import { computed, ref } from 'vue'
 	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqSubsectionItem } from '@/uni_modules/xq-ui/components/xq-subsection/types'
 
 	const { show } = useToast()
 
-	const options1 = ['日', '周', '月']
-	const options2 = ['全部', '进行中', '已完成']
+	const list1: XqSubsectionItem[] = [{ name: '日' }, { name: '周' }, { name: '月' }]
+	const list2: XqSubsectionItem[] = [{ name: '全部' }, { name: '进行中' }, { name: '已完成' }, { name: '已关闭' }]
+	const list3: XqSubsectionItem[] = [{ name: '日' }, { name: '周' }, { name: '月' }]
+	const list4: XqSubsectionItem[] = [{ name: 'A' }, { name: 'B', disabled: true }, { name: 'C' }]
+	// 也兼容纯字符串数组
+	const viewList = ['列表', '网格']
 
 	const seg1 = ref(0)
 	const seg2 = ref(1)
-	const seg3 = ref(0)
+	const seg3 = ref(1)
+	const seg4 = ref(0)
+	const seg5 = ref(0)
+	const seg6 = ref(0)
 	const view = ref(0)
+
+	const currentName1 = computed<string>(() => {
+		const item = list1[seg1.value]
+		return item ? item.name : ''
+	})
 
 	const onChange = (index: number) => {
 		show(`切换到索引 ${index}`)

@@ -1,0 +1,272 @@
+<template>
+	<view class="demo-tour">
+		<demo-section title="基础用法" description="v-model 控制开关，steps 数据驱动；target 传选择器（或矩形），气泡自动贴合目标，空间不足时自动翻到反向">
+			<view class="demo-tour__row">
+				<view id="tour-upload"><xq-button size="small" :custom-style="gapStyle">上传</xq-button></view>
+				<view id="tour-save"><xq-button size="small" type="primary" :custom-style="gapStyle">保存</xq-button></view>
+				<view id="tour-more"><xq-button size="small">更多</xq-button></view>
+			</view>
+			<view class="demo-tour__open">
+				<xq-button size="small" type="primary" @click="basicOpen = true">开始引导</xq-button>
+			</view>
+			<xq-tour v-model="basicOpen" :steps="basicSteps" />
+		</demo-section>
+
+		<demo-section title="非模态 + primary" description="mask=false 关闭遮罩、不拦截页面操作；type=primary 让气泡用主色强调">
+			<view class="demo-tour__row">
+				<view id="tour-primary-target"><xq-button size="small" :custom-style="gapStyle">目标按钮</xq-button></view>
+				<xq-button size="small" type="primary" @click="primaryOpen = true">开始引导</xq-button>
+			</view>
+			<xq-tour v-model="primaryOpen" type="primary" :mask="false" :steps="primarySteps" />
+		</demo-section>
+
+		<demo-section title="方位与居中" description="placement 支持 top / bottom / left / right 各三种对齐（-start / -end）；target 为空时居中于屏幕">
+			<view class="demo-tour__row">
+				<view id="tour-placement-target"><xq-button size="small" :custom-style="gapStyle">定位目标</xq-button></view>
+			</view>
+			<view class="demo-tour__chips">
+				<view v-for="item in placements" :key="item.value" class="demo-tour__chip" @click="openPlacement(item.value)">
+					<text class="demo-tour__chip-text">{{ item.label }}</text>
+				</view>
+			</view>
+			<xq-tour v-model="placeOpen" :steps="placeSteps" />
+		</demo-section>
+
+		<demo-section title="自定义遮罩" description="mask 传对象可改遮罩颜色与追加样式；clickable=true 时点击遮罩即关闭引导（引导期间页面滚动被锁定）">
+			<view class="demo-tour__row">
+				<view id="tour-mask-target"><xq-button size="small" :custom-style="gapStyle">目标按钮</xq-button></view>
+				<xq-button size="small" type="primary" @click="maskOpen = true">开始引导</xq-button>
+			</view>
+			<view class="demo-tour__tip">
+				<xq-text text="点击遮罩关闭：已开启（引导期间页面不可滚动）" size="sm" color="#909399" />
+			</view>
+			<xq-tour v-model="maskOpen" :mask="maskConfig" :steps="maskSteps" />
+		</demo-section>
+
+		<demo-section title="子组件与自定义内容" description="xq-tour-step 逐条声明步骤，默认插槽即气泡正文；不传 target 的步骤居中展示">
+			<view class="demo-tour__row">
+				<view id="tour-child-target"><xq-button size="small" :custom-style="gapStyle">子组件目标</xq-button></view>
+				<xq-button size="small" type="primary" @click="childOpen = true">开始引导</xq-button>
+			</view>
+			<xq-tour v-model="childOpen">
+				<xq-tour-step target="#tour-child-target" title="自定义内容">
+					<view class="demo-tour__custom">
+						<view class="demo-tour__custom-block"></view>
+						<text class="demo-tour__custom-text">正文区域可以用任意组件拼装，比如图片加说明文字。</text>
+					</view>
+				</xq-tour-step>
+				<xq-tour-step title="居中展示" description="这一步没有 target，气泡位于屏幕正中。" />
+			</xq-tour>
+		</demo-section>
+
+		<demo-section title="事件与 expose" description="change / close / finish 回传当前步骤；ref 可调 next / prev / open / close / refresh（本组用非模态，气泡打开时下面的按钮仍可点）">
+			<view class="demo-tour__tip">
+				<xq-text :text="eventText" size="sm" color="#909399" />
+			</view>
+			<view class="demo-tour__row">
+				<view id="tour-event-target"><xq-button size="small" :custom-style="gapStyle">事件目标</xq-button></view>
+				<xq-button size="small" type="primary" @click="startEventDemo">开始引导</xq-button>
+			</view>
+			<!-- 气泡贴着目标显示，打开时把下面的 ref 按钮让开，避免气泡压住按钮 -->
+			<view :style="exposeSpacerStyle"></view>
+			<view class="demo-tour__row">
+				<xq-button size="mini" :custom-style="gapStyle" @click="onPrevStep">ref.prev</xq-button>
+				<xq-button size="mini" :custom-style="gapStyle" @click="onNextStep">ref.next</xq-button>
+				<xq-button size="mini" :custom-style="gapStyle" @click="onRefreshStep">ref.refresh</xq-button>
+				<xq-button size="mini" @click="onCloseStep">ref.close</xq-button>
+			</view>
+			<xq-tour
+				ref="tourRef"
+				v-model="eventOpen"
+				:steps="eventSteps"
+				:mask="false"
+				@change="onChange"
+				@close="onClose"
+				@finish="onFinish"
+			/>
+		</demo-section>
+
+		<demo-api name="tour" title="xq-tour" />
+		<demo-api name="tourStep" title="xq-tour-step" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref } from 'vue'
+	import type { XqTourMask, XqTourPlacement, XqTourStep } from '@/uni_modules/xq-ui/components/xq-tour/types'
+
+	const gapStyle = 'margin-right: 8px'
+
+	const basicOpen = ref(false)
+	const primaryOpen = ref(false)
+	const placeOpen = ref(false)
+	const maskOpen = ref(false)
+	const childOpen = ref(false)
+	const eventOpen = ref(false)
+
+	const eventText = ref('尚未交互')
+
+	const tourRef = ref<{
+		next: () => void
+		prev: () => void
+		open: () => void
+		close: () => void
+		refresh: () => void
+	} | null>(null)
+
+	const basicSteps: XqTourStep[] = [
+		{ target: '#tour-upload', title: '上传文件', description: '把文件拖到这里，支持批量上传。' },
+		{ target: '#tour-save', title: '保存', description: '保存你的改动。' },
+		{ target: '#tour-more', title: '更多操作', description: '点击查看更多操作。' },
+	]
+
+	const primarySteps: XqTourStep[] = [
+		{ target: '#tour-primary-target', title: '非模态引导', description: '没有遮罩，页面依旧可以操作。' },
+	]
+
+	const placements: { label: string; value: XqTourPlacement }[] = [
+		{ label: '下', value: 'bottom' },
+		{ label: '上', value: 'top' },
+		{ label: '左', value: 'left' },
+		{ label: '右', value: 'right' },
+		{ label: '起始对齐', value: 'bottom-start' },
+		{ label: '末尾对齐', value: 'bottom-end' },
+		{ label: '居中', value: 'center' },
+	]
+
+	const place = ref<XqTourPlacement>('bottom')
+
+	const placeSteps = computed<XqTourStep[]>(() => [
+		{
+			target: place.value === 'center' ? '' : '#tour-placement-target',
+			title: '方位：' + place.value,
+			description: '当前 placement 为 ' + place.value + '，空间不足时会自动翻到反向。',
+			placement: place.value,
+		},
+	])
+
+	const maskConfig: XqTourMask = { color: 'rgba(64, 128, 255, 0.45)', clickable: true }
+
+	const maskSteps: XqTourStep[] = [
+		{ target: '#tour-mask-target', title: '自定义遮罩', description: '遮罩换成了半透明主色，点击遮罩即关闭。' },
+	]
+
+	const eventSteps: XqTourStep[] = [
+		{ target: '#tour-event-target', title: '第一步', description: '切换步骤会派发 change。' },
+		{ title: '第二步', description: '最后一步的按钮文案变成「完成」。' },
+	]
+
+	const openPlacement = (value: XqTourPlacement) => {
+		place.value = value
+		placeOpen.value = true
+	}
+
+	const startEventDemo = () => {
+		eventText.value = '引导已打开'
+		eventOpen.value = true
+	}
+
+	const onChange = (index: number) => {
+		eventText.value = `change：第 ${index + 1} 步`
+	}
+
+	const onClose = (index: number) => {
+		eventText.value = `close：停在第 ${index + 1} 步`
+	}
+
+	const onFinish = () => {
+		eventText.value = 'finish：已走完全部步骤'
+	}
+
+	const onPrevStep = () => {
+		tourRef.value?.prev()
+	}
+
+	const onNextStep = () => {
+		tourRef.value?.next()
+	}
+
+	const onRefreshStep = () => {
+		tourRef.value?.refresh()
+		eventText.value = 'refresh：已重新测量定位'
+	}
+
+	const onCloseStep = () => {
+		tourRef.value?.close()
+	}
+
+	/** 打开时给 ref 按钮让位（气泡高度约 110px + 间距），关闭时收成普通行距 */
+	const exposeSpacerStyle = computed<string>(() => (eventOpen.value ? 'height: 150px' : 'height: 12px'))
+</script>
+
+<style lang="scss">
+	.demo-tour {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-tour__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+	}
+
+	.demo-tour__open {
+		display: flex;
+		flex-direction: row;
+		margin-top: 12px;
+	}
+
+	.demo-tour__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 8px;
+		margin-bottom: 8px;
+	}
+
+	.demo-tour__chips {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 12px;
+	}
+
+	.demo-tour__chip {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		padding: 4px 10px;
+		margin-right: 8px;
+		margin-bottom: 8px;
+		border-radius: 14px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-tour__chip-text {
+		font-size: 12px;
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.demo-tour__custom {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-tour__custom-block {
+		height: 64px;
+		border-radius: 8px;
+		background-color: var(--xq-color-primary-light-9, #ecf3ff);
+	}
+
+	.demo-tour__custom-text {
+		margin-top: 8px;
+		font-size: 13px;
+		line-height: 20px;
+		color: var(--xq-text-color-content, #606266);
+	}
+</style>

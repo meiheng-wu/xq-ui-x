@@ -1,23 +1,62 @@
 <template>
 	<view class="demo-tabbar">
-		<demo-section title="基础用法" description="v-model 绑定选中索引，固定在演示区底部（fixed=false 便于预览）">
+		<demo-section title="基础用法" description="v-model 绑定选中索引，fixed 定位由占位视图撑开文档流">
 			<view class="demo-tabbar__stage">
-				<xq-tabbar v-model="tab1" :items="items1" :fixed="false" @change="onChange" />
+				<xq-tabbar v-model="tab1" :list="items1" :fixed="false" @change="onChange" />
 			</view>
 			<view class="demo-tabbar__tip">
-				<xq-text :text="'当前：' + items1[tab1]?.text" size="sm" color="#909399" />
+				<xq-text :text="'当前：' + (items1[tab1]?.text ?? '')" size="sm" color="#909399" />
 			</view>
 		</demo-section>
 
-		<demo-section title="徽标与红点" description="badge 显示数字（超 99 显示 99+），show-dot 显示红点">
+		<demo-section title="徽标与红点" description="count 显示数字（超 99 显示 99+），is-dot 显示红点">
 			<view class="demo-tabbar__stage">
-				<xq-tabbar v-model="tab2" :items="items2" :fixed="false" />
+				<xq-tabbar v-model="tab2" :list="items2" :fixed="false" />
 			</view>
 		</demo-section>
 
-		<demo-section title="自定义激活色与禁用" description="active-color 换主题色，disabled 项不可点">
+		<demo-section title="自定义颜色" description="active-color / inactive-color 支持主题色名或任意色值">
 			<view class="demo-tabbar__stage">
-				<xq-tabbar v-model="tab3" :items="items3" :fixed="false" active-color="success" />
+				<xq-tabbar
+					v-model="tab3"
+					:list="items3"
+					:fixed="false"
+					active-color="#07c160"
+					inactive-color="#c8c9cc"
+				/>
+			</view>
+		</demo-section>
+
+		<demo-section title="纯文字样式" description="项不传 icon 时仅显示文字，垂直居中">
+			<view class="demo-tabbar__stage">
+				<xq-tabbar v-model="tab4" :list="items4" :fixed="false" />
+			</view>
+		</demo-section>
+
+		<demo-section title="图片图标与固定宽度" description="icon-path / selected-icon-path 用图片；单项 width 后其余自动填充">
+			<view class="demo-tabbar__stage">
+				<xq-tabbar v-model="tab5" :list="items5" :fixed="false" />
+			</view>
+		</demo-section>
+
+		<demo-section title="禁用与拦截" description="disabled 项不可点；before-switch 返回 false 或 Promise reject 阻止切换">
+			<view class="demo-tabbar__stage">
+				<xq-tabbar v-model="tab6" :list="items6" :fixed="false" :before-switch="beforeSwitch" />
+			</view>
+		</demo-section>
+
+		<demo-section title="中间凸起按钮" description="mid-button + 项 midButton: true，图标凸出标签栏顶部">
+			<view class="demo-tabbar__stage demo-tabbar__stage--mid">
+				<xq-tabbar v-model="tab7" :list="items7" :fixed="false" :mid-button="true" />
+			</view>
+		</demo-section>
+
+		<demo-section title="隐藏与显示" description="show 控制整条标签栏的显隐，隐藏后占位也一并消失">
+			<view class="demo-tabbar__stage">
+				<xq-tabbar v-model="tab8" :list="items1" :fixed="false" :show="showBar" />
+			</view>
+			<view class="demo-tabbar__actions">
+				<xq-button size="small" @click="showBar = !showBar">{{ showBar ? '隐藏标签栏' : '显示标签栏' }}</xq-button>
 			</view>
 		</demo-section>
 
@@ -40,24 +79,63 @@
 
 	const items2 = [
 		{ text: '首页', icon: 'home' },
-		{ text: '购物车', icon: 'cart', badge: 6 },
-		{ text: '消息', icon: 'message', badge: 120 },
-		{ text: '我的', icon: 'user', showDot: true },
+		{ text: '购物车', icon: 'cart', count: 6 },
+		{ text: '消息', icon: 'message', count: 120 },
+		{ text: '我的', icon: 'user', isDot: true },
 	]
 
 	const items3 = [
 		{ text: '首页', icon: 'home' },
 		{ text: '会员', icon: 'star' },
-		{ text: '客服', icon: 'phone', disabled: true },
+		{ text: '消息', icon: 'message' },
+		{ text: '我的', icon: 'user' },
+	]
+
+	const items4 = [{ text: '首页' }, { text: '订单' }, { text: '客服' }, { text: '我的' }]
+
+	const items5 = [
+		{ text: '首页', iconPath: '/static/tab/components.png', selectedIconPath: '/static/tab/components-active.png' },
+		{ text: '工具', iconPath: '/static/tab/tools.png', selectedIconPath: '/static/tab/tools-active.png' },
+		{ text: '我的', icon: 'user', width: '120px' },
+	]
+
+	const items6 = [
+		{ text: '首页', icon: 'home' },
+		{ text: '会员', icon: 'star', disabled: true },
+		{ text: '客服', icon: 'phone' },
+		{ text: '我的', icon: 'user' },
+	]
+
+	const items7 = [
+		{ text: '首页', icon: 'home' },
+		{ text: '发现', icon: 'search' },
+		{ text: '发布', icon: 'plus', midButton: true },
+		{ text: '消息', icon: 'message' },
 		{ text: '我的', icon: 'user' },
 	]
 
 	const tab1 = ref(0)
 	const tab2 = ref(1)
 	const tab3 = ref(0)
+	const tab4 = ref(0)
+	const tab5 = ref(0)
+	const tab6 = ref(0)
+	const tab7 = ref(2)
+	const tab8 = ref(0)
+	const showBar = ref(true)
 
-	const onChange = (item: { text: string }, index: number) => {
-		show(`切换到 ${item.text}（${index}）`)
+	const onChange = (index: number) => {
+		show(`切换到第 ${index} 项`)
+	}
+
+	const beforeSwitch = (index: number): boolean | Promise<boolean> => {
+		if (index === 2) {
+			return new Promise<boolean>((resolve) => {
+				show('客服入口维护中，已拦截')
+				resolve(false)
+			})
+		}
+		return true
 	}
 </script>
 
@@ -74,7 +152,18 @@
 		border-radius: var(--xq-border-radius-lg, 10px);
 	}
 
+	/* 凸起按钮会高出标签栏约 28px，留出顶部空间避免被舞台裁掉 */
+	.demo-tabbar__stage--mid {
+		padding-top: 28px;
+	}
+
 	.demo-tabbar__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 8px;
+	}
+
+	.demo-tabbar__actions {
 		display: flex;
 		flex-direction: row;
 		margin-top: 8px;

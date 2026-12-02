@@ -22,7 +22,7 @@
 					<view class="demo-waterfall__card demo-waterfall__card--small">
 						<image
 							v-if="item.image !== undefined && item.image !== ''"
-							class="demo-waterfall__img"
+							class="demo-waterfall__img demo-waterfall__img--small"
 							:src="item.image"
 							mode="widthFix"
 						/>
@@ -48,11 +48,61 @@
 			</xq-waterfall>
 		</demo-section>
 
+		<demo-section
+			title="真实图片 + 上拉加载"
+			description="初始 30 张随机图，触底自动加载 20 张（可手动触发）；图片加载完成后自动重测重排，观察加载衔接"
+		>
+			<view class="demo-waterfall__toolbar">
+				<button class="demo-waterfall__btn" size="mini" @click="setColumn(2)">双列</button>
+				<button class="demo-waterfall__btn" size="mini" @click="setColumn(3)">三列</button>
+				<button class="demo-waterfall__btn" size="mini" @click="loadMore">手动加载 20 张</button>
+			</view>
+			<scroll-view
+				class="demo-waterfall__viewport"
+				direction="vertical"
+				:lower-threshold="120"
+				@scrolltolower="loadMore"
+			>
+				<xq-waterfall
+					ref="realRef"
+					:items="realItems"
+					:column="realColumn"
+					:gutter="10"
+					:cell-gap="10"
+					@column-heights="onHeights"
+				>
+				<template #item="{ item, index, imageHeight }">
+					<view class="demo-waterfall__card">
+						<image
+							class="demo-waterfall__photo"
+							:src="item.image"
+							:mode="imageHeight > 0 ? 'aspectFill' : 'widthFix'"
+							:style="imageHeight > 0 ? 'height: ' + imageHeight + 'px;' : ''"
+							:lazy-load="true"
+							@load="onImgLoad"
+						/>
+						<view class="demo-waterfall__caption">
+							<text class="demo-waterfall__title">{{ item.title }}</text>
+							<text v-if="item.desc !== undefined && item.desc !== ''" class="demo-waterfall__desc">{{ item.desc }}</text>
+						</view>
+						<text class="demo-waterfall__index">#{{ index }}</text>
+					</view>
+				</template>
+				</xq-waterfall>
+				<view class="demo-waterfall__footer">
+					<text v-if="realLoading" class="demo-waterfall__loading">加载中…</text>
+					<text v-else class="demo-waterfall__total">已加载 {{ realItems.length }} 张 · 滚到底部自动加载 20 张</text>
+					<text class="demo-waterfall__heights">列高：{{ heightsText }}</text>
+				</view>
+			</scroll-view>
+		</demo-section>
+
 		<demo-api name="waterfall" />
 	</view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
 	import type { XqWaterfallItem } from '@/uni_modules/xq-ui/components/xq-waterfall/types'
 
 	const items: XqWaterfallItem[] = [
@@ -63,6 +113,77 @@
 		{ key: 'a5', image: '/static/logo.png', title: '卡片五', desc: '较高卡片，多行内容演示高度差' },
 		{ key: 'a6', image: '/static/logo.png', title: '卡片六' },
 	]
+
+	// —— 真实图片数据源（宽高比各异，覆盖竖图 / 方图 / 横图；w/h 为原始尺寸，用于精确预估列高）——
+	interface PoolEntry {
+		url: string
+		w: number
+		h: number
+	}
+	const IMAGE_POOL: PoolEntry[] = [
+		{ url: 'https://img1.baidu.com/it/u=3559286071,780699238&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=789', w: 500, h: 789 },
+		{ url: 'https://img1.baidu.com/it/u=53753315,619513556&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=909', w: 500, h: 909 },
+		{ url: 'https://img0.baidu.com/it/u=4199958569,2539421608&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=500', w: 500, h: 500 },
+		{ url: 'https://img1.baidu.com/it/u=1892307312,3747200804&fm=253&fmt=auto&app=138&f=JPEG?w=600&h=422', w: 600, h: 422 },
+		{ url: 'https://img0.baidu.com/it/u=3901783691,4061466601&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=707', w: 500, h: 707 },
+		{ url: 'https://b0.bdstatic.com/ugc/A7AHm04XNYdDIpUTINVjjgee67c7a9300f03d24dcc1fe63db43a81.jpg@h_1280', w: 845, h: 1280 },
+		{ url: 'https://img2.baidu.com/it/u=2391602147,295987191&fm=253&fmt=auto&app=138&f=JPEG?w=584&h=364', w: 584, h: 364 },
+		{ url: 'https://img1.baidu.com/it/u=2415523335,3348322823&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=719', w: 500, h: 719 },
+		{ url: 'https://img2.baidu.com/it/u=1064695671,511963861&fm=253&fmt=auto&app=138&f=JPEG?w=584&h=297', w: 584, h: 297 },
+		{ url: 'https://img0.baidu.com/it/u=414878944,3906836270&fm=253&fmt=auto&app=138&f=JPEG?w=418&h=572', w: 418, h: 572 },
+	]
+
+	const TITLE_POOL: string[] = ['街拍日记', '风景随手拍', '美食探店', '旅行足迹', '城市角落', '光影记录', '周末出门', '胶片质感', '暖色调', '纪实瞬间']
+	const DESC_POOL: string[] = ['取景框里的意外之喜', '按下快门的那一刻', '收集了一些光线', '路上随手记录', '']
+
+	let seq = 0
+	const makeItem = (): XqWaterfallItem => {
+		seq += 1
+		const entry = IMAGE_POOL[Math.floor(Math.random() * IMAGE_POOL.length)]
+		const title = `${TITLE_POOL[Math.floor(Math.random() * TITLE_POOL.length)]} ${seq}`
+		const desc = DESC_POOL[Math.floor(Math.random() * DESC_POOL.length)]
+		return { key: `img-${seq}`, image: entry.url, imgWidth: entry.w, imgHeight: entry.h, title, desc }
+	}
+
+	const makeItems = (n: number): XqWaterfallItem[] => {
+		const list: XqWaterfallItem[] = []
+		for (let i = 0; i < n; i++) list.push(makeItem())
+		return list
+	}
+
+	const realRef = ref<{ remeasure: () => void } | null>(null)
+	const realColumn = ref<number>(2)
+	const realItems = ref<XqWaterfallItem[]>(makeItems(30))
+	const realLoading = ref<boolean>(false)
+	const heightsText = ref<string>('-')
+
+	const setColumn = (n: number): void => {
+		realColumn.value = n
+	}
+
+	const onHeights = (heights: number[]): void => {
+		heightsText.value = heights.join(' / ')
+	}
+
+	/** 触底 / 手动加载 20 张（模拟网络延迟，观察加载衔接） */
+	const loadMore = (): void => {
+		if (realLoading.value) return
+		realLoading.value = true
+		setTimeout(() => {
+			realItems.value = realItems.value.concat(makeItems(20))
+			realLoading.value = false
+		}, 400)
+	}
+
+	// 图片异步加载完成后重测（大量图片连续回调，做防抖合并成一次重排）
+	let imgDebounce = -1
+	const onImgLoad = (): void => {
+		if (imgDebounce >= 0) clearTimeout(imgDebounce)
+		imgDebounce = setTimeout(() => {
+			imgDebounce = -1
+			realRef.value?.remeasure()
+		}, 250)
+	}
 </script>
 
 <style lang="scss">
@@ -86,13 +207,77 @@
 		height: 80px;
 	}
 
+	.demo-waterfall__img--small {
+		height: 60px;
+	}
+
 	.demo-waterfall__img--fixed {
 		height: 100px;
+	}
+
+	.demo-waterfall__photo {
+		width: 100%;
+		border-radius: 6px;
+	}
+
+	.demo-waterfall__caption {
+		display: flex;
+		flex-direction: column;
 	}
 
 	.demo-waterfall__title {
 		font-size: var(--xq-font-size-base, 14px);
 		color: var(--xq-text-color, #303133);
 		margin-top: 6px;
+	}
+
+	.demo-waterfall__desc {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+		margin-top: 4px;
+	}
+
+	.demo-waterfall__index {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #c0c4cc);
+		margin-top: 2px;
+	}
+
+	.demo-waterfall__toolbar {
+		display: flex;
+		flex-direction: row;
+		margin-bottom: 8px;
+	}
+
+	/* 独立滚动视口：触底由 @scrolltolower 驱动，跨端行为一致 */
+	.demo-waterfall__viewport {
+		height: 600px;
+	}
+
+	.demo-waterfall__btn {
+		margin-right: 8px;
+	}
+
+	.demo-waterfall__footer {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 12px 0;
+	}
+
+	.demo-waterfall__loading {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-waterfall__total {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-waterfall__heights {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #c0c4cc);
+		margin-top: 4px;
 	}
 </style>

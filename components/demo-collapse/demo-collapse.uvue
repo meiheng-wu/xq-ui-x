@@ -1,43 +1,173 @@
 <template>
 	<view class="demo-collapse">
-		<demo-section title="基础用法" description="v-model 绑定展开面板 name 数组，点击标题切换">
+		<demo-section title="基础用法" description="不传 accordion 时可同时展开多个面板，点击标题切换展开 / 收起">
 			<xq-collapse v-model="open1">
-				<xq-collapse-item title="一致性 Consistency" name="a">
-					<xq-text text="与现实生活一致：与界面设计一致，与现实流程一致。" size="sm" color="#606266" />
+				<xq-collapse-item title="一致性 Consistency" name="1">
+					<text class="demo-collapse__body">与现实生活一致：与界面设计一致，与现实流程一致。</text>
 				</xq-collapse-item>
-				<xq-collapse-item title="反馈 Feedback" name="b">
-					<xq-text text="通过界面样式和交互动效让用户清晰感知操作结果。" size="sm" color="#606266" />
+				<xq-collapse-item title="反馈 Feedback" name="2">
+					<text class="demo-collapse__body">通过界面样式和交互动效让用户清晰感知操作结果。</text>
 				</xq-collapse-item>
-				<xq-collapse-item title="效率 Efficiency" name="c">
-					<xq-text text="简化操作流程，减少用户记忆负担。" size="sm" color="#606266" />
+				<xq-collapse-item title="效率 Efficiency" name="3">
+					<text class="demo-collapse__body">简化操作流程，减少用户记忆负担。</text>
 				</xq-collapse-item>
 			</xq-collapse>
 			<view class="demo-collapse__tip">
-				<xq-text :text="'已展开：' + open1.join(', ')" size="sm" color="#909399" />
+				<xq-text :text="'已展开：' + (open1.length ? open1.join(', ') : '无')" size="sm" color="#909399" />
 			</view>
 		</demo-section>
 
-		<demo-section title="手风琴模式" description="accordion 同时只展开一个面板">
+		<demo-section title="手风琴模式" description="accordion 同时只展开一个面板，展开其它面板会自动收起当前面板">
 			<xq-collapse v-model="open2" accordion>
 				<xq-collapse-item title="什么是 uni-app x？" name="q1">
-					<xq-text text="uni-app x 是原生渲染的跨端框架，UVUE 语法编译为各端原生代码。" size="sm" color="#606266" />
+					<text class="demo-collapse__body">uni-app x 是原生渲染的跨端框架，UVUE 语法编译为各端原生代码。</text>
 				</xq-collapse-item>
 				<xq-collapse-item title="蒸汽模式是什么？" name="q2">
-					<xq-text text="APP 端的字节码渲染模式，CSS 能力受限（仅类选择器、无后代选择器等）。" size="sm" color="#606266" />
+					<text class="demo-collapse__body">App 端的字节码渲染模式，CSS 能力受限（仅类选择器、无后代选择器等）。</text>
 				</xq-collapse-item>
 				<xq-collapse-item title="组件库如何适配？" name="q3">
-					<xq-text text="全部样式使用扁平修饰符类与内联样式，双端编译零 CSS 警告。" size="sm" color="#606266" />
+					<text class="demo-collapse__body">全部样式使用扁平修饰符类与内联样式，双端编译零 CSS 警告。</text>
 				</xq-collapse-item>
 			</xq-collapse>
 		</demo-section>
 
-		<demo-section title="禁用项" description="disabled 面板不可展开">
+		<demo-section title="初始展开" description="open 属性设置面板初始展开；v-model 初始值同样生效">
 			<xq-collapse v-model="open3">
+				<xq-collapse-item title="open 属性初始展开" name="o1" open>
+					<text class="demo-collapse__body">通过 open 属性挂载时即展开。</text>
+				</xq-collapse-item>
+				<xq-collapse-item title="收起的面板" name="o2">
+					<text class="demo-collapse__body">普通面板，点击标题展开。</text>
+				</xq-collapse-item>
+			</xq-collapse>
+		</demo-section>
+
+		<demo-section title="自定义标题" description="通过 title 插槽自定义标题内容，箭头仍由组件渲染">
+			<xq-collapse>
+				<xq-collapse-item name="s1">
+					<template #title>
+						<view class="demo-collapse__head">
+							<xq-icon name="star" :size="15" color="#fa3534" />
+							<text class="demo-collapse__head-text">自定义标题</text>
+						</view>
+					</template>
+					<text class="demo-collapse__body">title 插槽只替换标题文字，箭头仍会显示。</text>
+				</xq-collapse-item>
+			</xq-collapse>
+		</demo-section>
+
+		<demo-section title="自定义整个头部" description="title-all 插槽接管整个头部（含箭头）">
+			<xq-collapse>
+				<xq-collapse-item name="s2">
+					<template #title-all>
+						<view class="demo-collapse__head">
+							<text class="demo-collapse__head-text">整个头部我自己渲染</text>
+							<xq-icon name="arrow-down" :size="13" color="#909399" />
+						</view>
+					</template>
+					<text class="demo-collapse__body">title-all 接管整个头部内容，包括箭头。</text>
+				</xq-collapse-item>
+			</xq-collapse>
+		</demo-section>
+
+		<demo-section title="自定义图标" description="icon 属性替换右侧箭头，展开时旋转 180°">
+			<xq-collapse>
+				<xq-collapse-item title="图标面板" name="i1" icon="plus">
+					<text class="demo-collapse__body">icon 属性替换内置箭头，展开时旋转 180°。</text>
+				</xq-collapse-item>
+				<xq-collapse-item title="图标插槽" name="i2">
+					<template #icon>
+						<text class="demo-collapse__icon-slot">★</text>
+					</template>
+					<text class="demo-collapse__body">icon 插槽完全自定义图标内容。</text>
+				</xq-collapse-item>
+			</xq-collapse>
+		</demo-section>
+
+		<demo-section title="图标位置" description="expand-icon-position 控制图标在标题左侧或右侧">
+			<view class="demo-collapse__btns">
+				<xq-button
+					v-for="(item, idx) in iconPositions"
+					:key="item.value"
+					size="small"
+					:type="iconPosIndex === idx ? 'primary' : 'default'"
+					custom-style="margin: 0 12px 8px 0"
+					@click="iconPosIndex = idx"
+				>
+					{{ item.label }}
+				</xq-button>
+			</view>
+			<xq-collapse :expand-icon-position="iconPositions[iconPosIndex].value">
+				<xq-collapse-item title="切换图标位置" name="p1" open>
+					<text class="demo-collapse__body">图标位于标题左侧（left）或右侧（right）。</text>
+				</xq-collapse-item>
+				<xq-collapse-item title="仍可正常切换" name="p2">
+					<text class="demo-collapse__body">图标在左侧时标题与切换行为不受影响。</text>
+				</xq-collapse-item>
+			</xq-collapse>
+		</demo-section>
+
+		<demo-section title="隐藏箭头与 activeStyle" description="arrow=false 时可用 activeStyle 标记展开项">
+			<xq-collapse :arrow="false">
+				<xq-collapse-item title="隐藏箭头的面板" name="h1" :active-style="activeStyle">
+					<text class="demo-collapse__body">展开时标题叠加 activeStyle（蓝色加粗）。</text>
+				</xq-collapse-item>
+				<xq-collapse-item title="普通面板" name="h2">
+					<text class="demo-collapse__body">未展开的面板不受影响。</text>
+				</xq-collapse-item>
+			</xq-collapse>
+		</demo-section>
+
+		<demo-section title="禁用" description="disabled 面板不可展开 / 收起，标题置灰">
+			<xq-collapse v-model="open4">
 				<xq-collapse-item title="可展开的面板" name="ok">
-					<xq-text text="正常内容。" size="sm" color="#606266" />
+					<text class="demo-collapse__body">正常内容。</text>
 				</xq-collapse-item>
 				<xq-collapse-item title="禁用的面板" name="locked" disabled>
-					<xq-text text="不可展开。" size="sm" color="#606266" />
+					<text class="demo-collapse__body">不可展开。</text>
+				</xq-collapse-item>
+			</xq-collapse>
+		</demo-section>
+
+		<demo-section title="阻止切换" description="before-change 钩子返回 false / Promise.reject 时阻止本次切换">
+			<xq-collapse v-model="open5" :before-change="beforeChange">
+				<xq-collapse-item title="需要确认的面板" name="guard">
+					<text class="demo-collapse__body">展开前弹出确认框，取消则阻止展开。</text>
+				</xq-collapse-item>
+			</xq-collapse>
+			<view class="demo-collapse__tip">
+				<xq-text :text="'已展开：' + (open5.length ? open5.join(', ') : '无')" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义样式" description="itemStyle / headStyle / bodyStyle 自定义面板外观，arrow-color 设置箭头颜色">
+			<xq-collapse
+				arrow-color="#2979ff"
+				:item-style="customItemStyle"
+				:head-style="customHeadStyle"
+				:body-style="customBodyStyle"
+			>
+				<xq-collapse-item title="自定义边框与圆角" name="c1">
+					<text class="demo-collapse__body">itemStyle 为每个面板添加边框、圆角与外边距。</text>
+				</xq-collapse-item>
+				<xq-collapse-item title="自定义头部与内容样式" name="c2">
+					<text class="demo-collapse__body">headStyle 设置头部背景色，bodyStyle 设置内容内边距。</text>
+				</xq-collapse-item>
+			</xq-collapse>
+		</demo-section>
+
+		<demo-section title="嵌套折叠" description="外层面板内再放一组折叠面板，两层独立展开">
+			<xq-collapse v-model="open6">
+				<xq-collapse-item title="外层面板（默认展开）" name="outer" open>
+					<text class="demo-collapse__body">外层内容：下方嵌套了一组内层折叠面板。</text>
+					<xq-collapse :item-style="nestedItemStyle">
+						<xq-collapse-item title="内层面板一" name="inner1">
+							<text class="demo-collapse__body">点击内层标题独立展开，不影响外层状态。</text>
+						</xq-collapse-item>
+						<xq-collapse-item title="内层面板二（默认展开）" name="inner2" open>
+							<text class="demo-collapse__body">外层容器高度会随内层展开 / 收起自动变化。</text>
+						</xq-collapse-item>
+					</xq-collapse>
 				</xq-collapse-item>
 			</xq-collapse>
 		</demo-section>
@@ -48,10 +178,53 @@
 
 <script setup lang="ts">
 	import { ref } from 'vue'
+	import { useModal } from '@/uni_modules/xq-ui'
+	import type { XqCollapseStyleObject } from '@/uni_modules/xq-ui/components/xq-collapse/types'
 
-	const open1 = ref<(string | number)[]>(['a'])
+	const open1 = ref<(string | number)[]>(['1'])
 	const open2 = ref<(string | number)[]>(['q1'])
 	const open3 = ref<(string | number)[]>([])
+	const open4 = ref<(string | number)[]>([])
+	const open5 = ref<(string | number)[]>([])
+	const open6 = ref<(string | number)[]>([])
+
+	const iconPositions: Array<{ label: string; value: 'left' | 'right' }> = [
+		{ label: '左侧', value: 'left' },
+		{ label: '右侧', value: 'right' },
+	]
+	const iconPosIndex = ref(0)
+
+	const activeStyle: XqCollapseStyleObject = { color: '#2979ff', 'font-weight': 'bold' }
+
+	const customItemStyle: XqCollapseStyleObject = {
+		'border-width': '1px',
+		'border-style': 'solid',
+		'border-color': '#ebeef5',
+		'border-radius': '8px',
+		'margin-bottom': '8px',
+		overflow: 'hidden',
+	}
+	const customHeadStyle: XqCollapseStyleObject = {
+		'background-color': '#f8f9fb',
+	}
+	const customBodyStyle: XqCollapseStyleObject = {
+		'padding-left': '12px',
+		'padding-right': '12px',
+	}
+	const nestedItemStyle: XqCollapseStyleObject = {
+		'border-width': '1px',
+		'border-style': 'solid',
+		'border-color': '#ebeef5',
+		'border-radius': '6px',
+		'margin-top': '8px',
+		'background-color': '#fafafa',
+		overflow: 'hidden',
+	}
+
+	const modal = useModal()
+	const beforeChange = (): Promise<boolean> => {
+		return modal.confirmAsync({ title: '提示', content: '确认展开该面板吗？' })
+	}
 </script>
 
 <style lang="scss">
@@ -64,5 +237,36 @@
 		display: flex;
 		flex-direction: row;
 		margin-top: 8px;
+	}
+
+	.demo-collapse__btns {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-bottom: 8px;
+	}
+
+	.demo-collapse__body {
+		font-size: 14px;
+		line-height: 1.6;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-collapse__head {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.demo-collapse__head-text {
+		font-size: 14px;
+		color: var(--xq-text-color, #303133);
+		margin-left: 4px;
+	}
+
+	.demo-collapse__icon-slot {
+		font-size: 14px;
+		color: #fa3534;
+		line-height: 1;
 	}
 </style>

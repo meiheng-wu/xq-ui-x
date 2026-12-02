@@ -1,41 +1,163 @@
 <template>
 	<view class="demo-form">
-		<demo-section title="基础表单" description="xq-form 统一调度校验，错误文案显示在对应表单项下方">
-			<xq-form ref="formRef" :label-width="72">
-				<xq-form-item label="用户名" :value="form.name" :rules="nameRules">
-					<xq-input v-model="form.name" placeholder="3-10 个字符" />
+		<!-- 典型表单 -->
+		<demo-section title="典型表单" description="xq-form 传 model 与 rules，xq-form-item 用 prop 指向 model 的键；校验失败控件边框变红并在下方显示文案">
+			<xq-form ref="baseRef" :model="base" :rules="baseRules" label-width="80">
+				<xq-form-item prop="name" label="活动名称">
+					<xq-input v-model="base.name" placeholder="请输入活动名称" clearable />
 				</xq-form-item>
-				<xq-form-item label="手机号" :value="form.phone" :rules="phoneRules">
-					<xq-input v-model="form.phone" type="number" placeholder="11 位手机号" />
+				<xq-form-item prop="region" label="活动区域">
+					<xq-select v-model="base.region" :options="regionOptions" placeholder="请选择活动区域" />
 				</xq-form-item>
-				<xq-form-item label="密码" :value="form.password" :rules="passwordRules">
-					<xq-input v-model="form.password" password placeholder="至少 6 位" />
+				<xq-form-item prop="count" label="活动人数">
+					<xq-number-box v-model="base.count" :min="0" :max="999" />
 				</xq-form-item>
+				<xq-form-item prop="type" label="活动类型">
+					<xq-radio-group v-model="base.type">
+						<xq-radio value="online">线上活动</xq-radio>
+						<xq-radio value="offline">线下活动</xq-radio>
+					</xq-radio-group>
+				</xq-form-item>
+				<xq-form-item prop="delivery" label="即时配送">
+					<xq-switch v-model="base.delivery" />
+				</xq-form-item>
+				<xq-form-item prop="desc" label="活动形式">
+					<xq-textarea v-model="base.desc" placeholder="请输入活动形式" :maxlength="100" count />
+				</xq-form-item>
+				<view class="demo-form__actions">
+					<xq-button type="primary" custom-style="margin-right: 8px" @click="onBaseSubmit">提交</xq-button>
+					<xq-button @click="onBaseReset">重置</xq-button>
+				</view>
 			</xq-form>
-
-			<view class="demo-form__actions">
-				<xq-button type="primary" custom-style="margin-right: 8px" @click="onSubmit">提交</xq-button>
-				<xq-button @click="onReset">重置</xq-button>
-			</view>
 		</demo-section>
 
-		<demo-section title="顶部标签" description="label-position 设为 top，标签在上、控件在下">
-			<xq-form label-position="top" :border-bottom="false">
-				<xq-form-item label="备注" :value="form.remark" :rules="remarkRules">
-					<xq-textarea v-model="form.remark" placeholder="选填，最多 50 字" :maxlength="50" count />
+		<!-- 行内表单 -->
+		<demo-section title="行内表单" description="inline 让表单项横向排列，适合空间有限的简单表单">
+			<xq-form :model="inline" inline>
+				<xq-form-item prop="name" label="审批人">
+					<xq-input v-model="inline.name" placeholder="审批人" />
+				</xq-form-item>
+				<xq-form-item prop="region" label="活动区域">
+					<xq-select v-model="inline.region" :options="regionOptions" placeholder="活动区域" />
+				</xq-form-item>
+				<xq-form-item>
+					<xq-button type="primary" @click="onQuery">查询</xq-button>
 				</xq-form-item>
 			</xq-form>
 		</demo-section>
 
-		<demo-section title="自定义校验" description="validator 返回错误文案即校验失败">
-			<xq-form ref="codeFormRef" :border-bottom="false">
-				<xq-form-item label="验证码" :value="form.code" :rules="codeRules">
-					<xq-input v-model="form.code" placeholder="输入 1234 试试" :maxlength="4" />
+		<!-- 对齐方式 -->
+		<demo-section title="对齐方式" description="label-position 控制标签位置；form-item 可单独覆盖（第二项设为 top）">
+			<view class="demo-form__row">
+				<xq-radio-group v-model="alignPos">
+					<xq-radio value="left">左对齐</xq-radio>
+					<xq-radio value="right">右对齐</xq-radio>
+					<xq-radio value="top">顶部</xq-radio>
+				</xq-radio-group>
+			</view>
+			<view class="demo-form__gap" />
+			<xq-form :model="align" :label-position="alignPos" label-width="80">
+				<xq-form-item prop="name" label="活动名称">
+					<xq-input v-model="align.name" placeholder="请输入活动名称" />
+				</xq-form-item>
+				<xq-form-item prop="region" label="活动区域" label-position="top">
+					<xq-select v-model="align.region" :options="regionOptions" placeholder="请选择活动区域" />
 				</xq-form-item>
 			</xq-form>
-			<view class="demo-form__actions">
-				<xq-button size="small" @click="onValidateCode">单独校验验证码</xq-button>
+		</demo-section>
+
+		<!-- 自定义校验规则 -->
+		<demo-section title="自定义校验规则" description="validator 回调形态：(rule, value, callback)；出错 callback(new Error(msg))。status-icon 在控件旁显示反馈图标。本例校验两次密码一致">
+			<xq-form ref="customRef" :model="custom" :rules="customRules" label-width="80" status-icon>
+				<xq-form-item prop="password" label="密码">
+					<xq-input v-model="custom.password" password placeholder="请输入密码" />
+				</xq-form-item>
+				<xq-form-item prop="confirm" label="确认密码">
+					<xq-input v-model="custom.confirm" password placeholder="请再次输入密码" />
+				</xq-form-item>
+				<xq-form-item prop="age" label="年龄" :rules="[{ type: 'number', message: '年龄必须是数字' }]">
+					<xq-number-box v-model="custom.age" :min="1" :max="120" />
+				</xq-form-item>
+				<view class="demo-form__actions">
+					<xq-button type="primary" custom-style="margin-right: 8px" @click="onCustomSubmit">提交</xq-button>
+					<xq-button @click="onCustomReset">重置</xq-button>
+				</view>
+			</xq-form>
+		</demo-section>
+
+		<!-- 添加 / 删除表单项 -->
+		<demo-section title="添加 / 删除表单项" description="动态增删字段：prop 用数组下标路径 domains.0.value；删掉后需 clearValidate 清理残留校验结果">
+			<xq-form ref="dynamicRef" :model="dynamic" :rules="dynamicRules" label-width="80">
+				<xq-form-item v-for="(item, index) in dynamic.domains" :key="item.key" :prop="'domains.' + index + '.value'" :label="'域名' + index">
+					<view class="demo-form__dynamic-row">
+						<view class="demo-form__dynamic-input">
+							<xq-input v-model="item.value" placeholder="请输入域名" />
+						</view>
+						<xq-button type="danger" text @click="onRemoveDomain(index)">删除</xq-button>
+					</view>
+				</xq-form-item>
+				<xq-form-item prop="email" label="邮箱">
+					<xq-input v-model="dynamic.email" placeholder="请输入邮箱" />
+				</xq-form-item>
+				<view class="demo-form__actions">
+					<xq-button type="primary" custom-style="margin-right: 8px" @click="onDynamicSubmit">提交</xq-button>
+					<xq-button custom-style="margin-right: 8px" @click="onAddDomain">新增域名</xq-button>
+					<xq-button @click="onDynamicReset">重置</xq-button>
+				</view>
+			</xq-form>
+		</demo-section>
+
+		<!-- 数字类型验证 -->
+		<demo-section title="数字类型验证" description="数值型规则（min / max / type: number）作用于 number 值；xq-number-box 的 v-model 本身就是 number">
+			<xq-form ref="numberRef" :model="numberForm" :rules="numberRules" label-width="80">
+				<xq-form-item prop="age" label="年龄">
+					<xq-number-box v-model="numberForm.age" :min="0" :max="150" />
+				</xq-form-item>
+				<view class="demo-form__actions">
+					<xq-button type="primary" custom-style="margin-right: 8px" @click="onNumberSubmit">提交</xq-button>
+					<xq-button @click="onNumberReset">重置</xq-button>
+				</view>
+			</xq-form>
+		</demo-section>
+
+		<!-- 尺寸控制 -->
+		<demo-section title="尺寸控制" description="size 作用于表单内所有控件（form → form-item → 控件三级继承）；控件自身设 size 优先。disabled 整体禁用">
+			<view class="demo-form__row">
+				<xq-radio-group v-model="sizeVal">
+					<xq-radio value="small">小</xq-radio>
+					<xq-radio value="normal">默认</xq-radio>
+					<xq-radio value="large">大</xq-radio>
+				</xq-radio-group>
+				<view class="demo-form__gap-inline" />
+				<xq-switch v-model="sizeDisabled" size="small" />
+				<text class="demo-form__hint">禁用</text>
 			</view>
+			<view class="demo-form__gap" />
+			<xq-form :model="sizeForm" :size="sizeVal" :disabled="sizeDisabled" label-width="80">
+				<xq-form-item prop="name" label="活动名称">
+					<xq-input v-model="sizeForm.name" placeholder="请输入活动名称" />
+				</xq-form-item>
+				<xq-form-item prop="region" label="活动区域">
+					<xq-select v-model="sizeForm.region" :options="regionOptions" placeholder="请选择活动区域" />
+				</xq-form-item>
+				<xq-form-item prop="num" label="数量">
+					<xq-number-box v-model="sizeForm.num" />
+				</xq-form-item>
+			</xq-form>
+		</demo-section>
+
+		<!-- 其它属性 -->
+		<demo-section title="其它属性" description="label-suffix 标签后缀；hide-required-asterisk 隐藏星号；inline-message 行内错误；show-message 关闭文案；error 直接置错">
+			<xq-form ref="miscRef" :model="misc" :rules="miscRules" label-width="80" label-suffix="：" hide-required-asterisk inline-message>
+				<xq-form-item prop="name" label="名称">
+					<xq-input v-model="misc.name" placeholder="必填但隐藏星号" />
+				</xq-form-item>
+				<xq-form-item label="备注" error="这是通过 error 属性直接设置的错误">
+					<xq-input v-model="misc.remark" placeholder="任意内容" />
+				</xq-form-item>
+			</xq-form>
+			<view class="demo-form__gap" />
+			<xq-button size="small" @click="onMiscValidate">校验第一项</xq-button>
 		</demo-section>
 
 		<demo-api name="form" />
@@ -43,88 +165,180 @@
 </template>
 
 <script setup lang="ts">
-	import { reactive, ref } from 'vue'
-	import { useToast } from '@/uni_modules/xq-ui'
-	import type { XqFormRule } from '@/uni_modules/xq-ui/components/xq-form/types'
+import { reactive, ref } from 'vue'
+import { useToast } from '@/uni_modules/xq-ui'
+import type { XqFormItemRule, XqFormRules } from '@/uni_modules/xq-ui/components/xq-form/types'
 
-	interface FormModel {
-		name: string
-		phone: string
-		password: string
-		remark: string
-		code: string
-	}
+interface XqFormInstance {
+	validate: (callback?: (isValid: boolean, invalidFields?: { prop: string; message: string }[]) => void) => Promise<boolean>
+	validateField: (props: string | string[]) => Promise<boolean>
+	resetFields: () => void
+	clearValidate: (props?: string | string[]) => void
+}
 
-	interface XqFormInstance {
-		validate: () => boolean
-		validateField: (key: string) => boolean
-		resetFields: () => void
-		clearValidate: () => void
-	}
+interface DomainItem {
+	key: string
+	value: string
+}
 
-	const { show } = useToast()
-	const formRef = ref<XqFormInstance | null>(null)
-	const codeFormRef = ref<XqFormInstance | null>(null)
+interface Props {
+	/** 校验失败时 toast 的提示文案，可外部传入覆盖 */
+	failText?: string
+}
 
-	const form = reactive<FormModel>({
-		name: '',
-		phone: '',
-		password: '',
-		remark: '',
-		code: '',
+const props = withDefaults(defineProps<Props>(), {
+	failText: '请先修正表单里的错误',
+})
+
+const { show } = useToast()
+
+const regionOptions = [
+	{ label: '区域一', value: 'shanghai' },
+	{ label: '区域二', value: 'beijing' },
+]
+
+// ---------- 典型表单 ----------
+const baseRef = ref<XqFormInstance | null>(null)
+const base = reactive({ name: '', region: '', count: 1, type: 'online', delivery: false, desc: '' })
+const baseRules: XqFormRules = {
+	name: [{ required: true, message: '请输入活动名称', trigger: 'blur' }, { min: 3, max: 20, message: '长度在 3 到 20 个字符', trigger: 'blur' }],
+	region: [{ required: true, message: '请选择活动区域', trigger: 'change' }],
+	type: [{ required: true, message: '请选择活动类型', trigger: 'change' }],
+	desc: [{ required: true, message: '请填写活动形式', trigger: 'blur' }],
+}
+
+const onBaseSubmit = () => {
+	const inst = baseRef.value
+	if (inst === null) return
+	inst.validate((valid) => {
+		show(valid ? '提交成功' : props.failText)
 	})
+}
 
-	const nameRules: XqFormRule[] = [
-		{ required: true, message: '请填写用户名' },
-		{ min: 3, max: 10, message: '用户名需 3-10 个字符' },
-	]
+const onBaseReset = () => {
+	baseRef.value?.resetFields()
+}
 
-	const phoneRules: XqFormRule[] = [
-		{ required: true, message: '请填写手机号' },
-		{ pattern: '^1[3-9]\\d{9}$', message: '手机号格式不正确' },
-	]
+// ---------- 行内表单 ----------
+const inline = reactive({ name: '', region: '' })
+const onQuery = () => {
+	show(`查询：${inline.name || '-'} / ${inline.region || '-'}`)
+}
 
-	const passwordRules: XqFormRule[] = [
-		{ required: true, message: '请填写密码' },
-		{ min: 6, message: '密码至少 6 位' },
-	]
+// ---------- 对齐方式 ----------
+const alignPos = ref<'left' | 'right' | 'top'>('right')
+const align = reactive({ name: '', region: '' })
 
-	const remarkRules: XqFormRule[] = [{ max: 50, message: '备注最多 50 字' }]
-
-	const codeRules: XqFormRule[] = [
-		{ required: true, message: '请填写验证码' },
-		{
-			validator: (value: string | number | boolean | string[]): string => {
-				return String(value) === '1234' ? '' : '验证码错误（试试 1234）'
-			},
-		},
-	]
-
-	const onSubmit = () => {
-		const instance = formRef.value
-		if (instance === null) return
-		if (instance.validate()) {
-			show('校验通过，可以提交了')
-			return
-		}
-		show('请先修正表单里的错误')
+// ---------- 自定义校验规则 ----------
+const customRef = ref<XqFormInstance | null>(null)
+const custom = reactive({ password: '', confirm: '', age: 18 })
+const validatePass = (_rule: XqFormItemRule, value: string, callback: (err?: string | Error) => void) => {
+	if (value === '') {
+		callback(new Error('请输入密码'))
+		return
 	}
-
-	const onReset = () => {
-		const instance = formRef.value
-		if (instance === null) return
-		form.name = ''
-		form.phone = ''
-		form.password = ''
-		instance.resetFields()
-		show('已重置')
+	if (value.length < 6) {
+		callback(new Error('密码不能少于 6 位'))
+		return
 	}
-
-	const onValidateCode = () => {
-		const instance = codeFormRef.value
-		if (instance === null) return
-		show(instance.validateField('验证码') ? '验证码正确' : '验证码不正确')
+	callback()
+}
+const validatePass2 = (_rule: XqFormItemRule, value: string, callback: (err?: string | Error) => void) => {
+	if (value === '') {
+		callback(new Error('请再次输入密码'))
+		return
 	}
+	if (value !== custom.password) {
+		callback(new Error('两次输入的密码不一致'))
+		return
+	}
+	callback()
+}
+const customRules: XqFormRules = {
+	password: [{ validator: validatePass, trigger: 'blur' }],
+	confirm: [{ validator: validatePass2, trigger: 'blur' }],
+}
+
+const onCustomSubmit = () => {
+	const inst = customRef.value
+	if (inst === null) return
+	inst.validate().then((valid) => {
+		show(valid ? '提交成功' : props.failText)
+	})
+}
+
+const onCustomReset = () => {
+	customRef.value?.resetFields()
+}
+
+// ---------- 添加 / 删除表单项 ----------
+const dynamicRef = ref<XqFormInstance | null>(null)
+let domainSeed = 2
+const dynamic = reactive<{ domains: DomainItem[]; email: string }>({
+	domains: [{ key: '1', value: '' }],
+	email: '',
+})
+const dynamicRules: XqFormRules = {
+	email: [{ type: 'email', message: '请输入合法的邮箱', trigger: 'blur' }],
+}
+
+const onAddDomain = () => {
+	dynamic.domains.push({ key: String(domainSeed++), value: '' })
+}
+
+const onRemoveDomain = (index: number) => {
+	dynamic.domains.splice(index, 1)
+	// 删除后数组下标前移，残留的校验结果会错位，需清掉 domains.* 的校验状态
+	const stale: string[] = []
+	for (let i = 0; i <= dynamic.domains.length; i += 1) stale.push(`domains.${i}.value`)
+	dynamicRef.value?.clearValidate(stale)
+}
+
+const onDynamicSubmit = () => {
+	const inst = dynamicRef.value
+	if (inst === null) return
+	inst.validate().then((valid) => {
+		show(valid ? '提交成功' : props.failText)
+	})
+}
+
+const onDynamicReset = () => {
+	dynamicRef.value?.resetFields()
+}
+
+// ---------- 数字类型验证 ----------
+const numberRef = ref<XqFormInstance | null>(null)
+const numberForm = reactive({ age: 18 })
+const numberRules: XqFormRules = {
+	age: [{ type: 'number', min: 18, max: 60, message: '年龄需在 18 到 60 之间', trigger: 'change' }],
+}
+
+const onNumberSubmit = () => {
+	const inst = numberRef.value
+	if (inst === null) return
+	inst.validate().then((valid) => {
+		show(valid ? '提交成功' : props.failText)
+	})
+}
+
+const onNumberReset = () => {
+	numberRef.value?.resetFields()
+}
+
+// ---------- 尺寸控制 ----------
+const sizeVal = ref<'' | 'small' | 'normal' | 'large'>('normal')
+const sizeDisabled = ref(false)
+const sizeForm = reactive({ name: '', region: '', num: 1 })
+
+// ---------- 其它属性 ----------
+const miscRef = ref<XqFormInstance | null>(null)
+const misc = reactive({ name: '', remark: '' })
+const miscRules: XqFormRules = {
+	name: [{ required: true, message: '请输入名称' }],
+}
+const onMiscValidate = () => {
+	miscRef.value?.validateField('name')
+}
 </script>
 
 <style lang="scss">
@@ -137,6 +351,38 @@
 		display: flex;
 		flex-direction: row;
 		align-items: center;
-		margin-top: 16px;
+		margin-top: 4px;
+	}
+
+	.demo-form__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.demo-form__gap {
+		height: 12px;
+	}
+
+	.demo-form__gap-inline {
+		width: 16px;
+	}
+
+	.demo-form__hint {
+		margin-left: 6px;
+		font-size: 12px;
+		color: #909399;
+	}
+
+	.demo-form__dynamic-row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		width: 100%;
+	}
+
+	.demo-form__dynamic-input {
+		flex: 1;
+		min-width: 0;
 	}
 </style>

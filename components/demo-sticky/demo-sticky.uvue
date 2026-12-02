@@ -1,31 +1,45 @@
 <template>
 	<view class="demo-sticky">
-		<demo-section title="基础用法" description="滚动到顶部后吸附，页面 onPageScroll 转发给组件">
+		<demo-section title="基础用法" description="传 scroll-top 驱动判定；吸顶期间外层锁住原高度（滚动中看到的空槽即占位），下方内容不会上跳">
 			<view class="demo-sticky__pad">
-				<xq-text text="↓ 向下滚动页面观察吸附效果" size="sm" color="#909399" />
+				<xq-text text="↓ 向上滚动，观察本组吸附头贴住导航栏" size="sm" color="#909399" />
 			</view>
 		</demo-section>
 
-		<xq-sticky ref="sticky1" :offset-top="0" @stick="onStick">
+		<xq-sticky :scroll-top="scrollTop" @fixed="onFixed" @unfixed="onUnfixed">
 			<view class="demo-sticky__bar" :style="stickStyle">
 				<xq-text :text="stickText" size="sm" color="#4080ff" />
 			</view>
 		</xq-sticky>
 
-		<demo-section title="占位内容" description="以下内容撑出滚动空间">
-			<view v-for="n in 10" :key="n" class="demo-sticky__row">
-				<xq-text :text="'内容块 ' + n" size="sm" color="#606266" />
+		<view v-for="n in 8" :key="n" class="demo-sticky__row">
+			<xq-text :text="'分组 A 内容 ' + n" size="sm" color="#606266" />
+		</view>
+
+		<demo-section title="偏移与背景色" description="多个吸附头同屏时需各自错开 offset-top 才能堆叠：上一组吸附头 40px 高，这里取 offset-top=40 紧贴其下；bg-color 支持主题色名">
+			<xq-sticky :scroll-top="scrollTop" :offset-top="40" bg-color="primary">
+				<view class="demo-sticky__bar">
+					<xq-text text="offset-top=40 + 主色背景" size="sm" color="#ffffff" />
+				</view>
+			</xq-sticky>
+			<view v-for="n in 8" :key="'b' + n" class="demo-sticky__row">
+				<xq-text :text="'分组 B 内容 ' + n" size="sm" color="#606266" />
 			</view>
 		</demo-section>
 
-		<demo-section title="带偏移吸附" description="offsetTop=0，吸附后贴住导航栏下方">
-			<xq-sticky ref="sticky2" :offset-top="0">
-				<view class="demo-sticky__bar demo-sticky__bar--second">
-					<xq-text text="第二组吸附头" size="sm" color="#18b668" />
+		<demo-section title="关闭吸顶" description="enable 为 false 时立即复位；offset-top 错开为 80，吸顶时排在第三层，不遮挡前两组">
+			<view class="demo-sticky__pad">
+				<xq-button size="small" @click="toggleEnable">
+					<xq-text :text="enable ? '关闭吸顶' : '开启吸顶'" size="sm" />
+				</xq-button>
+			</view>
+			<xq-sticky :scroll-top="scrollTop" :offset-top="80" :enable="enable">
+				<view class="demo-sticky__bar demo-sticky__bar--third">
+					<xq-text text="offset-top=80 + enable 开关" size="sm" color="#18b668" />
 				</view>
 			</xq-sticky>
-			<view v-for="n in 6" :key="'b' + n" class="demo-sticky__row">
-				<xq-text :text="'分组 B 内容 ' + n" size="sm" color="#606266" />
+			<view v-for="n in 8" :key="'c' + n" class="demo-sticky__row">
+				<xq-text :text="'分组 C 内容 ' + n" size="sm" color="#606266" />
 			</view>
 		</demo-section>
 
@@ -36,24 +50,35 @@
 <script setup lang="ts">
 	import { computed, ref } from 'vue'
 
-	const sticky1 = ref<{ touchScroll: (top: number) => void } | null>(null)
-	const sticky2 = ref<{ touchScroll: (top: number) => void } | null>(null)
+	/**
+	 * demo 包在页面的 scroll-view 里，页面级 onPageScroll 收不到容器滚动，
+	 * 由页面 @scroll 转发到 touchScroll，再通过 scroll-top 传给各个吸附实例。
+	 */
+	const scrollTop = ref(0)
 
 	const stuck = ref(false)
-	const stickText = computed(() => (stuck.value ? '已吸附' : '未吸附（滚动后吸附）'))
+	const stickText = computed(() => (stuck.value ? '已吸顶' : '未吸顶（向上滚动触发）'))
 	const stickStyle = computed(() => (stuck.value ? 'background-color: #eaf2ff;' : ''))
 
-	const onStick = (value: boolean) => {
-		stuck.value = value
+	const enable = ref(true)
+
+	const onFixed = () => {
+		stuck.value = true
 	}
 
-	// 页面级滚动转发给 sticky 组件
-	const onPageScroll = (event: { scrollTop: number }) => {
-		sticky1.value?.touchScroll(event.scrollTop)
-		sticky2.value?.touchScroll(event.scrollTop)
+	const onUnfixed = () => {
+		stuck.value = false
 	}
 
-	defineExpose({ onPageScroll })
+	const toggleEnable = () => {
+		enable.value = !enable.value
+	}
+
+	const touchScroll = (top: number) => {
+		scrollTop.value = top
+	}
+
+	defineExpose({ touchScroll })
 </script>
 
 <style lang="scss">
@@ -85,7 +110,7 @@
 		border-bottom-color: var(--xq-border-color-light, #ebeef5);
 	}
 
-	.demo-sticky__bar--second {
+	.demo-sticky__bar--third {
 		background-color: #e8f8f0;
 	}
 

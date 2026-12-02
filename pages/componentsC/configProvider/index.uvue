@@ -1,0 +1,19 @@
+<template>
+	<scroll-view class="xq-page" scroll-y>
+		<demo-page title="ConfigProvider 配置容器" experience-key="config-provider">
+			<demo-config-provider />
+		</demo-page>
+	</scroll-view>
+</template>
+
+<script setup lang="ts">
+</script>
+
+<style lang="scss">
+	.xq-page {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+</style>

@@ -1,6 +1,6 @@
 <template>
 	<view class="demo-tree-select">
-		<demo-section title="基础用法" description="data 传树形数组，v-model 绑定叶子节点 key；有子节点的节点点击行为是展开 / 收起">
+		<demo-section title="基础用法" description="data 传树形数组，v-model 绑定节点 key；单选点击哪个节点就选中哪个，展开 / 收起由箭头图标触发">
 			<view class="demo-tree-select__row">
 				<xq-tree-select v-model="value1" :data="treeData" placeholder="请选择城市" @change="onChange1" />
 			</view>
@@ -9,7 +9,7 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="选中任意层级" description="leafOnly 为 false 时父节点也可选中（点击父节点会同时展开）；checkStrictly 单选无展开联动">
+		<demo-section title="选中任意层级" description="leafOnly 为 true 时只能选中叶子节点（父节点点击仅展开）；checkStrictly 单选无展开联动">
 			<view class="demo-tree-select__row">
 				<xq-tree-select v-model="value2" :data="treeData" :leaf-only="false" custom-style="margin-bottom: 12px" />
 				<xq-tree-select v-model="value3" :data="treeData" check-strictly />
@@ -25,7 +25,7 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="多选级联" description="multiple + showFooter 确认模式：勾选父节点带动全部子节点，父节点显示全选 / 半选，绑定值为叶子 key 数组">
+		<demo-section title="多选级联" description="multiple + showFooter 确认模式：勾选父节点带动全部可勾选子节点（禁用节点不参与级联），父节点显示全选 / 半选，绑定值为叶子 key 数组">
 			<view class="demo-tree-select__row">
 				<xq-tree-select v-model="multi1" :data="treeData" multiple collapse-tags :max-collapse-tags="2" show-footer @check="onCheck" />
 			</view>

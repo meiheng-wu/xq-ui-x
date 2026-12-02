@@ -1,12 +1,35 @@
 <template>
-	<scroll-view class="xq-page" scroll-y>
+	<scroll-view
+		class="xq-page"
+		scroll-y
+		:scroll-top="pageScrollTop"
+		:scroll-with-animation="true"
+		@scroll="onScroll"
+	>
 		<demo-page title="BackTop 返回顶部" experience-key="back-top">
-			<demo-back-top />
+			<demo-back-top ref="demoRef" @back="onBack" />
 		</demo-page>
 	</scroll-view>
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
+
+	/**
+	 * demo 内容包在 scroll-view 里：页面级 onPageScroll 收不到容器滚动，
+	 * 需用 @scroll 拿容器 scrollTop 转发给 demo（驱动按钮显隐），
+	 * 回滚也由这里驱动容器 scroll-top 回 0。
+	 */
+	const demoRef = ref<{ touchScroll: (top: number) => void } | null>(null)
+	const pageScrollTop = ref(0)
+
+	const onScroll = (event: { detail: { scrollTop: number } }) => {
+		demoRef.value?.touchScroll(event.detail.scrollTop)
+	}
+
+	const onBack = () => {
+		pageScrollTop.value = pageScrollTop.value === 0 ? 0.01 : 0
+	}
 </script>
 
 <style lang="scss">

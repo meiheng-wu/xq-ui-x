@@ -1,23 +1,127 @@
 <template>
 	<view class="demo-steps">
-		<demo-section title="基础用法" description="v-model 指定当前步，之前的步骤打勾">
-			<xq-steps v-model="step1" :items="items1" />
+		<demo-section title="基础用法" description="v-model 指定当前步（0 起），激活步进行中、之前完成、之后等待">
+			<xq-steps v-model="step1">
+				<xq-step v-for="(t, i) in titles1" :key="i" :title="t" />
+			</xq-steps>
 			<view class="demo-steps__btns">
-				<xq-button plain size="small" @click="prev">上一步</xq-button>
-				<xq-button size="small" @click="next">下一步</xq-button>
+				<xq-button plain size="small" :disabled="step1 === 0" @click="prev">上一步</xq-button>
+				<xq-button size="small" :disabled="step1 === titles1.length - 1" @click="next">下一步</xq-button>
 			</view>
 		</demo-section>
 
-		<demo-section title="带描述" description="descriptions 与 items 对齐，显示副文案">
-			<xq-steps v-model="step2" :items="items1" :descriptions="descs1" />
+		<demo-section title="list 自动渲染" description="不写子组件，list 传 name/desc/icon/status 即可">
+			<xq-steps v-model="step2" :list="list1" />
+		</demo-section>
+
+		<demo-section title="带描述" description="description 显示副文案（子组件或 list 的 desc 均可）">
+			<xq-steps v-model="step3">
+				<xq-step title="步骤一" description="描述文案" />
+				<xq-step title="步骤二" description="描述文案" />
+				<xq-step title="步骤三" description="描述文案" />
+			</xq-steps>
+		</demo-section>
+
+		<demo-section title="含状态的步骤条" description="finish-status=success，完成的步骤显示绿色勾">
+			<xq-steps v-model="step4" finish-status="success" :space="80" align-center>
+				<xq-step v-for="(t, i) in titles1" :key="i" :title="t" />
+			</xq-steps>
+		</demo-section>
+
+		<demo-section title="单步 status 覆盖" description="第三步固定 error，不随 active 推导">
+			<xq-steps v-model="step5">
+				<xq-step title="步骤一" />
+				<xq-step title="步骤二" />
+				<xq-step title="步骤三" status="error" />
+				<xq-step title="步骤四" />
+			</xq-steps>
+		</demo-section>
+
+		<demo-section title="居中" description="align-center 标题与描述居中">
+			<xq-steps v-model="step6" align-center>
+				<xq-step title="步骤一" description="描述" />
+				<xq-step title="步骤二" description="描述" />
+				<xq-step title="步骤三" description="描述" />
+			</xq-steps>
+		</demo-section>
+
+		<demo-section title="简洁风格" description="simple 单行 + 箭头；align-center / description / direction / space 失效">
+			<xq-steps v-model="step7" simple>
+				<xq-step v-for="(t, i) in titles1" :key="i" :title="t" />
+			</xq-steps>
+			<xq-steps v-model="step8" simple finish-status="success" custom-class="demo-steps__gap">
+				<xq-step v-for="(t, i) in titles1" :key="i" :title="t" />
+			</xq-steps>
+		</demo-section>
+
+		<demo-section title="带图标" description="icon 属性替换数字（xq-icon 名称），也可用 icon 插槽">
+			<xq-steps v-model="step9" align-center>
+				<xq-step title="编辑" icon="edit" />
+				<xq-step title="上传" icon="upload" />
+				<xq-step title="发布" icon="camera" />
+			</xq-steps>
+		</demo-section>
+
+		<demo-section title="数字模式" description="mode=number 圆圈序号，完成步骤显示勾">
+			<xq-steps v-model="step10" mode="number">
+				<xq-step v-for="(t, i) in titles2" :key="i" :title="t" />
+			</xq-steps>
 		</demo-section>
 
 		<demo-section title="竖向" description="direction=vertical，适合流程详情页">
-			<xq-steps v-model="step3" :items="items2" :descriptions="descs2" direction="vertical" />
+			<xq-steps v-model="step11" direction="vertical">
+				<xq-step title="提交申请" description="资料已提交" />
+				<xq-step title="人工审核" description="预计 1 个工作日" />
+				<xq-step title="审核通过" description="" />
+			</xq-steps>
 		</demo-section>
 
-		<demo-section title="自定义激活色" description="activeColor 传主题色名或色值">
-			<xq-steps v-model="step4" :items="items1" active-color="success" />
+		<demo-section title="自定义颜色" description="active-color / inactive-color，主题色名或色值">
+			<xq-steps v-model="step12" active-color="error" inactive-color="#c8c9cc">
+				<xq-step v-for="(t, i) in titles1" :key="i" :title="t" />
+			</xq-steps>
+			<xq-steps v-model="step13" mode="number" active-color="#18b668" custom-class="demo-steps__gap">
+				<xq-step v-for="(t, i) in titles1" :key="i" :title="t" />
+			</xq-steps>
+		</demo-section>
+
+		<demo-section title="定宽间距" description="space=120 固定每步宽度，超出容器可滚动">
+			<scroll-view class="demo-steps__scroll" direction="horizontal" :show-scrollbar="false">
+				<xq-steps v-model="step14" :space="120" custom-class="demo-steps__space">
+					<xq-step v-for="(t, i) in titles2" :key="i" :title="t" :description="descs2[i]" />
+				</xq-steps>
+			</scroll-view>
+		</demo-section>
+
+		<demo-section title="插槽" description="title / description / icon 均可自定义内容">
+			<xq-steps v-model="step15" align-center>
+				<xq-step v-for="(t, i) in titles1" :key="i">
+					<template #title>
+						<text :class="i <= step15 ? 'demo-steps__slot-title--on' : 'demo-steps__slot-title'">{{ t }}</text>
+					</template>
+					<template #description>
+						<text class="demo-steps__slot-desc">{{ descs3[i] }}</text>
+					</template>
+				</xq-step>
+			</xq-steps>
+		</demo-section>
+
+		<demo-section title="动态增删" description="v-for 渲染子组件，增删后序号与连接线自动同步">
+			<xq-steps v-model="step16" mode="number">
+				<xq-step v-for="(t, i) in dynamicTitles" :key="i" :title="t" />
+			</xq-steps>
+			<text class="demo-steps__count">当前步骤数: {{ dynamicTitles.length }}</text>
+			<view class="demo-steps__btns">
+				<xq-button size="small" :disabled="dynamicTitles.length >= 5" @click="addStep">添加步骤</xq-button>
+				<xq-button plain size="small" :disabled="dynamicTitles.length <= 1" @click="removeStep">删除步骤</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="点击切换" description="点击步骤派发 change（v-model 同步），可控跳步">
+			<text class="demo-steps__count">当前激活: {{ step17 }}</text>
+			<xq-steps v-model="step17" mode="number" @change="onChange">
+				<xq-step v-for="(t, i) in titles1" :key="i" :title="t" />
+			</xq-steps>
 		</demo-section>
 
 		<demo-api name="steps" />
@@ -25,24 +129,59 @@
 </template>
 
 <script setup lang="ts">
-	import { ref } from 'vue'
+	import { computed, ref } from 'vue'
 
-	const items1 = ['下单', '支付', '发货', '签收']
-	const descs1 = ['2026-11-28 10:00', '2026-11-28 10:05', '等待中', '等待中']
-	const items2 = ['提交申请', '人工审核', '审核通过']
-	const descs2 = ['资料已提交', '预计 1 个工作日', '']
+	const titles1 = ['下单', '支付', '发货', '签收']
+	const titles2 = ['步骤一', '步骤二', '步骤三', '步骤四']
+	const descs2 = ['已完成', '进行中', '待处理', '待处理']
+	const descs3 = ['2026-12-01 10:00', '2026-12-01 10:05', '等待中', '等待中']
+
+	const list1 = [
+		{ name: '下单', desc: '2026-12-01 10:00' },
+		{ name: '支付', desc: '2026-12-01 10:05' },
+		{ name: '发货', desc: '等待中' },
+	]
 
 	const step1 = ref(1)
-	const step2 = ref(2)
+	const step2 = ref(1)
 	const step3 = ref(1)
-	const step4 = ref(3)
+	const step4 = ref(1)
+	const step5 = ref(3)
+	const step6 = ref(2)
+	const step7 = ref(1)
+	const step8 = ref(1)
+	const step9 = ref(1)
+	const step10 = ref(2)
+	const step11 = ref(1)
+	const step12 = ref(2)
+	const step13 = ref(1)
+	const step14 = ref(1)
+	const step15 = ref(1)
+	const step16 = ref(1)
+	const step17 = ref(1)
+
+	const pool = ['步骤一', '步骤二', '步骤三', '步骤四', '步骤五']
+	const dynamicCount = ref(3)
+	const dynamicTitles = computed<string[]>(() => pool.slice(0, dynamicCount.value))
 
 	const prev = () => {
 		if (step1.value > 0) step1.value -= 1
 	}
 
 	const next = () => {
-		if (step1.value < items1.length - 1) step1.value += 1
+		if (step1.value < titles1.length - 1) step1.value += 1
+	}
+
+	const addStep = () => {
+		if (dynamicCount.value < 5) dynamicCount.value += 1
+	}
+
+	const removeStep = () => {
+		if (dynamicCount.value > 1) dynamicCount.value -= 1
+	}
+
+	const onChange = (index: number) => {
+		console.log('steps change:', index)
 	}
 </script>
 
@@ -57,5 +196,41 @@
 		flex-direction: row;
 		justify-content: space-between;
 		margin-top: 12px;
+	}
+
+	.demo-steps__gap {
+		margin-top: 12px;
+	}
+
+	.demo-steps__scroll {
+		flex-direction: row;
+		width: 100%;
+	}
+
+	.demo-steps__space {
+		width: 600px;
+	}
+
+	.demo-steps__count {
+		display: block;
+		font-size: 12px;
+		color: var(--xq-text-color-tips, #909399);
+		margin-bottom: 8px;
+	}
+
+	.demo-steps__slot-title {
+		font-size: 12px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-steps__slot-title--on {
+		font-size: 12px;
+		font-weight: bold;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.demo-steps__slot-desc {
+		font-size: 10px;
+		color: var(--xq-text-color-secondary, #606266);
 	}
 </style>

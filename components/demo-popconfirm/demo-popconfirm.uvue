@@ -1,0 +1,214 @@
+<template>
+	<view class="demo-popconfirm">
+		<demo-section title="基础用法" description="默认插槽是触发元素，点击弹出气泡确认框；title 是提示文字，confirm / cancel 事件在点击按钮时派发，气泡同时收起">
+			<view class="demo-popconfirm__row">
+				<xq-popconfirm title="Are you sure to delete this?" @confirm="onLog('confirm')" @cancel="onLog('cancel')">
+					<view class="demo-popconfirm__chip"><xq-text text="Delete" size="sm" /></view>
+				</xq-popconfirm>
+			</view>
+			<view class="demo-popconfirm__tip">
+				<text class="demo-popconfirm__tip-text">{{ basicLog }}</text>
+			</view>
+		</demo-section>
+
+		<demo-section title="展示位置" description="placement 与 Tooltip 一致：[方向]-[对齐位置]，四个方向 × 三种对齐共 12 种，默认 top。方位稳定不翻转，空间不足时收窄或贴边">
+			<view class="demo-popconfirm__grid">
+				<xq-popconfirm title="Top Start 提示文字" placement="top-start">
+					<view class="demo-popconfirm__chip"><xq-text text="top-start" size="sm" /></view>
+				</xq-popconfirm>
+				<xq-popconfirm title="Top 提示文字" placement="top">
+					<view class="demo-popconfirm__chip"><xq-text text="top" size="sm" /></view>
+				</xq-popconfirm>
+				<xq-popconfirm title="Top End 提示文字" placement="top-end">
+					<view class="demo-popconfirm__chip"><xq-text text="top-end" size="sm" /></view>
+				</xq-popconfirm>
+				<xq-popconfirm title="Left 提示文字" placement="left">
+					<view class="demo-popconfirm__chip"><xq-text text="left" size="sm" /></view>
+				</xq-popconfirm>
+				<xq-popconfirm title="Right 提示文字" placement="right">
+					<view class="demo-popconfirm__chip"><xq-text text="right" size="sm" /></view>
+				</xq-popconfirm>
+				<xq-popconfirm title="Bottom Start 提示文字" placement="bottom-start">
+					<view class="demo-popconfirm__chip"><xq-text text="bottom-start" size="sm" /></view>
+				</xq-popconfirm>
+				<xq-popconfirm title="Bottom 提示文字" placement="bottom">
+					<view class="demo-popconfirm__chip"><xq-text text="bottom" size="sm" /></view>
+				</xq-popconfirm>
+				<xq-popconfirm title="Bottom End 提示文字" placement="bottom-end">
+					<view class="demo-popconfirm__chip"><xq-text text="bottom-end" size="sm" /></view>
+				</xq-popconfirm>
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义按钮文字" description="confirm-button-text / cancel-button-text 覆盖按钮文字，留空用内置文案（确定 / 取消）">
+			<view class="demo-popconfirm__row">
+				<xq-popconfirm title="Are you sure to delete this?" confirm-button-text="Yes" cancel-button-text="No" @confirm="onLog('confirm')" @cancel="onLog('cancel')">
+					<view class="demo-popconfirm__chip"><xq-text text="Yes / No" size="sm" /></view>
+				</xq-popconfirm>
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义图标" description="icon 换图标（见 xq-icon 码点表），icon-color 换颜色，默认 help / #f90；hide-icon 隐藏图标">
+			<view class="demo-popconfirm__row">
+				<xq-popconfirm title="Are you sure to delete this?" icon="warning" icon-color="#e6a23c">
+					<view class="demo-popconfirm__chip"><xq-text text="warning 图标" size="sm" /></view>
+				</xq-popconfirm>
+				<xq-popconfirm title="Are you sure to delete this?" icon="error" icon-color="#f56c6c">
+					<view class="demo-popconfirm__chip"><xq-text text="error 图标" size="sm" /></view>
+				</xq-popconfirm>
+				<xq-popconfirm title="Are you sure to delete this?" :hide-icon="true">
+					<view class="demo-popconfirm__chip"><xq-text text="隐藏图标" size="sm" /></view>
+				</xq-popconfirm>
+			</view>
+		</demo-section>
+
+		<demo-section title="按钮类型" description="confirm-button-type 默认 primary，cancel-button-type 默认 text；支持 default / primary / success / warning / danger / info / text / link">
+			<view class="demo-popconfirm__row">
+				<xq-popconfirm title="Are you sure to delete this?" confirm-button-type="danger" cancel-button-type="default">
+					<view class="demo-popconfirm__chip"><xq-text text="danger + default" size="sm" /></view>
+				</xq-popconfirm>
+				<xq-popconfirm title="Are you sure to delete this?" confirm-button-type="info" cancel-button-type="link">
+					<view class="demo-popconfirm__chip"><xq-text text="info + link" size="sm" /></view>
+				</xq-popconfirm>
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义操作区" description="#actions 插槽替换底部按钮；通过 ref 调 confirm() / cancel() 收起气泡并派发对应事件">
+			<view class="demo-popconfirm__row">
+				<xq-popconfirm ref="customRef" title="Are you sure to delete this?" width="220">
+					<view class="demo-popconfirm__chip"><xq-text text="自定义 actions" size="sm" /></view>
+					<template #actions>
+						<view class="demo-popconfirm__btn">
+							<xq-button size="small" text-value="No!" text @click="onCustomCancel" />
+						</view>
+						<view class="demo-popconfirm__btn demo-popconfirm__btn--gap">
+							<xq-button size="small" type="danger" :text-value="customClicked ? 'Done' : 'Yes?'" @click="onCustomConfirm" />
+						</view>
+					</template>
+				</xq-popconfirm>
+			</view>
+		</demo-section>
+
+		<demo-section title="弹层宽度" description="width 设置弹层宽度（px），最小 150，默认 150">
+			<view class="demo-popconfirm__row">
+				<xq-popconfirm title="这是一条较长的确认提示文字，用来展示更宽的弹层布局" :width="240">
+					<view class="demo-popconfirm__chip"><xq-text text="width 240" size="sm" /></view>
+				</xq-popconfirm>
+			</view>
+		</demo-section>
+
+		<demo-section title="深色主题" description="effect 切换气泡主题，默认 light 浅色">
+			<view class="demo-popconfirm__row">
+				<xq-popconfirm title="Are you sure to delete this?" effect="dark">
+					<view class="demo-popconfirm__chip"><xq-text text="Dark" size="sm" /></view>
+				</xq-popconfirm>
+			</view>
+		</demo-section>
+
+		<demo-section title="禁用" description="disabled 为 true 时不弹出">
+			<view class="demo-popconfirm__row">
+				<xq-popconfirm title="这个确认框不会出现" :disabled="true">
+					<view class="demo-popconfirm__chip demo-popconfirm__chip--disabled"><xq-text text="已禁用" size="sm" color="#909399" /></view>
+				</xq-popconfirm>
+			</view>
+		</demo-section>
+
+		<demo-section title="事件" description="confirm / cancel 在点击对应按钮时触发，气泡收起后可在记录区观察">
+			<view class="demo-popconfirm__row">
+				<xq-popconfirm title="Are you sure to delete this?" @confirm="onEvent('confirm')" @cancel="onEvent('cancel')">
+					<view class="demo-popconfirm__chip"><xq-text text="观察事件记录" size="sm" /></view>
+				</xq-popconfirm>
+			</view>
+			<view class="demo-popconfirm__tip">
+				<text class="demo-popconfirm__tip-text">{{ eventLog }}</text>
+			</view>
+		</demo-section>
+
+		<demo-api name="popconfirm" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+
+	const basicLog = ref('暂无事件')
+	const eventLog = ref('暂无事件')
+	const customClicked = ref(false)
+	const customRef = ref<any>(null)
+
+	const onLog = (name: string) => {
+		basicLog.value = name
+	}
+
+	const onEvent = (name: string) => {
+		eventLog.value = name
+	}
+
+	const onCustomConfirm = () => {
+		customClicked.value = true
+		customRef.value?.confirm()
+	}
+
+	const onCustomCancel = () => {
+		customRef.value?.cancel()
+	}
+</script>
+
+<style lang="scss">
+	.demo-popconfirm {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-popconfirm__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+		margin-bottom: 8px;
+	}
+
+	.demo-popconfirm__grid {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.demo-popconfirm__chip {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 6px 12px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-popconfirm__chip--disabled {
+		opacity: 0.5;
+	}
+
+	.demo-popconfirm__btn {
+		display: flex;
+		flex-direction: row;
+	}
+
+	.demo-popconfirm__btn--gap {
+		margin-left: 12px;
+	}
+
+	.demo-popconfirm__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 4px;
+	}
+
+	.demo-popconfirm__tip-text {
+		font-size: 12px;
+		line-height: 18px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+</style>

@@ -1,30 +1,100 @@
 <template>
 	<view class="demo-progress">
-		<demo-section title="基础用法" description="percentage 控制进度，show-text 显示百分比">
-			<xq-progress :percentage="30" custom-style="margin-bottom: 16px" />
-			<xq-progress :percentage="60" custom-style="margin-bottom: 16px" />
-			<xq-progress :percentage="100" />
+		<demo-section title="基础用法" description="percentage 控制进度，show-text 在右侧显示百分比；超出 0-100 会被钳制">
+			<xq-progress :percentage="0" />
+			<xq-progress :percentage="30" custom-style="margin-top: 12px" />
+			<xq-progress :percentage="70" custom-style="margin-top: 12px" />
+			<xq-progress :percentage="100" custom-style="margin-top: 12px" />
 		</demo-section>
 
-		<demo-section title="自定义颜色与粗细" description="color 传主题色名或色值，stroke-width 调粗细">
-			<xq-progress :percentage="45" color="success" custom-style="margin-bottom: 16px" />
-			<xq-progress :percentage="70" color="warning" custom-style="margin-bottom: 16px" />
-			<xq-progress :percentage="85" color="error" custom-style="margin-bottom: 16px" />
-			<xq-progress :percentage="50" :stroke-width="12" />
+		<demo-section title="粗细与形状" description="stroke-width 控制高度；shape=square 为 3px 小圆角平头，默认 round 两端胶囊">
+			<xq-progress :percentage="40" :stroke-width="2" />
+			<xq-progress :percentage="40" :stroke-width="10" custom-style="margin-top: 12px" />
+			<xq-progress :percentage="40" :stroke-width="16" shape="square" custom-style="margin-top: 12px" />
+			<xq-progress :percentage="40" :show-text="false" custom-style="margin-top: 12px" />
 		</demo-section>
 
-		<demo-section title="动态进度" description="点击按钮模拟进度推进">
+		<demo-section title="文字内显" description="text-inside 把百分比放进进度条内部，适合文件上传这类紧凑场景">
+			<xq-progress :percentage="70" :stroke-width="22" text-inside />
+			<xq-progress :percentage="100" :stroke-width="22" text-inside custom-style="margin-top: 12px" />
+			<xq-progress :percentage="30" :stroke-width="22" text-inside custom-style="margin-top: 12px" />
+		</demo-section>
+
+		<demo-section title="状态 status" description="success / exception / warning 覆盖颜色，并用状态图标替代百分比文字">
+			<xq-progress :percentage="100" status="success" />
+			<xq-progress :percentage="100" status="exception" custom-style="margin-top: 12px" />
+			<xq-progress :percentage="100" status="warning" custom-style="margin-top: 12px" />
+		</demo-section>
+
+		<demo-section title="自定义颜色" description="color 支持主题色名、函数（按百分比返回色值）与色标数组；active-color / inactive-color 为别名">
+			<xq-progress :percentage="35" color="primary" />
+			<xq-progress :percentage="35" :color="colorByPercent" custom-style="margin-top: 12px" />
+			<xq-progress :percentage="35" :color="colorStops" custom-style="margin-top: 12px" />
+			<xq-progress :percentage="35" active-color="success" inactive-color="#eaf2ff" custom-style="margin-top: 12px" />
+		</demo-section>
+
+		<demo-section title="渐变" description="color 函数返回渐变字符串时自动走 background-image">
+			<xq-progress :percentage="60" :color="gradientColor" :stroke-width="14" />
+		</demo-section>
+
+		<demo-section title="条纹与流动" description="striped 显示斜纹，striped-flow 让条纹流动；duration 控制流动速度（秒），App 端降级为纯色">
+			<xq-progress :percentage="60" :stroke-width="16" striped />
+			<xq-progress :percentage="60" :stroke-width="16" striped-flow :duration="2" custom-style="margin-top: 12px" />
+		</demo-section>
+
+		<demo-section title="不确定进度" description="indeterminate 让填充条来回滑动表示进行中，duration 控制周期（秒）">
+			<xq-progress :percentage="50" indeterminate :duration="2" :stroke-width="10" />
+		</demo-section>
+
+		<demo-section title="自定义文字" description="format 自定义文字内容；默认插槽可获得 percentage 并完全接管文字区">
+			<xq-progress :percentage="45" :format="formatStep" />
+			<xq-progress :percentage="60" custom-style="margin-top: 12px">
+				<template #default="{ percentage }">
+					<text class="demo-progress__slot-text">{{ percentage }} 分</text>
+				</template>
+			</xq-progress>
+		</demo-section>
+
+		<demo-section title="环形进度" description="type=circle 用半弧旋转绘制圆环，width 定直径、stroke-width 定线宽">
+			<view class="demo-progress__row">
+				<xq-progress type="circle" :percentage="0" :width="72" :stroke-width="6" />
+				<xq-progress type="circle" :percentage="25" :width="72" :stroke-width="6" />
+				<xq-progress type="circle" :percentage="60" :width="72" :stroke-width="6" color="success" />
+				<xq-progress type="circle" :percentage="100" :width="72" :stroke-width="6" status="success" />
+			</view>
+			<view class="demo-progress__row demo-progress__row--gap">
+				<xq-progress type="circle" :percentage="40" :width="100" :stroke-width="4" />
+				<xq-progress type="circle" :percentage="40" :width="100" :stroke-width="12" color="warning" />
+				<xq-progress type="circle" :percentage="40" :width="100" :stroke-width="6" stroke-linecap="butt" />
+			</view>
+		</demo-section>
+
+		<demo-section title="仪表盘" description="type=dashboard 只画 270° 并在底部留缺口，width 控制大小">
+			<view class="demo-progress__row">
+				<xq-progress type="dashboard" :percentage="15" :width="90" :stroke-width="6" />
+				<xq-progress type="dashboard" :percentage="50" :width="90" :stroke-width="6" color="primary" />
+				<xq-progress type="dashboard" :percentage="100" :width="90" :stroke-width="6" color="success" />
+			</view>
+		</demo-section>
+
+		<demo-section title="动态进度" description="点击按钮模拟进度推进，环形与线形共用同一百分比">
 			<xq-progress :percentage="dynamic" color="primary" custom-style="margin-bottom: 12px" />
+			<xq-progress type="circle" :percentage="dynamic" :width="80" :stroke-width="6" color="primary" custom-style="margin-bottom: 12px" />
 			<xq-button size="small" plain @click="onStep">增加 10%</xq-button>
 		</demo-section>
 
-		<demo-section title="圆环进度" description="circle-progress 半弧拼接实现，支持自定义颜色与中心插槽">
-			<view class="demo-progress__circles">
-				<xq-circle-progress :percentage="25" :size="72" :stroke-width="7" />
-				<xq-circle-progress :percentage="60" :size="72" :stroke-width="7" color="success" />
-				<xq-circle-progress :percentage="90" :size="72" :stroke-width="7" color="warning">
+		<demo-section title="圆环进度 xq-circle-progress" description="percent / type / width / border-width / bg-color，插槽放圆心内容">
+			<view class="demo-progress__row">
+				<xq-circle-progress :percent="25" :width="72" :border-width="7" />
+				<xq-circle-progress :percent="60" :width="72" :border-width="7" type="success" />
+				<xq-circle-progress :percent="90" :width="72" :border-width="7" type="warning" bg-color="#f6f8fa">
 					<xq-text text="90" size="sm" bold color="#ff9f1a" />
 				</xq-circle-progress>
+			</view>
+			<view class="demo-progress__row demo-progress__row--gap">
+				<xq-circle-progress :percentage="45" :size="72" :stroke-width="7" color="primary" />
+				<xq-circle-progress :percent="45" :width="72" :border-width="7" inactive-color="#eaf2ff" active-color="#4080ff" />
+				<xq-circle-progress :percent="45" :width="72" :border-width="12" bg-color="#f6f8fa" />
 			</view>
 		</demo-section>
 
@@ -41,6 +111,30 @@
 	const onStep = () => {
 		dynamic.value = dynamic.value >= 100 ? 0 : dynamic.value + 10
 	}
+
+	/** 按百分比返回色值 */
+	const colorByPercent = (percentage: number): string => {
+		if (percentage < 40) return '#f56c6c'
+		if (percentage < 80) return '#e6a23c'
+		return '#67c23a'
+	}
+
+	/** 色标数组：按区间取色 */
+	const colorStops = [
+		{ color: '#f56c6c', percentage: 20 },
+		{ color: '#e6a23c', percentage: 60 },
+		{ color: '#67c23a', percentage: 100 },
+	]
+
+	/** 函数返回渐变字符串 */
+	const gradientColor = (percentage: number): string => {
+		return `linear-gradient(90deg, #6ba1ff 0%, #b06bff ${percentage}%)`
+	}
+
+	/** 自定义文字 */
+	const formatStep = (percentage: number): string => {
+		return `${Math.round(percentage)} / 100 份`
+	}
 </script>
 
 <style lang="scss">
@@ -49,11 +143,19 @@
 		flex-direction: column;
 	}
 
-	.demo-progress__circles {
+	.demo-progress__row {
 		display: flex;
 		flex-direction: row;
 		align-items: center;
 		justify-content: space-between;
-		padding: 8px 8px 0 8px;
+	}
+
+	.demo-progress__row--gap {
+		margin-top: 16px;
+	}
+
+	.demo-progress__slot-text {
+		font-size: 12px;
+		color: var(--xq-color-primary, #4080ff);
 	}
 </style>

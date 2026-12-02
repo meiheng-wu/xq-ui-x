@@ -1,0 +1,228 @@
+<template>
+	<view class="demo-watermark">
+		<demo-section title="基础用法" description="放在 position: relative 的容器内，默认铺满整个容器；默认 16px、浅灰文字（暗黑模式自动切换为暗灰）、旋转 -22°">
+			<view class="demo-watermark__card">
+				<view class="demo-watermark__doc">
+					<text class="demo-watermark__doc-title">组件库设计规范 V2.0</text>
+					<text class="demo-watermark__doc-line">本规范适用于所有内部产品的界面设计，包括色彩、字体、布局与组件使用标准，请团队成员严格遵循执行。</text>
+					<text class="demo-watermark__doc-line">修订记录：2026-11-28 发布初版；2026-12-02 更新水印与二维码章节。</text>
+				</view>
+				<xq-watermark content="XQ UI X" />
+			</view>
+		</demo-section>
+
+		<demo-section title="多行内容" description="content 传入字符串数组，每个元素为一行，行内居中排列">
+			<view class="demo-watermark__card">
+				<view class="demo-watermark__doc">
+					<text class="demo-watermark__doc-title">机密文件</text>
+					<text class="demo-watermark__doc-line">年度经营分析报告（节选）。文中数据仅限管理层审阅，未经授权不得复制、转发或以任何形式对外披露。</text>
+				</view>
+				<xq-watermark :content="['XQ UI X', '内部资料 · 请勿外传']" gap="[80, 80]" />
+			</view>
+		</demo-section>
+
+		<demo-section title="字体样式" description="fontSize / fontWeight / fontStyle / color 控制文本外观；color 支持主题色名与色值">
+			<view class="demo-watermark__row">
+				<view class="demo-watermark__card demo-watermark__card--half">
+					<view class="demo-watermark__doc">
+						<text class="demo-watermark__doc-title">字号 12</text>
+						<text class="demo-watermark__doc-line">小字号 + 紧凑间距，适合密集铺满。</text>
+					</view>
+					<xq-watermark content="XQ UI X" :font-size="12" :gap="[40, 40]" />
+				</view>
+				<view class="demo-watermark__card demo-watermark__card--half">
+					<view class="demo-watermark__doc">
+						<text class="demo-watermark__doc-title">加粗 + 斜体</text>
+						<text class="demo-watermark__doc-line">fontWeight 与 fontStyle 组合示例。</text>
+					</view>
+					<xq-watermark content="XQ UI X" font-weight="bold" font-style="italic" color="primary" />
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="旋转角度 rotate" description="默认 -22°；设为 0 可得到水平水印，正值为顺时针">
+			<view class="demo-watermark__row">
+				<view class="demo-watermark__card demo-watermark__card--half">
+					<view class="demo-watermark__doc">
+						<text class="demo-watermark__doc-title">rotate 0</text>
+						<text class="demo-watermark__doc-line">水平排布，规整但更易被裁剪去除。</text>
+					</view>
+					<xq-watermark content="XQ UI X" :rotate="0" :gap="[60, 60]" />
+				</view>
+				<view class="demo-watermark__card demo-watermark__card--half">
+					<view class="demo-watermark__doc">
+						<text class="demo-watermark__doc-title">rotate -45</text>
+						<text class="demo-watermark__doc-line">大角度倾斜，视觉更强烈。</text>
+					</view>
+					<xq-watermark content="XQ UI X" :rotate="-45" :gap="[60, 60]" />
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="间距 gap" description="瓦片间距 [水平, 垂直]，越小越密集；默认 [100, 100]">
+			<view class="demo-watermark__row">
+				<view class="demo-watermark__card demo-watermark__card--half">
+					<view class="demo-watermark__doc">
+						<text class="demo-watermark__doc-title">gap 40</text>
+						<text class="demo-watermark__doc-line">密集平铺，防遮挡能力更强。</text>
+					</view>
+					<xq-watermark content="XQ UI X" :gap="[40, 40]" />
+				</view>
+				<view class="demo-watermark__card demo-watermark__card--half">
+					<view class="demo-watermark__doc">
+						<text class="demo-watermark__doc-title">gap 140</text>
+						<text class="demo-watermark__doc-line">稀疏平铺，干扰更小。</text>
+					</view>
+					<xq-watermark content="XQ UI X" :gap="[140, 140]" />
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="起始偏移 offset" description="首个完整瓦片的起始位置 [水平, 垂直]，缺省为间距的一半（网格居中感）">
+			<view class="demo-watermark__card">
+				<view class="demo-watermark__doc">
+					<text class="demo-watermark__doc-title">offset [10, 10]</text>
+					<text class="demo-watermark__doc-line">从左上角附近开始铺，右下方向延伸。</text>
+				</view>
+				<xq-watermark content="XQ UI X" :offset="[10, 10]" :gap="[90, 90]" />
+			</view>
+		</demo-section>
+
+		<demo-section title="层级 zIndex" description="水印层 pointer-events: none，不拦截下层点击；调大 z-index 可让水印盖在内容之上">
+			<view class="demo-watermark__card demo-watermark__card--tall">
+				<view class="demo-watermark__doc">
+					<text class="demo-watermark__doc-title">z-index 9（默认）</text>
+					<text class="demo-watermark__doc-line">水印平铺在内容之上，仍可正常点击下方按钮。</text>
+				</view>
+				<view class="demo-watermark__actions">
+					<xq-button size="small" plain @click="onCardClick">点我试试</xq-button>
+					<text class="demo-watermark__meta">{{ cardClickText }}</text>
+				</view>
+				<xq-watermark content="XQ UI X" :gap="[80, 80]" />
+			</view>
+		</demo-section>
+
+		<demo-section title="全屏水印" description="fullscreen 时 fixed 覆盖整个视口（root-portal 语义，可配合高 z-index），点击按钮开关">
+			<xq-button type="primary" size="small" @click="showFullscreen = !showFullscreen">
+				{{ showFullscreen ? '关闭全屏水印' : '开启全屏水印' }}
+			</xq-button>
+			<view v-if="showFullscreen" class="demo-watermark__fullscreen-layer">
+				<xq-watermark fullscreen :content="['XQ UI X', '演示全屏水印']" :z-index="999" color="rgba(0, 0, 0, 0.12)" />
+			</view>
+		</demo-section>
+
+		<demo-section title="深色模式" description="color 不传（默认）时自动跟随主题与暗黑模式：亮色浅灰 / 暗色暗灰；也可以传主题色名或固定色值">
+			<view class="demo-watermark__row">
+				<view class="demo-watermark__card demo-watermark__card--half">
+					<view class="demo-watermark__doc">
+						<text class="demo-watermark__doc-title">默认自动</text>
+						<text class="demo-watermark__doc-line">不传 color，随亮暗模式自动切换灰度。</text>
+					</view>
+					<xq-watermark content="XQ UI X" :gap="[70, 70]" />
+				</view>
+				<view class="demo-watermark__card demo-watermark__card--half demo-watermark__card--dark">
+					<view class="demo-watermark__doc">
+						<text class="demo-watermark__doc-title demo-watermark__doc-title--dark">深色卡片</text>
+						<text class="demo-watermark__doc-line demo-watermark__doc-line--dark">深色底配浅色水印，或用默认色自动适配。</text>
+					</view>
+					<xq-watermark content="XQ UI X" :gap="[70, 70]" />
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-api name="watermark" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+
+	const cardClickCount = ref(0)
+	const cardClickText = ref('')
+
+	const onCardClick = () => {
+		cardClickCount.value++
+		cardClickText.value = `已点击 ${cardClickCount.value} 次`
+	}
+
+	const showFullscreen = ref(false)
+</script>
+
+<style lang="scss">
+	.demo-watermark {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-watermark__row {
+		display: flex;
+		flex-direction: row;
+		justify-content: space-between;
+	}
+
+	.demo-watermark__card {
+		position: relative;
+		flex: 1;
+		overflow: hidden;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		border: 1px solid var(--xq-border-color, #e5e7eb);
+		border-radius: 12px;
+		padding: 16px;
+	}
+
+	.demo-watermark__card--half {
+		flex: 0 0 48%;
+	}
+
+	.demo-watermark__card--tall {
+		min-height: 140px;
+	}
+
+	.demo-watermark__card--dark {
+		background-color: #1f2937;
+		border-color: #1f2937;
+	}
+
+	.demo-watermark__doc {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-watermark__doc-title {
+		font-size: 15px;
+		font-weight: bold;
+		color: var(--xq-main-color, #303133);
+		margin-bottom: 8px;
+	}
+
+	.demo-watermark__doc-title--dark {
+		color: #f9fafb;
+	}
+
+	.demo-watermark__doc-line {
+		font-size: 13px;
+		line-height: 1.6;
+		color: var(--xq-color-secondary, #909399);
+	}
+
+	.demo-watermark__doc-line--dark {
+		color: #9ca3af;
+	}
+
+	.demo-watermark__actions {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-top: 12px;
+	}
+
+	.demo-watermark__meta {
+		margin-left: 12px;
+		font-size: 12px;
+		color: var(--xq-color-secondary, #909399);
+	}
+
+	.demo-watermark__fullscreen-layer {
+		margin-top: 12px;
+	}
+</style>

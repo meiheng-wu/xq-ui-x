@@ -1,0 +1,298 @@
+<template>
+	<view class="demo-tooltip">
+		<demo-section title="基础用法" description="默认插槽是触发元素，content 是提示文字；placement 决定气泡出现的位置，默认 top。Web 端鼠标悬停显示；移动端长按显示、松手收起。方位始终按 placement 渲染，不会翻转到对侧；左侧/右侧没有足够空间时气泡收窄、文字换行成一列">
+			<view class="demo-tooltip__box">
+				<view class="demo-tooltip__row">
+					<xq-tooltip content="Top Start 提示文字" placement="top-start">
+						<view class="demo-tooltip__chip"><xq-text text="top-start" size="sm" /></view>
+					</xq-tooltip>
+					<xq-tooltip content="Top 提示文字" placement="top">
+						<view class="demo-tooltip__chip"><xq-text text="top" size="sm" /></view>
+					</xq-tooltip>
+					<xq-tooltip content="Top End 提示文字" placement="top-end">
+						<view class="demo-tooltip__chip"><xq-text text="top-end" size="sm" /></view>
+					</xq-tooltip>
+				</view>
+				<view class="demo-tooltip__row demo-tooltip__row--space">
+					<xq-tooltip content="Left Start 提示文字" placement="left-start">
+						<view class="demo-tooltip__chip"><xq-text text="left-start" size="sm" /></view>
+					</xq-tooltip>
+					<view class="demo-tooltip__spacer" />
+					<xq-tooltip content="Right Start 提示文字" placement="right-start">
+						<view class="demo-tooltip__chip"><xq-text text="right-start" size="sm" /></view>
+					</xq-tooltip>
+				</view>
+				<view class="demo-tooltip__row demo-tooltip__row--space">
+					<xq-tooltip content="Left 提示文字" placement="left">
+						<view class="demo-tooltip__chip"><xq-text text="left" size="sm" /></view>
+					</xq-tooltip>
+					<view class="demo-tooltip__spacer" />
+					<xq-tooltip content="Right 提示文字" placement="right">
+						<view class="demo-tooltip__chip"><xq-text text="right" size="sm" /></view>
+					</xq-tooltip>
+				</view>
+				<view class="demo-tooltip__row demo-tooltip__row--space">
+					<xq-tooltip content="Left End 提示文字" placement="left-end">
+						<view class="demo-tooltip__chip"><xq-text text="left-end" size="sm" /></view>
+					</xq-tooltip>
+					<view class="demo-tooltip__spacer" />
+					<xq-tooltip content="Right End 提示文字" placement="right-end">
+						<view class="demo-tooltip__chip"><xq-text text="right-end" size="sm" /></view>
+					</xq-tooltip>
+				</view>
+				<view class="demo-tooltip__row">
+					<xq-tooltip content="Bottom Start 提示文字" placement="bottom-start">
+						<view class="demo-tooltip__chip"><xq-text text="bottom-start" size="sm" /></view>
+					</xq-tooltip>
+					<xq-tooltip content="Bottom 提示文字" placement="bottom">
+						<view class="demo-tooltip__chip"><xq-text text="bottom" size="sm" /></view>
+					</xq-tooltip>
+					<xq-tooltip content="Bottom End 提示文字" placement="bottom-end">
+						<view class="demo-tooltip__chip"><xq-text text="bottom-end" size="sm" /></view>
+					</xq-tooltip>
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="主题" description="effect 切换气泡主题：dark 深色（默认）/ light 浅色">
+			<view class="demo-tooltip__row">
+				<xq-tooltip content="dark 主题的提示文字" effect="dark">
+					<view class="demo-tooltip__chip"><xq-text text="Dark" size="sm" /></view>
+				</xq-tooltip>
+				<xq-tooltip content="light 主题的提示文字" effect="light">
+					<view class="demo-tooltip__chip"><xq-text text="Light" size="sm" /></view>
+				</xq-tooltip>
+			</view>
+		</demo-section>
+
+		<demo-section title="更多内容" description="用 #content 具名插槽替代 content 属性，可放多行文本或自定义结构">
+			<view class="demo-tooltip__row">
+				<xq-tooltip placement="top">
+					<view class="demo-tooltip__chip"><xq-text text="多行内容" size="sm" /></view>
+					<template #content>
+						<view class="demo-tooltip__multi">
+							<text class="demo-tooltip__multi-title">下单指南</text>
+							<text class="demo-tooltip__multi-line">1. 选择商品加入购物车</text>
+							<text class="demo-tooltip__multi-line">2. 确认收货地址与优惠</text>
+							<text class="demo-tooltip__multi-line">3. 提交订单并完成支付</text>
+						</view>
+					</template>
+				</xq-tooltip>
+			</view>
+		</demo-section>
+
+		<demo-section title="显示延迟" description="show-after 延迟显示（毫秒），hide-after 延迟隐藏（毫秒），默认 0 / 200">
+			<view class="demo-tooltip__row">
+				<xq-tooltip content="悬停 500ms 后才显示" :show-after="500">
+					<view class="demo-tooltip__chip"><xq-text text="show-after 500" size="sm" /></view>
+				</xq-tooltip>
+				<xq-tooltip content="移开 800ms 后才隐藏" :hide-after="800">
+					<view class="demo-tooltip__chip"><xq-text text="hide-after 800" size="sm" /></view>
+				</xq-tooltip>
+			</view>
+		</demo-section>
+
+		<demo-section title="自动关闭" description="auto-close 设置后气泡显示到时间自动收起（毫秒），0 表示不自动关闭">
+			<view class="demo-tooltip__row">
+				<xq-tooltip content="2 秒后自动消失" :auto-close="2000" trigger="click">
+					<view class="demo-tooltip__chip"><xq-text text="点我，2 秒后自动关闭" size="sm" /></view>
+				</xq-tooltip>
+			</view>
+		</demo-section>
+
+		<demo-section title="触发方式" description="默认 hover：桌面鼠标悬停、移动端长按；contextmenu：桌面右键、移动端长按；focus：按下显示。click 点按切换默认关闭，必须在模板里显式写 trigger=&quot;click&quot; 才生效">
+			<view class="demo-tooltip__row">
+				<xq-tooltip content="click 触发（需显式开启）" trigger="click">
+					<view class="demo-tooltip__chip"><xq-text text="click" size="sm" /></view>
+				</xq-tooltip>
+				<xq-tooltip content="长按触发" trigger="contextmenu">
+					<view class="demo-tooltip__chip"><xq-text text="contextmenu" size="sm" /></view>
+				</xq-tooltip>
+				<xq-tooltip content="按下即显示" trigger="focus">
+					<view class="demo-tooltip__chip"><xq-text text="focus" size="sm" /></view>
+				</xq-tooltip>
+			</view>
+		</demo-section>
+
+		<demo-section title="禁用" description="disabled 为 true 时不显示提示；显示中变为禁用会立即收起">
+			<view class="demo-tooltip__row">
+				<xq-tooltip content="这个提示不会出现" :disabled="true">
+					<view class="demo-tooltip__chip demo-tooltip__chip--disabled"><xq-text text="已禁用" size="sm" color="#909399" /></view>
+				</xq-tooltip>
+			</view>
+		</demo-section>
+
+		<demo-section title="偏移与箭头" description="offset 调整气泡与触发元素的距离；show-arrow 关闭箭头">
+			<view class="demo-tooltip__row">
+				<xq-tooltip content="offset 24" :offset="24">
+					<view class="demo-tooltip__chip"><xq-text text="offset 24" size="sm" /></view>
+				</xq-tooltip>
+				<xq-tooltip content="没有箭头" :show-arrow="false">
+					<view class="demo-tooltip__chip"><xq-text text="show-arrow false" size="sm" /></view>
+				</xq-tooltip>
+			</view>
+		</demo-section>
+
+		<demo-section title="受控模式" description="v-model:visible 由父组件控制显隐；此时内部触发只派发 update:visible，不直接改变状态">
+			<view class="demo-tooltip__row">
+				<xq-tooltip v-model:visible="controlled" content="由开关控制的提示">
+					<view class="demo-tooltip__chip"><xq-text text="受控的提示" size="sm" /></view>
+				</xq-tooltip>
+				<xq-switch v-model="controlled" size="small" />
+			</view>
+		</demo-section>
+
+		<demo-section title="手动控制" description="通过 ref 调用 onOpen / onClose / hide，等价于 open / close / hide">
+			<view class="demo-tooltip__row">
+				<xq-tooltip ref="manualRef" content="手动打开的提示" placement="top">
+					<view class="demo-tooltip__chip"><xq-text text="手动控制" size="sm" /></view>
+				</xq-tooltip>
+				<xq-button text-value="打开" size="small" @click="onManualOpen" />
+				<xq-button text-value="关闭" size="small" type="info" plain @click="onManualClose" />
+			</view>
+		</demo-section>
+
+		<demo-section title="事件" description="before-show / show 在显示前后触发，before-hide / hide 在隐藏前后触发，参数为触发原因">
+			<view class="demo-tooltip__row">
+				<xq-tooltip content="观察下方事件记录" placement="top" trigger="click" @before-show="onEvent('before-show', $event)" @show="onEvent('show', $event)" @before-hide="onEvent('before-hide', $event)" @hide="onEvent('hide', $event)">
+					<view class="demo-tooltip__chip"><xq-text text="点我触发事件" size="sm" /></view>
+				</xq-tooltip>
+			</view>
+			<view class="demo-tooltip__tip">
+				<text class="demo-tooltip__tip-text">{{ eventLog }}</text>
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义样式" description="popper-class / popper-style 追加到气泡浮层；z-index 设置层级">
+			<view class="demo-tooltip__row">
+				<xq-tooltip content="带自定义内边距的提示" popper-class="demo-tooltip__popper" popper-style="border-radius: 16px;">
+					<view class="demo-tooltip__chip"><xq-text text="自定义样式" size="sm" /></view>
+				</xq-tooltip>
+			</view>
+		</demo-section>
+
+		<demo-section title="长文本与边缘处理" description="气泡超宽时限制在窗口宽度内；方位不翻转：左侧/右侧空间不足时气泡收窄、文字一排一个字，上下空间不足时贴边显示">
+			<view class="demo-tooltip__row">
+				<xq-tooltip :content="longText" placement="top">
+					<view class="demo-tooltip__chip demo-tooltip__chip--wide"><xq-text text="长文本提示" size="sm" /></view>
+				</xq-tooltip>
+			</view>
+			<view class="demo-tooltip__row">
+				<xq-tooltip content="贴近视口底部时保持在下方，贴边显示" placement="bottom">
+					<view class="demo-tooltip__chip"><xq-text text="贴底不翻转" size="sm" /></view>
+				</xq-tooltip>
+			</view>
+		</demo-section>
+
+		<demo-api name="tooltip" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+
+	const controlled = ref(false)
+	const manualRef = ref<any>(null)
+	const eventLog = ref('暂无事件')
+
+	const longText =
+		'这是一段很长的提示文字，用来验证气泡在内容超宽时会自动换行并限制在窗口宽度以内，不会溢出屏幕两侧。'
+
+	const onManualOpen = () => {
+		manualRef.value?.onOpen()
+	}
+
+	const onManualClose = () => {
+		manualRef.value?.onClose()
+	}
+
+	const onEvent = (name: string, reason: string) => {
+		eventLog.value = `${name} (${reason})`
+	}
+</script>
+
+<style lang="scss">
+	.demo-tooltip {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-tooltip__box {
+		display: flex;
+		flex-direction: column;
+		padding: 20px 8px;
+	}
+
+	.demo-tooltip__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: wrap;
+		margin-bottom: 8px;
+	}
+
+	.demo-tooltip__row--space {
+		justify-content: space-between;
+	}
+
+	.demo-tooltip__spacer {
+		flex: 1;
+	}
+
+	.demo-tooltip__chip {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-right: 8px;
+		margin-bottom: 8px;
+		padding: 6px 12px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-tooltip__chip--wide {
+		max-width: 100%;
+	}
+
+	.demo-tooltip__chip--disabled {
+		opacity: 0.5;
+	}
+
+	.demo-tooltip__multi {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-tooltip__multi-title {
+		font-size: 14px;
+		font-weight: bold;
+		line-height: 22px;
+		color: #ffffff;
+	}
+
+	.demo-tooltip__multi-line {
+		font-size: 12px;
+		line-height: 18px;
+		color: #ffffff;
+	}
+
+	.demo-tooltip__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 4px;
+	}
+
+	.demo-tooltip__tip-text {
+		font-size: 12px;
+		line-height: 18px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	/* 通过 popper-class 追加到气泡浮层的自定义样式 */
+	.demo-tooltip__popper {
+		padding: 4px;
+	}
+</style>

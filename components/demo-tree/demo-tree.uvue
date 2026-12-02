@@ -1,0 +1,327 @@
+<template>
+	<view class="demo-tree">
+		<demo-section title="基础用法" description="data 传树形数组，node-key 指定唯一标识字段；default-expand-all 展开全部节点，点击节点或箭头均可展开 / 收起">
+			<view class="demo-tree__row">
+				<xq-tree :data="treeData" default-expand-all @node-click="onNodeClick" />
+			</view>
+			<view class="demo-tree__tip">
+				<xq-text :text="clickText" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="可选择" description="show-checkbox 显示复选框，默认父子级联：勾选父节点带动全部子节点，部分勾选时父节点为半选态；check 事件回传勾选 / 半选 key 集合">
+			<view class="demo-tree__row">
+				<xq-tree ref="checkTreeRef" :data="treeData" show-checkbox default-expand-all @check="onCheck" />
+			</view>
+			<view class="demo-tree__tip">
+				<xq-text :text="checkText" size="sm" color="#909399" />
+			</view>
+			<view class="demo-tree__actions">
+				<xq-button size="small" custom-style="margin-right: 8px;" @click="readChecked">读取勾选</xq-button>
+				<xq-button size="small" type="primary" @click="setCheckedSample">设置勾选</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="默认展开与默认选中" description="default-expanded-keys / default-checked-keys 指定初始展开与勾选的节点 key；check-strictly 关闭父子联动，任意层级独立勾选">
+			<view class="demo-tree__row">
+				<xq-tree :data="treeData" show-checkbox :default-expanded-keys="['1', '1-1']" :default-checked-keys="['1-1-1', '2-1']" custom-style="margin-bottom: 12px" />
+				<xq-tree :data="treeData" show-checkbox check-strictly default-expand-all :default-checked-keys="['1', '2-2']" />
+			</view>
+		</demo-section>
+
+		<demo-section title="节点过滤" description="输入关键字后调用实例方法 filter(keyword)：命中节点及其祖先保留，祖先链自动展开，命中文字高亮；清空关键字恢复原状">
+			<view class="demo-tree__row">
+				<xq-input v-model="keyword" placeholder="输入节点名过滤，如「二级」" clearable custom-style="margin-bottom: 12px" />
+				<xq-tree ref="filterTreeRef" :data="treeData" default-expand-all />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义节点内容" description="default 插槽回传 node 与 data，行内可放任意内容；配合实例方法 append / remove 在节点上增删子节点">
+			<view class="demo-tree__row">
+				<xq-tree ref="customTreeRef" :data="customData" default-expand-all>
+					<template #default="{ node, data }">
+						<view class="demo-tree__custom">
+							<text class="demo-tree__custom-label">{{ node.label }}</text>
+							<view class="demo-tree__action" @click.stop="onAppend(data)">
+								<text class="demo-tree__action-text">追加</text>
+							</view>
+							<view v-if="node.level > 0" class="demo-tree__action" @click.stop="onRemove(data)">
+								<text class="demo-tree__action-text demo-tree__action-text--danger">删除</text>
+							</view>
+						</view>
+					</template>
+				</xq-tree>
+			</view>
+		</demo-section>
+
+		<demo-section title="高亮当前节点" description="highlight-current 高亮当前节点；点击节点触发 current-change，current-key 可用 v-model:current-key 双向绑定">
+			<view class="demo-tree__row">
+				<xq-tree v-model:current-key="currentKey" :data="treeData" highlight-current default-expand-all @current-change="onCurrentChange" />
+			</view>
+			<view class="demo-tree__tip">
+				<xq-text :text="currentText" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="手风琴与展开行为" description="accordion 同级互斥展开；expand-on-click-node 为 false 时只有点箭头才展开；indent 调整缩进距离">
+			<view class="demo-tree__row">
+				<xq-tree :data="treeData" accordion :indent="24" custom-style="margin-bottom: 12px" />
+				<xq-tree :data="treeData" :expand-on-click-node="false" default-expand-all />
+			</view>
+		</demo-section>
+
+		<demo-section title="字段映射" description="props 配置节点字段名：label / children / disabled / isLeaf / class；node-key 指定 key 字段">
+			<view class="demo-tree__row">
+				<xq-tree :data="mappedData" node-key="key" :props="{ label: 'name', children: 'items', disabled: 'forbidden' }" default-expand-all show-checkbox />
+			</view>
+		</demo-section>
+
+		<demo-section title="禁用节点" description="节点数据上设置 disabled（或由 props.disabled 映射的字段）后，该节点不可勾选、不可点击，复选框为禁用外观">
+			<view class="demo-tree__row">
+				<xq-tree :data="disabledData" show-checkbox default-expand-all />
+			</view>
+		</demo-section>
+
+		<demo-section title="懒加载" description="lazy 配合 load 使用：首次展开时调用 load(node, resolve)，resolve 传入子节点数据；loaded 为空数组时该节点变为叶子并隐藏箭头">
+			<view class="demo-tree__row">
+				<xq-tree :data="lazyData" lazy :load="loadLazy" />
+			</view>
+			<view class="demo-tree__tip">
+				<xq-text :text="'已加载：' + lazyTip" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="空数据" description="data 为空数组时展示 empty-text；可用 empty 插槽自定义空状态">
+			<view class="demo-tree__row">
+				<xq-tree :data="emptyData" />
+			</view>
+		</demo-section>
+
+		<demo-api name="tree" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref, watch } from 'vue'
+	import type { XqTreeCheckInfo, XqTreeData, XqTreeInstance, XqTreeNode } from '@/uni_modules/xq-ui/components/xq-tree/types'
+
+	const clickText = ref('尚未点击节点')
+	const checkText = ref('尚未勾选')
+	const currentText = ref('尚未选择')
+	const keyword = ref('')
+	const currentKey = ref<string | number | null>(null)
+	const lazyTip = ref('无')
+
+	const checkTreeRef = ref<XqTreeInstance | null>(null)
+	const filterTreeRef = ref<XqTreeInstance | null>(null)
+	const customTreeRef = ref<XqTreeInstance | null>(null)
+
+	const treeData: XqTreeData[] = [
+		{
+			id: '1',
+			label: '一级 1',
+			children: [
+				{
+					id: '1-1',
+					label: '二级 1-1',
+					children: [
+						{ id: '1-1-1', label: '三级 1-1-1' },
+						{ id: '1-1-2', label: '三级 1-1-2' },
+					],
+				},
+				{ id: '1-2', label: '二级 1-2' },
+			],
+		},
+		{
+			id: '2',
+			label: '一级 2',
+			children: [
+				{ id: '2-1', label: '二级 2-1' },
+				{ id: '2-2', label: '二级 2-2' },
+			],
+		},
+		{
+			id: '3',
+			label: '一级 3',
+			children: [
+				{ id: '3-1', label: '二级 3-1' },
+				{ id: '3-2', label: '二级 3-2' },
+			],
+		},
+	]
+
+	const customData: XqTreeData[] = [
+		{
+			id: 'c1',
+			label: '文档',
+			children: [
+				{ id: 'c1-1', label: '设计稿' },
+				{ id: 'c1-2', label: '接口文档' },
+			],
+		},
+		{
+			id: 'c2',
+			label: '素材',
+			children: [{ id: 'c2-1', label: '图标' }],
+		},
+	]
+
+	const mappedData: XqTreeData[] = [
+		{
+			key: 'm1',
+			name: '前端',
+			items: [
+				{ key: 'm1-1', name: 'Vue' },
+				{ key: 'm1-2', name: 'React' },
+				{ key: 'm1-3', name: '小程序', forbidden: true },
+			],
+		},
+		{
+			key: 'm2',
+			name: '后端',
+			items: [
+				{ key: 'm2-1', name: 'Java' },
+				{ key: 'm2-2', name: 'Python' },
+			],
+		},
+	]
+
+	const disabledData: XqTreeData[] = [
+		{
+			id: 'd1',
+			label: '已授权模块',
+			children: [
+				{ id: 'd1-1', label: '用户管理' },
+				{ id: 'd1-2', label: '角色管理', disabled: true },
+				{ id: 'd1-3', label: '日志审计' },
+			],
+		},
+	]
+
+	const lazyData: XqTreeData[] = [
+		{ id: 'l1', label: '华东大区' },
+		{ id: 'l2', label: '华南大区' },
+	]
+
+	const emptyData: XqTreeData[] = []
+
+	let appendSeq = 0
+
+	const onNodeClick = (data: XqTreeData) => {
+		clickText.value = `node-click：${String(data['label'])}`
+	}
+
+	const onCheck = (data: XqTreeData, info: XqTreeCheckInfo) => {
+		checkText.value = `勾选：${info.checkedKeys.length} 项，半选：${info.halfCheckedKeys.length} 项`
+	}
+
+	const readChecked = () => {
+		const tree = checkTreeRef.value
+		if (tree === null) return
+		const keys = tree.getCheckedKeys()
+		checkText.value = keys.length === 0 ? '当前没有勾选节点' : `getCheckedKeys()：${keys.join('、')}`
+	}
+
+	const setCheckedSample = () => {
+		const tree = checkTreeRef.value
+		if (tree === null) return
+		tree.setCheckedKeys(['1-1-1', '2-2'])
+		checkText.value = '已通过 setCheckedKeys 勾选 1-1-1 与 2-2'
+	}
+
+	watch(keyword, (value) => {
+		const tree = filterTreeRef.value
+		if (tree !== null) tree.filter(value)
+	})
+
+	const onAppend = (data: XqTreeData) => {
+		const tree = customTreeRef.value
+		if (tree === null) return
+		appendSeq += 1
+		tree.append({ id: `new-${appendSeq}`, label: `新增节点 ${appendSeq}` }, data)
+	}
+
+	const onRemove = (data: XqTreeData) => {
+		const tree = customTreeRef.value
+		if (tree !== null) tree.remove(data)
+	}
+
+	const onCurrentChange = (data: XqTreeData) => {
+		currentText.value = `current-change：${String(data['label'])}`
+	}
+
+	const loadLazy = (node: XqTreeNode, resolve: (data: XqTreeData[]) => void) => {
+		setTimeout(() => {
+			if (node.level === 0) {
+				const list: XqTreeData[] = [
+					{ id: `${node.key}-a`, label: `${node.label} / 上海` },
+					{ id: `${node.key}-b`, label: `${node.label} / 杭州` },
+				]
+				lazyTip.value = `${node.label} 加载完成`
+				resolve(list)
+				return
+			}
+			lazyTip.value = `${node.label} 已到底（返回空数组）`
+			resolve([])
+		}, 400)
+	}
+</script>
+
+<style lang="scss">
+	.demo-tree {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-tree__row {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-tree__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 6px;
+	}
+
+	.demo-tree__actions {
+		display: flex;
+		flex-direction: row;
+		margin-top: 10px;
+	}
+
+	.demo-tree__custom {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.demo-tree__custom-label {
+		flex: 1;
+		font-size: 14px;
+		color: #303133;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.demo-tree__action {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 2px 8px;
+		margin-left: 6px;
+		border-radius: 4px;
+		background-color: #f2f3f5;
+	}
+
+	.demo-tree__action-text {
+		font-size: 12px;
+		color: #4080ff;
+	}
+
+	.demo-tree__action-text--danger {
+		color: #f53f3f;
+	}
+</style>

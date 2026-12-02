@@ -1,28 +1,68 @@
 <template>
 	<view class="demo-empty">
-		<demo-section title="基础用法" description="默认 data 模式，展示主文案">
+		<demo-section title="基础用法" description="默认 data 模式，text 留空回落内置多语言文案">
 			<xq-empty />
 		</demo-section>
 
-		<demo-section title="预设图标" description="mode 可选 data / search / network / order / message">
-			<xq-empty mode="search" text="没有搜到相关内容" custom-style="padding-top: 8px;" />
-			<xq-empty mode="network" text="网络开小差了" description="请检查网络后重试" custom-style="padding-top: 8px;" />
+		<demo-section title="预设场景" description="mode 共 15 种：car / page / search / address / wifi / order / coupon / favor / permission / history / news / message / list / data / network（xq 兼容）">
+			<view class="demo-empty__grid">
+				<view v-for="item in modeList" :key="item.mode" class="demo-empty__grid-item">
+					<xq-empty :mode="item.mode" />
+				</view>
+			</view>
 		</demo-section>
 
-		<demo-section title="操作按钮" description="action 插槽放按钮，引导用户下一步">
-			<xq-empty text="购物车还是空的" description="去挑几件喜欢的商品吧">
-				<template #action>
-					<xq-button type="primary" size="small" @click="onGo">去逛逛</xq-button>
+		<demo-section title="自定义颜色和大小" description="color / icon-color 自定义颜色，icon-size / font-size 自定义大小">
+			<xq-empty text="自定义颜色" mode="data" color="#2979ff" icon-color="#2979ff" :icon-size="80" :font-size="15" />
+		</demo-section>
+
+		<demo-section title="主题色类型" description="type 控制文字与图标的主题色（color / icon-color 未传时生效）">
+			<xq-empty mode="order" text="订单支付超时" type="warning" />
+			<xq-empty mode="permission" text="无权访问" description="请联系管理员开通权限" type="error" custom-style="padding-top: 8px;" />
+		</demo-section>
+
+		<demo-section title="自定义图片" description="image / src 传入图片地址（含 / 或 base64），mode 失效；image-size 控制宽度">
+			<xq-empty image="/static/logo.png" text="自定义图片" />
+			<xq-empty src="/static/logo.png" text="src 命名" :image-size="64" custom-style="padding-top: 8px;" />
+		</demo-section>
+
+		<demo-section title="图片尺寸" description="img-width / img-height 固定宽高，image-size 是宽度的快捷方式">
+			<xq-empty image="/static/logo.png" text="宽 200" :image-size="200" />
+		</demo-section>
+
+		<demo-section title="描述信息" description="description 展示在主文案下方，也可用插槽自定义">
+			<xq-empty mode="search" text="没有搜到相关内容" description="换个关键词试试">
+				<template #description>
+					<text class="demo-empty__desc">插槽描述：试试「xq」「uni-app」等关键词</text>
 				</template>
 			</xq-empty>
 		</demo-section>
 
-		<demo-section title="自定义内容" description="默认插槽可以换成自己的插画">
-			<xq-empty text="自定义插画">
-				<view class="demo-empty__illustration">
-					<text class="demo-empty__illustration-text">插画区</text>
-				</view>
+		<demo-section title="操作按钮" description="bottom 插槽或 default 插槽放按钮，引导用户下一步">
+			<xq-empty mode="cart" text="购物车还是空的" description="去挑几件喜欢的商品吧">
+				<template #bottom>
+					<xq-button type="primary" size="small" shape="circle" @click="onGo">去逛逛</xq-button>
+				</template>
 			</xq-empty>
+			<xq-empty mode="list" text="列表为空" custom-style="padding-top: 8px;">
+				<xq-button size="small" @click="onReload">重新加载</xq-button>
+			</xq-empty>
+		</demo-section>
+
+		<demo-section title="显示控制与间距" description="show=false 卸载组件；marginTop 控制与上一元素的距离">
+			<xq-empty v-if="visible" mode="favor" text="暂无收藏" :margin-top="20" />
+			<xq-button size="small" custom-style="align-self: center;" @click="toggle">{{ visible ? '隐藏' : '显示' }}</xq-button>
+		</demo-section>
+
+		<demo-section title="自定义内容" description="image 插槽可以换成自己的插画，或 mode 留空只显示文字">
+			<xq-empty text="自定义插画">
+				<template #image>
+					<view class="demo-empty__illustration">
+						<text class="demo-empty__illustration-text">插画区</text>
+					</view>
+				</template>
+			</xq-empty>
+			<xq-empty :mode="''" text="纯文字空状态" custom-style="padding-top: 8px;" />
 		</demo-section>
 
 		<demo-api name="empty" />
@@ -30,12 +70,42 @@
 </template>
 
 <script setup lang="ts">
+	import { ref } from 'vue'
 	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqEmptyMode } from '@/uni_modules/xq-ui/components/xq-empty/types'
 
 	const { show } = useToast()
 
+	const visible = ref<boolean>(true)
+
+	const modeList: Array<{ mode: XqEmptyMode }> = [
+		{ mode: 'car' },
+		{ mode: 'page' },
+		{ mode: 'search' },
+		{ mode: 'address' },
+		{ mode: 'wifi' },
+		{ mode: 'order' },
+		{ mode: 'coupon' },
+		{ mode: 'favor' },
+		{ mode: 'permission' },
+		{ mode: 'history' },
+		{ mode: 'news' },
+		{ mode: 'message' },
+		{ mode: 'list' },
+		{ mode: 'data' },
+		{ mode: 'network' },
+	]
+
 	const onGo = () => {
 		show('示例：跳转商品列表由业务页面处理')
+	}
+
+	const onReload = () => {
+		show('点击了重新加载')
+	}
+
+	const toggle = () => {
+		visible.value = !visible.value
 	}
 </script>
 
@@ -45,6 +115,21 @@
 		flex-direction: column;
 	}
 
+	.demo-empty__grid {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.demo-empty__grid-item {
+		width: 50%;
+	}
+
+	.demo-empty__desc {
+		font-size: 12px;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
 	.demo-empty__illustration {
 		display: flex;
 		flex-direction: row;
@@ -52,7 +137,7 @@
 		justify-content: center;
 		width: 96px;
 		height: 64px;
-		margin-bottom: 12px;
+		margin-bottom: 8px;
 		border-radius: 8px;
 		background-color: var(--xq-color-primary-light, #eaf2ff);
 	}

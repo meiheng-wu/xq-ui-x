@@ -177,7 +177,13 @@
 		{ "path": "pages/hooks/useEmitter", "style": { "navigationBarTitleText": "useEmitter" } },
 		{ "path": "pages/hooks/useWindowInfo", "style": { "navigationBarTitleText": "useWindowInfo" } },
 		{ "path": "pages/hooks/useLocale", "style": { "navigationBarTitleText": "useLocale" } }
-	],
+	,{
+    "path": "uni_modules/rice-ui/pages/action-sheet/action-sheet"
+}
+,{
+    "path": "uni_modules/rice-ui/pages/dialog/dialog"
+}
+],
 	"subPackages": [
 		{
 			"root": "pages/componentsA",
@@ -195,6 +201,7 @@
 				{ "path": "slider/index", "style": { "navigationBarTitleText": "Slider 滑块" } },
 				{ "path": "colorPicker/index", "style": { "navigationBarTitleText": "ColorPicker 颜色选择器" } },
 				{ "path": "signature/index", "style": { "navigationBarTitleText": "Signature 签名板" } },
+				{ "path": "avatarCropper/index", "style": { "navigationBarTitleText": "AvatarCropper 头像裁剪" } },
 				{ "path": "rate/index", "style": { "navigationBarTitleText": "Rate 评分" } },
 				{ "path": "picker/index", "style": { "navigationBarTitleText": "Picker 选择器" } },
 				{ "path": "select/index", "style": { "navigationBarTitleText": "Select 选择器" } },
@@ -225,7 +232,8 @@
 				{ "path": "topTips/index", "style": { "navigationBarTitleText": "TopTips 顶部提示" } },
 				{ "path": "transition/index", "style": { "navigationBarTitleText": "Transition 过渡" } },
 				{ "path": "mask/index", "style": { "navigationBarTitleText": "Mask 遮罩层" } },
-				{ "path": "fullScreen/index", "style": { "navigationBarTitleText": "FullScreen 压窗屏", "navigationStyle": "custom" } },
+				{ "path": "tour/index", "style": { "navigationBarTitleText": "Tour 漫游式引导" } },
+				{ "path": "fullScreen/index", "style": { "navigationBarTitleText": "FullScreen 全屏引导", "navigationStyle": "custom" } },
 				{ "path": "navbar/index", "style": { "navigationBarTitleText": "Navbar 导航栏", "navigationStyle": "custom" } },
 				{ "path": "tabs/index", "style": { "navigationBarTitleText": "Tabs 标签" } },
 				{ "path": "tabbar/index", "style": { "navigationBarTitleText": "Tabbar 标签栏" } },
@@ -236,6 +244,8 @@
 				{ "path": "section/index", "style": { "navigationBarTitleText": "Section 章节标题" } },
 				{ "path": "indexList/index", "style": { "navigationBarTitleText": "IndexList 索引列表" } },
 				{ "path": "dropdown/index", "style": { "navigationBarTitleText": "Dropdown 下拉菜单" } },
+				{ "path": "tooltip/index", "style": { "navigationBarTitleText": "Tooltip 文字提示" } },
+				{ "path": "popconfirm/index", "style": { "navigationBarTitleText": "Popconfirm 气泡确认框" } },
 				{ "path": "noNetwork/index", "style": { "navigationBarTitleText": "NoNetwork 无网络" } },
 				{ "path": "rootPortal/index", "style": { "navigationBarTitleText": "RootPortal 根门户" } }
 			]
@@ -252,12 +262,17 @@
 				{ "path": "image/index", "style": { "navigationBarTitleText": "Image 图片" } },
 				{ "path": "divider/index", "style": { "navigationBarTitleText": "Divider 分割线" } },
 				{ "path": "text/index", "style": { "navigationBarTitleText": "Text 文本" } },
+				{ "path": "tree/index", "style": { "navigationBarTitleText": "Tree 树形控件" } },
 				{ "path": "empty/index", "style": { "navigationBarTitleText": "Empty 空状态" } },
 				{ "path": "progress/index", "style": { "navigationBarTitleText": "Progress 进度条" } },
+				{ "path": "qrcode/index", "style": { "navigationBarTitleText": "Qrcode 二维码" } },
+				{ "path": "watermark/index", "style": { "navigationBarTitleText": "Watermark 水印" } },
 				{ "path": "skeleton/index", "style": { "navigationBarTitleText": "Skeleton 骨架屏" } },
 				{ "path": "collapse/index", "style": { "navigationBarTitleText": "Collapse 折叠面板" } },
+				{ "path": "descriptions/index", "style": { "navigationBarTitleText": "Descriptions 描述列表" } },
 				{ "path": "countDown/index", "style": { "navigationBarTitleText": "CountDown 倒计时" } },
 				{ "path": "countTo/index", "style": { "navigationBarTitleText": "CountTo 数字滚动" } },
+				{ "path": "statistic/index", "style": { "navigationBarTitleText": "Statistic 统计数值" } },
 				{ "path": "swiper/index", "style": { "navigationBarTitleText": "Swiper 轮播" } },
 				{ "path": "noticeBar/index", "style": { "navigationBarTitleText": "NoticeBar 通告栏" } },
 				{ "path": "table/index", "style": { "navigationBarTitleText": "Table 表格" } },
@@ -272,7 +287,8 @@
 				{ "path": "fab/index", "style": { "navigationBarTitleText": "Fab 悬浮按钮" } },
 				{ "path": "gap/index", "style": { "navigationBarTitleText": "Gap 间隔槽" } },
 				{ "path": "safeBottom/index", "style": { "navigationBarTitleText": "SafeBottom 底部安全区" } },
-				{ "path": "statusBar/index", "style": { "navigationBarTitleText": "StatusBar 状态栏" } }
+				{ "path": "statusBar/index", "style": { "navigationBarTitleText": "StatusBar 状态栏" } },
+				{ "path": "configProvider/index", "style": { "navigationBarTitleText": "ConfigProvider 配置容器" } }
 			]
 		}
 	],

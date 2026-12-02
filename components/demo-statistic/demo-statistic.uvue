@@ -1,0 +1,256 @@
+<template>
+	<view class="demo-statistic">
+		<demo-section title="基础用法" description="标题 + 数值 + 前后缀；precision 控制小数位，group-separator 控制千分位">
+			<view class="demo-statistic__grid">
+				<view class="demo-statistic__grid-item">
+					<xq-statistic title="日活跃用户" :value="268500" />
+				</view>
+				<view class="demo-statistic__grid-item">
+					<xq-statistic title="男女比例" :value="138" suffix="/100" />
+				</view>
+				<view class="demo-statistic__grid-item">
+					<xq-statistic title="交易总额" :value="82674" prefix="¥" />
+				</view>
+				<view class="demo-statistic__grid-item">
+					<xq-statistic title="反馈数" :value="562" suffix="条" />
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="标题与前后缀插槽" description="title / prefix / suffix 三个插槽可放图标、提示等任意元素，替换同名属性">
+			<view class="demo-statistic__grid">
+				<view class="demo-statistic__grid-item">
+					<xq-statistic :value="268500">
+						<template #title>
+							<view class="demo-statistic__title">
+								<text class="demo-statistic__title-text">日活跃用户</text>
+								<xq-icon name="info" :size="12" color="#909399" />
+							</view>
+						</template>
+					</xq-statistic>
+				</view>
+				<view class="demo-statistic__grid-item">
+					<xq-statistic title="点赞数" :value="8267">
+						<template #suffix>
+							<xq-icon name="thumb-up" :size="16" color="#909399" />
+						</template>
+					</xq-statistic>
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="精度与分隔符" description="precision 超出位数截断（不四舍五入）；decimal-separator / group-separator 可自定义，group-separator 传空串取消千分位">
+			<view class="demo-statistic__grid">
+				<view class="demo-statistic__grid-item">
+					<xq-statistic title="precision=2" :value="3.1415926" :precision="2" />
+				</view>
+				<view class="demo-statistic__grid-item">
+					<xq-statistic title="千分位改空格" :value="1234567.891" :precision="2" group-separator=" " decimal-separator="," />
+				</view>
+				<view class="demo-statistic__grid-item">
+					<xq-statistic title="取消千分位" :value="1234567" group-separator="" />
+				</view>
+				<view class="demo-statistic__grid-item">
+					<xq-statistic title="整数补零" :value="12" :precision="3" />
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义格式化" description="formatter 接收原始数值，返回内容优先于精度与分隔符">
+			<view class="demo-statistic__grid">
+				<view class="demo-statistic__grid-item">
+					<xq-statistic title="金额（万）" :value="82800" :formatter="formatterWan" />
+				</view>
+				<view class="demo-statistic__grid-item">
+					<xq-statistic title="完成率" :value="0.876" :formatter="formatterPercent" />
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="数值样式" description="value-style 只作用于数值区，支持 CSS 字符串或键值对对象">
+			<view class="demo-statistic__grid">
+				<view class="demo-statistic__grid-item">
+					<xq-statistic title="收入" :value="128800" prefix="¥" value-style="color: #18b668;" />
+				</view>
+				<view class="demo-statistic__grid-item">
+					<xq-statistic title="支出" :value="8600" prefix="¥" :value-style="{ color: '#fa5151' }" />
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-section title="动态数值" description="value 为响应式数据，变化后立即按当前规则重新格式化">
+			<view class="demo-statistic__row">
+				<xq-statistic title="实时订单量" :value="dynamicValue" />
+			</view>
+			<view class="demo-statistic__actions">
+				<xq-button size="small" type="primary" plain @click="onRandom">随机换一个数</xq-button>
+				<xq-button size="small" plain @click="onReset">重置</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="统计卡片" description="标题插槽 + 数值 + 底部趋势自由拼装">
+			<view class="demo-statistic__cards">
+				<view class="demo-statistic__card">
+					<xq-statistic :value="98500">
+						<template #title>
+							<view class="demo-statistic__title">
+								<text class="demo-statistic__title-text">日活跃用户</text>
+								<xq-icon name="info" :size="12" color="#909399" />
+							</view>
+						</template>
+					</xq-statistic>
+					<view class="demo-statistic__card-foot">
+						<text class="demo-statistic__card-foot-text">较昨日</text>
+						<view class="demo-statistic__card-trend">
+							<text class="demo-statistic__card-trend-text demo-statistic__card-trend-text--up">24%</text>
+							<xq-icon name="arrow-up" :size="12" color="#18b668" />
+						</view>
+					</view>
+				</view>
+
+				<view class="demo-statistic__card">
+					<xq-statistic :value="693700">
+						<template #title>
+							<view class="demo-statistic__title">
+								<text class="demo-statistic__title-text">月活跃用户</text>
+								<xq-icon name="info" :size="12" color="#909399" />
+							</view>
+						</template>
+					</xq-statistic>
+					<view class="demo-statistic__card-foot">
+						<text class="demo-statistic__card-foot-text">较上月</text>
+						<view class="demo-statistic__card-trend">
+							<text class="demo-statistic__card-trend-text demo-statistic__card-trend-text--down">12%</text>
+							<xq-icon name="arrow-down" :size="12" color="#fa5151" />
+						</view>
+					</view>
+				</view>
+
+				<view class="demo-statistic__card">
+					<xq-statistic :value="72000" prefix="¥" />
+					<view class="demo-statistic__card-foot">
+						<text class="demo-statistic__card-foot-text">今日新增交易</text>
+						<view class="demo-statistic__card-trend">
+							<text class="demo-statistic__card-trend-text demo-statistic__card-trend-text--up">16%</text>
+							<xq-icon name="arrow-up" :size="12" color="#18b668" />
+						</view>
+					</view>
+				</view>
+			</view>
+		</demo-section>
+
+		<demo-api name="statistic" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+
+	const dynamicValue = ref(268500)
+
+	const formatterWan = (value: number): string => {
+		if (value >= 10000) return `${(value / 10000).toFixed(1)} 万`
+		return String(value)
+	}
+
+	const formatterPercent = (value: number): string => `${(value * 100).toFixed(1)}%`
+
+	const onRandom = () => {
+		dynamicValue.value = Math.floor(Math.random() * 100000)
+	}
+
+	const onReset = () => {
+		dynamicValue.value = 268500
+	}
+</script>
+
+<style lang="scss">
+	.demo-statistic {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-statistic__grid {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.demo-statistic__grid-item {
+		display: flex;
+		flex-direction: column;
+		width: 50%;
+		margin-bottom: 16px;
+	}
+
+	.demo-statistic__title {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.demo-statistic__title-text {
+		margin-right: 4px;
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 20px;
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.demo-statistic__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.demo-statistic__actions {
+		display: flex;
+		flex-direction: row;
+		margin-top: 12px;
+	}
+
+	.demo-statistic__cards {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-statistic__card {
+		display: flex;
+		flex-direction: column;
+		margin-bottom: 12px;
+		padding: 16px;
+		border-radius: var(--xq-border-radius-lg, 10px);
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.demo-statistic__card-foot {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 12px;
+	}
+
+	.demo-statistic__card-foot-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-statistic__card-trend {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.demo-statistic__card-trend-text {
+		margin-right: 2px;
+		font-size: var(--xq-font-size-sm, 12px);
+	}
+
+	.demo-statistic__card-trend-text--up {
+		color: var(--xq-color-success, #18b668);
+	}
+
+	.demo-statistic__card-trend-text--down {
+		color: var(--xq-color-error, #fa5151);
+	}
+</style>

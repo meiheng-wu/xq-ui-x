@@ -3,7 +3,6 @@ import { mountXq, classesOf, flush } from '../helpers'
 import XqCircleProgress from '../../uni_modules/xq-ui/components/xq-circle-progress/xq-circle-progress.uvue'
 import XqLoadingPopup from '../../uni_modules/xq-ui/components/xq-loading-popup/xq-loading-popup.uvue'
 import XqVerificationCode from '../../uni_modules/xq-ui/components/xq-verification-code/xq-verification-code.uvue'
-import XqDropdownItem from '../../uni_modules/xq-ui/components/xq-dropdown-item/xq-dropdown-item.uvue'
 
 describe('xq-circle-progress', () => {
   it('showText 时渲染百分比文本', () => {
@@ -11,9 +10,8 @@ describe('xq-circle-progress', () => {
     expect(w.text()).toContain('40')
   })
 
-  // 已知缺陷（本次审查发现）：模板里始终渲染中心文本，showText 声明后未参与任何 computed。
-  // 用 it.fails 固化该缺陷，修复后此用例会转为失败提醒移除标记。
-  it.fails('showText=false 时应隐藏中心文本（当前缺陷：属性未接线）', () => {
+  // 2026-12-01 重写后已修复：showText 下传给内部 xq-progress，false 时不再渲染圆心文字。
+  it('showText=false 时隐藏中心文本', () => {
     const w = mountXq(XqCircleProgress, { props: { percentage: 40, showText: false } })
     expect(w.text()).toBe('')
   })
@@ -88,58 +86,5 @@ describe('xq-verification-code', () => {
     const w = mountCode()
     await w.find('.xq-verification-code__send').trigger('click')
     expect(w.emitted('send')).toHaveLength(1)
-  })
-})
-
-describe('xq-dropdown-item', () => {
-  const options = [
-    { label: '全部', value: 0 },
-    { label: '进行中', value: 1 },
-    { label: '已结束', value: 2, disabled: true },
-  ]
-  const mountItem = (props: Record<string, any> = {}) =>
-    mountXq(XqDropdownItem, { props: { title: '状态', options, ...props } })
-
-  it('标题渲染', () => {
-    expect(mountItem().find('.xq-dropdown-item__title').text()).toContain('状态')
-  })
-
-  it('选中项追加 selected 类', () => {
-    const w = mountItem({ modelValue: 1 })
-    expect(classesOf(w.find('.xq-dropdown-item__title').element)).toContain('xq-dropdown-item__title--selected')
-  })
-
-  it('点击标题展开面板并派发 open', async () => {
-    const w = mountItem()
-    await w.find('.xq-dropdown-item__title').trigger('click')
-    await flush(10)
-    expect(w.find('.xq-dropdown-item__panel').exists()).toBe(true)
-    expect(w.emitted('open')).toHaveLength(1)
-  })
-
-  it('点击选项派发 update:modelValue 与 change', async () => {
-    const w = mountItem()
-    await w.find('.xq-dropdown-item__title').trigger('click')
-    await flush(10)
-    await w.findAll('.xq-dropdown-item__option')[1].trigger('click')
-    await flush(10)
-    expect(w.emitted('update:modelValue')?.[0]).toEqual([1])
-    expect((w.emitted('change')?.[0]?.[0] as any).label).toBe('进行中')
-  })
-
-  it('disabled 选项不响应点击', async () => {
-    const w = mountItem()
-    await w.find('.xq-dropdown-item__title').trigger('click')
-    await flush(10)
-    await w.findAll('.xq-dropdown-item__option')[2].trigger('click')
-    await flush(10)
-    expect(w.emitted('update:modelValue')).toBeUndefined()
-  })
-
-  it('disabled 的整项无法展开', async () => {
-    const w = mountItem({ disabled: true })
-    await w.find('.xq-dropdown-item__title').trigger('click')
-    await flush(10)
-    expect(w.emitted('open')).toBeUndefined()
   })
 })

@@ -32,9 +32,12 @@ const sys = {
   getClipboardData: (o: any) => { o && o.success && o.success({ data: '' }) },
   getStorageSync: () => '', setStorageSync: noop, removeStorageSync: noop,
   onThemeChange: noop, offThemeChange: noop, setAppTheme: noop,
+  onAppThemeChange: noop, offAppThemeChange: noop, onHostThemeChange: noop, offHostThemeChange: noop,
   onNetworkStatusChange: noop, offNetworkStatusChange: noop,
   getNetworkType: (o: any) => { o && o.success && o.success({ networkType: 'wifi' }) },
   request: noop, connectSocket: noop, canvasToTempFilePath: noop,
+  pageScrollTo: noop,
+  vibrateShort: (o?: any) => { o && o.success && o.success({}) },
   $emit: noop, $on: noop, $off: noop,
 }
 ;(globalThis as any).getCurrentPages = () => []
