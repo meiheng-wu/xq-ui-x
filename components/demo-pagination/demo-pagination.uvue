@@ -1,18 +1,93 @@
 <template>
 	<view class="demo-pagination">
-		<demo-section title="基础用法" description="total + page-size 计算页数，v-model 绑定当前页">
-			<xq-pagination v-model="page1" :total="97" :page-size="10" @change="onChange" />
+		<demo-section title="基础用法" description="layout 表示需要显示的内容，逗号分隔，依次显示：prev（上一页）、pager（页码）、next（下一页）">
+			<xq-pagination layout="prev, pager, next" :total="50" />
+			<view class="demo-pagination__gap" />
+			<xq-pagination layout="prev, pager, next" :total="1000" />
+		</demo-section>
+
+		<demo-section title="设置最大页码按钮数" description="总页数超过 7 页时会折叠；pager-count 可设置最大页码按钮数（5-21 的奇数）">
+			<xq-pagination layout="prev, pager, next" :page-size="20" :pager-count="11" :total="1000" />
+		</demo-section>
+
+		<demo-section title="带有背景色的分页" description="设置 background 为分页按钮添加背景色，当前页实底主色">
+			<xq-pagination layout="prev, pager, next" background :total="1000" />
+		</demo-section>
+
+		<demo-section title="小型分页" description="size=small 在空间有限的场景使用">
+			<xq-pagination layout="prev, pager, next" size="small" :total="50" />
+			<view class="demo-pagination__gap" />
+			<xq-pagination layout="prev, pager, next" size="small" background :total="50" />
+		</demo-section>
+
+		<demo-section title="只有一页时隐藏" description="hide-on-single-page 控制只有一页时是否隐藏整个分页器">
+			<view class="demo-pagination__row">
+				<xq-text text="hide-on-single-page" size="sm" color="#909399" />
+				<xq-switch v-model="hideSingle" size="small" />
+			</view>
+			<view class="demo-pagination__gap" />
+			<xq-pagination layout="prev, pager, next" :hide-on-single-page="hideSingle" :total="5" />
+		</demo-section>
+
+		<demo-section title="附加功能：总条数" description="total 显示「共 N 条」文案（i18n 内置）">
+			<xq-pagination layout="total, prev, pager, next" :total="1000" v-model:current-page="totalPage" @current-change="onCurrentChange" />
+		</demo-section>
+
+		<demo-section title="附加功能：页码大小切换" description="layout 加 sizes；page-sizes 为选项数组，v-model:page-size 双向绑定">
+			<xq-pagination
+				layout="sizes, prev, pager, next"
+				:total="1000"
+				:page-sizes="[100, 200, 300, 400]"
+				v-model:page-size="pageSize2"
+				v-model:current-page="page2"
+				@size-change="onSizeChange"
+				@current-change="onCurrentChange"
+			/>
 			<view class="demo-pagination__tip">
-				<xq-text :text="'当前第 ' + page1 + ' 页'" size="sm" color="#909399" />
+				<xq-text :text="'每页 ' + pageSize2 + ' 条，当前第 ' + page2 + ' 页'" size="sm" color="#909399" />
 			</view>
 		</demo-section>
 
-		<demo-section title="简易模式" description="simple 只显示 当前页/总页数，适合列表底部">
-			<xq-pagination v-model="page2" :total="42" :page-size="10" simple />
+		<demo-section title="附加功能：跳页" description="layout 加 jumper，输入页码回车或失焦后跳转">
+			<xq-pagination layout="prev, pager, next, jumper" :total="1000" v-model:current-page="page3" @current-change="onCurrentChange" />
 		</demo-section>
 
-		<demo-section title="自定义颜色" description="active-color 换激活色">
-			<xq-pagination v-model="page3" :total="120" :page-size="10" active-color="success" />
+		<demo-section title="附加功能：全部组合" description="total + sizes + prev + pager + next + jumper；所有功能排在同一行，超出屏宽可左右滑动">
+			<xq-pagination layout="total, sizes, prev, pager, next, jumper" :total="400" :page-sizes="[100, 200, 300, 400]" v-model:page-size="pageSize4" v-model:current-page="page4" @size-change="onSizeChange" @current-change="onCurrentChange" />
+		</demo-section>
+
+		<demo-section title="自定义功能顺序" description="layout 逗号分隔的书写顺序就是显示顺序，可任意排列；-> 表示其后功能靠右">
+			<view class="demo-pagination__row demo-pagination__row--flat">
+				<xq-text text="当前 layout：" size="sm" color="#909399" />
+				<xq-text :text="customLayout" size="sm" />
+			</view>
+			<view class="demo-pagination__gap" />
+			<xq-pagination :layout="customLayout" :total="400" :page-sizes="[100, 200, 300, 400]" v-model:page-size="pageSize5" v-model:current-page="page5" @size-change="onSizeChange" @current-change="onCurrentChange" />
+			<view class="demo-pagination__gap" />
+			<view class="demo-pagination__row">
+				<xq-subsection v-model="layoutIndex" :list="layoutPresets" size="small" />
+			</view>
+		</demo-section>
+
+		<demo-section title="上一页/下一页文字" description="prev-text / next-text 替代图标显示文字（留空用内置 i18n 文案）">
+			<xq-pagination layout="prev, pager, next" prev-text="上一页" next-text="下一页" :total="500" />
+			<view class="demo-pagination__gap" />
+			<xq-pagination layout="prev, pager, next" prev-text="Prev" next-text="Next" :total="500" background />
+		</demo-section>
+
+		<demo-section title="禁用与默认值" description="disabled 禁用整个分页器；default-current-page / default-page-size 设非受控初始值">
+			<view class="demo-pagination__row">
+				<xq-text text="disabled" size="sm" color="#909399" />
+				<xq-switch v-model="disabled" size="small" />
+			</view>
+			<view class="demo-pagination__gap" />
+			<xq-pagination layout="prev, pager, next" :total="1000" :default-current-page="5" :disabled="disabled" />
+		</demo-section>
+
+		<demo-section title="自定义内容" description="layout 加 slot，默认插槽内容插入指定位置">
+			<xq-pagination layout="prev, pager, next, slot" :total="500">
+				<xq-text text="共 50 页" size="sm" color="#909399" />
+			</xq-pagination>
 		</demo-section>
 
 		<demo-api name="pagination" />
@@ -20,17 +95,38 @@
 </template>
 
 <script setup lang="ts">
-	import { ref } from 'vue'
+	import { computed, ref } from 'vue'
 	import { useToast } from '@/uni_modules/xq-ui'
 
 	const { show } = useToast()
 
-	const page1 = ref(3)
-	const page2 = ref(2)
+	const hideSingle = ref(false)
+	const totalPage = ref(5)
+	const pageSize2 = ref(100)
+	const page2 = ref(5)
 	const page3 = ref(5)
+	const pageSize4 = ref(100)
+	const page4 = ref(4)
+	const disabled = ref(false)
+	const pageSize5 = ref(100)
+	const page5 = ref(2)
 
-	const onChange = (page: number) => {
-		show(`切换到第 ${page} 页`)
+	/** 自定义顺序预设：layout 书写顺序即显示顺序 */
+	const layoutPresets = ['常规', '跳页靠前', '靠右', '极简']
+	const layoutPresetValues = [
+		'total, sizes, prev, pager, next, jumper',
+		'jumper, prev, pager, next, sizes, total',
+		'prev, pager, next, ->, sizes',
+		'pager, next',
+	]
+	const layoutIndex = ref(0)
+	const customLayout = computed<string>(() => layoutPresetValues[layoutIndex.value] ?? layoutPresetValues[0])
+
+	const onSizeChange = (val: number) => {
+		show(`每页条数：${val}`)
+	}
+	const onCurrentChange = (val: number) => {
+		show(`当前页：${val}`)
 	}
 </script>
 
@@ -38,6 +134,21 @@
 	.demo-pagination {
 		display: flex;
 		flex-direction: column;
+	}
+
+	.demo-pagination__gap {
+		height: 12px;
+	}
+
+	.demo-pagination__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 8px;
+	}
+
+	.demo-pagination__row--flat {
+		margin-bottom: 0;
 	}
 
 	.demo-pagination__tip {
