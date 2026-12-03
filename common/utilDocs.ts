@@ -831,8 +831,8 @@ export const utilDocs: Record<string, UtilDoc> = {
 		returns: 'modal 控制器：show（仅确认）、confirm（确认+取消）、confirmAsync / alertAsync（Promise 版）、close、clearLoading',
 		cases: [
 			{
-				title: 'alert 仅确认',
-				desc: 'show 只展示确认按钮',
+				title: 'show 仅确认',
+				desc: 'show 默认只展示确认按钮，alert 为其强制版别名',
 				code: `const modal = useModal()\nmodal.show({ title: '提示', content: '提交成功' })`,
 				run: () => {
 					const modal = useModal()
