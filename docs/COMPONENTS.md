@@ -1,12 +1,15 @@
 # Xq UI X 组件使用文档
 
-> 适用版本 `0.1.0`。**82 个组件目录全部完成**，每个组件的完整 API 表（属性/事件/插槽/expose）由示例工程 `Xq UI X/common/docs.ts` 维护并在组件文档页内联渲染（`<demo-api name="xxx" />`），演示代码见 `Xq UI X/components/demo-<组件名>/`，可直接运行。
+> 适用版本 `0.2.0`。**115 个组件目录全部完成**，每个组件的完整 API 表（属性/事件/插槽/expose）由示例工程 `Xq UI X/common/docs.ts` 维护并在组件文档页内联渲染（`<demo-api name="xxx" />`），演示代码见 `Xq UI X/components/demo-<组件名>/`，可直接运行。
 > 规划与架构见 [docs/PLAN.md](PLAN.md)，改动记录见 [docs/CHANGELOG-2026-11-28.md](CHANGELOG-2026-11-28.md)。
 
 ## 目录
 
 - [快速上手](#快速上手)
+- [平台支持矩阵](#平台支持矩阵)
+- [类型导入（全面拥抱 TS）](#类型导入全面拥抱-ts)
 - [全局配置](#全局配置)
+- [国际化（i18n）](#国际化i18n)
 - [主题系统](#主题系统)
 - [组件总览](#组件总览)
 - [基础组件](#基础组件)：[xq-button](#xq-button-按钮) / [xq-button-group](#xq-button-group-按钮组) / [xq-icon](#xq-icon-图标) / [xq-tag](#xq-tag-标签) / [xq-divider](#xq-divider-分割线)
@@ -25,12 +28,12 @@
 | 分类 | 组件 |
 |---|---|
 | 基础 | badge / button / button-group / icon / tag / divider / text / link / image / lazy-load / avatar / avatar-group / avatar-cropper |
-| 布局 | row / col / cell / cell-group / card / grid / layout（栅格）/ gap |
-| 导航 | navbar / tabbar / tabs / subsection / index-list / index-item / dropdown / dropdown-menu / dropdown-item / tooltip / pagination / back-top / fab |
-| 表单 | input / textarea / search / number-box / switch / checkbox / checkbox-group / radio / radio-group / slider / picker / calendar / date-picker / date-picker-pane / keyboard / upload / verification-code / form / form-item / transfer |
-| 反馈 | toast / modal / action-sheet / popup / tour / mask / loading / loading-popup / skeleton / progress / circle-progress / notice-bar / steps / time-line / time-line-item / empty / no-network / alert-tips / top-tips / transition / read-more / count-down / count-to |
-| 数据展示 | table / table-plus / tr / th / td / tree / waterfall / collapse / collapse-item / descriptions / descriptions-item / section / statistic |
-| 特殊 | swiper / sticky / full-screen / root-portal / status-bar / safe-bottom / config-provider |
+| 布局 | row / col / cell / cell-group / card / grid / gap / section / sticky / status-bar / safe-bottom |
+| 导航 | navbar / tabbar / tabs / subsection / index-list / index-item / dropdown / dropdown-menu / dropdown-item / tooltip / pagination / back-top / fab / root-portal |
+| 表单 | input / input-otp / textarea / search / number-box / switch / checkbox / checkbox-group / radio / radio-group / slider / picker / time-picker / time-select / select / tree-select / calendar / date-picker / date-picker-pane / keyboard / upload / verification-code / color-picker / color-picker-panel / form / form-item / transfer / rate |
+| 反馈 | toast / modal / popconfirm / action-sheet / popup / tour / tour-overlay / tour-step / mask / loading / loading-popup / skeleton / progress / circle-progress / notice-bar / steps / step / time-line / time-line-item / empty / no-network / alert-tips / top-tips / transition / read-more / count-down / count-to / statistic |
+| 数据展示 | table / table-column / table-plus / tr / th / td / tree / waterfall / collapse / collapse-item / descriptions / descriptions-item / qrcode / watermark / md-inline / file-preview / file-viewer |
+| 特殊 | swiper / full-screen / config-provider / signature |
 
 数据展示类组件（table / table-plus / tree / tr / th / td / waterfall / lazy-load / read-more / image 等）与容器子件（collapse-item / time-line-item / index-item / dropdown-item / cell-group / tour-step / \*-group）的 API 已并入各自演示页的 `<demo-api>` 表格。其中 `table` 为 xq-table 的组合式 / 声明式双模式表格（组合式：xq-tr / xq-th / xq-td 自由拼装；声明式：xq-table-column 声明列，支持多选 / 排序 / 筛选 / formatter），`table-plus` 为基于其二次封装的数据驱动表格（columns 配置式）；两者演示页与 API 文档相互独立（Table 页含 table / tableColumn / tr / th / td 条目，TablePlus 页为 tablePlus 条目）。`tree` 树形控件：复选框级联 / 半选、checkStrictly、手风琴、默认展开与勾选、过滤、懒加载、自定义节点插槽，并提供 append / remove / insertBefore / insertAfter 等实例方法（拖拽归入暂不支持项）。
 
@@ -45,14 +48,26 @@ import App from './App.uvue'
 import { createSSRApp } from 'vue'
 // 必须使用命名导入
 import { xqUi } from '@/uni_modules/xq-ui'
+import themes from './xq-ui.theme'
 
 export function createApp() {
 	const app = createSSRApp(App)
 	app.use(xqUi, {
-		config: {
-			unit: 'px',
-			theme: { defaultMode: 'auto', force: false },
+		// 主题：三种形态见「主题系统」
+		theme: {
+			themes, // XqTheme[]；不传则只用内置主题
+			defaultTheme: 'xq',
+			defaultDarkMode: 'auto', // 'auto' | 'light' | 'dark'
+			isForce: false, // true 时每次启动都使用上面的默认值，忽略用户已保存的选择
 		},
+		// 国际化：见「国际化」
+		locale: {
+			defaultLocale: 'zh-CN',
+		},
+		config: {
+			unit: 'px', // 'px' | 'rpx'，数字尺寸默认补的单位
+		},
+		debugMode: false,
 	})
 	return { app }
 }
@@ -84,19 +99,177 @@ export function createApp() {
 </template>
 ```
 
-**环境要求**：HBuilderX ≥ 5.25；uni-app x 蒸汽模式（`"uni-app-x": { "vapor": true }`）；仅 TS / JS；目标平台 Android + iOS。
+**环境要求**：HBuilderX ≥ 5.25；uni-app x 蒸汽模式（`"uni-app-x": { "vapor": true }`）；仅 TS / JS；目标平台见下方「平台支持矩阵」。
+
+## 平台支持矩阵
+
+全部 115 个组件按同一套约束编写，一次开发即可编译到下表全部平台。**每个组件页顶部的平台标签与下表一致。**
+
+| 平台 | 渲染模式 | 编译 | 实测 | 暗黑模式跟随系统 | 备注 |
+|---|---|---|---|---|---|
+| App-Android | 蒸汽模式 · 字节码 | ✅ | ✅ 真机 | ✅ `uni.setAppTheme` + 媒体查询 | 需项目开启 darkmode |
+| App-iOS | 蒸汽模式 · 字节码 | ✅ | 编译通过 | ✅ 同上 | — |
+| App-Harmony | 蒸汽模式 · 字节码 | ✅ | 编译通过 | ✅ 同上 | — |
+| Web（H5） | VDOM | ✅ | ✅ 浏览器 | ✅ `prefers-color-scheme` + `onHostThemeChange` | — |
+| 微信小程序 | VDOM | ✅ | 开发者工具 | ✅ `getSystemInfoSync().theme` | 需 `mp-weixin.darkmode: true` |
+| 支付宝小程序 | VDOM | ✅ | 编译通过 | ✅ `getSystemInfoSync().theme` | 需 `mp-alipay.darkmode: true`；见下方说明 |
+| 百度 / 抖音 / QQ 小程序 | VDOM | ✅ | 编译通过 | 视宿主实现 | `package.json` 已声明，按微信同款约束编写 |
+
+**支付宝小程序说明**
+
+1. 支付宝**不支持** `uni.getAppBaseInfo`、`uni.onThemeChange`。组件库已针对这两点做了适配：小程序端统一用 `uni.getSystemInfoSync().theme` 读系统主题，监听 API 不存在时静默跳过（不报错）。
+2. 要让 `theme` 字段有值，必须在 `manifest.json` 的 `mp-alipay` 节点下声明 `"darkmode": true`，并提供 `theme.json`（与微信一致）。
+3. 组件库内所有依赖 DOM 的逻辑都在运行时以 `typeof document !== 'undefined'` / `hasDom()` 守卫，支付宝端自动走非 DOM 分支。
+
+**条件编译约定**：`#ifdef APP` 为蒸汽模式三端；`#ifdef WEB` 为 Web；`#ifdef MP` 覆盖全部小程序（含支付宝）。组件库不使用 `#ifdef MP-WEIXIN` 之类的单平台分支，保证新增小程序平台零改动。
+
+## 类型导入（全面拥抱 TS）
+
+组件库的全部公共类型都从**统一出口**导出，支持外部 `import type`，零运行时副作用。类型清单与分类见源码 `uni_modules/xq-ui/types/index.ts`。
+
+```ts
+// 推荐：从包根导入
+import type {
+	// 安装选项
+	XqOptions, XqTheme, XqThemeColor, XqThemeOptions, DarkMode,
+	// 国际化
+	XqLocale, XqLocaleSchema, XqLocaleKey, XqLocaleNamespace,
+	// 组件 Props / 数据结构
+	XqButtonType, XqPickerOption, XqTableColumn, XqFormRule, XqUploadFile,
+	// 组件实例（模板 ref 的类型）
+	XqFormInstance, XqTableBaseInstance, XqCalendarInstance, XqTooltipInstance,
+	// Hooks 返回值
+	XqUseToast, XqUseModal, XqNamespacedT,
+	// 请求层
+	RequestOptions, RequestConfig, RequestInterceptor,
+} from '@/uni_modules/xq-ui'
+
+// 也可以直接从 types 目录导入（路径更短时）
+import type { XqButtonType } from '@/uni_modules/xq-ui/types'
+```
+
+### 模板 ref 的类型
+
+有 `defineExpose` 的组件都提供对应的 `Xq*Instance` 接口：
+
+```vue
+<template>
+	<xq-form ref="formRef">
+		<xq-calendar ref="calendarRef" />
+		<xq-tooltip ref="tooltipRef" content="提示" />
+	</xq-form>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import type { XqFormInstance, XqCalendarInstance, XqTooltipInstance } from '@/uni_modules/xq-ui'
+
+	const formRef = ref<XqFormInstance | null>(null)
+	const calendarRef = ref<XqCalendarInstance | null>(null)
+	const tooltipRef = ref<XqTooltipInstance | null>(null)
+
+	const submit = async () => {
+		const valid = await formRef.value?.validate()
+		if (valid !== true) return
+		calendarRef.value?.open()
+	}
+</script>
+```
+
+### 类型分类速查
+
+| 分类 | 代表类型 | 说明 |
+|---|---|---|
+| 安装 / 主题 | `XqOptions` `XqTheme` `XqThemeColor` `XqThemeOptions` `DarkMode` `RootPayload` | `app.use` 入参与运行时主题 API |
+| 国际化 | `XqLocale` `XqLocaleSchema` `XqLocaleKey` `XqLocaleNamespace` `XqTReplacements` | 语言包结构与强类型键名 |
+| 运行时配置 | `XqConfig` `XqSize` `XqZIndexConfig` `XqDebugMode` | `setConfig` / z-index |
+| Hooks | `XqUseToast` `XqUseModal` `XqFormInjectResult` `XqCountDownOptions` `XqRouterConfig` | composable 返回值 |
+| 请求 | `RequestOptions` `RequestConfig` `RequestInterceptor` `RequestMeta` `HttpPluginOptions` | `http` / `Request` |
+| 组件 | `Xq*Props` `Xq*Instance` `Xq*Event` 及各组件数据结构 | 每个组件目录下的 `types.ts` |
+| 工具数据结构 | `XqFileSource` `ResolvedFile` `XqFileErrorCode` `MdNode` `CsvResult` `XlsxResult` `XqColorParsed` | 工具函数的入参 / 返回 |
+
+**几个有意设计的类型约束**
+
+- `XqPickerOption.raw`、`XqUploadFile.response`、`XqFormValue` 为 `unknown`：组件只透传、不解析其结构，读取具体字段前请自行 `typeof` 收窄或断言，例如 `(item.response as { url: string }).url`。
+- 语言包键名是**强类型**的：`useLocale('xqModal').t('confirmText')` 拼错键名会在编辑器直接报红（由 zh-CN 语言包自动推导）。
 
 ## 全局配置
 
-`app.use(xqUi, { config })` 支持的字段：
+`app.use(xqUi, options)` 支持的字段（类型 `XqOptions`）：
 
 | 字段 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
 | `config.unit` | `'px' \| 'rpx'` | `'px'` | 数字尺寸默认补的单位（`addUnit` 等使用） |
-| `config.theme.defaultMode` | `'auto' \| 'light' \| 'dark'` | `'auto'` | 首次启动（本地无保存值）使用的主题模式 |
-| `config.theme.force` | `boolean` | `false` | `true` 时每次启动强制 `defaultMode`，忽略用户已保存的选择 |
+| `theme` | `XqTheme[] \| XqThemeOptions \| 扁平单主题` | 内置主题 | 见「主题系统 · 三种形态」 |
+| `theme.defaultDarkMode` | `'auto' \| 'light' \| 'dark'` | `'auto'` | 首次启动（本地无保存值）使用的主题模式 |
+| `theme.isForce` | `boolean` | `false` | `true` 时每次启动强制使用默认主题 / 模式，忽略用户已保存的选择 |
+| `locale` | `string \| XqLocale[] \| XqLocaleOptions` | 内置 zh-CN / en-US | 见「国际化」 |
+| `debugMode` | `boolean \| XqDebugLevel \| XqDebugLevel[]` | `false` | 打开组件库内部日志 |
 
 运行时也可用 `getConfig()` / `setConfig(partial)` 读取与合并更新。
+
+## 国际化（i18n）
+
+组件库**内置一套独立的 i18n**（与业务方的 vue-i18n 互不干扰），内置 zh-CN / en-US 两套文案并严格对齐（键集合完全一致）。所有组件内置文字（按钮、占位、提示、校验消息、星期、错误码等）都走 i18n，切换语言即时生效。
+
+### 三种接入形态
+
+```ts
+// ① 只要默认语言
+app.use(xqUi, { locale: 'en-US' })
+
+// ② 部分覆盖内置文案（同名分组浅合并，嵌套对象再合并一层）
+app.use(xqUi, {
+	locale: [
+		{ name: 'zh-CN', xqModal: { confirmText: '好的', cancelText: '算了' } },
+	],
+})
+
+// ③ 完整配置：覆盖 + 默认语言 + 是否强制
+app.use(xqUi, {
+	locale: {
+		locales: [{ name: 'zh-CN', xqModal: { confirmText: '好的' } }],
+		defaultLocale: 'zh-CN',
+		isForce: false, // true 时每次启动都使用 defaultLocale
+	},
+})
+```
+
+### 运行时 API
+
+```ts
+import { useLocale, setLocale, initLocales, t } from '@/uni_modules/xq-ui'
+
+// 任意位置（非 setup 内也可）
+setLocale('en-US')            // 切换并持久化（key: 'xq-ui-locale'）
+t('xqModal.confirmText')      // → 'OK'；键名强类型，拼错报红
+
+// setup 内：带命名空间，key 自动加前缀
+const { t, currentLocale, locales } = useLocale('xqModal')
+t('confirmText')              // → 'OK'
+t('limitToastText', [3])      // 位置插值：'Up to 3 options can be selected'
+t('required', { label: '姓名' }) // 命名插值
+```
+
+### 新增一门语言
+
+```ts
+import type { XqLocale, XqLocaleSchema } from '@/uni_modules/xq-ui'
+
+// Partial：只翻译关心的分组，其余回退到内置 zh-CN
+const jaJP: XqLocale<Partial<XqLocaleSchema>> = {
+	name: 'ja-JP',
+	label: '日本語',
+	xqModal: { title: 'ヒント', content: '内容', confirmText: 'OK', cancelText: 'キャンセル' },
+}
+app.use(xqUi, { locale: { locales: [jaJP], defaultLocale: 'ja-JP' } })
+```
+
+未翻译的分组会按 zh-CN 兜底显示。语言包结构（`XqLocaleSchema`）由 `locale/lang/zh-CN.ts` 推导，**en-US 必须与 zh-CN 键集合一致**，否则 `tsc` 会报错。
+
+### 覆盖组件 props
+
+绝大多数带文案的组件同时提供 props（如 `placeholder` / `confirmText`），**props 非空时优先于 i18n**；传空串即回退到当前语言的内置文案。这样既能逐处定制，又不需要为了改一句话而改语言包。
 
 ## 主题系统
 

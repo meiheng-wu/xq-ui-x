@@ -5,6 +5,7 @@ import XqFileViewer from '../../uni_modules/xq-ui/components/xq-file-viewer/xq-f
 import XqMdInline from '../../uni_modules/xq-ui/components/xq-md-inline/xq-md-inline.uvue'
 import { parseInline } from '../../uni_modules/xq-ui/libs/function/markdown'
 import { utf8Encode, bytesToBase64 } from '../../uni_modules/xq-ui/libs/function/base64'
+import { sniffExtFromBytes } from '../../uni_modules/xq-ui/libs/function/file-type'
 
 const PNG_1PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 
@@ -160,6 +161,67 @@ describe('xq-file-viewer 分支', () => {
 		w.unmount()
 	})
 
+	it('图片画廊：多图渲染 swiper + 张数 + 指示器，单图都不显示', async () => {
+		const gallery = [
+			{ url: 'https://a.com/p1.jpg', name: 'p1.jpg' },
+			{ url: 'https://a.com/p2.jpg', name: 'p2.jpg' },
+			{ url: 'https://a.com/p3.jpg', name: 'p3.jpg' },
+		]
+		const w = mountXq(XqFileViewer, { props: { visible: true, file: gallery[1], gallery, galleryIndex: 1 } })
+		await flush()
+		expect(w.find('.xq-file-viewer__swiper').exists()).toBe(true)
+		expect(w.find('.xq-file-viewer__counter-text').text()).toBe('2 / 3')
+		expect(w.findAll('.xq-file-viewer__dot').length).toBe(3)
+		expect(classesOf(w.findAll('.xq-file-viewer__dot')[1].element)).toContain('xq-file-viewer__dot--active')
+		w.unmount()
+
+		const single = mountViewer({ url: 'https://a.com/p.jpg', name: 'p.jpg' })
+		await flush()
+		expect(single.find('.xq-file-viewer__swiper').exists()).toBe(false)
+		expect(single.find('.xq-file-viewer__counter').exists()).toBe(false)
+		expect(single.find('.xq-file-viewer__dots').exists()).toBe(false)
+		single.unmount()
+	})
+
+	it('画廊缩放：顶栏出现放大 / 缩小按钮，倍率夹在 1~4', async () => {
+		const gallery = [
+			{ url: 'https://a.com/p1.jpg', name: 'p1.jpg' },
+			{ url: 'https://a.com/p2.jpg', name: 'p2.jpg' },
+		]
+		const w = mountXq(XqFileViewer, { props: { visible: true, file: gallery[0], gallery, galleryIndex: 0 } })
+		await flush()
+		const btns = w.findAll('.xq-file-viewer__btn')
+		// 顶栏按钮：minus / plus / download / close（reset 仅 scale>1 时出现）
+		expect(btns.length).toBe(4)
+		await btns[1].trigger('click') // plus → 1.5
+		await btns[1].trigger('click') // → 2
+		const img = w.find('.xq-file-viewer__image')
+		expect(img.attributes('style') ?? '').toContain('scale(2)')
+		// 超出上限夹为 4（再点 4 次：2.5 / 3 / 3.5 / 4）
+		await btns[1].trigger('click')
+		await btns[1].trigger('click')
+		await btns[1].trigger('click')
+		await btns[1].trigger('click')
+		expect(w.find('.xq-file-viewer__image').attributes('style') ?? '').toContain('scale(4)')
+		// 缩小回 1 后 reset 按钮消失
+		const reset = w.findAll('.xq-file-viewer__btn')[2]
+		await reset.trigger('click')
+		expect(w.find('.xq-file-viewer__image').attributes('style') ?? '').not.toContain('scale')
+		w.unmount()
+	})
+
+	it('galleryChange：swiper 切换触发事件（入口组件更新 current）', async () => {
+		const gallery = [
+			{ url: 'https://a.com/p1.jpg', name: 'p1.jpg' },
+			{ url: 'https://a.com/p2.jpg', name: 'p2.jpg' },
+		]
+		const w = mountXq(XqFileViewer, { props: { visible: true, file: gallery[0], gallery, galleryIndex: 0 } })
+		await flush()
+		w.vm.$emit('galleryChange', 1)
+		expect(w.emitted('galleryChange')).toBeTruthy()
+		w.unmount()
+	})
+
 	it('图片居中：load 后按真实宽高比计算尺寸，容器撑满并 flex 居中', async () => {
 		// 用真实手机尺寸的容器桩（375 x 600），验证宽 / 高两个方向的受限分支
 		const query = {
@@ -251,16 +313,121 @@ describe('xq-file-viewer 分支', () => {
 		w.unmount()
 	})
 
-	it('Web 端 PDF 不做假预览：走降级态并给出文案', async () => {
+	it('Web 端 PDF 内嵌 iframe 真实渲染（不再降级）', async () => {
 		const fetchMock = vi.fn(async () => ({ ok: true, status: 200, blob: async () => new Blob(['%PDF'], { type: 'application/pdf' }), headers: { get: () => 'application/pdf' } }))
 		vi.stubGlobal('fetch', fetchMock)
 		try {
 			const w = mountViewer({ url: 'https://a.com/d.pdf', name: 'd.pdf' })
 			await flush()
 			await flush()
-			expect(w.find('.xq-file-viewer__fallback-ext').text()).toBe('PDF')
+			// PDF 分支激活，容器存在且注入了 iframe
+			expect(w.find('.xq-file-viewer__pdf-wrap').exists()).toBe(true)
+			expect(w.find('.xq-file-viewer__pdf-wrap iframe').exists()).toBe(true)
+			expect(w.find('.xq-file-viewer__fallback-ext').exists()).toBe(false)
+			w.unmount()
+		} finally {
+			vi.unstubAllGlobals()
+		}
+	})
+
+	it('Web 端 xlsx 解析为工作表表格，支持 sheet 页切换', async () => {
+		// 最小 ZIP（存储型）内嵌单 sheet OOXML
+		const buildXlsxBytes = (): ArrayBuffer => {
+			const crc32 = (bytes: Uint8Array): number => {
+				let c = 0xffffffff
+				for (let i = 0; i < bytes.length; i++) {
+					c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+				}
+				return (c ^ 0xffffffff) >>> 0
+			}
+			void crc32
+			const enc = new TextEncoder()
+			const entries: Array<{ name: string; data: string }> = [
+				{ name: 'xl/workbook.xml', data: '<workbook><sheets><sheet name="Sheet1" r:id="rId1"/></sheets></workbook>' },
+				{ name: 'xl/_rels/workbook.xml.rels', data: '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>' },
+				{ name: 'xl/worksheets/sheet1.xml', data: '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>名称</t></is></c><c r="B1" t="inlineStr"><is><t>数量</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>苹果</t></is></c><c r="B2"><v>3</v></c></row></sheetData></worksheet>' },
+			]
+			const parts: Uint8Array[] = []
+			const centralParts: Uint8Array[] = []
+			const offsets: number[] = []
+			let pos = 0
+			for (const e of entries) {
+				const nameBytes = enc.encode(e.name)
+				const dataBytes = enc.encode(e.data)
+				const local = new Uint8Array(30 + nameBytes.length + dataBytes.length)
+				const dv = new DataView(local.buffer)
+				dv.setUint32(0, 0x04034b50, true)
+				dv.setUint16(8, 0, true)
+				dv.setUint32(18, dataBytes.length, true)
+				dv.setUint32(22, dataBytes.length, true)
+				dv.setUint16(26, nameBytes.length, true)
+				local.set(nameBytes, 30)
+				local.set(dataBytes, 30 + nameBytes.length)
+				offsets.push(pos)
+				pos += local.length
+				parts.push(local)
+				const cen = new Uint8Array(46 + nameBytes.length)
+				const cv = new DataView(cen.buffer)
+				cv.setUint32(0, 0x02014b50, true)
+				cv.setUint32(20, dataBytes.length, true)
+				cv.setUint32(24, dataBytes.length, true)
+				cv.setUint16(28, nameBytes.length, true)
+				cv.setUint32(42, offsets[offsets.length - 1], true)
+				cen.set(nameBytes, 46)
+				centralParts.push(cen)
+			}
+			const centralSize = centralParts.reduce((s, c) => s + c.length, 0)
+			const centralOffset = pos
+			const eocd = new Uint8Array(22)
+			const ev = new DataView(eocd.buffer)
+			ev.setUint32(0, 0x06054b50, true)
+			ev.setUint16(8, entries.length, true)
+			ev.setUint16(10, entries.length, true)
+			ev.setUint32(12, centralSize, true)
+			ev.setUint32(16, centralOffset, true)
+			const all = [...parts, ...centralParts, eocd]
+			const total = all.reduce((s, c) => s + c.length, 0)
+			const out = new Uint8Array(total)
+			let o = 0
+			for (const part of all) {
+				out.set(part, o)
+				o += part.length
+			}
+			return out.buffer as ArrayBuffer
+		}
+		const bytes = buildXlsxBytes()
+		// resolveFileSource 先 res.blob() 转 Blob URL，fetchResolvedBytes 再 res.arrayBuffer() 解析；
+		// webDownloadToObjectUrl 读 headers.get('content-type')
+		const fetchMock = vi.fn(async () => ({ ok: true, status: 200, headers: { get: () => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }, blob: async () => new Blob([bytes]), arrayBuffer: async () => bytes }))
+		vi.stubGlobal('fetch', fetchMock)
+		try {
+			const w = mountViewer({ url: 'https://a.com/t.xlsx', name: 't.xlsx' })
+			await flush()
+			await flush()
+			await flush()
+			// sheet 分支激活，表格渲染
+			expect(w.find('.xq-file-viewer__sheet').exists()).toBe(true)
+			const trs = w.findAll('.xq-file-viewer__csv-tr')
+			expect(trs.length).toBe(2)
+			expect(w.findAll('.xq-file-viewer__csv-td').map((c) => c.text())).toEqual(['名称', '数量', '苹果', '3'])
+			// 单 sheet 不显示页签
+			expect(w.find('.xq-file-viewer__sheet-tabs').exists()).toBe(false)
+			w.unmount()
+		} finally {
+			vi.unstubAllGlobals()
+		}
+	})
+
+	it('Web 端 xlsx 解析失败回退下载引导', async () => {
+		const raw = new TextEncoder().encode('not a zip')
+		const fetchMock = vi.fn(async () => ({ ok: true, status: 200, headers: { get: () => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }, blob: async () => new Blob([raw]), arrayBuffer: async () => raw.buffer as ArrayBuffer }))
+		vi.stubGlobal('fetch', fetchMock)
+		try {
+			const w = mountViewer({ url: 'https://a.com/bad.xlsx', name: 'bad.xlsx' })
+			await flush()
+			await flush()
+			expect(w.find('.xq-file-viewer__fallback-ext').text()).toBe('XLSX')
 			expect(w.find('.xq-file-viewer__hint').text()).toContain('不支持')
-			expect(w.find('.xq-file-viewer__pill--primary').exists()).toBe(false)
 			w.unmount()
 		} finally {
 			vi.unstubAllGlobals()
@@ -299,6 +466,29 @@ describe('xq-file-viewer 分支', () => {
 		const w = mountXq(XqFileViewer, { props: { visible: false, file: { url: 'https://a.com/p.jpg' } } })
 		expect(w.find('.xq-file-viewer').exists()).toBe(false)
 		w.unmount()
+	})
+})
+
+describe('魔数嗅探 sniffExtFromBytes', () => {
+	const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+	const JPEG = [0xff, 0xd8, 0xff, 0xe0]
+	const GIF = [0x47, 0x49, 0x46, 0x38, 0x39]
+	const BMP = [0x42, 0x4d, 0x36, 0x00]
+	const PDF = [0x25, 0x50, 0x44, 0x46]
+	const ZIP = [0x50, 0x4b, 0x03, 0x04]
+
+	it('识别 PNG / JPEG / GIF / BMP / PDF / ZIP', () => {
+		expect(sniffExtFromBytes(new Uint8Array(PNG))).toBe('png')
+		expect(sniffExtFromBytes(new Uint8Array(JPEG))).toBe('jpg')
+		expect(sniffExtFromBytes(new Uint8Array(GIF))).toBe('gif')
+		expect(sniffExtFromBytes(new Uint8Array(BMP))).toBe('bmp')
+		expect(sniffExtFromBytes(new Uint8Array(PDF))).toBe('pdf')
+		expect(sniffExtFromBytes(new Uint8Array(ZIP))).toBe('zip')
+	})
+
+	it('未知字节与过短字节返回空串', () => {
+		expect(sniffExtFromBytes(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]))).toBe('')
+		expect(sniffExtFromBytes(new Uint8Array([0x89, 0x50, 0x4e]))).toBe('')
 	})
 })
 

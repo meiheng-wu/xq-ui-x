@@ -767,6 +767,9 @@ const docs: Record<string, ComponentDoc> = {
 			r('change', '(value: boolean) => void', '', '状态变化后的最新值'),
 		],
 		slots: [],
+		expose: [
+			r('toggle()', '() => void', '', '切换开关（等价于点击，受 disabled / loading 限制）'),
+		],
 	},
 	radio: {
 		summary: '单项单选框：可独立 v-model，也可放进 radio-group 用选中值匹配；支持尺寸、形状、选中色、边框与文字精调。',
@@ -793,6 +796,9 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [
 			r('default', '—', '', '替代 label 文字'),
+		],
+		expose: [
+			r('toggle()', '() => void', '', '选中（等价于点击；已选中时无动作）'),
 		],
 	},
 	'radio-group': {
@@ -848,6 +854,9 @@ const docs: Record<string, ComponentDoc> = {
 		],
 		slots: [
 			r('default', '—', '', '替代 label 文字'),
+		],
+		expose: [
+			r('toggle()', '() => void', '', '切换选中（等价于点击；在 group 内时走 group 的 min/max 裁决）'),
 		],
 	},
 	'checkbox-group': {
@@ -1494,6 +1503,10 @@ const docs: Record<string, ComponentDoc> = {
 			r('cancel', '() => void', '', '点击取消 / 遮罩关闭'),
 		],
 		slots: [r('title', '—', '', '自定义顶部标题（默认渲染 title 文本）')],
+		expose: [
+			r('open()', '() => void', '', '打开选择器'),
+			r('close()', '() => void', '', '关闭选择器'),
+		],
 	},
 	upload: {
 		summary:
@@ -1569,6 +1582,10 @@ const docs: Record<string, ComponentDoc> = {
 			r('close', '() => void', '', '弹层关闭'),
 		],
 		slots: [],
+		expose: [
+			r('open()', '() => void', '', '打开日历弹层（disabled 时无效）'),
+			r('close()', '() => void', '', '关闭弹层（等价于取消，触发 cancel 事件）'),
+		],
 	},
 	datePickerPane: {
 		summary:
@@ -1679,6 +1696,9 @@ const docs: Record<string, ComponentDoc> = {
 			r('close', '() => void', '', '点击遮罩收起时触发'),
 		],
 		slots: [],
+		expose: [
+			r('close()', '() => void', '', '关闭键盘（写入 update:show=false，不触发 cancel 事件）'),
+		],
 	},
 	'verification-code': {
 		summary: '验证码输入，分格展示 + 隐藏 input 接键盘，内置发送倒计时。',
@@ -2343,6 +2363,11 @@ const docs: Record<string, ComponentDoc> = {
 			r('title-all（面板项）', '—', '', '自定义整个头部内容（含箭头）'),
 			r('icon（面板项）', '—', '', '自定义展开图标内容，替换内置箭头'),
 		],
+		expose: [
+			r('toggle(name)', '(name: string | number) => Promise<void>', '', '切换面板展开 / 收起（手风琴模式下替换为该面板）；受 beforeChange 钩子约束'),
+			r('open(name)', '(name: string | number) => Promise<void>', '', '打开指定面板；已打开则不操作'),
+			r('close(name)', '(name: string | number) => Promise<void>', '', '关闭指定面板；未打开则不操作'),
+		],
 	},
 	descriptions: {
 		summary:
@@ -2463,6 +2488,12 @@ const docs: Record<string, ComponentDoc> = {
 			r('finish', '() => void', '', '滚动到目标值'),
 		],
 		slots: [],
+		expose: [
+			r('start()', '() => void', '', '从当前值重新滚动到目标值'),
+			r('pause()', '() => void', '', '暂停在当前值'),
+			r('reset()', '() => void', '', '立即跳到目标值（不播动画）'),
+			r('resume()', '() => void', '', '暂停后从当前值继续滚到目标值'),
+		],
 	},
 	statistic: {
 		summary:
@@ -2524,6 +2555,11 @@ const docs: Record<string, ComponentDoc> = {
 			r('end', '() => void', '', 'swiper 模式或 step 模式播完一轮（回到第一条）时触发'),
 		],
 		slots: [],
+		expose: [
+			r('pause()', '() => void', '', '暂停滚动（记忆剩余时长）'),
+			r('resume()', '() => void', '', '从暂停处恢复滚动'),
+			r('close()', '() => void', '', '手动关闭（触发 close 事件）'),
+		],
 	},
 	'circle-progress': {
 		summary:

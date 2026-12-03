@@ -350,7 +350,10 @@ describe('file-source 归一化（Web 分支）', () => {
 			const err = await resolveFileSource({ url: 'https://a.com/d.pdf' }).catch((e) => e)
 			expect(err).toBeInstanceOf(XqFileResolveError)
 			expect(err.stage).toBe('download')
-			expect(err.message).toContain('下载失败')
+			expect(err.code).toBe('downloadFail')
+			expect(err.message).toContain('Download failed')
+			// 浏览器原始报错保留在 detail，便于排查，不作为用户可见文案
+			expect(err.detail).toContain('Failed to fetch')
 		} finally {
 			vi.unstubAllGlobals()
 		}
@@ -363,7 +366,8 @@ describe('file-source 归一化（Web 分支）', () => {
 			const err = await resolveFileSource({ url: '/static/not-exists.pdf', name: 'a.pdf' }).catch((e) => e)
 			expect(err).toBeInstanceOf(XqFileResolveError)
 			expect(err.stage).toBe('download')
-			expect(err.message).toContain('网页而非文件')
+			expect(err.code).toBe('downloadHtml')
+			expect(err.message).toContain('web page instead of a file')
 		} finally {
 			vi.unstubAllGlobals()
 		}
@@ -453,7 +457,8 @@ describe('file-source 归一化（非 Web 分支：FileSystemManager 落盘）',
 		const err = await resolveFileSource({ url: 'https://a.com/d.pdf' }).catch((e) => e)
 		expect(err).toBeInstanceOf(XqFileResolveError)
 		expect(err.stage).toBe('download')
-		expect(err.message).toContain('网页而非文件')
+		expect(err.code).toBe('downloadHtml')
+		expect(err.message).toContain('web page instead of a file')
 	})
 
 	it('非 Web：.html 文件本身返回 text/html 属正常，不误判', async () => {
