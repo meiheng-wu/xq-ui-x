@@ -326,10 +326,10 @@
 		]
 	},
 	"globalStyle": {
-		"navigationBarTextStyle": "black",
+		"navigationBarTextStyle": "@navTxtStyle",
 		"navigationBarTitleText": "Xq UI X",
-		"navigationBarBackgroundColor": "#ffffff",
-		"backgroundColor": "#f3f4f6"
+		"navigationBarBackgroundColor": "@navBgColor",
+		"backgroundColor": "@bgColor"
 	},
 	"uniIdRouter": {}
 }

@@ -4,16 +4,16 @@
 
 基于 uni-app x **蒸汽模式** 的 TS 组件库，全部自研、零第三方依赖，支持多主题 / 暗黑模式 / 国际化。
 
-- **112 个组件**（另有 `xq-table copy` / `xq-table-plus copy` 两个手动备份目录，不入库、永不修改）
-- **1003 个单元测试**（59 个测试文件，`vitest run` 全量通过）
-- **五端编译通过**：Android / iOS / 鸿蒙（蒸汽模式 · 字节码），Web / 微信小程序（VDOM）
+- **115 个组件**（另有 `xq-table copy` / `xq-table-plus copy` 两个手动备份目录，不入库、永不修改）
+- **1095 个单元测试**（62 个测试文件，`vitest run` 全量通过）
+- **多端编译通过**：Android / iOS / 鸿蒙（蒸汽模式 · 字节码），Web / 微信 / 支付宝等小程序（VDOM）
 - 组件库本体位于 `Xq UI X/uni_modules/xq-ui/`，符合 easycom 规范，可独立上架 DCloud 插件市场
 
 ## 特性
 
 - **蒸汽模式优先**：按 App 端字节码渲染的严格限制编写（仅 class 选择器、文字必须在 `<text>`、显式 flex、无伪类 / 伪元素 / `gap`），VDOM 端（Web / 小程序）为限制的超集，自然兼容
 - **多主题 + 暗黑模式**：SCSS 变量 + CSS 自定义属性双轨，主题只需给亮色主色族，暗色由库自动推导；`useTheme` 运行时切换并持久化
-- **国际化**：内置 zh-CN / en-US 文案，基于 vue-i18n，五端编译通过
+- **国际化**：内置 zh-CN / en-US 文案，基于 vue-i18n，多端编译通过
 - **函数式 API**：`useToast` / `useModal` 全局函数式调用，页面挂载 `<xq-toast global />` / `<xq-modal global />` 承接实例，未挂载时自动回退官方 API
 - **内置图标字体**：Material Symbols Rounded 裁剪为 116 个图标子集，随库打包免引入
 - **配套工具**：防抖 / 节流 / 深拷贝 / 深合并 / 日期格式化等工具函数，`Request` 网络请求类，`$xq` 全局挂载
@@ -23,18 +23,18 @@
 ```
 Xq UI X/                             # 仓库根（HBuilderX 工程，uni-app x 蒸汽模式）
 ├── uni_modules/xq-ui/               # 组件库本体（可独立发布插件市场；含嵌套 .git 独立历史）
-│   ├── components/                  # 112 个组件目录（xq-<name>/xq-<name>.uvue + types.ts）
+│   ├── components/                  # 115 个组件目录（xq-<name>/xq-<name>.uvue + types.ts）
 │   ├── libs/                        # config / css / function / hooks / icon / request / store / util
 │   ├── locale/                      # 内置文案（zh-CN / en-US）
 │   ├── theme/                       # SCSS 主题变量与入口
-│   ├── types/                       # 全局类型（XqTheme / XqOptions 等）
+│   ├── types/                       # 全局类型与全量公共类型统一出口（XqTheme / XqOptions / Xq*Props 等）
 │   └── index.ts                     # 安装入口 xqUi
-├── components/demo-*/               # 104 个演示组件（每个组件一个演示页四件套之一）
-├── pages/                           # 53 个主包页面 + componentsA/B/C 三个分包（91 页）
+├── components/demo-*/               # 105 个演示组件（每个组件一个演示页四件套之一）
+├── pages/                           # 51 个主包页面 + componentsA/B/C 三个分包（92 页）
 ├── common/docs.ts                   # 全量组件 API 文档记录（演示页 + 文档站共用的数据源）
-├── tests/                           # vitest 单测（59 文件 / 1003 例）
+├── tests/                           # vitest 单测（62 文件 / 1095 例）
 ├── docs/                            # 项目文档（PLAN / COMPONENTS / CHANGELOG 等）
-├── docs-site/                       # VitePress 文档站（独立 npm 项目，见下方「文档站」）
+├── xq-ui-docs/                      # Vue 3 + Vite 文档站（独立 npm 项目，位于仓库根，见下方「文档站」）
 └── README.md
 ```
 
@@ -84,7 +84,7 @@ npx --yes serve -l 5173 .
 ```bash
 cd "Xq UI X"
 npm install
-npx vitest run          # 全量：1003/1003（59 文件）
+npx vitest run          # 全量：1095/1095（62 文件）
 npx vitest              # watch 模式
 ```
 
@@ -144,31 +144,28 @@ export function createApp() {
 | 分类 | 组件 |
 | --- | --- |
 | 基础 | badge / button / button-group / icon / tag / divider / text / link / image / lazy-load / avatar / avatar-group / avatar-cropper |
-| 布局 | row / col / cell / cell-group / card / grid / gap |
-| 导航 | navbar / tabbar / tabs / subsection / index-list / index-item / dropdown / dropdown-menu / dropdown-item / tooltip / pagination / back-top / fab |
-| 表单 | input / textarea / search / number-box / switch / checkbox / checkbox-group / radio / radio-group / slider / picker / calendar / date-picker / date-picker-pane / time-picker / time-select / keyboard / upload / verification-code / form / form-item / transfer / tree-select / select |
-| 反馈 | toast / modal / action-sheet / popup / popconfirm / tour / tour-overlay / tour-step / mask / loading / loading-popup / skeleton / progress / circle-progress / notice-bar / steps / step / time-line / time-line-item / empty / no-network / alert-tips / top-tips / transition / read-more / count-down / count-to |
-| 数据展示 | table / table-column / table-plus / tr / th / td / tree / waterfall / collapse / collapse-item / descriptions / descriptions-item / section / statistic / qrcode / watermark |
-| 特殊 | swiper / sticky / full-screen / root-portal / status-bar / safe-bottom / config-provider |
+| 布局 | row / col / cell / cell-group / card / grid / gap / section / sticky / status-bar / safe-bottom |
+| 导航 | navbar / tabbar / tabs / subsection / index-list / index-item / dropdown / dropdown-menu / dropdown-item / tooltip / popconfirm / pagination / back-top / fab / root-portal |
+| 表单 | input / input-otp / textarea / search / number-box / switch / checkbox / checkbox-group / radio / radio-group / slider / rate / picker / calendar / date-picker / date-picker-pane / time-picker / time-select / select / tree-select / keyboard / upload / verification-code / color-picker / color-picker-panel / form / form-item / transfer |
+| 反馈 | toast / modal / action-sheet / popup / tour / tour-overlay / tour-step / mask / loading / loading-popup / skeleton / progress / circle-progress / notice-bar / steps / step / time-line / time-line-item / empty / no-network / alert-tips / top-tips / transition / read-more / count-down / count-to / statistic |
+| 数据展示 | table / table-column / table-plus / tr / th / td / tree / waterfall / collapse / collapse-item / descriptions / descriptions-item / qrcode / watermark / md-inline / file-preview / file-viewer |
+| 特殊 | swiper / full-screen / config-provider / signature |
 
 所有组件支持 `customStyle`（根节点内联样式）与 `customClass`（根节点类名）；外间距请用 `customStyle` 传入。
 
-## 文档站（docs-site）
+## 文档站（xq-ui-docs）
 
-VitePress 文档站，组件 API 表格直接读取 `common/docs.ts`（单一数据源，改组件 + 改 `docs.ts` 一次 push，线上文档实时更新）。
+Vue 3 + Vite 文档站，位于仓库根 `xq-ui-docs/`（独立 npm 项目）。组件演示代码由 `scripts/gen-examples.mjs` 从示例工程源码自动提取生成（`src/data/examples.json`），组件 API 表格读取 `common/docs.ts`（单一数据源）。
 
 ```bash
-cd docs-site
+cd xq-ui-docs
 npm install
 
-npm run docs:dev      # 本地开发（自动生成组件页 + 热更新）
-npm run docs:build    # 构建 → docs/.vitepress/dist（纯静态）
-npm run docs:preview  # 本地预览构建产物
+npm run dev          # 本地开发（自动生成组件示例 + 热更新）
+npm run build        # 类型检查 + 构建（vue-tsc --noEmit && vite build）
+npm run build:pages  # 子路径构建（base=/xq-ui-docs/，用于静态托管子目录部署）
+npm run preview      # 本地预览构建产物
 ```
-
-**GitHub Pages 自动部署**：已配置 `.github/workflows/deploy-docs.yml`，push 到 main/master 且改动涉及 `docs-site/**` 或 `common/docs.ts` 时自动构建发布到 GitHub Pages（需在仓库 Settings → Pages → Build and deployment → Source 选择 **GitHub Actions**）。站点地址：`https://<用户名>.github.io/<仓库名>/`。
-
-> 部署到 GitHub Pages（子路径）需在 `docs-site/docs/.vitepress/config.mts` 设置 `base: '/<仓库名>/'`；部署到自定义域名或 EdgeOne Pages 用默认 `base: '/'`。
 
 ## 平台支持
 
@@ -178,9 +175,29 @@ npm run docs:preview  # 本地预览构建产物
 | iOS | 蒸汽模式 · 字节码 | ✅ 编译通过（未真机） |
 | 鸿蒙 | 蒸汽模式 · 字节码 | ✅ 编译通过（未真机） |
 | Web | VDOM | ✅ 编译通过 + 浏览器实测 |
-| 微信小程序 | VDOM | ✅ 编译通过（开发者工具待联调） |
+| 微信小程序 | VDOM | ✅ 编译通过 |
+| 支付宝小程序 | VDOM | ✅ 编译通过 |
+| 百度 / 抖音 / QQ 小程序 | VDOM | ✅ 编译通过（`package.json` 已声明） |
 
-条件编译约定：`#ifdef APP` 为蒸汽模式三端，`#ifdef WEB || MP` 为 VDOM 端；依赖 DOM 的逻辑只在 `#ifdef WEB` 内。
+条件编译约定：`#ifdef APP` 为蒸汽模式三端；`#ifdef WEB` 为 Web；`#ifdef MP` 覆盖全部小程序（含支付宝）。组件库不使用单平台分支，新增小程序平台零改动。
+
+**支付宝适配要点**：支付宝不支持 `uni.getAppBaseInfo` / `uni.onThemeChange`，组件库在小程序端统一用 `uni.getSystemInfoSync().theme` 读系统主题、监听 API 缺失时静默跳过；要获取 `theme` 需在 `manifest.json` 的 `mp-alipay` 下声明 `"darkmode": true` 并提供 `theme.json`。全部依赖 DOM 的逻辑均有运行时守卫。
+
+## TypeScript 类型导入
+
+全部公共类型从包根统一导出（`uni_modules/xq-ui/types/index.ts`，零运行时副作用）：
+
+```ts
+import type {
+	XqOptions, XqTheme, DarkMode,                 // 安装 / 主题
+	XqLocale, XqLocaleKey, XqLocaleNamespace,     // 国际化（键名强类型）
+	XqButtonType, XqPickerOption, XqTableColumn,  // 组件 Props / 数据结构
+	XqFormInstance, XqCalendarInstance,           // 模板 ref 的实例类型
+	XqUseToast, XqUseModal, RequestOptions,       // Hooks / 请求
+} from '@/uni_modules/xq-ui'
+```
+
+详见 [docs/COMPONENTS.md](docs/COMPONENTS.md)「类型导入」「国际化」「平台支持矩阵」，或文档站「接入指南」。
 
 ## 开发规范要点
 
