@@ -6,7 +6,7 @@
 		:scroll-with-animation="true"
 		@scroll="onScroll"
 	>
-		<demo-page title="BackTop 返回顶部" experience-key="back-top">
+		<demo-page title="BackTop 返回顶部">
 			<demo-back-top ref="demoRef" @back="onBack" />
 		</demo-page>
 	</scroll-view>

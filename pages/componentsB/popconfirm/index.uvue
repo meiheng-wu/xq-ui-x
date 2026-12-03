@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Popconfirm 气泡确认框" experience-key="popconfirm">
+		<demo-page title="Popconfirm 气泡确认框">
 			<demo-popconfirm />
 		</demo-page>
 	</scroll-view>

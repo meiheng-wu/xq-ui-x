@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Badge 徽标数" experience-key="badge">
+		<demo-page title="Badge 徽标数">
 			<demo-badge />
 		</demo-page>
 	</scroll-view>

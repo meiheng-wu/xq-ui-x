@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Tag 标签" experience-key="tag">
+		<demo-page title="Tag 标签">
 			<demo-tag />
 		</demo-page>
 	</scroll-view>

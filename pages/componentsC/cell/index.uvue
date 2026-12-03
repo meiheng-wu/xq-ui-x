@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Cell 单元格" experience-key="cell">
+		<demo-page title="Cell 单元格">
 			<demo-cell />
 		</demo-page>
 	</scroll-view>

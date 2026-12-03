@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Collapse 折叠面板" experience-key="collapse">
+		<demo-page title="Collapse 折叠面板">
 			<demo-collapse />
 		</demo-page>
 	</scroll-view>

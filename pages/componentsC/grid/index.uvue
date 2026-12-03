@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Grid 宫格" experience-key="grid">
+		<demo-page title="Grid 宫格">
 			<demo-grid />
 		</demo-page>
 	</scroll-view>

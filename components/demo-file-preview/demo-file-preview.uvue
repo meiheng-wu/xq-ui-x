@@ -7,7 +7,7 @@
 			<xq-file-preview :files="basicFiles" @open="onOpen" @error="onError" />
 		</demo-section>
 
-		<demo-section title="图片（URL / Data URL / base64）" description="图片支持三种来源：网络地址、Data URL、裸 base64 串；小程序端 Data URL 会自动落盘后渲染">
+		<demo-section title="图片画廊（URL / Data URL / base64）" description="多图打开进入画廊：左右滑动切换、顶部张数、底部圆点指示器、顶栏放大 / 缩小 / 复位；三种来源混排">
 			<xq-file-preview :files="imageFiles" mode="grid" />
 		</demo-section>
 
@@ -34,15 +34,15 @@
 			</view>
 		</demo-section>
 
-		<demo-section title="PDF / Office" description="App / 小程序 / 鸿蒙：下载后交系统应用或内置查看器打开；Web：不支持在线预览，提供下载">
+		<demo-section title="PDF / Office" description="PDF：Web 内嵌浏览器内置查看器渲染，App / 小程序交系统应用打开；xlsx：Web 解析为表格渲染；docx / pptx 等：下载后交系统应用打开">
 			<xq-file-preview :files="docFiles" />
 		</demo-section>
 
-		<demo-section title="真实文件样例" description="static/sample 下的真实 PDF 与 xlsx：Web 端显示下载引导；App / 小程序端经 openDocument 交系统应用打开">
+		<demo-section title="真实文件样例" description="static/sample 下的真实 PDF 与 xlsx：Web 端 PDF 内嵌渲染、xlsx 解析成表格；App / 小程序端经 openDocument 交系统应用打开">
 			<xq-file-preview :files="realFiles" />
 		</demo-section>
 
-		<demo-section title="本地文件（上传后未提交）" description="上传 / 选图返回的本地临时路径可直接预览，不需要公网地址">
+		<demo-section title="本地上传（选择后直接预览）" description="chooseImage 返回的 blob: 路径无扩展名，组件按文件头魔数自动嗅探类型后渲染">
 			<view class="demo-file-preview__row">
 				<xq-button type="primary" size="small" plain @click="chooseAndPreview">选择本地图片并预览</xq-button>
 			</view>

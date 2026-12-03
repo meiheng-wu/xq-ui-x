@@ -1,8 +1,5 @@
 <template>
 	<view class="demo-util-doc">
-		<!-- 运行环境切换：语言 / 主题 / 暗黑模式 -->
-		<demo-env-switcher />
-
 		<!-- 头部：说明 + 签名 + 引入方式 -->
 		<demo-section :title="t('utils.doc.summary')">
 			<text class="demo-util-doc__summary">{{ doc.summary }}</text>

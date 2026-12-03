@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Swiper 轮播" experience-key="swiper">
+		<demo-page title="Swiper 轮播">
 			<demo-swiper />
 		</demo-page>
 	</scroll-view>

@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Watermark 水印" experience-key="watermark">
+		<demo-page title="Watermark 水印">
 			<demo-watermark />
 		</demo-page>
 	</scroll-view>

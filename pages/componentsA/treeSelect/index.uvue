@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="TreeSelect 树形选择" experience-key="tree-select">
+		<demo-page title="TreeSelect 树形选择">
 			<demo-tree-select />
 		</demo-page>
 	</scroll-view>

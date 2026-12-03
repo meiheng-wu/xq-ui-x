@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Color 色彩" experience-key="color">
+		<demo-page title="Color 色彩">
 			<demo-color />
 		</demo-page>
 	</scroll-view>

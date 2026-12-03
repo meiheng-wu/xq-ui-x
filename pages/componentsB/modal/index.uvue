@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Modal 模态框" experience-key="modal">
+		<demo-page title="Modal 模态框">
 			<demo-modal />
 		</demo-page>
 	</scroll-view>

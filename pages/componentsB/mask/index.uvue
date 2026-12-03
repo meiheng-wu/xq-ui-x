@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Mask 遮罩层" experience-key="mask">
+		<demo-page title="Mask 遮罩层">
 			<demo-mask />
 		</demo-page>
 	</scroll-view>

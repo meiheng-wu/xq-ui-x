@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Pagination 分页" experience-key="pagination">
+		<demo-page title="Pagination 分页">
 			<demo-pagination />
 		</demo-page>
 	</scroll-view>

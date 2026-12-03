@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y @scroll="onScroll">
-		<demo-page title="Sticky 吸顶" experience-key="sticky">
+		<demo-page title="Sticky 吸顶">
 			<demo-sticky ref="demoRef" />
 		</demo-page>
 	</scroll-view>

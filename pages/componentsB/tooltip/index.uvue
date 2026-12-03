@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Tooltip 文字提示" experience-key="tooltip">
+		<demo-page title="Tooltip 文字提示">
 			<demo-tooltip />
 		</demo-page>
 	</scroll-view>

@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Upload 上传" experience-key="upload">
+		<demo-page title="Upload 上传">
 			<demo-upload />
 		</demo-page>
 	</scroll-view>

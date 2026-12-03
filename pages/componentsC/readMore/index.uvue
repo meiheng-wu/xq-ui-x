@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="ReadMore 阅读更多" experience-key="read-more">
+		<demo-page title="ReadMore 阅读更多">
 			<demo-read-more />
 		</demo-page>
 	</scroll-view>

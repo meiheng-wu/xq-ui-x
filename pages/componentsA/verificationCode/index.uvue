@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="VerificationCode 验证码" experience-key="verification-code">
+		<demo-page title="VerificationCode 验证码">
 			<demo-verification-code />
 		</demo-page>
 	</scroll-view>

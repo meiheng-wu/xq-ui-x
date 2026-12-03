@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Image 图片" experience-key="image">
+		<demo-page title="Image 图片">
 			<demo-image />
 		</demo-page>
 	</scroll-view>

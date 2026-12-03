@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Search 搜索" experience-key="search">
+		<demo-page title="Search 搜索">
 			<demo-search />
 		</demo-page>
 	</scroll-view>

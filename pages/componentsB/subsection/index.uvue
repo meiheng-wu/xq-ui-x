@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Subsection 分段器" experience-key="subsection">
+		<demo-page title="Subsection 分段器">
 			<demo-subsection />
 		</demo-page>
 	</scroll-view>

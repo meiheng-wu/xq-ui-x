@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="LazyLoad 图片懒加载" experience-key="lazy-load">
+		<demo-page title="LazyLoad 图片懒加载">
 			<demo-lazy-load />
 		</demo-page>
 	</scroll-view>

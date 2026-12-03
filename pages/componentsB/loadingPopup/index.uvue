@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="LoadingPopup 加载弹层" experience-key="loading-popup">
+		<demo-page title="LoadingPopup 加载弹层">
 			<demo-loading-popup />
 		</demo-page>
 	</scroll-view>

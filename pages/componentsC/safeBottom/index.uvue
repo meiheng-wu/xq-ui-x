@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="SafeBottom 底部安全区" experience-key="safe-bottom">
+		<demo-page title="SafeBottom 底部安全区">
 			<demo-safe-bottom />
 		</demo-page>
 	</scroll-view>

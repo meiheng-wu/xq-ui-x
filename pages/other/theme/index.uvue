@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page :title="t('themePage.title')" :description="t('themePage.desc')" experience-key="other-theme-index">
+		<demo-page :title="t('themePage.title')" :description="t('themePage.desc')">
 
 			<demo-section :title="t('themePage.presetTitle')" :description="t('themePage.presetDesc')">
 				<view class="theme-demo__themes">

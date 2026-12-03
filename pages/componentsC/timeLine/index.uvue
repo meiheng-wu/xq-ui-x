@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="TimeLine 时间线" experience-key="time-line">
+		<demo-page title="TimeLine 时间线">
 			<demo-time-line />
 		</demo-page>
 	</scroll-view>

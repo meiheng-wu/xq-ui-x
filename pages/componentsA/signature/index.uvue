@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Signature 签名板" experience-key="signature">
+		<demo-page title="Signature 签名板">
 			<demo-signature />
 		</demo-page>
 	</scroll-view>

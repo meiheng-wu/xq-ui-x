@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Form 表单" experience-key="form">
+		<demo-page title="Form 表单">
 			<demo-form />
 		</demo-page>
 	</scroll-view>

@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Rate 评分" experience-key="rate">
+		<demo-page title="Rate 评分">
 			<demo-rate />
 		</demo-page>
 	</scroll-view>

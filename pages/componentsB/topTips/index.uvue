@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="TopTips 顶部提示" experience-key="top-tips">
+		<demo-page title="TopTips 顶部提示">
 			<demo-top-tips />
 		</demo-page>
 	</scroll-view>

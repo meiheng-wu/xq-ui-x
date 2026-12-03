@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Navbar 导航栏" experience-key="navbar">
+		<demo-page title="Navbar 导航栏">
 			<demo-navbar />
 		</demo-page>
 	</scroll-view>

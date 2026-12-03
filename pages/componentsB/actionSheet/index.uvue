@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="ActionSheet 操作菜单" experience-key="action-sheet">
+		<demo-page title="ActionSheet 操作菜单">
 			<demo-action-sheet />
 		</demo-page>
 	</scroll-view>

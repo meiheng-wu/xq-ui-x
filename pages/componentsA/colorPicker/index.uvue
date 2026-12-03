@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="ColorPicker 颜色选择器" experience-key="color-picker">
+		<demo-page title="ColorPicker 颜色选择器">
 			<demo-color-picker />
 		</demo-page>
 	</scroll-view>

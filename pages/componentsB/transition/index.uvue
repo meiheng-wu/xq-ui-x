@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Transition 过渡" experience-key="transition">
+		<demo-page title="Transition 过渡">
 			<demo-transition />
 		</demo-page>
 	</scroll-view>

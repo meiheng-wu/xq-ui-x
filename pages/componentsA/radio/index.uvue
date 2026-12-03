@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Radio 单选框" experience-key="radio">
+		<demo-page title="Radio 单选框">
 			<demo-radio />
 		</demo-page>
 	</scroll-view>

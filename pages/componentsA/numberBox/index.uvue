@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="NumberBox 步进器" experience-key="number-box">
+		<demo-page title="NumberBox 步进器">
 			<demo-number-box />
 		</demo-page>
 	</scroll-view>

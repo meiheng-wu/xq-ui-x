@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="ConfigProvider 配置容器" experience-key="config-provider">
+		<demo-page title="ConfigProvider 配置容器">
 			<demo-config-provider />
 		</demo-page>
 	</scroll-view>

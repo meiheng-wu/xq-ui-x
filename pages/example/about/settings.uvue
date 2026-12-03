@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page :title="t('settings.title')" experience-key="example-about-settings">
+		<demo-page :title="t('settings.title')">
 
 			<demo-section :title="t('settings.theme')" :description="t('settings.themeDesc')">
 				<xq-cell-group>

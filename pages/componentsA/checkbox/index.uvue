@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Checkbox 复选框" experience-key="checkbox">
+		<demo-page title="Checkbox 复选框">
 			<demo-checkbox />
 		</demo-page>
 	</scroll-view>

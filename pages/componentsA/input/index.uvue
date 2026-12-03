@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Input 输入框" experience-key="input">
+		<demo-page title="Input 输入框">
 			<demo-input />
 		</demo-page>
 	</scroll-view>

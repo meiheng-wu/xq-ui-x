@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="NoNetwork 无网络" experience-key="no-network">
+		<demo-page title="NoNetwork 无网络">
 			<demo-no-network />
 		</demo-page>
 	</scroll-view>

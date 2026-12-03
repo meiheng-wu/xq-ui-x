@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="CountTo 数字滚动" experience-key="count-to">
+		<demo-page title="CountTo 数字滚动">
 			<demo-count-to />
 		</demo-page>
 	</scroll-view>

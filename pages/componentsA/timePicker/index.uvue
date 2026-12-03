@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="TimePicker 时间选择器" experience-key="timePicker">
+		<demo-page title="TimePicker 时间选择器">
 			<demo-time-picker />
 		</demo-page>
 	</scroll-view>

@@ -92,7 +92,7 @@
 					<view class="demo-skeleton__article-avatar"></view>
 					<view class="demo-skeleton__article-body">
 						<text class="demo-skeleton__article-title">Xq UI X 组件库</text>
-						<text class="demo-skeleton__article-line">基于 uni-app x 的原生渲染跨端组件库，五端编译通过。</text>
+						<text class="demo-skeleton__article-line">基于 uni-app x 的原生渲染跨端组件库，多端编译通过。</text>
 						<text class="demo-skeleton__article-line">组件功能完善，样式与全局主题均支持自定义，多主题与暗黑模式开箱即用。</text>
 						<text class="demo-skeleton__article-line">示例代码一键复制，快速集成进你的项目。</text>
 					</view>

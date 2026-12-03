@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Divider 分割线" experience-key="divider">
+		<demo-page title="Divider 分割线">
 			<demo-divider />
 		</demo-page>
 	</scroll-view>

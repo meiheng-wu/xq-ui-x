@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Switch 开关" experience-key="switch">
+		<demo-page title="Switch 开关">
 			<demo-switch />
 		</demo-page>
 	</scroll-view>

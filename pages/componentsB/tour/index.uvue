@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Tour 漫游式引导" experience-key="tour">
+		<demo-page title="Tour 漫游式引导">
 			<demo-tour />
 		</demo-page>
 	</scroll-view>

@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Qrcode 二维码" experience-key="qrcode">
+		<demo-page title="Qrcode 二维码">
 			<demo-qrcode />
 		</demo-page>
 	</scroll-view>

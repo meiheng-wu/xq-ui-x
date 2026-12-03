@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="IndexList 索引列表" experience-key="index-list">
+		<demo-page title="IndexList 索引列表">
 			<demo-index-list />
 		</demo-page>
 	</scroll-view>

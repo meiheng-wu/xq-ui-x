@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Tree 树形控件" experience-key="tree">
+		<demo-page title="Tree 树形控件">
 			<demo-tree />
 		</demo-page>
 	</scroll-view>

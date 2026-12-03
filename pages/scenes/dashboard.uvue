@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="数据看板" experience-key="scenes-dashboard">
+		<demo-page title="数据看板">
 			<demo-section title="核心指标" description="grid 布局四宫格，count-to 数字滚动">
 				<view class="scene-dash__grid">
 				<view v-for="(card, index) in metricCards" :key="card.label" :class="cellClasses(index)">

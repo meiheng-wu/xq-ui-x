@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="FilePreview 文件预览" experience-key="file-preview">
+		<demo-page title="FilePreview 文件预览">
 			<demo-file-preview />
 		</demo-page>
 	</scroll-view>

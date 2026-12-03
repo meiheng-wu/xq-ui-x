@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="FullScreen 全屏引导" experience-key="full-screen">
+		<demo-page title="FullScreen 全屏引导">
 			<demo-full-screen />
 		</demo-page>
 	</scroll-view>

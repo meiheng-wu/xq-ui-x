@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Keyboard 键盘" experience-key="keyboard">
+		<demo-page title="Keyboard 键盘">
 			<demo-keyboard />
 		</demo-page>
 	</scroll-view>

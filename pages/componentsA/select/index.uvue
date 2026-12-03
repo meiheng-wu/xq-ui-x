@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Select 选择器" experience-key="select">
+		<demo-page title="Select 选择器">
 			<demo-select />
 		</demo-page>
 	</scroll-view>

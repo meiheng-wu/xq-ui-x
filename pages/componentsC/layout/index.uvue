@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Layout 布局" experience-key="layout">
+		<demo-page title="Layout 布局">
 			<demo-layout />
 		</demo-page>
 	</scroll-view>

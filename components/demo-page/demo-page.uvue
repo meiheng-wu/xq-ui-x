@@ -5,22 +5,6 @@
 			<text class="demo-page__desc">{{ description }}</text>
 		</view>
 
-		<!-- 操作条：点赞 / 收藏 -->
-		<view class="demo-page__toolbar">
-			<view class="demo-page__toolbar-btn" @click="onToggleLike">
-				<text :class="likeIconClasses">{{ state.liked ? '♥' : '♡' }}</text>
-				<text :class="likeTextClasses">{{ state.liked ? t('interaction.liked') : t('interaction.notLiked') }}</text>
-			</view>
-			<view class="demo-page__toolbar-btn" @click="onToggleBookmark">
-				<text :class="bookmarkIconClasses">{{ state.bookmarked ? '★' : '☆' }}</text>
-				<text :class="bookmarkTextClasses">{{ state.bookmarked ? t('interaction.bookmarked') : t('interaction.notBookmarked') }}</text>
-			</view>
-			<view class="demo-page__toolbar-stat">
-				<text class="demo-page__stat-value">{{ state.interactions }}</text>
-				<text class="demo-page__stat-label">{{ t('interaction.interactions') }}</text>
-			</view>
-		</view>
-
 		<!-- 正文 -->
 		<view class="demo-page__body">
 			<slot />
@@ -32,56 +16,19 @@
 </template>
 
 <script setup lang="ts">
-	import { computed, ref } from 'vue'
-	import { useLang } from '../../common/useLang'
-	import { getPageState, setPageState, setFavorite } from '../../common/useExperience'
-
 	/**
-	 * 演示页容器：说明、点赞 / 收藏工具栏、正文插槽。
+	 * 演示页容器：说明、正文插槽。
 	 * 页面只负责挂载它并传入 title / description。
 	 */
 	interface Props {
 		title?: string
 		description?: string
-		/** 点赞 / 收藏状态的 key，同一组件页共用 */
-		experienceKey?: string
 	}
 
-	const props = withDefaults(defineProps<Props>(), {
+	withDefaults(defineProps<Props>(), {
 		title: '',
 		description: '',
-		experienceKey: 'default',
 	})
-
-	const { t } = useLang()
-
-	const state = ref({ ...getPageState(props.experienceKey) })
-
-	const persist = () => {
-		setPageState(props.experienceKey, state.value)
-	}
-
-	const bumpInteractions = () => {
-		state.value.interactions += 1
-	}
-
-	const onToggleLike = () => {
-		state.value.liked = !state.value.liked
-		bumpInteractions()
-		persist()
-	}
-
-	const onToggleBookmark = () => {
-		state.value.bookmarked = !state.value.bookmarked
-		setFavorite({ path: props.experienceKey, title: props.title, desc: props.description }, state.value.bookmarked)
-		bumpInteractions()
-		persist()
-	}
-
-	const likeIconClasses = computed<string>(() => (state.value.liked ? 'demo-page__icon demo-page__icon--active' : 'demo-page__icon'))
-	const likeTextClasses = computed<string>(() => (state.value.liked ? 'demo-page__toolbar-text demo-page__toolbar-text--active' : 'demo-page__toolbar-text'))
-	const bookmarkIconClasses = computed<string>(() => (state.value.bookmarked ? 'demo-page__icon demo-page__icon--warn' : 'demo-page__icon'))
-	const bookmarkTextClasses = computed<string>(() => (state.value.bookmarked ? 'demo-page__toolbar-text demo-page__toolbar-text--active' : 'demo-page__toolbar-text'))
 </script>
 
 <style lang="scss">
@@ -107,71 +54,6 @@
 		margin-top: 4px;
 		font-size: 13px;
 		line-height: 1.5;
-		color: var(--xq-text-color-tips, #909399);
-	}
-
-	.demo-page__toolbar {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		margin-bottom: 10px;
-		padding: 8px 10px;
-		border-radius: 8px;
-		background-color: var(--xq-bg-color-white, #ffffff);
-	}
-
-	.demo-page__toolbar-btn {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		margin-right: 16px;
-		padding: 4px 8px;
-		border-radius: 999px;
-		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
-	}
-
-	.demo-page__icon {
-		margin-right: 4px;
-		font-size: 14px;
-		line-height: 1.2;
-		color: var(--xq-text-color-tips, #909399);
-	}
-
-	.demo-page__icon--active {
-		color: var(--xq-color-error, #fa5151);
-	}
-
-	.demo-page__icon--warn {
-		color: var(--xq-color-warning, #ff9f1a);
-	}
-
-	.demo-page__toolbar-text {
-		font-size: 11px;
-		line-height: 1.2;
-		color: var(--xq-text-color-tips, #909399);
-	}
-
-	.demo-page__toolbar-text--active {
-		color: var(--xq-text-color, #303133);
-	}
-
-	.demo-page__toolbar-stat {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-end;
-		margin-left: auto;
-	}
-
-	.demo-page__stat-value {
-		font-size: 14px;
-		line-height: 1.2;
-		font-weight: bold;
-		color: var(--xq-color-primary, #4080ff);
-	}
-
-	.demo-page__stat-label {
-		font-size: 10px;
-		line-height: 1.2;
 		color: var(--xq-text-color-tips, #909399);
 	}
 

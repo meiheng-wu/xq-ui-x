@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Calendar 日历" experience-key="calendar">
+		<demo-page title="Calendar 日历">
 			<demo-calendar />
 		</demo-page>
 	</scroll-view>

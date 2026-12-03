@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Descriptions 描述列表" experience-key="descriptions">
+		<demo-page title="Descriptions 描述列表">
 			<demo-descriptions />
 		</demo-page>
 	</scroll-view>

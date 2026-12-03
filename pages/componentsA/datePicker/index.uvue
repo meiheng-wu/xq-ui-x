@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="DatePicker 日期选择器" experience-key="date-picker">
+		<demo-page title="DatePicker 日期选择器">
 			<demo-date-picker />
 		</demo-page>
 	</scroll-view>

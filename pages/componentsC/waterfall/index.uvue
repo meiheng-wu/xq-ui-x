@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Waterfall 瀑布流" experience-key="waterfall">
+		<demo-page title="Waterfall 瀑布流">
 			<demo-waterfall />
 		</demo-page>
 	</scroll-view>

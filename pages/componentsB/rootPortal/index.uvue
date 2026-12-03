@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="RootPortal 根门户" experience-key="root-portal">
+		<demo-page title="RootPortal 根门户">
 			<demo-root-portal />
 		</demo-page>
 	</scroll-view>

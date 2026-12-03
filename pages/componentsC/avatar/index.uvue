@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Avatar 头像" experience-key="avatar">
+		<demo-page title="Avatar 头像">
 			<demo-avatar />
 		</demo-page>
 	</scroll-view>

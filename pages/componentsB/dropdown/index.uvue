@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Dropdown 下拉菜单" experience-key="dropdown">
+		<demo-page title="Dropdown 下拉菜单">
 			<demo-dropdown />
 		</demo-page>
 	</scroll-view>

@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="Empty 空状态" experience-key="empty">
+		<demo-page title="Empty 空状态">
 			<demo-empty />
 		</demo-page>
 	</scroll-view>

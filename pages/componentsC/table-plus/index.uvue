@@ -1,6 +1,6 @@
 <template>
 	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="TablePlus 数据表格" experience-key="table-plus">
+		<demo-page title="TablePlus 数据表格">
 			<demo-table-plus />
 		</demo-page>
 	</scroll-view>
