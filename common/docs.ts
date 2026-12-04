@@ -1015,7 +1015,7 @@ const docs: Record<string, ComponentDoc> = {
 	},
 	'avatar-cropper': {
 		summary:
-			'头像裁剪：全屏裁剪层，底部 image 层 + 遮罩 canvas 挖孔 + 隐藏导出 canvas。支持圆形 / 方形裁剪框、单指拖拽、双指捏合缩放（Web 端鼠标拖拽与滚轮缩放），九宫格参考线。交互为「确定 → 迭代裁剪 → 完成」：确定把当前取景固化为新图（结果入历史栈，可继续再裁），上一步回退栈顶，完成结束整个流程回传 base64，保存仅在确定后出现。',
+			'图片剪裁：全屏裁剪层，底部 image 层 + 遮罩 canvas 挖孔 + 隐藏导出 canvas。支持圆形 / 方形裁剪框、单指拖拽、双指捏合缩放（Web 端鼠标拖拽与滚轮缩放），九宫格参考线。交互为「确定 → 迭代裁剪 → 完成」：确定把当前取景固化为新图（结果入历史栈，可继续再裁），上一步回退栈顶，完成结束整个流程回传 base64，保存仅在确定后出现。',
 		props: [
 			r('visible', 'boolean', 'false', '是否显示裁剪层（v-model:visible）'),
 			r('src', 'string', "''", '裁剪图片地址；打开弹层时为空且 autoChoose=true 会自动拉起选图；外部传图不拉起选图'),
@@ -1045,7 +1045,7 @@ const docs: Record<string, ComponentDoc> = {
 			r('choose', '(path: string) => void', '', '选图成功，回传临时文件路径'),
 			r('cancel', '() => void', '', '点击取消或选图取消且无可用图片时触发'),
 			r('confirm', '(image: string) => void', '', '点击完成（整个裁剪流程结束）时触发，回传最终结果 base64 dataURL'),
-			r('save', '(ok: boolean) => void', '', '保存完成时触发；Web 为下载，App / 小程序为写入相册（需相册权限）'),
+			r('save', '(ok: boolean, reason: XqAvatarCropperSaveReason) => void', '', '保存完成时触发；Web 为下载，App / 小程序为写入相册。reason：saved 已保存 / empty 未裁剪 / denied 拒绝相册授权且未开启 / cancel 取消授权弹窗 / unsupported 不支持 / error 其它失败。小程序端已内置授权三态处理：未询问过时由接口拉起授权弹窗，已拒绝则引导去微信设置页开启，返回后自动续存'),
 		],
 		slots: [],
 		expose: [

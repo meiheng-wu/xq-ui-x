@@ -195,7 +195,7 @@
 				{ "path": "slider/index", "style": { "navigationBarTitleText": "Slider 滑块" } },
 				{ "path": "colorPicker/index", "style": { "navigationBarTitleText": "ColorPicker 颜色选择器" } },
 				{ "path": "signature/index", "style": { "navigationBarTitleText": "Signature 签名板" } },
-				{ "path": "avatarCropper/index", "style": { "navigationBarTitleText": "AvatarCropper 头像裁剪" } },
+				{ "path": "avatarCropper/index", "style": { "navigationBarTitleText": "ImageCropper 图片剪裁" } },
 				{ "path": "rate/index", "style": { "navigationBarTitleText": "Rate 评分" } },
 				{ "path": "picker/index", "style": { "navigationBarTitleText": "Picker 选择器" } },
 				{ "path": "select/index", "style": { "navigationBarTitleText": "Select 选择器" } },

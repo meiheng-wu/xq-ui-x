@@ -1,12 +1,15 @@
 <template>
-	<scroll-view class="xq-page" scroll-y>
-		<demo-page title="AvatarCropper 头像裁剪">
+	<scroll-view class="xq-page" :class="xqThemeRootClass" :style="xqThemeRootStyle" scroll-y>
+		<demo-page title="ImageCropper 图片剪裁">
 			<demo-avatar-cropper />
 		</demo-page>
 	</scroll-view>
 </template>
 
 <script setup lang="ts">
+
+import { useTheme } from '@/uni_modules/xq-ui'
+const { rootClass: xqThemeRootClass, cssText: xqThemeRootStyle } = useTheme()
 </script>
 
 <style lang="scss">

@@ -37,7 +37,7 @@ const list: ComponentGroup[] = [
 			{ path: '/pages/componentsC/badge/index', key: 'badge', icon: 'badge', title: 'Badge 徽标数', titleEn: 'Badge', desc: '角标与数量提示。', descEn: 'Corner badge for counts and status.' },
 			{ path: '/pages/componentsA/tag/index', key: 'tag', icon: 'tag', title: 'Tag 标签', titleEn: 'Tag', desc: '分类、状态标签。', descEn: 'Tags for categories and status.' },
 			{ path: '/pages/componentsC/avatar/index', key: 'avatar', icon: 'avatar', title: 'Avatar 头像', titleEn: 'Avatar', desc: '头像展示，支持形状、尺寸、徽标。', descEn: 'Avatar with shapes, sizes and badge.' },
-			{ path: '/pages/componentsA/avatarCropper/index', key: 'avatar-cropper', icon: 'avatar', title: 'AvatarCropper 头像裁剪', titleEn: 'Avatar Cropper', desc: '全屏裁剪头像，圆形 / 方形、拖拽缩放、导出图片。', descEn: 'Full-screen avatar cropper with circle / square, gestures and export.' },
+			{ path: '/pages/componentsA/avatarCropper/index', key: 'avatar-cropper', icon: 'avatar', title: 'ImageCropper 图片剪裁', titleEn: 'Image Cropper', desc: '全屏裁剪图片，圆形 / 方形、拖拽缩放、导出图片。', descEn: 'Full-screen image cropper with circle / square, gestures and export.' },
 			{ path: '/pages/componentsC/link/index', key: 'link', icon: 'link', title: 'Link 链接', titleEn: 'Link', desc: '文字链接。', descEn: 'Text link.' },
 			{ path: '/pages/componentsC/image/index', key: 'image', icon: 'image', title: 'Image 图片', titleEn: 'Image', desc: '图片展示，支持裁剪模式、懒加载、加载失败占位。', descEn: 'Image with modes, lazy load and fallback.' },
 			{ path: '/pages/componentsC/divider/index', key: 'divider', icon: 'divider', title: 'Divider 分割线', titleEn: 'Divider', desc: '区隔内容的分割线。', descEn: 'Section divider.' },

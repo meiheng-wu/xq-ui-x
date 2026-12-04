@@ -4,7 +4,7 @@
 			<view class="demo-avatar-cropper__row">
 				<xq-avatar v-if="base !== ''" :src="base" size="large" />
 				<xq-avatar v-else icon="user" size="large" />
-				<xq-button size="small" type="primary" @click="baseVisible = true">裁剪头像</xq-button>
+				<xq-button size="small" type="primary" @click="baseVisible = true">选择图片剪裁</xq-button>
 			</view>
 			<xq-avatar-cropper v-model:visible="baseVisible" :export-size="160" :show-save="true" @confirm="onBaseConfirm" @save="onSaveResult" />
 		</demo-section>
@@ -143,8 +143,20 @@
 		cropperRef.value?.save()
 	}
 
-	const onSaveResult = (ok: boolean): void => {
-		show(ok ? '已保存' : '保存失败（相册权限或浏览器不支持）')
+	const onSaveResult = (ok: boolean, reason: string): void => {
+		if (ok) {
+			show('已保存')
+			return
+		}
+		if (reason === 'denied' || reason === 'cancel') {
+			show('未获得相册权限，未保存')
+			return
+		}
+		if (reason === 'empty') {
+			show('请先点「确定」完成裁剪再保存')
+			return
+		}
+		show('保存失败（文件写入或系统相册异常）')
 	}
 
 	const onManualConfirm = (image: string): void => {
