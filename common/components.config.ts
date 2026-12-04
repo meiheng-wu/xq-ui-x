@@ -50,6 +50,7 @@ const list: ComponentGroup[] = [
 		icon: 'forms',
 		list: [
 			{ path: '/pages/componentsA/form/index', key: 'form', icon: 'form', title: 'Form 表单', titleEn: 'Form', desc: '表单容器，支持校验、布局与统一提交。', descEn: 'Form container with validation and submit.' },
+			{ path: '/pages/componentsA/formRender/index', key: 'formRender', icon: 'form', title: 'FormRender 配置表单', titleEn: 'FormRender', desc: '传 schema 渲染整张表单，17 种控件与自定义插槽。', descEn: 'Schema-driven form with 17 controls and custom slots.' },
 			{ path: '/pages/componentsA/input/index', key: 'input', icon: 'input', title: 'Input 输入框', titleEn: 'Input', desc: '单行输入框。', descEn: 'Single-line input.' },
 			{ path: '/pages/componentsA/textarea/index', key: 'textarea', icon: 'textarea', title: 'Textarea 输入框', titleEn: 'Textarea', desc: '多行文本输入，支持字数统计。', descEn: 'Multi-line textarea with count.' },
 			{ path: '/pages/componentsA/switch/index', key: 'switch', icon: 'switch', title: 'Switch 开关', titleEn: 'Switch', desc: '开关选择。', descEn: 'Toggle switch.' },
@@ -134,6 +135,7 @@ const list: ComponentGroup[] = [
 			{ path: '/pages/componentsC/table/index', key: 'table', icon: 'table', title: 'Table 表格', titleEn: 'Table', desc: '组合式 / 声明式表格。', descEn: 'Composable / declarative table.' },
 			{ path: '/pages/componentsC/tree/index', key: 'tree', icon: 'list', title: 'Tree 树形控件', titleEn: 'Tree', desc: '层级展示，支持复选级联、过滤、懒加载与增删节点。', descEn: 'Hierarchical view with cascade check, filter, lazy load and node editing.' },
 			{ path: '/pages/componentsC/table-plus/index', key: 'table-plus', icon: 'table', title: 'TablePlus 数据表格', titleEn: 'Table Plus', desc: 'columns 数据驱动表格。', descEn: 'Columns-driven data table.' },
+		{ path: '/pages/componentsC/tree-table/index', key: 'tree-table', icon: 'table', title: 'TreeTable 树形表格', titleEn: 'Tree Table', desc: '树形数据与懒加载：层级展开缩进、层内排序、级联多选。', descEn: 'Tree data with lazy load, level sorting and cascade selection.' },
 			{ path: '/pages/componentsC/pagination/index', key: 'pagination', icon: 'pagination', title: 'Pagination 分页', titleEn: 'Pagination', desc: '分页器。', descEn: 'Pagination.' },
 			{ path: '/pages/componentsC/timeLine/index', key: 'time-line', icon: 'timeline', title: 'TimeLine 时间线', titleEn: 'TimeLine', desc: '时间轴：节点 + 时间戳，支持类型 / 颜色 / 图标 / 居中 / 左右交替 / 逆序。', descEn: 'Timeline with timestamps, node type / color / icon, center, alternate and reverse.' },
 			{ path: '/pages/componentsC/waterfall/index', key: 'waterfall', icon: 'waterfall', title: 'Waterfall 瀑布流', titleEn: 'Waterfall', desc: '瀑布流布局。', descEn: 'Waterfall layout.' },
