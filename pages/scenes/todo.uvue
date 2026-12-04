@@ -1,5 +1,5 @@
 <template>
-	<scroll-view class="xq-page" scroll-y>
+	<scroll-view class="xq-page" :class="xqThemeRootClass" :style="xqThemeRootStyle" scroll-y>
 		<demo-page title="待办清单">
 			<demo-section title="新增待办" description="输入标题后回车或点击按钮添加">
 				<view class="scene-todo__input-row">
@@ -33,6 +33,8 @@
 
 <script setup lang="ts">
 	import { computed, ref } from 'vue'
+	import { useTheme } from '@/uni_modules/xq-ui'
+	const { rootClass: xqThemeRootClass, cssText: xqThemeRootStyle } = useTheme()
 
 	interface Todo {
 		id: number

@@ -1,6 +1,7 @@
 <template>
 	<scroll-view
 		class="xq-page"
+		:class="xqThemeRootClass" :style="xqThemeRootStyle"
 		scroll-y
 		:scroll-top="pageScrollTop"
 		:scroll-with-animation="true"
@@ -14,6 +15,8 @@
 
 <script setup lang="ts">
 	import { ref } from 'vue'
+	import { useTheme } from '@/uni_modules/xq-ui'
+	const { rootClass: xqThemeRootClass, cssText: xqThemeRootStyle } = useTheme()
 
 	/**
 	 * demo 内容包在 scroll-view 里：页面级 onPageScroll 收不到容器滚动，

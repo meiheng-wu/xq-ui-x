@@ -1,5 +1,5 @@
 <template>
-	<scroll-view class="xq-page" scroll-y>
+	<scroll-view class="xq-page" :class="xqThemeRootClass" :style="xqThemeRootStyle" scroll-y>
 		<demo-page :title="t('settings.title')">
 
 			<demo-section :title="t('settings.theme')" :description="t('settings.themeDesc')">
@@ -56,7 +56,7 @@ import type { XqActionSheetItem } from '@/uni_modules/xq-ui/components/xq-action
  * 主题与暗黑用 actionSheet 选择，比原先的"点一下循环切下一个"更直观。
  */
 const { t, lang, switchLang } = useLang()
-const { themes, currentTheme, darkMode, setTheme, setDarkMode } = useTheme()
+const { themes, currentTheme, darkMode, setTheme, setDarkMode, rootClass: xqThemeRootClass, cssText: xqThemeRootStyle } = useTheme()
 const toast = useToast()
 const router = useRouter()
 

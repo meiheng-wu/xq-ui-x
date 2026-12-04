@@ -1,5 +1,5 @@
 <template>
-	<scroll-view class="xq-page" scroll-y>
+	<scroll-view class="xq-page" :class="xqThemeRootClass" :style="xqThemeRootStyle" scroll-y>
 		<demo-page title="贡献者">
 			<demo-section title="核心贡献" description="感谢每一位参与建设的开发者">
 				<view v-for="dev in devs" :key="dev.name" class="about-contrib__row">
@@ -35,6 +35,9 @@
 		'每个组件一笔提交，附 types.ts / uvue / demo / docs 四件套',
 		'遵循蒸汽模式 CSS 约束：类选择器扁平化、文本置于 text 内',
 	]
+
+import { useTheme } from '@/uni_modules/xq-ui'
+const { rootClass: xqThemeRootClass, cssText: xqThemeRootStyle } = useTheme()
 </script>
 
 <style lang="scss">

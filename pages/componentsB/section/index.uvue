@@ -1,5 +1,5 @@
 <template>
-	<scroll-view class="xq-page" scroll-y>
+	<scroll-view class="xq-page" :class="xqThemeRootClass" :style="xqThemeRootStyle" scroll-y>
 		<demo-page title="Section 章节标题">
 			<demo-section title="基础用法" description="竖条 + 标题，default 插槽放分组内容">
 				<xq-section title="热门推荐">
@@ -63,6 +63,8 @@
 
 <script setup lang="ts">
 	import { useToast } from '@/uni_modules/xq-ui'
+	import { useTheme } from '@/uni_modules/xq-ui'
+	const { rootClass: xqThemeRootClass, cssText: xqThemeRootStyle } = useTheme()
 
 	const { show } = useToast()
 

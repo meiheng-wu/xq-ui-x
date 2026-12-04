@@ -1,11 +1,13 @@
 <template>
-	<scroll-view class="xq-page" scroll-y>
+	<scroll-view class="xq-page" :class="xqThemeRootClass" :style="xqThemeRootStyle" scroll-y>
 		<demo-experience @navigate="onNavigate" />
 	</scroll-view>
 </template>
 
 <script setup lang="ts">
 	import { navigateTo } from '../../common/navigate'
+	import { useTheme } from '@/uni_modules/xq-ui'
+	const { rootClass: xqThemeRootClass, cssText: xqThemeRootStyle } = useTheme()
 
 	const onNavigate = (path: string) => {
 		navigateTo(path)

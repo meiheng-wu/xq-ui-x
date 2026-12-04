@@ -1,5 +1,5 @@
 <template>
-	<scroll-view class="xq-page" scroll-y>
+	<scroll-view class="xq-page" :class="xqThemeRootClass" :style="xqThemeRootStyle" scroll-y>
 		<demo-page title="常见问题">
 			<demo-section title="高频问答" description="点击展开查看答案">
 				<xq-collapse>
@@ -35,6 +35,9 @@
 			a: '可以。绝大多数组件提供 customClass（追加类名）与 customStyle（追加内联样式）两个通用属性。',
 		},
 	]
+
+import { useTheme } from '@/uni_modules/xq-ui'
+const { rootClass: xqThemeRootClass, cssText: xqThemeRootStyle } = useTheme()
 </script>
 
 <style lang="scss">

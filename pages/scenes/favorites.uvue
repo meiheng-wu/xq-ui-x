@@ -1,5 +1,5 @@
 <template>
-	<scroll-view class="xq-page" scroll-y>
+	<scroll-view class="xq-page" :class="xqThemeRootClass" :style="xqThemeRootStyle" scroll-y>
 		<demo-page title="我的收藏">
 			<demo-section title="收藏列表" description="cell 划线删除项，标签筛选收藏分类">
 				<view class="scene-fav__tabs">
@@ -34,6 +34,8 @@
 <script setup lang="ts">
 	import { computed, ref } from 'vue'
 	import { useModal } from '@/uni_modules/xq-ui'
+	import { useTheme } from '@/uni_modules/xq-ui'
+	const { rootClass: xqThemeRootClass, cssText: xqThemeRootStyle } = useTheme()
 
 	interface Fav {
 		id: number

@@ -1,5 +1,5 @@
 <template>
-	<scroll-view class="xq-page" scroll-y>
+	<scroll-view class="xq-page" :class="xqThemeRootClass" :style="xqThemeRootStyle" scroll-y>
 		<demo-page title="原文直译" description="中文原文做 key，切语言自动显示译文。这是给业务方用的工具，不属于 xq-ui 组件库">
 
 			<!-- 切换语言 -->
@@ -88,6 +88,8 @@
 
 <script setup lang="ts">
 import { useLang } from '@/common/useLang'
+import { useTheme } from '@/uni_modules/xq-ui'
+const { rootClass: xqThemeRootClass, cssText: xqThemeRootStyle } = useTheme()
 import { useTt } from '@/locales/tt'
 import { useToast } from '@/uni_modules/xq-ui'
 

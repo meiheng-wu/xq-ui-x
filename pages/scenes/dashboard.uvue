@@ -1,5 +1,5 @@
 <template>
-	<scroll-view class="xq-page" scroll-y>
+	<scroll-view class="xq-page" :class="xqThemeRootClass" :style="xqThemeRootStyle" scroll-y>
 		<demo-page title="数据看板">
 			<demo-section title="核心指标" description="grid 布局四宫格，count-to 数字滚动">
 				<view class="scene-dash__grid">
@@ -50,6 +50,8 @@
 
 <script setup lang="ts">
 	import { computed, ref } from 'vue'
+	import { useTheme } from '@/uni_modules/xq-ui'
+	const { rootClass: xqThemeRootClass, cssText: xqThemeRootStyle } = useTheme()
 
 	const target = 120
 	const done = ref(86)

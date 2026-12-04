@@ -1,5 +1,5 @@
 <template>
-	<scroll-view class="xq-page" scroll-y>
+	<scroll-view class="xq-page" :class="xqThemeRootClass" :style="xqThemeRootStyle" scroll-y>
 		<demo-page title="使用指南">
 			<demo-section title="快速开始" description="三步接入组件库">
 				<view v-for="(step, i) in steps" :key="i" class="about-guide__step">
@@ -65,6 +65,9 @@
 		'滚动容器必须用 scroll-view（view 不产生滚动条）',
 		'CSS 变量需带后备值：var(--xq-color-primary, #4080ff)',
 	]
+
+import { useTheme } from '@/uni_modules/xq-ui'
+const { rootClass: xqThemeRootClass, cssText: xqThemeRootStyle } = useTheme()
 </script>
 
 <style lang="scss">

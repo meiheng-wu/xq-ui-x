@@ -1,5 +1,5 @@
 <template>
-	<scroll-view class="xq-page" scroll-y>
+	<scroll-view class="xq-page" :class="xqThemeRootClass" :style="xqThemeRootStyle" scroll-y>
 		<demo-page title="SafeBottom 底部安全区">
 			<demo-safe-bottom />
 		</demo-page>
@@ -7,6 +7,9 @@
 </template>
 
 <script setup lang="ts">
+
+import { useTheme } from '@/uni_modules/xq-ui'
+const { rootClass: xqThemeRootClass, cssText: xqThemeRootStyle } = useTheme()
 </script>
 
 <style lang="scss">
