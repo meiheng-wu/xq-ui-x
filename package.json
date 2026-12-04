@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "changelog:sync": "node scripts/sync-changelog.js",
+    "changelog:check": "node scripts/sync-changelog.js --check"
   },
   "dependencies": {
     "vue": "^3.5.46",
