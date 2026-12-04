@@ -1,0 +1,174 @@
+<template>
+	<scroll-view class="xq-page" :class="xqThemeRootClass" :style="xqThemeRootStyle" scroll-y>
+		<demo-page :title="t('store.title')" :description="t('store.desc')">
+			<!-- State / Getters：storeToRefs 解包后模板直接使用 -->
+			<demo-section :title="t('store.stateTitle')" :description="t('store.stateDesc')">
+				<view class="store-rows">
+					<view class="store-row">
+						<text class="store-row__label">{{ t('store.name') }}</text>
+						<text class="store-row__value">{{ name }}</text>
+					</view>
+					<view class="store-row">
+						<text class="store-row__label">{{ t('store.count') }}</text>
+						<text class="store-row__value">{{ count }}</text>
+					</view>
+					<view class="store-row">
+						<text class="store-row__label">{{ t('store.double') }}</text>
+						<text class="store-row__value">{{ doubleCount }}</text>
+					</view>
+					<view class="store-row">
+						<text class="store-row__label">{{ t('store.countText') }}</text>
+						<text class="store-row__value">{{ countText }}</text>
+					</view>
+				</view>
+			</demo-section>
+
+			<!-- Actions：修改 store，页面自动响应 -->
+			<demo-section :title="t('store.actionsTitle')" :description="t('store.actionsDesc')">
+				<view class="store-actions">
+					<view class="store-action">
+						<xq-button size="small" type="primary" block :text="t('store.increment')" @click="counterStore.increment()" />
+					</view>
+					<view class="store-action">
+						<xq-button size="small" type="warning" block :text="t('store.decrement')" @click="counterStore.decrement()" />
+					</view>
+					<view class="store-action">
+						<xq-button size="small" type="success" block :text="t('store.rename')" @click="counterStore.rename()" />
+					</view>
+					<view class="store-action">
+						<xq-button size="small" type="error" block :text="t('store.reset')" @click="counterStore.reset()" />
+					</view>
+				</view>
+			</demo-section>
+
+			<!-- 持久化：counter 全量持久化，user 仅 pick token/profile -->
+			<demo-section :title="t('store.persistTitle')" :description="t('store.persistDesc')">
+				<view class="store-rows">
+					<view class="store-row">
+						<text class="store-row__label">{{ t('store.loginName') }}</text>
+						<text class="store-row__value">{{ displayName }}</text>
+					</view>
+					<view class="store-row">
+						<text class="store-row__label">token</text>
+						<text class="store-row__value store-row__value--muted">{{ userStore.token || '-' }}</text>
+					</view>
+					<view class="store-row">
+						<text class="store-row__label">{{ t('store.draft') }}</text>
+						<text class="store-row__value store-row__value--muted">{{ userStore.draft || '-' }}</text>
+					</view>
+				</view>
+				<view class="store-actions store-actions--single">
+					<view class="store-action">
+						<xq-button size="small" type="primary" block :text="t('store.login')" @click="onLogin" />
+					</view>
+					<view class="store-action">
+						<xq-button size="small" type="error" block :text="t('store.logout')" @click="onLogout" />
+					</view>
+				</view>
+				<view class="store-tip">
+					<text class="store-tip__text">{{ t('store.persistTip') }}</text>
+				</view>
+			</demo-section>
+
+			<!-- 使用要点 -->
+			<demo-section :title="t('store.tipsTitle')">
+				<view class="store-tip">
+					<text class="store-tip__text">{{ t('store.tip1') }}</text>
+					<text class="store-tip__text">{{ t('store.tip2') }}</text>
+					<text class="store-tip__text">{{ t('store.tip3') }}</text>
+				</view>
+			</demo-section>
+		</demo-page>
+	</scroll-view>
+</template>
+
+<script setup lang="ts">
+	import { storeToRefs } from 'pinia'
+	import { useTheme, useToast } from '@/uni_modules/xq-ui'
+	import { useCounterStore, useUserStore } from '@/stores'
+	import { useLang } from '../../common/useLang'
+
+	const { t } = useLang()
+	const { rootClass: xqThemeRootClass, cssText: xqThemeRootStyle } = useTheme()
+	const toast = useToast()
+
+	// 任意页面取到的都是同一份 store 实例
+	const counterStore = useCounterStore()
+	const userStore = useUserStore()
+
+	// state / getter 必须经 storeToRefs 解构，直接解构 store 会丢失响应式
+	const { name, count, doubleCount, countText } = storeToRefs(counterStore)
+	const { displayName } = storeToRefs(userStore)
+
+	function onLogin(): void {
+		userStore.login('XqDev')
+		toast.show(t('store.loggedIn'))
+	}
+
+	function onLogout(): void {
+		userStore.logout()
+		toast.show(t('store.loggedOut'))
+	}
+</script>
+
+<style lang="scss">
+	.store-rows {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.store-row {
+		display: flex;
+		flex-direction: row;
+		justify-content: space-between;
+		align-items: center;
+		padding: 8px 0;
+	}
+
+	.store-row__label {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.store-row__value {
+		font-size: var(--xq-font-size-base, 14px);
+		font-weight: 500;
+		color: var(--xq-text-color-primary, #303133);
+	}
+
+	.store-row__value--muted {
+		font-weight: normal;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.store-actions {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		justify-content: space-between;
+	}
+
+	.store-action {
+		width: 48%;
+		margin-bottom: 8px;
+	}
+
+	.store-actions--single {
+		margin-top: 8px;
+	}
+
+	.store-tip {
+		display: flex;
+		flex-direction: column;
+		margin-top: 8px;
+		padding: 10px 12px;
+		border-radius: var(--xq-border-radius-md, 8px);
+		background-color: var(--xq-bg-color-page, #f3f4f6);
+	}
+
+	.store-tip__text {
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.6;
+		color: var(--xq-text-color-tips, #909399);
+	}
+</style>

@@ -1,0 +1,139 @@
+<template>
+	<scroll-view class="xq-page" :class="xqThemeRootClass" :style="xqThemeRootStyle" scroll-y>
+		<demo-page :title="t('request.title')" :description="t('request.desc')">
+			<!-- 基础 GET -->
+			<demo-section :title="t('request.getTitle')" :description="t('request.getDesc')">
+				<xq-button type="primary" shape="round" :text="t('request.getText')" @click="runGet" />
+				<view v-if="getText" class="request-result">
+					<text class="request-result__text">{{ getText }}</text>
+				</view>
+			</demo-section>
+
+			<!-- POST 与请求拦截器 -->
+			<demo-section :title="t('request.postTitle')" :description="t('request.postDesc')">
+				<xq-button type="success" shape="round" :text="t('request.postText')" @click="runPost" />
+				<view v-if="postText" class="request-result">
+					<text class="request-result__text">{{ postText }}</text>
+				</view>
+			</demo-section>
+
+			<!-- 错误处理 -->
+			<demo-section :title="t('request.errorTitle')" :description="t('request.errorDesc')">
+				<xq-button type="error" shape="round" :text="t('request.errorText')" @click="runError" />
+				<view v-if="errorText" class="request-result request-result--error">
+					<text class="request-result__text">{{ errorText }}</text>
+				</view>
+			</demo-section>
+
+			<!-- meta 配置：loading / toast -->
+			<demo-section :title="t('request.metaTitle')" :description="t('request.metaDesc')">
+				<xq-button type="warning" shape="round" :text="t('request.metaText')" @click="runWithMeta" />
+			</demo-section>
+
+			<!-- 使用要点 -->
+			<demo-section :title="t('store.tipsTitle')">
+				<view class="request-tips">
+					<text class="request-tips__text">{{ t('request.tip1') }}</text>
+					<text class="request-tips__text">{{ t('request.tip2') }}</text>
+					<text class="request-tips__text">{{ t('request.tip3') }}</text>
+				</view>
+			</demo-section>
+		</demo-page>
+	</scroll-view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import { useTheme } from '@/uni_modules/xq-ui'
+	import { get, post } from '../../common/http.interceptor'
+	import { useLang } from '../../common/useLang'
+
+	const { t } = useLang()
+	const { rootClass: xqThemeRootClass, cssText: xqThemeRootStyle } = useTheme()
+
+	const getText = ref('')
+	const postText = ref('')
+	const errorText = ref('')
+
+	/** 基础 GET：httpbin 回显请求信息 */
+	async function runGet(): Promise<void> {
+		getText.value = t('common.loading')
+		try {
+			const res = await get<{ url: string; headers: Record<string, string> }>('/get', { from: 'xq-ui-x' })
+			getText.value = `${res.url} | X-Token: ${res.headers?.['X-Token'] || '-'}`
+		} catch (e) {
+			getText.value = `${t('request.failed')}: ${JSON.stringify(e).slice(0, 120)}`
+		}
+	}
+
+	/** POST：数据回显 */
+	async function runPost(): Promise<void> {
+		postText.value = t('common.loading')
+		try {
+			const res = await post<{ json: { title: string; done: boolean } }>('/post', {
+				title: 'xq-ui-x',
+				done: false,
+			})
+			postText.value = JSON.stringify(res.json)
+		} catch (e) {
+			postText.value = `${t('request.failed')}: ${JSON.stringify(e).slice(0, 120)}`
+		}
+	}
+
+	/** 404 错误：响应拦截器统一抛错 */
+	async function runError(): Promise<void> {
+		errorText.value = t('common.loading')
+		try {
+			await get('/status/404')
+			errorText.value = t('request.noError')
+		} catch (e) {
+			const res = e as { statusCode?: number }
+			errorText.value = `${t('request.caught')} statusCode=${res.statusCode ?? 'unknown'}`
+		}
+	}
+
+	/** meta 控制：本次请求显示 loading */
+	async function runWithMeta(): Promise<void> {
+		uni.showLoading({ title: t('common.loading') })
+		try {
+			// 延迟 1s 的回显接口，能看到 loading 覆盖效果
+			await get('/delay/1')
+		} catch (e) {
+			// demo 忽略错误
+		} finally {
+			uni.hideLoading()
+		}
+	}
+</script>
+
+<style lang="scss">
+	.request-result {
+		margin-top: 10px;
+		padding: 10px 12px;
+		border-radius: var(--xq-border-radius-md, 8px);
+		background-color: var(--xq-bg-color-page, #f3f4f6);
+	}
+
+	.request-result--error {
+		background-color: var(--xq-color-error-light, #ffe4e6);
+	}
+
+	.request-result__text {
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.6;
+		color: var(--xq-text-color-content, #606266);
+		word-break: break-all;
+	}
+
+	.request-tips {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.request-tips__text {
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.6;
+		color: var(--xq-text-color-tips, #909399);
+	}
+</style>

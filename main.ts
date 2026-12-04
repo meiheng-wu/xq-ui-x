@@ -1,14 +1,19 @@
 import App from './App.uvue'
 
 import { createSSRApp } from 'vue'
+import { createPinia } from 'pinia'
 // 必须使用命名导入
 import { xqUi } from '@/uni_modules/xq-ui'
 import themes from './xq-ui.theme'
 import i18n from './locales'
 import { TtPlugin } from './locales/tt'
+import pinia from './stores'
 
 export function createApp() {
 	const app = createSSRApp(App)
+	// 状态管理：uni-app x 内置 pinia 3.0.4，编译器自动指向内置运行时；
+	// persist 插件已在 stores/index.ts 挂载，storage 走 uni.setStorageSync
+	app.use(pinia)
 	// 安装 Xq UI X：主题 / 多语言 / 调试开关都在这里配置
 	app.use(xqUi, {
 		theme: {
