@@ -134,13 +134,13 @@ describe('xq-avatar-cropper', () => {
     off.unmount()
   })
 
-  it('save() 无图时返回 false 并派发 save=false', async () => {
+  it('save() 无图时返回 false 并派发 save=false, reason=empty', async () => {
     const w = mountCropper({ visible: true, autoChoose: false })
     await flush()
     const ok = await (w.vm as any).save()
     expect(ok).toBe(false)
     expect(w.emitted('save')).toHaveLength(1)
-    expect(w.emitted('save')?.[0]).toEqual([false])
+    expect(w.emitted('save')?.[0]).toEqual([false, 'empty'])
   })
 
   it('shape square 与 circle 渲染同一弹层结构，cropSize px 传入生效', async () => {

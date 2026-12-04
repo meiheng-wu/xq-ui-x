@@ -17,9 +17,9 @@ describe('xq-row / xq-col', () => {
   })
 
   it('row justify / align 映射到对应修饰类', () => {
-    const w = mountXq(XqRow, { props: { justify: 'center', align: 'center' } })
+    const w = mountXq(XqRow, { props: { justify: 'center', align: 'middle' } })
     expect(classesOf(w.element)).toEqual(
-      expect.arrayContaining(['xq-row--justify-center', 'xq-row--align-center'])
+      expect.arrayContaining(['xq-row--justify-center', 'xq-row--align-middle'])
     )
   })
 
