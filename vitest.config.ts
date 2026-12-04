@@ -13,18 +13,41 @@ const UNI_TAGS =
  * 否则 #ifdef / #ifndef 两个分支会同时渲染导致断言串台）：
  * - `<!-- #ifdef APP -->...<!-- #endif -->` 整块移除（jsdom 固定走降级分支）
  * - `<!-- #ifndef APP -->...<!-- #endif -->` 只保留内容
+ *
+ * WEB 条件编译只对「白名单文件」生效：库内早期组件（如 xq-tooltip）的模板里也有
+ * `#ifdef WEB` / `#ifndef WEB`，其用例是按「两个分支都渲染」的现状调通的，全局剥离会改变
+ * 它们的渲染结构（实测 xq-tooltip 4 个触屏用例会失败）。因此只对确需按 Web 分支验证的
+ * 表格动态插槽相关文件开启，新增依赖 WEB 条件编译的组件时再逐个评估加入。
  */
+const WEB_IFDEF_FILES = [
+	// 表格动态插槽：动态插槽名仅 Web 分支渲染，需按 Web 处理才能验证
+	'components/xq-table/xq-table.uvue',
+	'components/xq-table-plus/xq-table-plus.uvue',
+	'components/xq-tree-table/xq-tree-table.uvue',
+]
+
 const stripIfdef = (code: string): string =>
-  code
-    .replace(/<!--\s*#ifdef\s+APP\s*-->([\s\S]*?)<!--\s*#endif\s*-->/g, '')
-    .replace(/<!--\s*#ifndef\s+APP\s*-->([\s\S]*?)<!--\s*#endif\s*-->/g, '$1')
+	code
+		.replace(/<!--\s*#ifdef\s+APP\s*-->([\s\S]*?)<!--\s*#endif\s*-->/g, '')
+		.replace(/<!--\s*#ifndef\s+APP\s*-->([\s\S]*?)<!--\s*#endif\s*-->/g, '$1')
+
+/** WEB 条件编译按 Web 分支处理：保留 #ifdef WEB（含 `WEB || MP-WEIXIN` 组合）、移除 #ifndef WEB（含组合写法，模板与 script 两种注释风格） */
+const stripIfdefWeb = (code: string): string =>
+	stripIfdef(code)
+		.replace(/<!--\s*#ifndef\s+WEB(\s*\|\|\s*MP-WEIXIN)?\s*-->([\s\S]*?)<!--\s*#endif\s*-->/g, '')
+		.replace(/<!--\s*#ifdef\s+WEB(\s*\|\|\s*MP-WEIXIN)?\s*-->([\s\S]*?)<!--\s*#endif\s*-->/g, '$2')
+		.replace(/\/\/\s*#ifndef\s+WEB(\s*\|\|\s*MP-WEIXIN)?[ \t]*\r?\n([\s\S]*?)\/\/\s*#endif/g, '')
+		.replace(/\/\/\s*#ifdef\s+WEB(\s*\|\|\s*MP-WEIXIN)?[ \t]*\r?\n([\s\S]*?)\/\/\s*#endif/g, '$2')
+
+const isWebIfdefFile = (id: string): boolean =>
+	WEB_IFDEF_FILES.some((f) => id.replace(/\\/g, '/').endsWith(f))
 
 const ifdefStripper = {
   name: 'strip-ifdef-in-tests',
   transform(code: string, id: string) {
     if (!id.endsWith('.uvue') && !id.endsWith('.vue')) return null
     if (!code.includes('#ifdef') && !code.includes('#ifndef')) return null
-    return { code: stripIfdef(code), map: null }
+    return { code: isWebIfdefFile(id) ? stripIfdefWeb(code) : stripIfdef(code), map: null }
   },
 }
 
@@ -47,7 +70,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text-summary', 'json-summary'],
       include: ['uni_modules/xq-ui/components/**/*.uvue', 'uni_modules/xq-ui/libs/**/*.ts'],
-      exclude: ['**/types.ts', '**/xq-table copy/**', '**/xq-table-plus copy/**'],
+      exclude: ['**/types.ts'],
     },
   },
 })
