@@ -19,6 +19,20 @@
 			</view>
 		</demo-section>
 
+		<!-- 状态管理与网络请求 -->
+		<demo-section :title="t('utils.groups.starter')" :padding="false">
+			<view class="demo-utils__list">
+				<demo-list
+					v-for="item in starter"
+					:key="item.path"
+					:title="item.title"
+					:description="t(item.descKey)"
+					is-link
+					@click="onSelect(item)"
+				/>
+			</view>
+		</demo-section>
+
 		<!-- 工具函数 -->
 		<demo-section :title="t('utils.groups.function')" :padding="false">
 			<view class="demo-utils__list">
@@ -62,6 +76,11 @@
 		{ title: 'useEmitter', path: '/pages/hooks/useEmitter', descKey: 'utils.itemDesc.useEmitter' },
 		{ title: 'useWindowInfo', path: '/pages/hooks/useWindowInfo', descKey: 'utils.itemDesc.useWindowInfo' },
 		{ title: 'useLocale', path: '/pages/hooks/useLocale', descKey: 'utils.itemDesc.useLocale' },
+	]
+
+	const starter: UtilItem[] = [
+		{ title: 'Pinia Store', path: '/pages/library/pinia', descKey: 'utils.itemDesc.pinia' },
+		{ title: 'HTTP Request', path: '/pages/library/request', descKey: 'utils.itemDesc.request' },
 	]
 
 	const fns: UtilItem[] = [

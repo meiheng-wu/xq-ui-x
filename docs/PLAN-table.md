@@ -88,6 +88,13 @@
 
 依据：旧插件 1.0.1 更新日志——微信小程序动态具名插槽不显示，改静态 cell 插槽解决；蒸汽模式对动态 slot name 同样不支持。列配置里的 `slot` 字段仅作为「该列内容走插槽」的开关与匹配标识（兼容旧插件习惯），渲染统一进 `#cell`。
 
+**2026-12-04 增补（动态插槽开关）**：新增 `dynamicSlot` prop（默认 `false`，保持上述默认行为不变）。开启后列的 `slot` 可写字符串作为插槽名（`slot: 'action'` → 父组件 `#action`），单元格按 `<slot :name="column.slot">` 分发。
+
+- **平台边界**：动态插槽名仅在 Web 端（真实 Vue 运行时）生效；小程序 / App（蒸汽模式）原生不支持，由模板条件编译 `#ifdef WEB` 隔离，这些端自动回落到静态 `#cell`，并在控制台 `console.warn` 提示一次（非 Web 端编译进包，Web 端零开销）。
+- **两层转发**：`xq-table-plus` tree 模式把插槽转给 `xq-tree-table`，用 `v-for` + 动态插槽名 `#[name]` 透传（仅 Web 分支）；非 Web 端仍只能拿到静态 `#cell`。
+- **布尔语义不变**：`slot: true` / `slot="true"` 不产生动态插槽名，始终走 `#cell`；只有非布尔字符串才按名分发。
+- **测试**：`tests/unit/xq-table-dynamic-slot.spec.ts`（jsdom 即 Web 分支，`vitest.config.ts` 已补 `#ifdef WEB` 的模板与脚本条件编译处理）。
+
 ### 2.4 选中状态模型（修正旧版缺陷）
 
 - 内部维护 `checkedRowKeys: string[]`（响应式数组，蒸汽模式安全；不用 Set）。

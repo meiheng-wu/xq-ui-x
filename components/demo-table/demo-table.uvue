@@ -1,13 +1,22 @@
 <template>
 	<view class="demo-table">
-		<demo-section title="声明式列用法" description="data 传行数据，xq-table-column 声明列：prop / label / width / align">
-			<xq-table :data="orders" border>
-				<xq-table-column prop="order" label="订单号" width="150" />
-				<xq-table-column prop="amount" label="金额" width="120" align="right" />
-				<xq-table-column prop="statusText" label="状态" width="120" align="center" />
-				<xq-table-column prop="remark" label="备注" />
+		<demo-section title="全字段岗位表格" description="对齐参考列配置一次性渲染全部字段：全列固定宽度，总宽超出屏幕时表格左右滑动；postId 可排序，status 表头筛选（含「全部」），操作列走动态插槽">
+			<xq-table :data="posts" row-key="postId" dynamic-slot border>
+				<xq-table-column prop="postId" label="岗位编号" width="80" sortable />
+				<xq-table-column prop="postName" label="岗位名称" width="140" />
+				<xq-table-column prop="postCode" label="岗位编码" width="110" />
+				<xq-table-column prop="postSort" label="岗位排序" width="90" />
+				<xq-table-column prop="status" label="状态" width="90" align="center" :filters="statusFilters" :filter-method="statusFilterMethod" />
+				<xq-table-column prop="createTime" label="创建时间" width="160" />
+				<xq-table-column prop="action" label="操作" width="150" align="center" slot="action" />
+				<template #action="{ row, rowIndex }">
+					<view class="demo-table__cell">
+						<xq-button size="mini" custom-style="margin-right: 6px" @click="onDynamicEdit(row, rowIndex)">编辑</xq-button>
+						<xq-button size="mini" type="warning" @click="onDynamicDelete(row, rowIndex)">删除</xq-button>
+					</view>
+				</template>
 			</xq-table>
-			<text class="demo-table__tip">声明式：:data + xq-table-column；width 支持数字或字符串，未设 width 的列均分剩余宽度</text>
+			<text class="demo-table__tip">总宽 820px 超出屏幕，左右滑动查看全部字段；筛选选「全部」= 不过滤</text>
 		</demo-section>
 
 		<demo-section title="声明式多选" description="type=selection 声明多选列（渲染在行首，宽 48），需传 row-key；表头复选框全选 / 半选，selectable 控制行禁选">
@@ -16,46 +25,47 @@
 				<xq-button size="small" custom-style="margin-right: 8px" @click="clearSelected">清空</xq-button>
 				<xq-button size="small" @click="selectFirst">选中第一行</xq-button>
 			</view>
-			<xq-table ref="tableRef" :data="goods" row-key="id" :selectable="isSelectable" @selection-change="onSelectionChange">
+			<xq-table ref="tableRef" :data="posts" row-key="postId" :selectable="isSelectable" @selection-change="onSelectionChange">
 				<xq-table-column type="selection" />
-				<xq-table-column prop="name" label="商品" />
-				<xq-table-column prop="stock" label="库存" align="right" />
+				<xq-table-column prop="postId" label="岗位编号" width="90" />
+				<xq-table-column prop="postName" label="岗位名称" />
+				<xq-table-column prop="postCode" label="岗位编码" width="110" />
 			</xq-table>
-			<text class="demo-table__tip">已选 {{ selectedIds }}（库存为 0 的行不可选）</text>
+			<text class="demo-table__tip">已选 {{ selectedIds }}（编码为 F/O 与 F&amp;B 的行不可选）</text>
 		</demo-section>
 
 		<demo-section title="声明式排序与格式化" description="列加 sortable 组件内排序（升序 → 降序 → 取消）；sortable=&quot;custom&quot; 只发 sort-change 事件（服务端排序）；formatter 格式化单元格；type=index 序号列">
-			<xq-table :data="goods" @sort-change="onSortChange">
+			<xq-table :data="posts" @sort-change="onSortChange">
 				<xq-table-column type="index" label="序号" width="60" />
-				<xq-table-column prop="name" label="商品" sortable />
-				<xq-table-column prop="price" label="单价" align="right" :formatter="priceFormatter" />
-				<xq-table-column prop="stock" label="库存（服务端排序）" align="right" sortable="custom" />
+				<xq-table-column prop="postName" label="岗位名称" sortable />
+				<xq-table-column prop="postCode" label="岗位编码" align="right" :formatter="postCodeFormatter" />
+				<xq-table-column prop="postSort" label="岗位排序（服务端排序）" align="right" sortable="custom" />
 			</xq-table>
 			<text class="demo-table__tip">{{ sortTip }}</text>
 		</demo-section>
 
 		<demo-section title="声明式固定表头" description="height 设置表体高度（px），表头固定、表体内部滚动，横向滚动时表头同步">
-			<xq-table :data="manyGoods" :height="220" border>
+			<xq-table :data="posts" :height="220" border>
 				<xq-table-column type="index" label="序号" width="60" />
-				<xq-table-column prop="name" label="商品" width="140" />
-				<xq-table-column prop="stock" label="库存" width="90" align="right" />
-				<xq-table-column prop="sales" label="销量" width="90" align="right" />
-				<xq-table-column prop="shop" label="门店" width="150" />
+				<xq-table-column prop="postName" label="岗位名称" width="140" />
+				<xq-table-column prop="postCode" label="岗位编码" width="110" align="right" />
+				<xq-table-column prop="postSort" label="岗位排序" width="90" align="right" />
+				<xq-table-column prop="createTime" label="创建时间" width="160" />
 			</xq-table>
 		</demo-section>
 
 		<demo-section title="声明式自定义单元格" description="列设置 slot 后内容交给 #cell 插槽，按 column.prop 分支渲染（蒸汽模式与小程序不支持动态具名插槽，统一走该插槽）">
-			<xq-table :data="orders" border>
-				<xq-table-column prop="order" label="订单号" width="150" />
-				<xq-table-column prop="amount" label="金额" width="110" align="right" />
-				<xq-table-column prop="statusText" label="状态" align="center" slot />
+			<xq-table :data="posts" border>
+				<xq-table-column prop="postId" label="岗位编号" width="90" />
+				<xq-table-column prop="postName" label="岗位名称" />
+				<xq-table-column prop="status" label="状态" align="center" slot />
 				<xq-table-column prop="action" label="操作" width="90" align="center" slot />
 				<template #cell="{ row, column }">
 					<view class="demo-table__cell">
 						<xq-tag
-							v-if="column.prop === 'statusText'"
-							:text="row.status === 1 ? '已支付' : '待发货'"
-							:type="row.status === 1 ? 'success' : 'warning'"
+							v-if="column.prop === 'status'"
+							:text="row.status === '0' ? '启用' : '禁用'"
+							:type="row.status === '0' ? 'success' : 'danger'"
 							size="mini"
 						/>
 						<xq-button v-else-if="column.prop === 'action'" size="mini" @click="onEdit(row)">编辑</xq-button>
@@ -64,14 +74,35 @@
 			</xq-table>
 		</demo-section>
 
+		<demo-section title="声明式动态插槽" description="xq-table 开启 dynamic-slot 后，xq-table-column 的 slot 直接写插槽名（如 slot=&quot;action&quot;），父组件用同名插槽 #action 接收；作用域携带 row / column / rowIndex。微信小程序端需页面显式引入组件（不能走 easycom）；App 端仍回落 #cell。全部字段（9 列）均显示，列宽总和超出屏幕时表格自动左右滑动">
+			<xq-table :data="posts" row-key="postId" dynamic-slot border>
+				<xq-table-column prop="postId" label="岗位编号" width="90" />
+				<xq-table-column prop="postCode" label="岗位编码" width="130" />
+				<xq-table-column prop="postName" label="岗位名称" width="160" />
+				<xq-table-column prop="postSort" label="岗位排序" width="90" align="right" />
+				<xq-table-column prop="status" label="状态" width="80" align="center" :formatter="statusFormatter" />
+				<xq-table-column prop="createTime" label="创建时间" width="160" />
+				<xq-table-column prop="createBy" label="创建者" width="90" />
+				<xq-table-column prop="remark" label="备注" width="120" />
+				<xq-table-column prop="action" label="操作" width="150" align="center" slot="action" />
+				<template #action="{ row, rowIndex }">
+					<view class="demo-table__cell">
+						<xq-button size="mini" custom-style="margin-right: 6px" @click="onDynamicEdit(row, rowIndex)">编辑</xq-button>
+						<xq-button size="mini" type="warning" @click="onDynamicDelete(row, rowIndex)">删除</xq-button>
+					</view>
+				</template>
+			</xq-table>
+			<text class="demo-table__tip">{{ dynamicTip }}；全部列定宽且总和超出屏幕时可左右滑动查看全部字段</text>
+		</demo-section>
+
 		<demo-section title="声明式加载与空数据" description="loading 显示遮罩；emptyText 自定义空数据文案">
 			<view class="demo-table__bar">
 				<xq-button size="small" custom-style="margin-right: 8px" @click="loading = !loading">切换加载</xq-button>
 				<xq-button size="small" @click="emptyVisible = !emptyVisible">切换空数据</xq-button>
 			</view>
-			<xq-table :data="emptyVisible ? [] : orders" :loading="loading" :empty-text="emptyVisible ? '还没有订单，先去下单吧' : ''">
-				<xq-table-column prop="order" label="订单号" />
-				<xq-table-column prop="amount" label="金额" align="right" />
+			<xq-table :data="emptyVisible ? [] : posts" :loading="loading" :empty-text="emptyVisible ? '还没有岗位数据，先去新增吧' : ''">
+				<xq-table-column prop="postId" label="岗位编号" />
+				<xq-table-column prop="postName" label="岗位名称" />
 			</xq-table>
 		</demo-section>
 
@@ -79,16 +110,16 @@
 			<xq-table border>
 				<template #thead>
 					<xq-tr head>
-						<xq-th :width="150" sortable sort-name="order" @sort-change="onBaseSortChange">订单号</xq-th>
-						<xq-th :width="90" align="right">金额</xq-th>
+						<xq-th :width="90" sortable sort-name="postId" @sort-change="onBaseSortChange">岗位编号</xq-th>
+						<xq-th :width="110" align="right">岗位编码</xq-th>
 						<xq-th :width="80" align="center">状态</xq-th>
 					</xq-tr>
 				</template>
-				<xq-tr v-for="order in orders" :key="order.order">
-					<xq-td :width="150">{{ order.order }}</xq-td>
-					<xq-td :width="90" align="right">{{ order.amount }}</xq-td>
+				<xq-tr v-for="post in basePosts" :key="post.postId">
+					<xq-td :width="90">{{ post.postId }}</xq-td>
+					<xq-td :width="110" align="right">{{ post.postCode }}</xq-td>
 					<xq-td :width="80" align="center">
-						<xq-tag :text="order.status === 1 ? '已支付' : '待发货'" :type="order.status === 1 ? 'success' : 'warning'" size="mini" />
+						<xq-tag :text="post.status === '0' ? '启用' : '禁用'" :type="post.status === '0' ? 'success' : 'danger'" size="mini" />
 					</xq-td>
 				</xq-tr>
 			</xq-table>
@@ -106,9 +137,30 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useToast } from '@/uni_modules/xq-ui'
-import type { XqTableRow, XqTableSortOrder } from '@/uni_modules/xq-ui/components/xq-table/types'
+import type { XqTableSortOrder, XqTableRow } from '@/uni_modules/xq-ui/components/xq-table/types'
+import type { XqTableFilterOptionDef } from '@/uni_modules/xq-ui/components/xq-table/types'
+import { tableRes } from '@/common/tableData'
 
 const { show } = useToast()
+
+/** 岗位数据（源自 uView-Pro-Starter tableData.js，33 条） */
+const posts: XqTableRow[] = tableRes.rows
+
+/** 状态列表头筛选选项（含「全部」，选全部 = 不过滤） */
+const statusFilters: XqTableFilterOptionDef[] = [
+	{ text: '全部', value: '' },
+	{ text: '启用', value: '0' },
+	{ text: '禁用', value: '1' },
+]
+
+/** 状态列筛选匹配：含「全部」值时不过滤 */
+const statusFilterMethod = (row: XqTableRow, filterValue: (string | number)[]): boolean => {
+	if (filterValue.indexOf('') > -1) return true
+	return filterValue.some((v) => String(row.status) === String(v))
+}
+
+/** 组合式基础表格示例行（取前 8 条） */
+const basePosts: XqTableRow[] = posts.slice(0, 8)
 
 /** xq-table 实例（声明式多选用其 expose 方法） */
 interface XqTableRef {
@@ -118,42 +170,23 @@ interface XqTableRef {
 	getSelectionRows: () => XqTableRow[]
 }
 
-const orders: XqTableRow[] = [
-	{ order: 'SO2026112901', amount: '¥399.00', status: 1, statusText: '已支付', remark: '赠送运费险' },
-	{ order: 'SO2026112902', amount: '¥1299.00', status: 0, statusText: '待发货', remark: '预售商品 48 小时内发货' },
-	{ order: 'SO2026112903', amount: '¥59.00', status: 1, statusText: '已支付', remark: '' },
-]
-
-const goods: XqTableRow[] = [
-	{ id: 1, name: 'iPhone 17', stock: 321, sales: 1024, price: 6999 },
-	{ id: 2, name: 'Mate 80 Pro', stock: 0, sales: 869, price: 6499 },
-	{ id: 3, name: 'Xiaomi 15', stock: 455, sales: 733, price: 4499 },
-	{ id: 4, name: 'Pixel 10', stock: 208, sales: 1560, price: 5999 },
-]
-
-/** 固定表头示例用的长数据 */
-const manyGoods: XqTableRow[] = Array.from({ length: 23 }, (_, i): XqTableRow => {
-	return {
-		id: i + 1,
-		name: `商品 ${i + 1}`,
-		stock: (i * 37) % 200,
-		sales: 1000 - i * 23,
-		shop: i % 2 === 0 ? '旗舰店' : '体验店',
-	}
-})
-
 /* 声明式多选 */
 const tableRef = ref<XqTableRef | null>(null)
 const selectedIds = ref('无')
 
-const isSelectable = (row: XqTableRow): boolean => row.stock !== 0
+/** 编码为 F/O 与 F&B 的行不可选（演示 selectable 行禁选） */
+const isSelectable = (row: XqTableRow): boolean => {
+	const code = row.postCode as string
+	return code !== 'F/O' && code !== 'F&B'
+}
 
 const onSelectionChange = (rows: XqTableRow[]): void => {
-	selectedIds.value = rows.length === 0 ? '无' : rows.map((row) => String(row.id)).join('、')
+	selectedIds.value = rows.length === 0 ? '无' : rows.map((row) => String(row.postId)).join('、')
 }
 
 const toggleAll = (): void => {
-	const allChecked = tableRef.value !== null && tableRef.value.getSelectionRows().length === goods.length && goods.length > 0
+	const selectableCount = posts.filter((row) => isSelectable(row)).length
+	const allChecked = tableRef.value !== null && tableRef.value.getSelectionRows().length === selectableCount && selectableCount > 0
 	if (allChecked) tableRef.value?.clearSelection()
 	else tableRef.value?.selectionAll()
 }
@@ -163,7 +196,7 @@ const clearSelected = (): void => {
 }
 
 const selectFirst = (): void => {
-	if (goods.length > 0) tableRef.value?.toggleRowSelection(goods[0], true)
+	if (posts.length > 0) tableRef.value?.toggleRowSelection(posts[0], true)
 }
 
 /* 声明式排序 */
@@ -171,15 +204,34 @@ const sortTip = ref('点击表头排序')
 
 const onSortChange = (prop: string, order: XqTableSortOrder): void => {
 	sortTip.value = order === '' ? `取消排序（${prop}）` : `排序字段：${prop}，方向：${order}`
-	if (prop === 'stock' && order !== '') show('stock 为服务端排序示例，此处仅提示')
+	if (prop === 'postSort' && order !== '') show('postSort 为服务端排序示例，此处仅提示')
 }
 
-/** 单价格式化（formatter 挂 script 函数，避免模板内联表达式） */
-const priceFormatter = (row: XqTableRow): string => `¥${row.price}`
+/** 岗位编码格式化（formatter 挂 script 函数，避免模板内联表达式） */
+const postCodeFormatter = (row: XqTableRow): string => {
+	const raw = row.postCode as string
+	return raw === null || raw === undefined ? '' : raw.trim()
+}
 
 /* 声明式自定义单元格（#cell 插槽） */
 const onEdit = (row: XqTableRow): void => {
-	show(`编辑订单 ${row.order}`)
+	show(`编辑岗位 ${row.postName}`)
+}
+
+/* 声明式动态插槽（列 slot 直接写插槽名，父组件用同名 #action 接收） */
+const dynamicTip = ref('点击操作列按钮')
+
+/** 状态格式化：'0' 正常 / 其余停用（挂 script 函数，避免模板内联表达式） */
+const statusFormatter = (row: XqTableRow): string => (row.status === '0' ? '正常' : '停用')
+
+const onDynamicEdit = (row: XqTableRow, rowIndex: number): void => {
+	dynamicTip.value = `编辑：${row.postName}（第 ${rowIndex + 1} 行）`
+	show(`编辑：${row.postName}（第 ${rowIndex + 1} 行）`)
+}
+
+const onDynamicDelete = (row: XqTableRow, rowIndex: number): void => {
+	dynamicTip.value = `删除：${row.postName}（第 ${rowIndex + 1} 行）`
+	show(`删除：${row.postName}（第 ${rowIndex + 1} 行）`)
 }
 
 /* 加载 / 空数据 */

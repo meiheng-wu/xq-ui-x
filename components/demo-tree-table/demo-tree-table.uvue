@@ -1,0 +1,265 @@
+<template>
+	<view class="demo-tree-table">
+		<demo-section title="树形数据" description="data 内 children 表达层级；首个内容列显示展开箭头与缩进（indent 每级 24px）；点击箭头展开 / 收起">
+			<xq-tree-table :columns="treeColumns" :data="treeData" row-key="id" :default-expanded-row-keys="[1]" @expand-change="onExpandChange" />
+			<text class="demo-tree-table__tip">{{ expandTip }}</text>
+		</demo-section>
+
+		<demo-section title="默认展开全部与编程控制" description="default-expand-all 初始全展开；expandAll / collapseAll / toggleRowExpansion 编程控制">
+			<view class="demo-tree-table__bar">
+				<xq-button size="small" custom-style="margin-right: 8px" @click="expandAllRows">全部展开</xq-button>
+				<xq-button size="small" custom-style="margin-right: 8px" @click="collapseAllRows">全部收起</xq-button>
+				<xq-button size="small" @click="toggleFood">切换「食品生鲜」</xq-button>
+			</view>
+			<xq-tree-table ref="expandRef" :columns="treeColumns" :data="treeData" row-key="id" default-expand-all />
+		</demo-section>
+
+		<demo-section title="层内排序" description="sortable 排序作用于每层兄弟节点之间，保持层级（对齐 ElementPlus 行为）">
+			<xq-tree-table :columns="sortTreeColumns" :data="treeData" row-key="id" default-expand-all />
+		</demo-section>
+
+		<demo-section title="级联多选" description="type=selection 开启多选，cascade=true（默认）勾父带子、子全勾父自动勾、部分勾父半选；selectable 禁用的行不参与级联">
+			<view class="demo-tree-table__bar">
+				<xq-button size="small" custom-style="margin-right: 8px" @click="checkFirst">勾选首个一级分类</xq-button>
+				<xq-button size="small" @click="clearChecked">清空</xq-button>
+			</view>
+			<xq-tree-table
+				ref="checkRef"
+				:columns="checkColumns"
+				:data="treeData"
+				row-key="id"
+				default-expand-all
+				:selectable="isSelectable"
+				@selection-change="onSelectionChange"
+			/>
+			<text class="demo-tree-table__tip">已选 {{ checkedIds }}（「电脑办公」整行禁选）</text>
+		</demo-section>
+
+		<demo-section title="懒加载" description="lazy + load：展开未加载节点时调用 load(row, resolve)，箭头转加载态；resolve([]) 自动变叶子并隐藏箭头；父已勾选时新载入子节点继承勾选">
+			<view class="demo-tree-table__bar">
+				<xq-button size="small" @click="resetLazy">重置懒加载</xq-button>
+			</view>
+			<xq-tree-table
+				ref="lazyRef"
+				:key="lazyKey"
+				:columns="lazyColumns"
+				:data="lazyData"
+				row-key="id"
+				lazy
+				:load="loadDept"
+				@lazy-load="onLazyLoad"
+			/>
+			<text class="demo-tree-table__tip">{{ lazyTip }}</text>
+		</demo-section>
+
+		<demo-section title="配合 xq-table-plus（tree 模式）" description="table-plus 设置 tree 开关树形模式，内部复用 xq-tree-table 实现，API 与独立组件一致">
+			<xq-table-plus :columns="treeColumns" :data="treeData" row-key="id" tree :default-expanded-row-keys="[2]" />
+		</demo-section>
+
+		<demo-section title="自定义单元格" description="列设置 slot=true 后内容交给 #cell 插槽，作用域额外携带 level（层级）">
+			<xq-tree-table :columns="slotColumns" :data="treeData" row-key="id" default-expand-all>
+				<template #cell="{ row, level }">
+					<view class="demo-tree-table__cell">
+						<xq-tag v-if="level === 0" :text="String(row.name)" type="primary" size="mini" />
+						<text v-else class="demo-tree-table__cell-text">{{ row.name }}</text>
+					</view>
+				</template>
+			</xq-tree-table>
+		</demo-section>
+
+		<demo-api name="treeTable" />
+	</view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { XqTableColumn, XqTableRow } from '@/uni_modules/xq-ui/components/xq-table-plus/types'
+import type { XqTreeTableInstance } from '@/uni_modules/xq-ui/components/xq-tree-table/types'
+
+/* 树形数据：商品分类（三级） */
+const treeData: XqTableRow[] = [
+	{
+		id: 1,
+		name: '数码家电',
+		stock: 984,
+		sales: 4233,
+		children: [
+			{
+				id: 11,
+				name: '手机通讯',
+				stock: 321,
+				sales: 1024,
+				children: [
+					{ id: 111, name: 'iPhone 17', stock: 120, sales: 520 },
+					{ id: 112, name: 'Mate 80 Pro', stock: 88, sales: 430 },
+				],
+			},
+			{
+				id: 12,
+				name: '电脑办公',
+				stock: 455,
+				sales: 733,
+				children: [
+					{ id: 121, name: '轻薄本', stock: 210, sales: 311 },
+					{ id: 122, name: '游戏本', stock: 245, sales: 422 },
+				],
+			},
+		],
+	},
+	{
+		id: 2,
+		name: '食品生鲜',
+		stock: 512,
+		sales: 2211,
+		children: [
+			{ id: 21, name: '水果', stock: 320, sales: 1100 },
+			{ id: 22, name: '海鲜', stock: 192, sales: 1111 },
+		],
+	},
+	{ id: 3, name: '服饰内衣', stock: 733, sales: 1800 },
+]
+
+const treeColumns: XqTableColumn[] = [
+	{ prop: 'name', title: '分类' },
+	{ prop: 'stock', title: '库存', align: 'right' },
+	{ prop: 'sales', title: '销量', align: 'right' },
+]
+
+const sortTreeColumns: XqTableColumn[] = [
+	{ prop: 'name', title: '分类', sortable: true },
+	{ prop: 'sales', title: '销量', sortable: true, align: 'right' },
+]
+
+const checkColumns: XqTableColumn[] = [
+	{ type: 'selection', title: '' },
+	{ prop: 'name', title: '分类' },
+	{ prop: 'stock', title: '库存', align: 'right' },
+]
+
+const lazyColumns: XqTableColumn[] = [
+	{ prop: 'name', title: '部门' },
+	{ prop: 'leader', title: '负责人' },
+]
+
+const slotColumns: XqTableColumn[] = [
+	{ prop: 'name', title: '分类', slot: true },
+	{ prop: 'stock', title: '库存', align: 'right' },
+]
+
+/* 展开 */
+const expandTip = ref('点击箭头展开 / 收起')
+
+const onExpandChange = (row: XqTableRow, expandedRows: XqTableRow[]): void => {
+	expandTip.value = `${row.name} ${expandedRows.some((r) => r.id === row.id) ? '已展开' : '已收起'}，当前展开 ${expandedRows.length} 行`
+}
+
+const expandRef = ref<XqTreeTableInstance | null>(null)
+
+const expandAllRows = (): void => {
+	expandRef.value?.expandAll()
+}
+
+const collapseAllRows = (): void => {
+	expandRef.value?.collapseAll()
+}
+
+const toggleFood = (): void => {
+	if (treeData.length > 1) expandRef.value?.toggleRowExpansion(treeData[1])
+}
+
+/* 级联多选 */
+const checkRef = ref<XqTreeTableInstance | null>(null)
+const checkedIds = ref('无')
+
+const isSelectable = (row: XqTableRow): boolean => row.id !== 12
+
+const onSelectionChange = (rows: XqTableRow[]): void => {
+	checkedIds.value = rows.length === 0 ? '无' : rows.map((row) => String(row.id)).join('、')
+}
+
+const checkFirst = (): void => {
+	if (treeData.length > 0) checkRef.value?.toggleRowSelection(treeData[0], true)
+}
+
+const clearChecked = (): void => {
+	checkRef.value?.clearSelection()
+}
+
+/* 懒加载：模拟接口延迟，子级可再懒加载一层 */
+interface DeptRow {
+	id: string
+	name: string
+	leader: string
+	hasChildren?: boolean
+}
+
+const buildDept = (id: string, name: string, leader: string, hasChildren: boolean): XqTableRow => {
+	const row: XqTableRow = { id, name, leader }
+	if (hasChildren) row.hasChildren = true
+	return row
+}
+
+const lazyData: XqTableRow[] = [
+	buildDept('d1', '总部', '张三', true),
+	buildDept('d2', '华东分部', '李四', true),
+	buildDept('d3', '华南分部', '王五', false),
+]
+
+const lazyTip = ref('展开部门节点时模拟请求（600ms）')
+/** 重置键：自增后重建组件数据，重新演示懒加载 */
+const lazyKey = ref(0)
+
+const loadDept = (row: XqTableRow, resolve: (children: XqTableRow[]) => void): void => {
+	setTimeout(() => {
+		if (row.id === 'd1') {
+			resolve([buildDept('d1-1', '产品研发部', '赵六', true), buildDept('d1-2', '市场部', '钱七', false)])
+		} else if (row.id === 'd1-1') {
+			resolve([buildDept('d1-1-1', '前端组', '孙八', false), buildDept('d1-1-2', '后端组', '周九', false)])
+		} else if (row.id === 'd2') {
+			resolve([buildDept('d2-1', '杭州中心', '吴十', false), buildDept('d2-2', '上海中心', '郑一', false)])
+		} else {
+			resolve([])
+		}
+	}, 600)
+}
+
+const onLazyLoad = (row: XqTableRow, children: XqTableRow[]): void => {
+	lazyTip.value = children.length === 0 ? `${row.name} 无子节点（已变叶子）` : `${row.name} 加载 ${children.length} 个子节点`
+}
+
+const resetLazy = (): void => {
+	lazyKey.value += 1
+	lazyTip.value = '已重置，重新展开体验懒加载'
+}
+</script>
+
+<style lang="scss">
+.demo-tree-table {
+	display: flex;
+	flex-direction: column;
+}
+
+.demo-tree-table__bar {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	margin-bottom: 12px;
+}
+
+.demo-tree-table__tip {
+	margin-top: 8px;
+	font-size: var(--xq-font-size-sm, 12px);
+	color: var(--xq-text-color-tips, #909399);
+}
+
+.demo-tree-table__cell {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+}
+
+.demo-tree-table__cell-text {
+	font-size: var(--xq-font-size-sm, 12px);
+	color: var(--xq-text-color-content, #606266);
+}
+</style>
