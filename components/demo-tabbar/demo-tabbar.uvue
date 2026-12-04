@@ -51,6 +51,18 @@
 			</view>
 		</demo-section>
 
+		<demo-section title="悬浮胶囊" description="mode=float：圆角悬浮于底部，带投影，可与凸起按钮组合">
+			<view class="demo-tabbar__stage demo-tabbar__stage--mid">
+				<xq-tabbar v-model="tab9" :list="items7" :fixed="false" :mid-button="true" mode="float" />
+			</view>
+		</demo-section>
+
+		<demo-section title="中间凹入" description="mode=inset：中间按钮嵌进标签栏，圆形主题色底、图标反白">
+			<view class="demo-tabbar__stage">
+				<xq-tabbar v-model="tab10" :list="items7" :fixed="false" :mid-button="true" mode="inset" />
+			</view>
+		</demo-section>
+
 		<demo-section title="隐藏与显示" description="show 控制整条标签栏的显隐，隐藏后占位也一并消失">
 			<view class="demo-tabbar__stage">
 				<xq-tabbar v-model="tab8" :list="items1" :fixed="false" :show="showBar" />
@@ -122,6 +134,8 @@
 	const tab6 = ref(0)
 	const tab7 = ref(2)
 	const tab8 = ref(0)
+	const tab9 = ref(2)
+	const tab10 = ref(2)
 	const showBar = ref(true)
 
 	const onChange = (index: number) => {
@@ -152,9 +166,10 @@
 		border-radius: var(--xq-border-radius-lg, 10px);
 	}
 
-	/* 凸起按钮会高出标签栏约 28px，留出顶部空间避免被舞台裁掉 */
+	/* 凸起按钮凸出标签栏顶部约 28px，stage 顶部留足空间且不裁剪（页面 body 仍有 overflow:hidden 兜底) */
 	.demo-tabbar__stage--mid {
-		padding-top: 28px;
+		padding-top: 40px;
+		overflow: visible;
 	}
 
 	.demo-tabbar__tip {
