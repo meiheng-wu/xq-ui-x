@@ -1,0 +1,231 @@
+<template>
+	<view class="demo-form-render">
+		<!-- 基础用法 -->
+		<demo-section title="基础用法" description="传 schema 与 model 即可：schema 描述每个字段的控件类型、标签与校验，model 是表单数据对象。required 是语法糖，等价于一条 required 规则">
+			<xq-form-render ref="basicRef" :schema="basicSchema" :model="basic" label-width="80">
+				<view class="demo-form-render__actions">
+					<xq-button type="primary" custom-style="margin-right: 8px" @click="onSubmit(basicRef)">提交</xq-button>
+					<xq-button @click="onReset(basicRef)">重置</xq-button>
+				</view>
+			</xq-form-render>
+		</demo-section>
+
+		<!-- 全部控件类型 -->
+		<demo-section title="控件类型" description="type 是封闭枚举：input / textarea / number / switch / select / radio / checkbox / rate / slider / date / time / otp / search / calendar / treeSelect / picker / upload / slot">
+			<xq-form-render :schema="controlSchema" :model="controls" label-width="80">
+				<template #control="{ item, value, setValue }">
+					<view v-if="item.prop === 'agree'" class="demo-form-render__slot">
+						<xq-switch :model-value="value === true" @update:model-value="setValue($event)" />
+						<text class="demo-form-render__slot-text">{{ value === true ? '已同意' : '未同意' }}</text>
+					</view>
+				</template>
+			</xq-form-render>
+		</demo-section>
+
+		<!-- 自定义插槽 -->
+		<demo-section title="自定义控件" description="type 为 slot 时，标签、必填星号、错误文案与校验链路仍由表单项负责，控件区交给 #control 插槽；改值时调用 setValue 即可触发校验">
+			<xq-form-render ref="slotRef" :schema="slotSchema" :model="slotForm" label-width="80" @change="onChange">
+				<template #control="{ item, value, setValue }">
+					<view v-if="item.prop === 'code'" class="demo-form-render__slot">
+						<xq-input :model-value="value" placeholder="请输入验证码" @update:model-value="setValue($event)" />
+						<xq-button size="small" type="primary" custom-style="margin-left: 8px">获取验证码</xq-button>
+					</view>
+				</template>
+			</xq-form-render>
+			<view class="demo-form-render__actions">
+				<xq-button type="primary" custom-style="margin-right: 8px" @click="onSubmit(slotRef)">提交</xq-button>
+				<xq-button @click="onReset(slotRef)">重置</xq-button>
+			</view>
+		</demo-section>
+
+		<!-- 选择器与上传 -->
+		<demo-section title="选择器与上传" description="picker 自带触发区，确认后按选中项的 value 回写；upload 的值是文件列表，required 时按数组长度校验">
+			<xq-form-render ref="specialRef" :schema="specialSchema" :model="special" label-width="80">
+				<view class="demo-form-render__actions">
+					<xq-button type="primary" custom-style="margin-right: 8px" @click="onSubmit(specialRef)">提交</xq-button>
+					<xq-button @click="onReset(specialRef)">重置</xq-button>
+				</view>
+			</xq-form-render>
+		</demo-section>
+
+		<!-- 混写手写表单项 -->
+		<demo-section title="混写手写表单项" description="默认插槽里可以继续手写 xq-form-item，与 schema 字段共用同一个校验注册表，validate 一并覆盖">
+			<xq-form-render ref="mixedRef" :schema="mixedSchema" :model="mixed" label-width="80">
+				<xq-form-item prop="remark" label="备注">
+					<xq-input v-model="mixed.remark" placeholder="手写的表单项" />
+				</xq-form-item>
+				<view class="demo-form-render__actions">
+					<xq-button type="primary" custom-style="margin-right: 8px" @click="onSubmit(mixedRef)">提交</xq-button>
+					<xq-button @click="onReset(mixedRef)">重置</xq-button>
+				</view>
+			</xq-form-render>
+		</demo-section>
+
+		<!-- 字段级配置 -->
+		<demo-section title="字段级配置" description="每个字段可单独设置 labelPosition / labelWidth / disabled，覆盖表单级配置；visible 为 false 时不渲染">
+			<xq-form-render :schema="fieldSchema" :model="field" label-width="80">
+				<view class="demo-form-render__actions">
+					<xq-button size="small" @click="fieldVisible = !fieldVisible">切换显隐</xq-button>
+				</view>
+			</xq-form-render>
+		</demo-section>
+
+		<demo-api name="formRender" />
+	</view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useToast } from '@/uni_modules/xq-ui'
+import type { XqFormSchema, XqFormSchemaChange } from '@/uni_modules/xq-ui/components/xq-form-render/types'
+
+interface XqFormRenderInstance {
+	validate: () => Promise<boolean>
+	resetFields: () => void
+}
+
+const { show } = useToast()
+
+// ---------- 公共选项（须在引用它的 schema 之前声明） ----------
+const cityOptions = [
+	{ value: 'shanghai', label: '上海' },
+	{ value: 'beijing', label: '北京' },
+	{ value: 'shenzhen', label: '深圳' },
+]
+const genderOptions = [
+	{ value: 'male', label: '男' },
+	{ value: 'female', label: '女' },
+]
+const fruitOptions = [
+	{ value: 'apple', label: '苹果' },
+	{ value: 'banana', label: '香蕉' },
+	{ value: 'orange', label: '橙子' },
+]
+const mealOptions = [
+	{ value: 'a', label: '套餐 A' },
+	{ value: 'b', label: '套餐 B' },
+	{ value: 'c', label: '套餐 C' },
+]
+const deptData = [
+	{ id: 1, label: '研发部', children: [{ id: 11, label: '前端组' }, { id: 12, label: '后端组' }] },
+	{ id: 2, label: '设计部' },
+]
+
+// ---------- 基础用法 ----------
+const basicRef = ref<XqFormRenderInstance | null>(null)
+const basic = ref<Record<string, any>>({ name: '', age: 18, city: '' })
+const basicSchema: XqFormSchema = [
+	{ prop: 'name', label: '姓名', type: 'input', required: true, placeholder: '请输入姓名', clearable: true },
+	{ prop: 'age', label: '年龄', type: 'number', min: 1, max: 120 },
+	{ prop: 'city', label: '城市', type: 'select', placeholder: '请选择城市', options: cityOptions },
+]
+
+// ---------- 全部控件类型 ----------
+const controls = ref<Record<string, any>>({
+	remark: '',
+	score: 3,
+	volume: 30,
+	on: false,
+	city: '',
+	gender: 'male',
+	fruits: ['apple'],
+	birthday: '',
+	clock: '',
+	code: '',
+	keyword: '',
+	day: '',
+	dept: null,
+	meal: '',
+	photos: [],
+	agree: false,
+})
+const controlSchema: XqFormSchema = [
+	{ prop: 'remark', label: '备注', type: 'textarea', placeholder: '多行文本', maxlength: 100, showCount: true },
+	{ prop: 'score', label: '评分', type: 'rate' },
+	{ prop: 'volume', label: '音量', type: 'slider' },
+	{ prop: 'on', label: '开关', type: 'switch' },
+	{ prop: 'city', label: '多选', type: 'select', multiple: true, placeholder: '请选择', options: cityOptions },
+	{ prop: 'gender', label: '性别', type: 'radio', options: genderOptions },
+	{ prop: 'fruits', label: '水果', type: 'checkbox', options: fruitOptions },
+	{ prop: 'birthday', label: '生日', type: 'date', placeholder: '请选择日期' },
+	{ prop: 'clock', label: '时间', type: 'time', placeholder: '请选择时间' },
+	{ prop: 'code', label: '验证码', type: 'otp' },
+	{ prop: 'keyword', label: '搜索', type: 'search', placeholder: '请输入关键词' },
+	{ prop: 'day', label: '日历', type: 'calendar', placeholder: '请选择' },
+	{ prop: 'dept', label: '部门', type: 'treeSelect', placeholder: '请选择部门', data: deptData },
+	{ prop: 'meal', label: '套餐', type: 'picker', placeholder: '请选择套餐', options: mealOptions },
+	{ prop: 'photos', label: '图片', type: 'upload', listType: 'picture-card', limit: 3 },
+	{ prop: 'agree', label: '同意', type: 'slot' },
+]
+
+// ---------- 自定义控件 ----------
+const slotRef = ref<XqFormRenderInstance | null>(null)
+const slotForm = ref<Record<string, any>>({ code: '' })
+const slotSchema: XqFormSchema = [
+	{ prop: 'code', label: '验证码', type: 'slot', required: true, requiredMessage: '请输入验证码' },
+]
+
+// ---------- 选择器与上传 ----------
+const specialRef = ref<XqFormRenderInstance | null>(null)
+const special = ref<Record<string, any>>({ meal: '', files: [] })
+const specialSchema: XqFormSchema = [
+	{ prop: 'meal', label: '套餐', type: 'picker', required: true, placeholder: '请选择套餐', title: '选择套餐', options: mealOptions },
+	{ prop: 'files', label: '附件', type: 'upload', required: true, requiredMessage: '请上传附件', limit: 3 },
+]
+
+// ---------- 混写 ----------
+const mixedRef = ref<XqFormRenderInstance | null>(null)
+const mixed = ref<Record<string, any>>({ name: '', remark: '' })
+const mixedSchema: XqFormSchema = [{ prop: 'name', label: '姓名', type: 'input', required: true, placeholder: '请输入姓名' }]
+
+// ---------- 字段级配置 ----------
+const fieldVisible = ref<boolean>(true)
+const field = ref<Record<string, any>>({ top: '', narrow: '', locked: '' })
+const fieldSchema = computed<XqFormSchema>(() => [
+	{ prop: 'top', label: '顶部标签', type: 'textarea', labelPosition: 'top', placeholder: 'labelPosition 为 top' },
+	{ prop: 'narrow', label: '窄标签', type: 'input', labelWidth: 60, placeholder: 'labelWidth 为 60' },
+	{ prop: 'locked', label: '锁定', type: 'input', disabled: true, placeholder: 'disabled' },
+	{ prop: 'hidden', label: '隐藏项', type: 'input', visible: fieldVisible.value, placeholder: 'visible 切换' },
+])
+
+// ---------- 通用动作 ----------
+const onSubmit = async (r: XqFormRenderInstance | null) => {
+	if (r === null) return
+	const ok = await r.validate()
+	show(ok ? '校验通过' : '请先修正表单里的错误')
+}
+
+const onReset = (r: XqFormRenderInstance | null) => {
+	r?.resetFields()
+}
+
+const onChange = (payload: XqFormSchemaChange) => {
+	console.log('form-render change', payload.prop, payload.value)
+}
+</script>
+
+<style lang="scss">
+.demo-form-render {
+	width: 100%;
+}
+
+.demo-form-render__actions {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	margin-top: 12px;
+}
+
+.demo-form-render__slot {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	width: 100%;
+}
+
+.demo-form-render__slot-text {
+	margin-left: 8px;
+	font-size: 14px;
+	color: var(--xq-text-color, #303133);
+}
+</style>

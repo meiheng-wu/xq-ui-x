@@ -227,3 +227,63 @@ emits：`update(prop, value)`（唯一出口，render 层负责写回 model + em
 - [ ] slot 转发的 v-if 落在 `<slot>` 内容节点，不包 `<template v-if>`
 - [ ] demo 挂手机屏幕尺寸设计（demo 移动端化惯例）
 - [ ] 全局 props 透传到内部 xq-form 时逐个显式绑（不 spread）
+
+## 9. 实现记录（2026-12-04）
+
+### 9.1 与规划的差异
+
+| 规划 | 实际 | 原因 |
+|---|---|---|
+| `labelSlot` + `#label` 作用域插槽 | **P0 不做**，已从 schema 移除 | `<template v-if #label>` 在小程序端让 xq-form-item 的 `$slots.label` 恒真（项目既有教训 ide-4aee3416），且 xq-form-item 的 `hasLabel` 是 computed 调 `slots.label`，插槽存在性变化不响应。需要完全自定义标签用 `type:'slot'` 自行摆布局 |
+| picker 打开时调 `setDefaultIndex` | 改为响应式 `pickerDefaultIndex` 绑到 `:default-index` | xq-picker 没有 setDefaultIndex；它在 `modelValue` 变 true 时 `init()` 按 `defaultIndex` 重算，所以给响应式 prop 即可 |
+| picker confirm 用 `selectedValues` | 改用 `selectedOptions[].value` | `selectedValues` 是文本形态；用原始 value 保证 model 存数字时不被转成字符串 |
+| picker 仅 `columns` | `options` 也可（自动包成单列） | 与 select/radio/checkbox 统一用法，降低配置成本 |
+| `onUpdate` 里统一兜底 `notifyChange` | 仅 upload 调 | 库内 15 个控件已在各自 change 里 notifyChange，统一兜底会双重触发校验 |
+| 默认插槽叫 `empty` | 未做 | xq-form 本身没有空态插槽；schema 为空时就是空表单，无额外占位需求 |
+
+### 9.2 新增 / 修改文件
+
+**组件库**（`uni_modules/xq-ui/components/`）
+- `xq-form-render/types.ts`：`XqFormSchemaItem` / `XqFormSchemaType`（18 个枚举值含 slot）、`normalizeSchema`、`flattenPickerOptions`、`getPickerDisplayText`、`getEmptyValue`
+- `xq-form-render/xq-form-render.uvue`：调度层，透传 xq-form 全部 props，expose 转发 validate/validateField/resetFields/clearValidate/scrollToField + fields/getValue/setValue
+- `xq-form-control/xq-form-control.uvue`：18 分支 v-if 穷举；picker 自绘触发区；upload 走 `:file-list` + `@update:file-list`
+
+**演示与登记**
+- `components/demo-form-render/demo-form-render.uvue`（6 个 demo-section）
+- `pages/componentsA/formRender/index.uvue`
+- `pages.json`：componentsA 追加 `formRender/index`
+- `common/components.config.ts`：表单组件组追加 formRender
+- `common/docs.ts`：新增 `formRender` 条目（props/events/slots/expose）
+
+**文档站**（`xq-ui-docs/`，docs.ts 经 Vite alias 直接读取，单一数据源）
+- `src/data/components.ts`：侧栏 Form 后追加 FormRender
+- `src/data/demo-routes.ts`：追加 formRender 路由
+- `src/data/examples.ts`：ALIASES 追加 `form-control` → `formRender`
+- `src/data/examples.json`：gen-examples 重新生成，form-render 提取 6 段
+
+**测试**
+- `tests/unit/xq-form-render.spec.ts`：纯函数 20 例
+- `tests/unit/xq-form-render-mount.spec.ts`：真实挂载集成 5 例
+
+### 9.3 实现要点 / 坑
+
+1. **单测里 easycom 不存在**：`global.components` 只作用于宿主模板，解析不到 SFC 内部直接写的 `<xq-form>` 等标签，必须用插件 `app.component` 全局注册；且 v-if 未命中分支的标签也会被编译器解析，模板里出现过的组件都得注册，否则刷警告淹没真错误。
+2. **xq-rate 的 `max` 优先于 `count`**：schema 的 `max` 对数值类是"最大值"，rate 分支只绑 `:count` 不绑 `:max`，避免语义串台。
+3. **xq-number-box 默认 min=1**：schema 的 number 默认沿用组件原默认（1/99999），不擅自改成 0。
+4. **xq-form-item 的默认 slot 是内容节点**：`<slot v-if name="control">` 的 v-if 落在 slot 上，未命中时 `<xq-form-control v-else>` 正常渲染，两者互斥。
+5. 模板里不写内联箭头函数，统一 `@update:model-value="onControlUpdate(field, $event)"`（蒸汽模式更稳）。
+6. resetFields 的基准是 form-item **挂载时**的值：`visible` 切换会让字段重新挂载、基准漂移，这是 xq-form 既有语义，文档里需提醒。
+
+### 9.4 验证结果
+
+- vitest：**68 文件 / 1178 测试全过**（含新增 25 例；此前 18 个 xq-tree-table-mount 失败为另一工作线半成品，现已稳定）
+- tsc：新增文件 **0 报错**；总数 17 与改动前一致（全为存量）
+- 文档站：`vue-tsc --noEmit` 通过，`vite build` 通过
+- **待用户执行**：HBuilderX 未打开，`cli publish` 返回「未检测到已打开的HBuilder」。需五端编译（web / mp-weixin / app-android / app-ios / app-harmony）+ 5173 预览 `pages/componentsA/formRender/index`，重点点验：picker 触发区开合与回写、upload 选择后 required 校验、`#control` 插槽 setValue、混写项参与 validate。
+
+### 9.5 待办
+
+- [ ] HBuilderX 五端编译（用户执行）
+- [ ] H5 / Android 真机点验 picker / upload 闭环
+- [ ] P1：`visible` 函数联动、`setSchema`、按 prop 具名插槽（`#ifdef !MP`）、time-select
+- [ ] P2：picker cascade 值链路正式化、color-picker / signature 接入
