@@ -3,10 +3,12 @@
   "version": "0.1.1",
   "private": true,
   "scripts": {
-    "test": "vitest run",
+    "test": "npm run changelog:check && vitest run",
     "test:watch": "vitest",
     "changelog:sync": "node scripts/sync-changelog.js",
-    "changelog:check": "node scripts/sync-changelog.js --check"
+    "changelog:check": "node scripts/sync-changelog.js --check",
+    "hooks:install": "node scripts/install-hooks.js",
+    "prepare": "npm run hooks:install"
   },
   "dependencies": {
     "vue": "^3.5.46",

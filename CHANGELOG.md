@@ -5,28 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-> 本文件为唯一日志源。提交 `CHANGELOG.md` 时由 `pre-commit` 钩子自动同步到插件根目录 `uni_modules/xq-ui/changelog.md`（`npm run hooks:install` 安装钩子）；也可手动 `npm run changelog:sync`，`npm run changelog:check` 校验一致性（`npm test` 前置执行）。
+> 本文件为唯一日志源。两个 `xq-ui:library` 标记之间是组件库（`uni_modules/xq-ui`）专属内容，提交时由 `pre-commit` 钩子自动同步到插件根目录 `uni_modules/xq-ui/changelog.md`；标记外的内容属于演示工程，不进入组件库日志。手动同步 `npm run changelog:sync`，校验 `npm run changelog:check`。
+
+<!-- xq-ui:library-start -->
 
 ## 0.1.1（2026-12-05）
 
 ### 🐛 修复
 
-- **Pinia 持久化插件三缺陷修复**（内置 pinia 3.0.4 下 `$subscribe` 仅在 `$patch` 时回调）：
-  - 落盘触发改深度 `watch(() => store.$state)`，直接赋值与嵌套属性变更均可靠落盘
-  - 恢复路径改为解析后经 `store.$patch` 写回，只回填当前 store 仍声明的字段，旧版本遗留 key 不再塞进 state
-  - `$clearPersisted` 先停止监听再删键，清除后不再被下一次变更写回
-  - `collectState` 以 `$state` 的 key 为准采集，getter / action 不再混入快照
-- 新增 `types/pinia.d.ts` 模块扩充：`defineStore` 第三参 `persist` 与 `$persist` / `$clearPersisted` 获得完整类型提示，配置写错编辑器直接报错
 - **`XQ_VERSION` / `debugLog` 包根导出缺失修复**：两者在 `libs/config/config.ts` 已定义（文档与 `config` 字段速查均有引用），但 `libs/index.ts` 未转发，`import { XQ_VERSION, debugLog } from '@/uni_modules/xq-ui'` 实际报错。包根补齐命名导出，并附带导出 `XqConfig` / `XqDarkMode` / `XqDebugLevel` / `XqDebugMode` 配置类型
 - **暗黑模式 token 缺失修复**：32 个组件引用了 9 个主题未定义的 `--xq-*` 变量（`--xq-text-color-primary / -regular / -secondary / -placeholder / -disabled`、`--xq-border-color-light / -dark`、`--xq-color-danger`、`--xq-fill-color-light`），亮色下靠组件回退值侥幸正常，暗黑模式下回退值恒生效导致文字、边框、错误提示等颜色错误。主题亮/暗色 map 补齐这 9 个分层语义 token：亮色与组件回退值同源（亮色视觉零变化），暗色从现有暗色基线映射（`text-color-primary` → 主文字色、`-regular` → 正文色、`-secondary / -placeholder / -disabled` → 次级/占位/禁用梯度、`border-color-light` → 分隔线色、`border-color-dark` → 边框色、`color-danger` → 错误色、`fill-color-light` → 暗色表面色）。经 mixin 展开，默认亮/暗、预设主题、小程序运行期主题块、Web 强制块全作用域生效，且可被用户自定义主题覆盖
 
 ### 📝 文档
 
-- `docs/COMPONENTS.md` 常用变量速查表补齐 9 个分层语义 token
-- 组件清单口径统一为 118 个目录；版本号全库统一为 0.1.1（修复 `XQ_VERSION`、组件文档、演示页与插件包元数据混用 0.1.0 / 0.2.0 的冲突）
-- **更新日志自动同步**：根目录 `CHANGELOG.md` 与插件根目录 `uni_modules/xq-ui/changelog.md` 不再依赖手动执行同步命令
-  - 提交时自动同步：`pre-commit` 钩子在 `CHANGELOG.md` 进入暂存区时自动同步并把结果一并加入暂存区，两份日志永远在同一次提交内一致；`npm run hooks:install` 安装（`npm install` 经 `prepare` 自动执行）
-  - 测试前置校验：`npm test` 先执行 `changelog:check`，两份日志不一致时直接失败并列出待同步文件
+- 组件清单口径统一为 118 个目录；版本号统一为 0.1.1（修复 `XQ_VERSION` 与插件包元数据混用 0.1.0 / 0.2.0 的冲突）
 
 ### 🧹 清理
 
@@ -84,21 +76,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🚀 工程与质量
 
-- 全量 TypeScript + uni-app x 蒸汽模式，`"uni-app-x": { "vapor": true }`，要求 HBuilderX ≥ 5.25
+- 全量 TypeScript + uni-app x 蒸汽模式，要求 HBuilderX ≥ 5.25
 - 组件按 easycom 规范自动注册，入口命名导入 `import { xqUi } from '@/uni_modules/xq-ui'`
-- 演示工程三页签结构（组件 / 工具 / 设置），每个组件独立 `demo-` 示例组件与详情页
-- Vitest 单测覆盖（1238 用例 / 72 文件），全量回归通过
-- Pinia 持久化插件补齐类型：`defineStore` 第三参 `persist` 与 `$persist` / `$clearPersisted` 由 `types/pinia.d.ts` 模块扩充提供，配置写错编辑器直接报错
-- 单测直接复用 HBuilderX 内置 pinia（`uni-cli-shared/lib/dom2/pinia`），测的就是三端实际运行的实现；安装目录经 `HBX_HOME` 环境变量或常见路径探测，换机器无需改配置
-
-### 🐛 修复
-
-- **持久化漏存**：内置 pinia 3.0.4 下 `$subscribe` 仅在 `$patch` 时回调，直接赋值（`store.count = 1`）与嵌套属性变更都不落盘。改为深度 `watch(() => store.$state)`，覆盖全部变更路径
-- **恢复不可靠**：原 `deepMerge` 直接写 `$state` 代理，setup store 下可能拿不到响应式更新。改为解析后经 `store.$patch` 写回，且只回填当前 store 仍声明的字段，旧版本遗留的 key 不会被塞进 state
-- **清除后被写回**：`$clearPersisted` 先 `removeItem` 但监听仍在，下一次 state 变化立刻把数据写回。改为先停止监听再删键
-- **`collectState` 误采 getter / action**：`storeToRefs` 返回的 getter ref 在 3.0.4 下不带只读标记（`isReadonly` 恒 false），改为以 `$state` 的 key 为准采集
 
 ### ⚠️ 已知限制
 
 - App 端暂不支持自定义主题色（规划后续版本）；蒸汽模式无 `rich-text` 动态 HTML，`xq-tooltip` 的 `raw-content` 未实现（可用 `#content` 插槽替代）
-- App-iOS / App-Harmony / 支付宝小程序为编译通过，尚未真机实测；详见 `docs/COMPONENTS.md` 平台支持矩阵
+- App-iOS / App-Harmony / 支付宝小程序为编译通过，尚未真机实测；各端支持情况详见插件 `package.json` 的 `platforms` 声明
+
+<!-- xq-ui:library-end -->
+
+---
+
+## 演示工程（不随组件库发布）
+
+> 以下为仓库内演示工程 / 示例应用自身的变更，不属于 `uni_modules/xq-ui` 组件库，不会同步到插件根目录 `changelog.md`。
+
+### 0.1.1（2026-12-05）
+
+#### 🐛 修复
+
+- **Pinia 持久化插件三缺陷修复**（内置 pinia 3.0.4 下 `$subscribe` 仅在 `$patch` 时回调）：
+  - 落盘触发改深度 `watch(() => store.$state)`，直接赋值与嵌套属性变更均可靠落盘
+  - 恢复路径改为解析后经 `store.$patch` 写回，只回填当前 store 仍声明的字段，旧版本遗留 key 不再塞进 state
+  - `$clearPersisted` 先停止监听再删键，清除后不再被下一次变更写回
+  - `collectState` 以 `$state` 的 key 为准采集，getter / action 不再混入快照
+- 新增 `types/pinia.d.ts` 模块扩充：`defineStore` 第三参 `persist` 与 `$persist` / `$clearPersisted` 获得完整类型提示，配置写错编辑器直接报错
+
+#### 📝 文档
+
+- `docs/COMPONENTS.md` 常用变量速查表补齐 9 个分层语义 token
+- **更新日志自动同步**：根目录 `CHANGELOG.md` 的组件库段落与 `uni_modules/xq-ui/changelog.md` 自动保持一致
+  - 提交时自动同步：`pre-commit` 钩子在 `CHANGELOG.md` 进入暂存区时自动同步并把结果一并加入暂存区；`npm run hooks:install` 安装（`npm install` 经 `prepare` 自动执行）
+  - 同步范围：仅两个 `xq-ui:library` 标记之间的组件库专属内容，演示工程内容不进组件库日志
+  - 测试前置校验：`npm test` 先执行 `changelog:check`，两份日志不一致时直接失败
+
+### 0.1.0（2026-12-04）
+
+#### 🚀 工程与质量
+
+- 演示工程三页签结构（组件 / 工具 / 设置），每个组件独立 `demo-` 示例组件与详情页
+- Vitest 单测覆盖（1238 用例 / 72 文件），全量回归通过
+- 单测直接复用 HBuilderX 内置 pinia（`uni-cli-shared/lib/dom2/pinia`），测的就是三端实际运行的实现；安装目录经 `HBX_HOME` 环境变量或常见路径探测，换机器无需改配置
