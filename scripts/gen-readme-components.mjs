@@ -27,9 +27,9 @@ function parseEntries(text) {
 	const entries = []
 	let i = 0
 	while (i < lines.length) {
-		const m = lines[i].match(/^\t('?)((?!\1)[A-Za-z][A-Za-z0-9-]*)\1: \{$/)
+		const m = lines[i].match(/^\t'?([A-Za-z][A-Za-z0-9-]*)'?: \{$/)
 		if (m) {
-			const key = m[2]
+			const key = m[1]
 			// 从该行向下找配对的 "\t},"（缩进 1 的块结束）
 			let depth = 0
 			let j = i
