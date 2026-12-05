@@ -11,7 +11,7 @@ import pinia from './stores'
 
 export function createApp() {
 	const app = createSSRApp(App)
-	// 状态管理：uni-app x 内置 pinia 3.0.4，编译器自动指向内置运行时；
+	// 状态管理：uni-app x 内置 pinia，编译器自动指向内置运行时，无需 npm 安装；
 	// persist 插件已在 stores/index.ts 挂载，storage 走 uni.setStorageSync
 	app.use(pinia)
 	// 安装 Xq UI X：主题 / 多语言 / 调试开关都在这里配置

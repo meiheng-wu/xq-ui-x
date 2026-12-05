@@ -3,7 +3,7 @@
 		<demo-page :title="t('request.title')" :description="t('request.desc')">
 			<!-- 基础 GET -->
 			<demo-section :title="t('request.getTitle')" :description="t('request.getDesc')">
-				<xq-button type="primary" shape="round" :text="t('request.getText')" @click="runGet" />
+				<xq-button type="primary" shape="round" :text-value="t('request.getText')" @click="runGet" />
 				<view v-if="getText" class="request-result">
 					<text class="request-result__text">{{ getText }}</text>
 				</view>
@@ -11,7 +11,7 @@
 
 			<!-- POST 与请求拦截器 -->
 			<demo-section :title="t('request.postTitle')" :description="t('request.postDesc')">
-				<xq-button type="success" shape="round" :text="t('request.postText')" @click="runPost" />
+				<xq-button type="success" shape="round" :text-value="t('request.postText')" @click="runPost" />
 				<view v-if="postText" class="request-result">
 					<text class="request-result__text">{{ postText }}</text>
 				</view>
@@ -19,7 +19,7 @@
 
 			<!-- 错误处理 -->
 			<demo-section :title="t('request.errorTitle')" :description="t('request.errorDesc')">
-				<xq-button type="error" shape="round" :text="t('request.errorText')" @click="runError" />
+				<xq-button type="error" shape="round" :text-value="t('request.errorText')" @click="runError" />
 				<view v-if="errorText" class="request-result request-result--error">
 					<text class="request-result__text">{{ errorText }}</text>
 				</view>
@@ -27,11 +27,11 @@
 
 			<!-- meta 配置：loading / toast -->
 			<demo-section :title="t('request.metaTitle')" :description="t('request.metaDesc')">
-				<xq-button type="warning" shape="round" :text="t('request.metaText')" @click="runWithMeta" />
+				<xq-button type="warning" shape="round" :text-value="t('request.metaText')" @click="runWithMeta" />
 			</demo-section>
 
 			<!-- 使用要点 -->
-			<demo-section :title="t('store.tipsTitle')">
+			<demo-section :title="t('request.tipsTitle')">
 				<view class="request-tips">
 					<text class="request-tips__text">{{ t('request.tip1') }}</text>
 					<text class="request-tips__text">{{ t('request.tip2') }}</text>
@@ -110,8 +110,8 @@
 	.request-result {
 		margin-top: 10px;
 		padding: 10px 12px;
-		border-radius: var(--xq-border-radius-md, 8px);
-		background-color: var(--xq-bg-color-page, #f3f4f6);
+		border-radius: var(--xq-border-radius-base, 8px);
+		background-color: var(--xq-bg-color-gray-light, #f3f4f6);
 	}
 
 	.request-result--error {

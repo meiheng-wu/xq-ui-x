@@ -52,12 +52,12 @@ http.interceptor.response = (response) => {
 
 /** 泛型 GET */
 export function get<T = unknown>(url: string, data: Record<string, unknown> = {}): Promise<T> {
-	return http.request<T>({ url, method: 'GET', data })
+	return http.request<T>({ url, method: 'GET', data, header: {} })
 }
 
 /** 泛型 POST */
 export function post<T = unknown>(url: string, data: Record<string, unknown> = {}): Promise<T> {
-	return http.request<T>({ url, method: 'POST', data })
+	return http.request<T>({ url, method: 'POST', data, header: {} })
 }
 
 export default http

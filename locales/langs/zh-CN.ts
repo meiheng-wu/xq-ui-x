@@ -295,6 +295,7 @@ export default {
 		metaTitle: 'meta 控制',
 		metaDesc: '请求级 meta 可开关 loading / toast，本次请求显示 Loading',
 		metaText: '带 Loading 请求 /delay/1',
+		tipsTitle: '使用要点',
 		failed: '请求失败',
 		noError: '未按预期抛错',
 		caught: '已捕获错误',

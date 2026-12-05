@@ -27,16 +27,16 @@
 			<demo-section :title="t('store.actionsTitle')" :description="t('store.actionsDesc')">
 				<view class="store-actions">
 					<view class="store-action">
-						<xq-button size="small" type="primary" block :text="t('store.increment')" @click="counterStore.increment()" />
+						<xq-button size="small" type="primary" block :text-value="t('store.increment')" @click="counterStore.increment()" />
 					</view>
 					<view class="store-action">
-						<xq-button size="small" type="warning" block :text="t('store.decrement')" @click="counterStore.decrement()" />
+						<xq-button size="small" type="warning" block :text-value="t('store.decrement')" @click="counterStore.decrement()" />
 					</view>
 					<view class="store-action">
-						<xq-button size="small" type="success" block :text="t('store.rename')" @click="counterStore.rename()" />
+						<xq-button size="small" type="success" block :text-value="t('store.rename')" @click="counterStore.rename()" />
 					</view>
 					<view class="store-action">
-						<xq-button size="small" type="error" block :text="t('store.reset')" @click="counterStore.reset()" />
+						<xq-button size="small" type="error" block :text-value="t('store.reset')" @click="counterStore.reset()" />
 					</view>
 				</view>
 			</demo-section>
@@ -59,10 +59,10 @@
 				</view>
 				<view class="store-actions store-actions--single">
 					<view class="store-action">
-						<xq-button size="small" type="primary" block :text="t('store.login')" @click="onLogin" />
+						<xq-button size="small" type="primary" block :text-value="t('store.login')" @click="onLogin" />
 					</view>
 					<view class="store-action">
-						<xq-button size="small" type="error" block :text="t('store.logout')" @click="onLogout" />
+						<xq-button size="small" type="error" block :text-value="t('store.logout')" @click="onLogout" />
 					</view>
 				</view>
 				<view class="store-tip">
@@ -133,7 +133,7 @@
 	.store-row__value {
 		font-size: var(--xq-font-size-base, 14px);
 		font-weight: 500;
-		color: var(--xq-text-color-primary, #303133);
+		color: var(--xq-text-color, #303133);
 	}
 
 	.store-row__value--muted {
@@ -162,8 +162,8 @@
 		flex-direction: column;
 		margin-top: 8px;
 		padding: 10px 12px;
-		border-radius: var(--xq-border-radius-md, 8px);
-		background-color: var(--xq-bg-color-page, #f3f4f6);
+		border-radius: var(--xq-border-radius-base, 8px);
+		background-color: var(--xq-bg-color-gray-light, #f3f4f6);
 	}
 
 	.store-tip__text {

@@ -35,8 +35,9 @@
 
 			<demo-section title="联系我们" description="反馈渠道与资源入口">
 				<xq-cell-group>
-					<xq-cell title="问题反馈" label="提交 Issue 并附最小复现" value="GitHub" />
-					<xq-cell title="讨论交流" label="使用疑问与最佳实践" value="Discussions" />
+					<xq-cell title="在线文档" label="安装指南与全量 API" value="meiheng-wu.github.io/xq-ui-docs" is-link clickable @click="onCopy(docUrl)" />
+					<xq-cell title="插件市场" label="DCloud 插件市场 xq-ui" value="ext.dcloud.net.cn/plugin?id=31235" is-link clickable @click="onCopy(marketUrl)" />
+					<xq-cell title="源码仓库" label="提交 Issue 并附最小复现" value="github.com/meiheng-wu/xq-ui-x" is-link clickable @click="onCopy(repoUrl)" />
 					<xq-cell title="更新日志" label="CHANGELOG 与版本说明" value="docs/" />
 				</xq-cell-group>
 			</demo-section>
@@ -46,8 +47,21 @@
 
 <script setup lang="ts">
 
-import { useTheme } from '@/uni_modules/xq-ui'
+import { useToast, useTheme } from '@/uni_modules/xq-ui'
+
 const { rootClass: xqThemeRootClass, cssText: xqThemeRootStyle } = useTheme()
+const { show } = useToast()
+
+const docUrl = 'https://meiheng-wu.github.io/xq-ui-docs/#/guide/install'
+const marketUrl = 'https://ext.dcloud.net.cn/plugin?id=31235'
+const repoUrl = 'https://github.com/meiheng-wu/xq-ui-x'
+
+const onCopy = (url: string) => {
+	uni.setClipboardData({
+		data: url,
+		success: () => show({ title: '链接已复制', position: 'bottom' })
+	})
+}
 </script>
 
 <style lang="scss">

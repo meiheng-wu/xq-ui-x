@@ -295,6 +295,7 @@ export default {
 		metaTitle: 'meta options',
 		metaDesc: 'Per-request meta toggles loading / toast; this request shows Loading',
 		metaText: 'Request /delay/1 with Loading',
+		tipsTitle: 'Notes',
 		failed: 'Request failed',
 		noError: 'No error thrown as expected',
 		caught: 'Error caught',
