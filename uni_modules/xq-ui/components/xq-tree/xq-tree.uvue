@@ -1,0 +1,1169 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<view v-if="visibleNodes.length === 0" class="xq-tree__empty">
+			<slot v-if="hasEmptySlot" name="empty"></slot>
+			<text v-else class="xq-tree__empty-text">{{ emptyTextComputed }}</text>
+		</view>
+		<view
+			v-for="node in visibleNodes"
+			:key="node.key"
+			:class="nodeClasses(node)"
+			:style="nodeStyle(node)"
+			@click="onNodeClick(node)"
+		>
+			<view :class="toggleClasses(node)" @click.stop="onToggleIcon(node)">
+				<xq-icon v-if="node.hasChildren && hasCustomIcon" :name="expandIconName" :size="12" color="#c0c4cc" />
+				<view v-else-if="node.hasChildren" class="xq-tree__caret"></view>
+			</view>
+			<view v-if="showCheckbox" :class="checkboxClasses(node)" @click.stop="onToggleCheck(node)">
+				<xq-icon v-if="node.checked" name="check" :size="12" color="#ffffff" />
+				<view v-else-if="node.indeterminate" class="xq-tree__checkbox-half"></view>
+			</view>
+			<view v-if="hasDefaultSlot" class="xq-tree__content">
+				<slot :node="node" :data="node.data"></slot>
+			</view>
+			<text v-else :class="labelClasses(node)">
+				<text v-for="(part, pi) in node.parts" :key="pi" :class="part.hit ? 'xq-tree__label-hit' : ''">{{ part.text }}</text>
+			</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref, useSlots, watch } from 'vue'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import type {
+		XqTreeCheckInfo,
+		XqTreeData,
+		XqTreeKey,
+		XqTreeLoadFunction,
+		XqTreeNode,
+		XqTreePropsConfig,
+	} from './types'
+
+	defineOptions({ name: 'xq-tree' })
+
+	interface Props {
+		/** 展示数据 */
+		data?: XqTreeData[]
+		/** 每个节点用来作为唯一标识的属性名，整棵树应唯一 */
+		nodeKey?: string
+		/** 字段映射配置：label / children / disabled / isLeaf / class */
+		props?: XqTreePropsConfig
+		/** 内容为空时展示的文本，空串取内置文案 */
+		emptyText?: string
+		/** 是否默认展开所有节点 */
+		defaultExpandAll?: boolean
+		/** 默认展开的节点 key 数组 */
+		defaultExpandedKeys?: XqTreeKey[]
+		/** 点击节点时是否展开 / 收起，false 时只有点箭头图标才展开 */
+		expandOnClickNode?: boolean
+		/** 点击节点时是否切换勾选，false 时只有点复选框才勾选 */
+		checkOnClickNode?: boolean
+		/** 点击叶子节点时是否切换勾选（showCheckbox 为 true 时生效） */
+		checkOnClickLeaf?: boolean
+		/** 展开子节点时是否自动展开父节点 */
+		autoExpandParent?: boolean
+		/** 手风琴模式：同级节点每次只展开一个 */
+		accordion?: boolean
+		/** 相邻级节点间的水平缩进（px） */
+		indent?: number
+		/** 展开箭头图标名（xq-icon）；空串用内置 CSS 实心三角（收起朝右 ▸，展开旋转 90° 朝下 ▾） */
+		icon?: string
+		/** 节点是否显示复选框 */
+		showCheckbox?: boolean
+		/** 父子勾选是否互不关联 */
+		checkStrictly?: boolean
+		/** 默认勾选的节点 key 数组 */
+		defaultCheckedKeys?: XqTreeKey[]
+		/** 是否高亮当前选中节点 */
+		highlightCurrent?: boolean
+		/** 当前选中节点的 key（v-model:current-key） */
+		currentKey?: XqTreeKey | null
+		/** 是否懒加载子节点，需配合 load 使用 */
+		lazy?: boolean
+		/** 懒加载子节点的方法，仅 lazy 为 true 时生效 */
+		load?: XqTreeLoadFunction | null
+		/** 节点过滤方法，返回 false 表示该节点被隐藏；不传按 label 包含关键字过滤 */
+		filterNodeMethod?: ((value: string, data: XqTreeData, node: XqTreeNode) => boolean) | null
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		data: () => [],
+		nodeKey: 'id',
+		props: () => ({}),
+		emptyText: '',
+		defaultExpandAll: false,
+		defaultExpandedKeys: () => [],
+		expandOnClickNode: true,
+		checkOnClickNode: false,
+		checkOnClickLeaf: true,
+		autoExpandParent: true,
+		accordion: false,
+		indent: 18,
+		icon: '',
+		showCheckbox: false,
+		checkStrictly: false,
+		defaultCheckedKeys: () => [],
+		highlightCurrent: false,
+		currentKey: null,
+		lazy: false,
+		load: null,
+		filterNodeMethod: null,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'node-click', data: XqTreeData, node: XqTreeNode): void
+		(e: 'node-expand', data: XqTreeData, node: XqTreeNode): void
+		(e: 'node-collapse', data: XqTreeData, node: XqTreeNode): void
+		(e: 'check-change', data: XqTreeData, checked: boolean, indeterminate: boolean): void
+		(e: 'check', data: XqTreeData, info: XqTreeCheckInfo): void
+		(e: 'current-change', data: XqTreeData, node: XqTreeNode): void
+		(e: 'update:currentKey', key: XqTreeKey | null): void
+	}>()
+
+	defineSlots<{
+		default?: (props: { node: XqTreeNode; data: XqTreeData }) => unknown
+		empty?: () => unknown
+	}>()
+
+	const slots = useSlots()
+	const { t } = useLocale('xqTree')
+
+	const hasDefaultSlot = computed<boolean>(() => slots.default !== undefined)
+	const hasEmptySlot = computed<boolean>(() => slots.empty !== undefined)
+
+	// ---------- 字段映射 ----------
+	const fieldOf = (value: string | undefined, fallback: string): string =>
+		typeof value === 'string' && value !== '' ? value : fallback
+
+	const labelField = computed<string>(() => fieldOf(props.props?.label, 'label'))
+	const childrenField = computed<string>(() => fieldOf(props.props?.children, 'children'))
+	const disabledField = computed<string>(() => fieldOf(props.props?.disabled, 'disabled'))
+	const isLeafField = computed<string>(() => fieldOf(props.props?.isLeaf, 'isLeaf'))
+	const classField = computed<string>(() => fieldOf(props.props?.class, 'class'))
+
+	const normalizeKey = (value: unknown): XqTreeKey => (typeof value === 'number' ? value : String(value))
+
+	// ---------- 内部节点记录 ----------
+	type NodeRecord = {
+		data: XqTreeData
+		key: XqTreeKey
+		parentKey: XqTreeKey | null
+		childKeys: XqTreeKey[]
+		level: number
+		label: string
+		className: string
+		disabled: boolean
+		/** 数据里声明为叶子（lazy 模式下避免渲染箭头） */
+		declaredLeaf: boolean
+		/** 子节点已就绪（含懒加载完成） */
+		loaded: boolean
+	}
+
+	type LabelPart = { text: string; hit: boolean }
+	type VisibleNode = XqTreeNode & { parts: LabelPart[] }
+
+	/** key → 节点记录 */
+	const nodeMap = ref<Map<XqTreeKey, NodeRecord>>(new Map())
+	/** 根节点 key 顺序 */
+	const rootKeys = ref<XqTreeKey[]>([])
+	/** 数据版本号：结构重建时自增，驱动列表重算 */
+	const dataVersion = ref(0)
+
+	/** 展开的 key 集合 */
+	const expandedKeys = ref<Set<XqTreeKey>>(new Set())
+	/** 勾选的 key 集合（级联模式下父节点全选也计入） */
+	const checkedKeys = ref<Set<XqTreeKey>>(new Set())
+	/** 懒加载中的 key 集合 */
+	const loadingKeys = ref<Set<XqTreeKey>>(new Set())
+	/** 懒加载完成的 key 集合 */
+	const loadedKeys = ref<Set<XqTreeKey>>(new Set())
+	/** 子节点覆盖表：懒加载结果与 append / insert / remove 等操作结果 */
+	const childrenMap = ref<Map<XqTreeKey, XqTreeData[]>>(new Map())
+	/** 根节点覆盖表：remove / insert 作用于根层级时使用 */
+	const rootOverride = ref<XqTreeData[] | null>(null)
+	/** 过滤关键字 */
+	const filterText = ref('')
+	/** 当前节点 key */
+	const currentKeyInner = ref<XqTreeKey | null>(props.currentKey === undefined ? null : props.currentKey)
+	/** 首次初始化标记：默认展开 / 默认勾选只应用一次 */
+	const expandReady = ref(false)
+	const checkReady = ref(false)
+
+	/** 缺省 key 推导：未配置 nodeKey 时按层级路径生成 */
+	const generatedKey = (parentKey: XqTreeKey | null, index: number): string =>
+		`__xq_tree_${parentKey === null ? 'root' : String(parentKey)}_${index}`
+
+	/** 取一个数据项的有效 key（与 rebuild 规则一致） */
+	const keyOfData = (item: XqTreeData, index: number, parentKey: XqTreeKey | null): XqTreeKey => {
+		const raw = item[props.nodeKey]
+		if (raw === undefined || raw === null) return generatedKey(parentKey, index)
+		return normalizeKey(raw)
+	}
+
+	/** 一个节点的有效子节点列表（覆盖表优先，其次原始 children） */
+	const childrenOfData = (item: XqTreeData, key: XqTreeKey): XqTreeData[] => {
+		const override = childrenMap.value.get(key)
+		if (override !== undefined) return override
+		const raw = item[childrenField.value]
+		return Array.isArray(raw) ? (raw as XqTreeData[]) : []
+	}
+
+	const effectiveRoots = (): XqTreeData[] => {
+		const override = rootOverride.value
+		return override !== null ? override : props.data
+	}
+
+	/** 拷贝覆盖表（uvue 下避免依赖 Map 迭代器构造，逐项复制） */
+	const cloneChildrenMap = (): Map<XqTreeKey, XqTreeData[]> => {
+		const next = new Map<XqTreeKey, XqTreeData[]>()
+		childrenMap.value.forEach((value, key) => {
+			next.set(key, value)
+		})
+		return next
+	}
+
+	/** 懒加载模式下、未加载完的节点视为「有子节点」，以便显示展开箭头 */
+	const isExpandable = (record: NodeRecord): boolean => {
+		if (record.childKeys.length > 0) return true
+		if (!props.lazy) return false
+		if (record.declaredLeaf) return false
+		return !record.loaded
+	}
+
+	/** 参与聚合的子节点：禁用节点不参与父节点全选 / 半选判定 */
+	const activeChildKeys = (record: NodeRecord): XqTreeKey[] => {
+		const keys: XqTreeKey[] = []
+		record.childKeys.forEach((key) => {
+			const child = nodeMap.value.get(key)
+			if (child !== undefined && !child.disabled) keys.push(key)
+		})
+		return keys
+	}
+
+	/** 按树的前序顺序遍历全部节点 key */
+	const walkKeys = (keys: XqTreeKey[], cb: (key: XqTreeKey) => void) => {
+		keys.forEach((key) => {
+			const record = nodeMap.value.get(key)
+			if (record === undefined) return
+			cb(key)
+			walkKeys(record.childKeys, cb)
+		})
+	}
+
+	// ---------- 结构重建 ----------
+	const rebuild = () => {
+		const map = new Map<XqTreeKey, NodeRecord>()
+		const roots: XqTreeKey[] = []
+		const allKeys: XqTreeKey[] = []
+
+		const walk = (list: XqTreeData[], parentKey: XqTreeKey | null, level: number): XqTreeKey[] => {
+			const keys: XqTreeKey[] = []
+			list.forEach((item, index) => {
+				const key = keyOfData(item, index, parentKey)
+				const record: NodeRecord = {
+					data: item,
+					key,
+					parentKey,
+					childKeys: [],
+					level,
+					label: String(item[labelField.value] ?? ''),
+					className: String(item[classField.value] ?? ''),
+					disabled: item[disabledField.value] === true,
+					declaredLeaf: item[isLeafField.value] === true,
+					loaded: false,
+				}
+				const children = childrenOfData(item, key)
+				record.loaded = children.length > 0 || loadedKeys.value.has(key)
+				map.set(key, record)
+				allKeys.push(key)
+				record.childKeys = walk(children, key, level + 1)
+				keys.push(key)
+				if (parentKey === null) roots.push(key)
+			})
+			return keys
+		}
+
+		walk(effectiveRoots(), null, 0)
+		nodeMap.value = map
+		rootKeys.value = roots
+
+		// 展开态：保留仍然可展开的 key
+		const nextExpanded = new Set<XqTreeKey>()
+		expandedKeys.value.forEach((key) => {
+			const record = map.get(key)
+			if (record !== undefined && record.childKeys.length > 0) nextExpanded.add(key)
+		})
+		if (!expandReady.value && map.size > 0) {
+			const defaults = props.defaultExpandAll ? allKeys : props.defaultExpandedKeys.map((k) => normalizeKey(k))
+			defaults.forEach((key) => {
+				const record = map.get(key)
+				if (record !== undefined && record.childKeys.length > 0) nextExpanded.add(key)
+			})
+			expandReady.value = true
+		}
+		expandedKeys.value = nextExpanded
+
+		// 勾选态：清理已不存在的 key，默认勾选只在首次初始化时应用
+		const nextChecked = new Set<XqTreeKey>()
+		checkedKeys.value.forEach((key) => {
+			if (map.has(key)) nextChecked.add(key)
+		})
+		checkedKeys.value = nextChecked
+		if (!checkReady.value && map.size > 0) {
+			applyDefaultChecked()
+			checkReady.value = true
+		}
+
+		dataVersion.value += 1
+	}
+
+	/** 默认勾选 → 内部勾选集合（级联模式展开为整棵子树） */
+	const applyDefaultChecked = () => {
+		const next = new Set<XqTreeKey>()
+		const keys = props.defaultCheckedKeys
+		if (props.checkStrictly) {
+			keys.forEach((raw) => {
+				const key = normalizeKey(raw)
+				if (nodeMap.value.has(key)) next.add(key)
+			})
+		} else {
+			const addSubtree = (key: XqTreeKey) => {
+				const record = nodeMap.value.get(key)
+				if (record === undefined) return
+				next.add(key)
+				record.childKeys.forEach(addSubtree)
+			}
+			keys.forEach((raw) => {
+				const key = normalizeKey(raw)
+				if (nodeMap.value.has(key)) addSubtree(key)
+			})
+		}
+		checkedKeys.value = next
+		recomputeAllChecked()
+	}
+
+	/** 自底向上重算父节点勾选态：非禁用子节点全选 → 父节点计入勾选集合 */
+	const recomputeAllChecked = () => {
+		if (!props.showCheckbox || props.checkStrictly) return
+		const set = new Set(checkedKeys.value)
+		const visit = (key: XqTreeKey): boolean => {
+			const record = nodeMap.value.get(key)
+			if (record === undefined) return false
+			const activeKeys = activeChildKeys(record)
+			if (activeKeys.length === 0) return set.has(key)
+			let all = true
+			activeKeys.forEach((childKey) => {
+				if (!visit(childKey)) all = false
+			})
+			if (all) set.add(key)
+			else set.delete(key)
+			return set.has(key)
+		}
+		rootKeys.value.forEach((key) => visit(key))
+		checkedKeys.value = set
+	}
+
+	watch(
+		() => [props.data, props.nodeKey, props.props],
+		() => {
+			// 数据源整体替换：清掉懒加载 / 增删改产生的覆盖表，回到 data 本身
+			childrenMap.value = new Map()
+			rootOverride.value = null
+			loadedKeys.value = new Set()
+			rebuild()
+		},
+		{ immediate: true }
+	)
+
+	watch(
+		() => props.defaultExpandedKeys,
+		(keys) => {
+			const next = new Set(expandedKeys.value)
+			keys.forEach((raw) => {
+				const key = normalizeKey(raw)
+				const record = nodeMap.value.get(key)
+				if (record !== undefined && record.childKeys.length > 0) next.add(key)
+			})
+			expandedKeys.value = next
+		},
+		{ deep: true }
+	)
+
+	watch(
+		() => props.defaultExpandAll,
+		(expandAll) => {
+			if (!expandAll) return
+			const next = new Set(expandedKeys.value)
+			nodeMap.value.forEach((record) => {
+				if (record.childKeys.length > 0) next.add(record.key)
+			})
+			expandedKeys.value = next
+		}
+	)
+
+	watch(
+		() => props.defaultCheckedKeys,
+		() => {
+			applyDefaultChecked()
+		},
+		{ deep: true }
+	)
+
+	watch(
+		() => props.currentKey,
+		(key) => {
+			currentKeyInner.value = key === undefined ? null : key
+		}
+	)
+
+	// ---------- 勾选态派生 ----------
+	/** key → 0 未选 / 1 半选 / 2 勾选 */
+	const checkStateMap = computed<Map<XqTreeKey, number>>(() => {
+		dataVersion.value
+		const states = new Map<XqTreeKey, number>()
+		if (!props.showCheckbox) return states
+		const checked = checkedKeys.value
+		const visit = (key: XqTreeKey): number => {
+			const record = nodeMap.value.get(key)
+			if (record === undefined) return 0
+			const activeKeys = props.checkStrictly ? [] : activeChildKeys(record)
+			if (activeKeys.length === 0) {
+				const state = checked.has(key) ? 2 : 0
+				states.set(key, state)
+				return state
+			}
+			let checkedCount = 0
+			let hasPartial = false
+			activeKeys.forEach((childKey) => {
+				const state = visit(childKey)
+				if (state === 2) checkedCount += 1
+				if (state !== 0) hasPartial = true
+			})
+			const state = checkedCount === activeKeys.length ? 2 : hasPartial ? 1 : 0
+			states.set(key, state)
+			return state
+		}
+		rootKeys.value.forEach((key) => visit(key))
+		return states
+	})
+
+	const stateOf = (key: XqTreeKey): number => {
+		const state = checkStateMap.value.get(key)
+		return state === undefined ? 0 : state
+	}
+
+	const makeNode = (record: NodeRecord): XqTreeNode => {
+		const state = stateOf(record.key)
+		const hasChildren = isExpandable(record)
+		return {
+			key: record.key,
+			label: record.label,
+			level: record.level,
+			data: record.data,
+			parentKey: record.parentKey,
+			hasChildren,
+			isLeaf: !hasChildren,
+			disabled: record.disabled,
+			expanded: hasChildren && expandedKeys.value.has(record.key),
+			checked: state === 2,
+			indeterminate: state === 1,
+			loading: loadingKeys.value.has(record.key),
+			childKeys: record.childKeys,
+			className: record.className,
+		}
+	}
+
+	// ---------- 过滤 ----------
+	const filterActive = computed<boolean>(() => filterText.value !== '')
+
+	const matchKeyword = (record: NodeRecord): boolean => {
+		const keyword = filterText.value
+		if (props.filterNodeMethod !== null && props.filterNodeMethod !== undefined) {
+			return props.filterNodeMethod(keyword, record.data, makeNode(record)) === true
+		}
+		return record.label.toLowerCase().indexOf(keyword.toLowerCase()) !== -1
+	}
+
+	/** 过滤后可见的 key 集合：命中节点及其祖先都可见 */
+	const visibleKeySet = computed<Set<XqTreeKey>>(() => {
+		dataVersion.value
+		const set = new Set<XqTreeKey>()
+		if (!filterActive.value) return set
+		const visit = (key: XqTreeKey): boolean => {
+			const record = nodeMap.value.get(key)
+			if (record === undefined) return false
+			let hit = matchKeyword(record)
+			record.childKeys.forEach((childKey) => {
+				if (visit(childKey)) hit = true
+			})
+			if (hit) set.add(key)
+			return hit
+		}
+		rootKeys.value.forEach((key) => visit(key))
+		return set
+	})
+
+	/** 标签命中片段（命中关键字高亮，仅首次出现） */
+	const buildParts = (label: string): LabelPart[] => {
+		const keyword = filterText.value
+		if (keyword === '') return [{ text: label, hit: false }]
+		const index = label.toLowerCase().indexOf(keyword.toLowerCase())
+		if (index === -1) return [{ text: label, hit: false }]
+		const parts: LabelPart[] = []
+		const before = label.slice(0, index)
+		if (before !== '') parts.push({ text: before, hit: false })
+		parts.push({ text: label.slice(index, index + keyword.length), hit: true })
+		const after = label.slice(index + keyword.length)
+		if (after !== '') parts.push({ text: after, hit: false })
+		return parts
+	}
+
+	// ---------- 可见节点列表 ----------
+	const visibleNodes = computed<VisibleNode[]>(() => {
+		dataVersion.value
+		const list: VisibleNode[] = []
+		const filtering = filterActive.value
+		const visibleSet = visibleKeySet.value
+		const states = checkStateMap.value
+		const expanded = expandedKeys.value
+		const loading = loadingKeys.value
+		const walk = (keys: XqTreeKey[], level: number) => {
+			keys.forEach((key) => {
+				const record = nodeMap.value.get(key)
+				if (record === undefined) return
+				if (filtering && !visibleSet.has(key)) return
+				const state = states.get(key)
+				const hasChildren = isExpandable(record)
+				const isExpanded = hasChildren && (filtering ? true : expanded.has(key))
+				list.push({
+					key: record.key,
+					label: record.label,
+					level,
+					data: record.data,
+					parentKey: record.parentKey,
+					hasChildren,
+					isLeaf: !hasChildren,
+					disabled: record.disabled,
+					expanded: isExpanded,
+					checked: state === 2,
+					indeterminate: state === 1,
+					loading: loading.has(key),
+					childKeys: record.childKeys,
+					className: record.className,
+					parts: buildParts(record.label),
+				})
+				if (isExpanded) walk(record.childKeys, level + 1)
+			})
+		}
+		walk(rootKeys.value, 0)
+		return list
+	})
+
+	// ---------- 展开 / 收起 ----------
+	const siblingKeysOf = (record: NodeRecord): XqTreeKey[] => {
+		if (record.parentKey === null) return rootKeys.value
+		const parent = nodeMap.value.get(record.parentKey)
+		return parent === undefined ? [] : parent.childKeys
+	}
+
+	const loadNode = (node: XqTreeNode) => {
+		const load = props.load
+		if (load === null || load === undefined) return
+		if (loadedKeys.value.has(node.key) || loadingKeys.value.has(node.key)) return
+		const nextLoading = new Set(loadingKeys.value)
+		nextLoading.add(node.key)
+		loadingKeys.value = nextLoading
+		load(node, (children: XqTreeData[]) => {
+			const nextMap = cloneChildrenMap()
+			nextMap.set(node.key, children)
+			childrenMap.value = nextMap
+			const nextLoaded = new Set(loadedKeys.value)
+			nextLoaded.add(node.key)
+			loadedKeys.value = nextLoaded
+			const nextPending = new Set(loadingKeys.value)
+			nextPending.delete(node.key)
+			loadingKeys.value = nextPending
+			rebuild()
+		})
+	}
+
+	const setExpanded = (node: XqTreeNode, willExpand: boolean) => {
+		const record = nodeMap.value.get(node.key)
+		if (record === undefined) return
+		const next = new Set(expandedKeys.value)
+		if (willExpand) {
+			if (props.lazy) loadNode(node)
+			if (props.accordion) {
+				siblingKeysOf(record).forEach((key) => {
+					if (key !== record.key) next.delete(key)
+				})
+			}
+			next.add(record.key)
+			expandedKeys.value = next
+			emit('node-expand', node.data, node)
+		} else {
+			next.delete(record.key)
+			expandedKeys.value = next
+			emit('node-collapse', node.data, node)
+		}
+	}
+
+	const onToggleIcon = (node: XqTreeNode) => {
+		if (node.disabled) return
+		setExpanded(node, node.expanded !== true)
+	}
+
+	/** 展开祖先链（setCurrentKey / autoExpandParent 使用） */
+	const expandAncestors = (key: XqTreeKey) => {
+		if (!props.autoExpandParent) return
+		const next = new Set(expandedKeys.value)
+		let parentKey = nodeMap.value.get(key)?.parentKey ?? null
+		while (parentKey !== null) {
+			next.add(parentKey)
+			parentKey = nodeMap.value.get(parentKey)?.parentKey ?? null
+		}
+		expandedKeys.value = next
+	}
+
+	// ---------- 勾选 ----------
+	const refreshAncestors = (key: XqTreeKey) => {
+		if (props.checkStrictly) return
+		const next = new Set(checkedKeys.value)
+		let parentKey = nodeMap.value.get(key)?.parentKey ?? null
+		while (parentKey !== null) {
+			const record = nodeMap.value.get(parentKey)
+			if (record === undefined) break
+			const activeKeys = activeChildKeys(record)
+			let all = activeKeys.length > 0
+			activeKeys.forEach((childKey) => {
+				if (!next.has(childKey)) all = false
+			})
+			if (all) next.add(parentKey)
+			else next.delete(parentKey)
+			parentKey = record.parentKey
+		}
+		checkedKeys.value = next
+	}
+
+	const setSubtreeChecked = (key: XqTreeKey, checked: boolean) => {
+		const record = nodeMap.value.get(key)
+		if (record === undefined) return
+		const next = new Set(checkedKeys.value)
+		const apply = (targetKey: XqTreeKey) => {
+			const target = nodeMap.value.get(targetKey)
+			if (target === undefined) return
+			if (checked) next.add(targetKey)
+			else next.delete(targetKey)
+			target.childKeys.forEach(apply)
+		}
+		apply(key)
+		checkedKeys.value = next
+		refreshAncestors(key)
+	}
+
+	const collectCheckInfo = (): XqTreeCheckInfo => {
+		const checkedKeyList: XqTreeKey[] = []
+		const checkedNodes: XqTreeData[] = []
+		const halfCheckedKeyList: XqTreeKey[] = []
+		const halfCheckedNodes: XqTreeData[] = []
+		walkKeys(rootKeys.value, (key) => {
+			const record = nodeMap.value.get(key)
+			if (record === undefined) return
+			const state = stateOf(key)
+			if (state === 2) {
+				checkedKeyList.push(key)
+				checkedNodes.push(record.data)
+			} else if (state === 1) {
+				halfCheckedKeyList.push(key)
+				halfCheckedNodes.push(record.data)
+			}
+		})
+		return {
+			checkedKeys: checkedKeyList,
+			checkedNodes,
+			halfCheckedKeys: halfCheckedKeyList,
+			halfCheckedNodes,
+		}
+	}
+
+	const onToggleCheck = (node: XqTreeNode) => {
+		if (node.disabled) return
+		const checked = node.checked !== true
+		if (props.checkStrictly) {
+			const next = new Set(checkedKeys.value)
+			if (checked) next.add(node.key)
+			else next.delete(node.key)
+			checkedKeys.value = next
+		} else {
+			setSubtreeChecked(node.key, checked)
+		}
+		emit('check-change', node.data, checked, stateOf(node.key) === 1)
+		emit('check', node.data, collectCheckInfo())
+	}
+
+	// ---------- 当前节点 ----------
+	const setCurrent = (node: XqTreeNode) => {
+		if (currentKeyInner.value === node.key) return
+		emit('update:currentKey', node.key)
+		emit('current-change', node.data, node)
+		currentKeyInner.value = node.key
+		expandAncestors(node.key)
+	}
+
+	// ---------- 节点点击 ----------
+	const onNodeClick = (node: VisibleNode) => {
+		if (node.disabled) return
+		emit('node-click', node.data, node)
+		if (props.highlightCurrent) setCurrent(node)
+		if (props.showCheckbox && props.checkOnClickNode) {
+			onToggleCheck(node)
+			return
+		}
+		if (props.showCheckbox && props.checkOnClickLeaf && !node.hasChildren) {
+			onToggleCheck(node)
+			return
+		}
+		if (props.expandOnClickNode && node.hasChildren) setExpanded(node, node.expanded !== true)
+	}
+
+	// ---------- 对外方法 ----------
+	/** 用 key / 原始数据 / 节点对象解析出 key */
+	const resolveKey = (input: XqTreeData | XqTreeKey | XqTreeNode | null | undefined): XqTreeKey | null => {
+		if (input === null || input === undefined) return null
+		if (typeof input === 'string' || typeof input === 'number') {
+			const key = normalizeKey(input)
+			return nodeMap.value.has(key) ? key : null
+		}
+		const obj = input as Record<string, unknown>
+		if (obj.data !== undefined && obj.key !== undefined) return resolveKey(obj.key as XqTreeKey)
+		const raw = obj[props.nodeKey]
+		return raw === undefined || raw === null ? null : resolveKey(normalizeKey(raw))
+	}
+
+	const childListOf = (parentKey: XqTreeKey | null): XqTreeData[] => {
+		if (parentKey === null) {
+			const override = rootOverride.value
+			return override !== null ? override.slice() : props.data.slice()
+		}
+		const override = childrenMap.value.get(parentKey)
+		if (override !== undefined) return override.slice()
+		const record = nodeMap.value.get(parentKey)
+		if (record === undefined) return []
+		return childrenOfData(record.data, parentKey).slice()
+	}
+
+	const applyChildList = (parentKey: XqTreeKey | null, list: XqTreeData[]) => {
+		if (parentKey === null) {
+			rootOverride.value = list
+		} else {
+			const next = cloneChildrenMap()
+			next.set(parentKey, list)
+			childrenMap.value = next
+		}
+		rebuild()
+	}
+
+	const indexOfKey = (list: XqTreeData[], parentKey: XqTreeKey | null, key: XqTreeKey): number => {
+		let found = -1
+		list.forEach((item, index) => {
+			if (found === -1 && keyOfData(item, index, parentKey) === key) found = index
+		})
+		return found
+	}
+
+	/** 过滤节点：value 为空等价于清空过滤 */
+	const filter = (value: string) => {
+		filterText.value = value === undefined || value === null ? '' : String(value)
+	}
+
+	const getCheckedKeys = (leafOnly = false): XqTreeKey[] => {
+		const keys: XqTreeKey[] = []
+		walkKeys(rootKeys.value, (key) => {
+			const record = nodeMap.value.get(key)
+			if (record === undefined) return
+			if (stateOf(key) !== 2) return
+			if (leafOnly && record.childKeys.length > 0) return
+			keys.push(key)
+		})
+		return keys
+	}
+
+	const getCheckedNodes = (leafOnly = false, includeHalfChecked = false): XqTreeData[] => {
+		const nodes: XqTreeData[] = []
+		walkKeys(rootKeys.value, (key) => {
+			const record = nodeMap.value.get(key)
+			if (record === undefined) return
+			const state = stateOf(key)
+			if (state === 1) {
+				if (includeHalfChecked) nodes.push(record.data)
+				return
+			}
+			if (state !== 2) return
+			if (leafOnly && record.childKeys.length > 0) return
+			nodes.push(record.data)
+		})
+		return nodes
+	}
+
+	const getHalfCheckedKeys = (): XqTreeKey[] => {
+		const keys: XqTreeKey[] = []
+		walkKeys(rootKeys.value, (key) => {
+			if (stateOf(key) === 1) keys.push(key)
+		})
+		return keys
+	}
+
+	const getHalfCheckedNodes = (): XqTreeData[] => {
+		const nodes: XqTreeData[] = []
+		walkKeys(rootKeys.value, (key) => {
+			if (stateOf(key) !== 1) return
+			const record = nodeMap.value.get(key)
+			if (record !== undefined) nodes.push(record.data)
+		})
+		return nodes
+	}
+
+	const setCheckedKeys = (keys: XqTreeKey[], leafOnly = false) => {
+		const next = new Set<XqTreeKey>()
+		if (props.checkStrictly) {
+			keys.forEach((raw) => {
+				const key = normalizeKey(raw)
+				if (nodeMap.value.has(key)) next.add(key)
+			})
+		} else {
+			const addSubtree = (key: XqTreeKey) => {
+				const record = nodeMap.value.get(key)
+				if (record === undefined) return
+				next.add(key)
+				record.childKeys.forEach(addSubtree)
+			}
+			keys.forEach((raw) => {
+				const key = normalizeKey(raw)
+				const record = nodeMap.value.get(key)
+				if (record === undefined) return
+				if (leafOnly && record.childKeys.length > 0) return
+				addSubtree(key)
+			})
+		}
+		checkedKeys.value = next
+		recomputeAllChecked()
+	}
+
+	const setCheckedNodes = (nodes: XqTreeData[], leafOnly = false) => {
+		const keys: XqTreeKey[] = []
+		nodes.forEach((item) => {
+			const key = resolveKey(item)
+			if (key !== null) keys.push(key)
+		})
+		setCheckedKeys(keys, leafOnly)
+	}
+
+	const setChecked = (dataOrKey: XqTreeData | XqTreeKey, checked: boolean, deep = true) => {
+		const key = resolveKey(dataOrKey)
+		if (key === null) return
+		if (props.checkStrictly || deep === false) {
+			const next = new Set(checkedKeys.value)
+			if (checked) next.add(key)
+			else next.delete(key)
+			checkedKeys.value = next
+			refreshAncestors(key)
+			return
+		}
+		setSubtreeChecked(key, checked)
+	}
+
+	const getNode = (dataOrKey: XqTreeData | XqTreeKey): XqTreeNode | null => {
+		const key = resolveKey(dataOrKey)
+		if (key === null) return null
+		const record = nodeMap.value.get(key)
+		return record === undefined ? null : makeNode(record)
+	}
+
+	const getCurrentKey = (): XqTreeKey | null => currentKeyInner.value
+
+	const getCurrentNode = (): XqTreeNode | null => {
+		const key = currentKeyInner.value
+		if (key === null) return null
+		const record = nodeMap.value.get(key)
+		return record === undefined ? null : makeNode(record)
+	}
+
+	const setCurrentKey = (key: XqTreeKey | null, shouldAutoExpandParent = true) => {
+		if (key === null || key === undefined) {
+			currentKeyInner.value = null
+			emit('update:currentKey', null)
+			return
+		}
+		const target = normalizeKey(key)
+		const record = nodeMap.value.get(target)
+		if (record === undefined) return
+		if (shouldAutoExpandParent) expandAncestors(target)
+		setCurrent(makeNode(record))
+	}
+
+	const setCurrentNode = (dataOrKey: XqTreeData | XqTreeKey | XqTreeNode, shouldAutoExpandParent = true) => {
+		const key = resolveKey(dataOrKey)
+		if (key === null) return
+		setCurrentKey(key, shouldAutoExpandParent)
+	}
+
+	const remove = (dataOrKey: XqTreeData | XqTreeKey) => {
+		const key = resolveKey(dataOrKey)
+		if (key === null) return
+		const record = nodeMap.value.get(key)
+		if (record === undefined) return
+		const list = childListOf(record.parentKey)
+		const index = indexOfKey(list, record.parentKey, key)
+		if (index === -1) return
+		list.splice(index, 1)
+		const nextMap = cloneChildrenMap()
+		nextMap.delete(key)
+		childrenMap.value = nextMap
+		applyChildList(record.parentKey, list)
+	}
+
+	const append = (data: XqTreeData, parentNode?: XqTreeData | XqTreeKey | XqTreeNode | null) => {
+		const parentKey = parentNode === undefined || parentNode === null ? null : resolveKey(parentNode)
+		const list = childListOf(parentKey)
+		list.push(data)
+		applyChildList(parentKey, list)
+	}
+
+	const insert = (data: XqTreeData, refNode: XqTreeData | XqTreeKey | XqTreeNode, after: boolean) => {
+		const refKey = resolveKey(refNode)
+		if (refKey === null) return
+		const record = nodeMap.value.get(refKey)
+		if (record === undefined) return
+		const list = childListOf(record.parentKey)
+		const index = indexOfKey(list, record.parentKey, refKey)
+		if (index === -1) return
+		list.splice(after ? index + 1 : index, 0, data)
+		applyChildList(record.parentKey, list)
+	}
+
+	const insertBefore = (data: XqTreeData, refNode: XqTreeData | XqTreeKey | XqTreeNode) => {
+		insert(data, refNode, false)
+	}
+
+	const insertAfter = (data: XqTreeData, refNode: XqTreeData | XqTreeKey | XqTreeNode) => {
+		insert(data, refNode, true)
+	}
+
+	const updateKeyChildren = (key: XqTreeKey, data: XqTreeData[]) => {
+		const target = normalizeKey(key)
+		if (!nodeMap.value.has(target)) return
+		applyChildList(target, data)
+	}
+
+	defineExpose({
+		filter,
+		getCheckedKeys,
+		getCheckedNodes,
+		getHalfCheckedKeys,
+		getHalfCheckedNodes,
+		setCheckedKeys,
+		setCheckedNodes,
+		setChecked,
+		getNode,
+		getCurrentKey,
+		getCurrentNode,
+		setCurrentKey,
+		setCurrentNode,
+		remove,
+		append,
+		insertBefore,
+		insertAfter,
+		updateKeyChildren,
+	})
+
+	// ---------- 视图派生 ----------
+	const rootClasses = computed<string>(() => ['xq-tree', props.customClass].filter(Boolean).join(' '))
+
+	const expandIconName = computed<string>(() => props.icon)
+
+	/** 是否使用自定义图标（默认用 CSS 实心三角） */
+	const hasCustomIcon = computed<boolean>(() => props.icon !== '')
+
+	const emptyTextComputed = computed<string>(() => (props.emptyText !== '' ? props.emptyText : t('emptyText')))
+
+	const nodeStyle = (node: XqTreeNode): string => `padding-left: ${node.level * props.indent + 8}px;`
+
+	const nodeClasses = (node: XqTreeNode): string => {
+		const list = ['xq-tree__node']
+		if (node.disabled) list.push('xq-tree__node--disabled')
+		if (props.highlightCurrent && currentKeyInner.value === node.key) list.push('xq-tree__node--current')
+		if (node.className !== '') list.push(node.className)
+		return list.join(' ')
+	}
+
+	const toggleClasses = (node: XqTreeNode): string => {
+		const list = ['xq-tree__toggle']
+		if (!node.hasChildren) list.push('xq-tree__toggle--leaf')
+		else if (node.expanded) list.push('xq-tree__toggle--expanded')
+		else list.push('xq-tree__toggle--collapsed')
+		return list.join(' ')
+	}
+
+	const checkboxClasses = (node: XqTreeNode): string => {
+		const list = ['xq-tree__checkbox']
+		if (node.checked) list.push('xq-tree__checkbox--checked')
+		else if (node.indeterminate) list.push('xq-tree__checkbox--indeterminate')
+		if (node.disabled) list.push('xq-tree__checkbox--disabled')
+		return list.join(' ')
+	}
+
+	const labelClasses = (node: XqTreeNode): string => {
+		const list = ['xq-tree__label']
+		if (node.disabled) list.push('xq-tree__label--disabled')
+		return list.join(' ')
+	}
+</script>
+
+<style lang="scss">
+	.xq-tree {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		box-sizing: border-box;
+	}
+
+	.xq-tree__empty {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		padding: 16px 0;
+	}
+
+	.xq-tree__empty-text {
+		font-size: 13px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-tree__node {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		min-height: 34px;
+		padding-right: 8px;
+		box-sizing: border-box;
+	}
+
+	.xq-tree__node--current {
+		background-color: var(--xq-color-primary-light, #ecf5ff);
+	}
+
+	.xq-tree__node--disabled {
+		opacity: 0.5;
+	}
+
+	.xq-tree__toggle {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 18px;
+		height: 18px;
+		flex-shrink: 0;
+		transition-property: transform;
+		transition-duration: 160ms;
+		transition-timing-function: ease-out;
+	}
+
+	/* 展开箭头：CSS 实心三角，收起朝右 ▸ / 展开朝下 ▾ */
+	.xq-tree__caret {
+		width: 0px;
+		height: 0px;
+		border-top-width: 4px;
+		border-top-style: solid;
+		border-top-color: transparent;
+		border-bottom-width: 4px;
+		border-bottom-style: solid;
+		border-bottom-color: transparent;
+		border-left-width: 5px;
+		border-left-style: solid;
+		border-left-color: var(--xq-text-color-light, #c0c4cc);
+	}
+
+	.xq-tree__toggle--collapsed {
+		transform: rotate(0deg);
+	}
+
+	.xq-tree__toggle--expanded {
+		transform: rotate(90deg);
+	}
+
+	.xq-tree__toggle--leaf {
+		visibility: hidden;
+	}
+
+	.xq-tree__checkbox {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 16px;
+		height: 16px;
+		margin-right: 6px;
+		flex-shrink: 0;
+		box-sizing: border-box;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: 3px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-tree__checkbox--checked {
+		border-color: var(--xq-color-primary, #4080ff);
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-tree__checkbox--indeterminate {
+		border-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-tree__checkbox--disabled {
+		opacity: 0.4;
+	}
+
+	.xq-tree__checkbox-half {
+		width: 8px;
+		height: 2px;
+		border-radius: 1px;
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-tree__content {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.xq-tree__label {
+		flex: 1;
+		font-size: 14px;
+		line-height: 20px;
+		color: var(--xq-text-color, #303133);
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.xq-tree__label--disabled {
+		color: var(--xq-text-color-disabled, #c0c4cc);
+	}
+
+	.xq-tree__label-hit {
+		color: var(--xq-color-primary, #4080ff);
+	}
+</style>

@@ -1,0 +1,847 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<!-- text 列表模式：文件行列表 -->
+		<view v-if="listType === 'text' && fileList.length > 0" class="xq-upload__list">
+			<view
+				v-for="(item, index) in fileList"
+				:key="item.uid"
+				:class="itemClasses"
+				@click="onItemClick(item, index)"
+			>
+				<text class="xq-upload__file-icon" :style="iconFontStyle">{{ fileIconUnicode }}</text>
+				<text class="xq-upload__file-name">{{ item.name }}</text>
+				<text v-if="item.status === 'uploading'" class="xq-upload__status-text">
+					{{ uploadingTextLabel }}{{ item.percentage !== undefined ? ' ' + item.percentage + '%' : '' }}
+				</text>
+				<text v-else-if="item.status === 'ready'" class="xq-upload__status-text">{{ readyTextLabel }}</text>
+				<text v-else-if="item.status === 'fail'" class="xq-upload__status-text xq-upload__status-text--fail">
+					{{ failTextLabel }}
+				</text>
+				<text
+					v-if="!disabled"
+					class="xq-upload__remove-icon"
+					:style="iconFontStyle"
+					@click.stop="onRemoveClick(item, index)"
+					>×</text>
+			</view>
+		</view>
+
+		<!-- picture-card 模式：九宫格 -->
+		<view v-if="listType === 'picture-card'" :class="gridClasses">
+			<view v-for="(item, index) in fileList" :key="item.uid" :class="cardClasses" :style="cardStyle">
+				<image
+					class="xq-upload__card-img"
+					:src="item.url"
+					mode="aspectFill"
+					@click.stop="onItemClick(item, index)"
+				/>
+				<view v-if="item.status !== 'success'" class="xq-upload__card-mask">
+					<text v-if="item.status === 'uploading'" class="xq-upload__card-status">
+						{{ uploadingTextLabel }}{{ item.percentage !== undefined ? ' ' + item.percentage + '%' : '' }}
+					</text>
+					<text v-else-if="item.status === 'ready'" class="xq-upload__card-status">{{ readyTextLabel }}</text>
+					<text v-else class="xq-upload__card-status xq-upload__card-status--fail">{{ failTextLabel }}</text>
+				</view>
+				<text
+					v-if="!disabled"
+					class="xq-upload__card-delete"
+					:style="iconFontStyle"
+					@click.stop="onRemoveClick(item, index)"
+					>×</text>
+			</view>
+
+			<!-- 添加卡片（trigger / tip 插槽挂在此处） -->
+			<view v-if="showAddCard" :class="cardAddClasses" :style="cardStyle" @click="onChoose">
+				<slot v-if="$slots.trigger" name="trigger" />
+				<template v-else>
+					<text class="xq-upload__add-icon" :style="iconFontStyle">{{ addIconUnicode }}</text>
+					<text v-if="addText !== ''" class="xq-upload__add-text">{{ addText }}</text>
+				</template>
+				<slot v-if="$slots.tip" name="tip" />
+			</view>
+		</view>
+
+		<!-- text 模式触发区（trigger / tip 插槽挂在此处） -->
+		<view v-if="listType === 'text'" class="xq-upload__trigger-row">
+			<view v-if="showAddCard" class="xq-upload__trigger" @click="onChoose">
+				<slot v-if="$slots.trigger" name="trigger" />
+				<template v-else>
+					<text class="xq-upload__trigger-icon" :style="iconFontStyle">{{ addIconUnicode }}</text>
+					<text class="xq-upload__trigger-text">{{ triggerTextLabel }}</text>
+				</template>
+			</view>
+			<view v-if="$slots.tip" class="xq-upload__tip-wrap">
+				<slot name="tip" />
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref, watch } from 'vue'
+	import { getIconCode, ICON_FONT_FAMILY } from '../../libs/icon/codes'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import type {
+		XqUploadBeforeRemoveHook,
+		XqUploadBeforeUploadHook,
+		XqUploadChangeHook,
+		XqUploadChangePayload,
+		XqUploadExceedHook,
+		XqUploadFile,
+		XqUploadHttpRequest,
+		XqUploadListType,
+		XqUploadProgressHook,
+		XqUploadPreviewHook,
+		XqUploadRawFile,
+		XqUploadTaskLike,
+		XqUploadUserFile,
+	} from './types'
+
+	defineOptions({ name: 'xq-upload' })
+
+	const { t } = useLocale('xqUpload')
+
+	interface Props {
+		/** 文件列表（v-model:file-list） */
+		fileList?: XqUploadUserFile[]
+		/** 服务端上传地址，为空时选择文件仅本地预览（直接标成功） */
+		action?: string
+		/** 选取文件后是否立即上传 */
+		autoUpload?: boolean
+		/** 上传前钩子：返回 false 或 reject 的 Promise 阻止上传（该文件被移除） */
+		beforeUpload?: XqUploadBeforeUploadHook | null
+		/** 删除前钩子：返回 false 或 reject 的 Promise 阻止删除 */
+		beforeRemove?: XqUploadBeforeRemoveHook | null
+		/** 允许上传文件最大数量，0 不限制 */
+		limit?: number
+		/** 单文件最大体积（字节），0 不限制 */
+		maxSize?: number
+		/** 是否禁用（隐藏添加与删除） */
+		disabled?: boolean
+		/** 文件列表样式：text 文本行 / picture-card 图片卡片 */
+		listType?: XqUploadListType
+		/** 是否多选（仅 chooseFile 场景生效） */
+		multiple?: boolean
+		/** 接受的文件类型：picture-card 固定选图；text 模式含 image 时也走选图，否则走 chooseFile */
+		accept?: string
+		/** 上传附带的额外表单数据 */
+		data?: Record<string, string>
+		/** 上传请求头 */
+		headers?: Record<string, string>
+		/** 文件对应表单字段名 */
+		name?: string
+		/** 覆盖默认上传行为，自行实现上传请求 */
+		httpRequest?: XqUploadHttpRequest | null
+		/** 点击文件列表文件的钩子：返回 false 阻止内置图片预览 */
+		onPreview?: XqUploadPreviewHook | null
+		/** 文件移除钩子 */
+		onRemove?: XqUploadChangeHook | null
+		/** 上传成功钩子 */
+		onSuccess?: XqUploadChangeHook | null
+		/** 上传失败钩子 */
+		onError?: XqUploadChangeHook | null
+		/** 文件状态改变钩子（添加 / 成功 / 失败 / 移除都会触发） */
+		onChange?: XqUploadChangeHook | null
+		/** 上传进度钩子 */
+		onProgress?: XqUploadProgressHook | null
+		/** 超出 limit 时的钩子 */
+		onExceed?: XqUploadExceedHook | null
+		/** 上传中提示文案 */
+		uploadingText?: string
+		/** 失败提示文案 */
+		failText?: string
+		/** ready（待上传）提示文案 */
+		readyText?: string
+		/** picture-card 添加卡片文案 */
+		addText?: string
+		/** text 触发按钮文案 */
+		triggerText?: string
+		/** picture-card 卡片边长（px），宽=高，默认 96；多卡片按容器宽度自动折行 */
+		cardSize?: number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		fileList: () => [],
+		action: '',
+		autoUpload: true,
+		beforeUpload: null,
+		beforeRemove: null,
+		limit: 0,
+		maxSize: 0,
+		disabled: false,
+		listType: 'picture-card',
+		multiple: false,
+		accept: '',
+		data: () => ({}),
+		headers: () => ({}),
+		name: 'file',
+		httpRequest: null,
+		onPreview: null,
+		onRemove: null,
+		onSuccess: null,
+		onError: null,
+		onChange: null,
+		onProgress: null,
+		onExceed: null,
+		uploadingText: '',
+		failText: '',
+		readyText: '',
+		addText: '',
+		triggerText: '',
+		cardSize: 96,
+		customClass: '',
+		customStyle: '',
+	})
+
+	/** 状态 / 触发文案：props 非空优先，否则取内置文案 */
+	const uploadingTextLabel = computed<string>(() => (props.uploadingText !== '' ? props.uploadingText : t('uploading')))
+	const failTextLabel = computed<string>(() => (props.failText !== '' ? props.failText : t('fail')))
+	const readyTextLabel = computed<string>(() => (props.readyText !== '' ? props.readyText : t('ready')))
+	const triggerTextLabel = computed<string>(() => (props.triggerText !== '' ? props.triggerText : t('uploadText')))
+
+	const emit = defineEmits<{
+		(e: 'update:fileList', value: XqUploadFile[]): void
+		(e: 'change', payload: XqUploadChangePayload): void
+		(e: 'success', payload: XqUploadChangePayload): void
+		(e: 'error', payload: XqUploadChangePayload): void
+		(e: 'remove', payload: XqUploadChangePayload): void
+		(e: 'preview', file: XqUploadFile): void
+		(e: 'exceed', files: XqUploadFile[]): void
+		(e: 'oversize', file: XqUploadFile): void
+		(e: 'progress', payload: { file: XqUploadFile; percent: number }): void
+	}>()
+
+	/** uid 自增器 */
+	let uidSeed = 0
+	/** 内部完整文件列表（含 ready / uploading / fail 中间态） */
+	const fileList = ref<XqUploadFile[]>([])
+	/** 进行中的上传任务表：uid → task（abort 用，无需响应式） */
+	const tasks: Map<number, XqUploadTaskLike> = new Map()
+	/** 防抖：同步外部 fileList 时避免内部 emit 触发回环 */
+	const isEmitting = ref<boolean>(false)
+	/** 系统选择弹层是否打开（防重复唤起） */
+	const isChoosing = ref<boolean>(false)
+
+	/** 文本行文件图标 */
+	const fileIconUnicode = getIconCode('file')
+	/** 加号图标 */
+	const addIconUnicode = getIconCode('plus')
+	/** 图标字体样式 */
+	const iconFontStyle = `font-family: ${ICON_FONT_FAMILY};`
+
+	// ---- 外部 fileList -> 内部 ----
+	const syncFromProps = () => {
+		if (isEmitting.value) {
+			isEmitting.value = false
+			return
+		}
+		const incoming = props.fileList
+		// 回写一致（uid / url / status 全等）则不动内部状态，保护上传中文件的对象引用
+		const same =
+			incoming.length === fileList.value.length &&
+			incoming.every((f, i) => {
+				const cur = fileList.value[i]
+				const uidSame = f.uid !== undefined ? f.uid === cur.uid : true
+				return uidSame && f.url === cur.url && f.status === cur.status
+			})
+		if (same) return
+		fileList.value = incoming.map((f) => normalizeUserFile(f))
+	}
+
+	const normalizeUserFile = (f: XqUploadUserFile): XqUploadFile => {
+		return {
+			uid: f.uid !== undefined ? f.uid : ++uidSeed,
+			name: f.name !== undefined && f.name !== '' ? f.name : extractName(f.url),
+			status: f.status !== undefined ? f.status : 'success',
+			url: f.url,
+			size: f.size,
+			response: f.response,
+			error: f.error,
+			percentage: f.percentage,
+		}
+	}
+
+	watch(
+		() => props.fileList,
+		() => syncFromProps(),
+		{ immediate: true },
+	)
+
+	// ---- 内部 -> 外部 ----
+	const emitModel = () => {
+		const snapshot: XqUploadFile[] = fileList.value.map((i) => ({ ...i }))
+		isEmitting.value = true
+		emit('update:fileList', snapshot)
+	}
+
+	const extractName = (url: string): string => {
+		const clean = url.split('?')[0] ?? url
+		const parts = clean.split('/')
+		const last = parts[parts.length - 1] ?? ''
+		return last === '' ? clean : last
+	}
+
+	// ---- 样式 ----
+	const rootClasses = computed<string>(() => {
+		return ['xq-upload', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const gridClasses = computed<string>(() => {
+		return ['xq-upload__grid'].join(' ')
+	})
+
+	const itemClasses = computed<string>(() => {
+		return ['xq-upload__item', props.disabled ? 'xq-upload__item--disabled' : ''].filter(Boolean).join(' ')
+	})
+
+	const cardClasses = computed<string>(() => {
+		return ['xq-upload__card'].join(' ')
+	})
+
+	const cardAddClasses = computed<string>(() => {
+		return ['xq-upload__card', 'xq-upload__card--add'].join(' ')
+	})
+
+	const cardStyle = computed<string>(() => {
+		const size = `${props.cardSize}px`
+		return `width: ${size}; height: ${size};`
+	})
+
+	const showAddCard = computed<boolean>(() => {
+		if (props.disabled) return false
+		if (props.limit <= 0) return true
+		return fileList.value.length < props.limit
+	})
+
+	const successUrls = computed<string[]>(() => {
+		return fileList.value.filter((i) => i.status === 'success').map((i) => i.url)
+	})
+
+	// ---- 统一事件负载 ----
+	const changePayload = (file: XqUploadFile): XqUploadChangePayload => {
+		return { file, fileList: fileList.value.map((i) => ({ ...i })) }
+	}
+
+	const fireHooks = (
+		event: 'change' | 'success' | 'error' | 'remove',
+		file: XqUploadFile,
+	) => {
+		const payload = changePayload(file)
+		if (event === 'change' && props.onChange !== null) props.onChange(payload)
+		if (event === 'success' && props.onSuccess !== null) props.onSuccess(payload)
+		if (event === 'error' && props.onError !== null) props.onError(payload)
+		if (event === 'remove' && props.onRemove !== null) props.onRemove(payload)
+		if (event === 'change') emit('change', payload)
+		if (event === 'success') emit('success', payload)
+		if (event === 'error') emit('error', payload)
+		if (event === 'remove') emit('remove', payload)
+		emitModel()
+	}
+
+	// ---- 选择文件 ----
+	const onChoose = () => {
+		if (props.disabled || isChoosing.value) return
+		const remain = props.limit > 0 ? props.limit - fileList.value.length : 0
+		if (props.limit > 0 && remain <= 0) {
+			const files = fileList.value.map((i) => ({ ...i }))
+			if (props.onExceed !== null) props.onExceed(files)
+			emit('exceed', files)
+			return
+		}
+		isChoosing.value = true
+		const useImage =
+			props.listType === 'picture-card' || props.accept === '' || props.accept.includes('image')
+		const finish = () => {
+			isChoosing.value = false
+		}
+		if (useImage) {
+			doChooseImage(finish)
+		} else {
+			doChooseFile(finish)
+		}
+	}
+
+	const doChooseImage = (finish: () => void) => {
+		const count = props.limit > 0 ? Math.max(1, props.limit - fileList.value.length) : 9
+		uni.chooseImage({
+			count,
+			sizeType: ['original', 'compressed'],
+			success: (res) => {
+				const raws: XqUploadRawFile[] = []
+				res.tempFiles.forEach((f) => {
+					raws.push({ path: f.path, size: f.size })
+				})
+				handleRawFiles(raws)
+			},
+			complete: () => finish(),
+		})
+	}
+
+	const doChooseFile = (finish: () => void) => {
+		const count = props.multiple
+			? props.limit > 0
+				? Math.max(1, props.limit - fileList.value.length)
+				: 99
+			: 1
+		uni.chooseFile({
+			count,
+			success: (res) => {
+				const raws: XqUploadRawFile[] = []
+				res.tempFiles.forEach((f: { path: string; size: number; name?: string }) => {
+					raws.push({ path: f.path, size: f.size, name: f.name })
+				})
+				handleRawFiles(raws)
+			},
+			complete: () => finish(),
+		})
+	}
+
+	/** 处理选择的原始文件：先做 limit / maxSize 检查，再逐个入列 */
+	const handleRawFiles = (raws: XqUploadRawFile[]) => {
+		const remain = props.limit > 0 ? props.limit - fileList.value.length : raws.length
+		const kept: XqUploadRawFile[] = []
+		let overflow = false
+		raws.forEach((raw) => {
+			if (kept.length < remain) {
+				kept.push(raw)
+			} else {
+				overflow = true
+			}
+		})
+		if (overflow) {
+			const files = fileList.value.map((i) => ({ ...i }))
+			if (props.onExceed !== null) props.onExceed(files)
+			emit('exceed', files)
+		}
+		kept.forEach((raw) => {
+			addFile(raw)
+		})
+	}
+
+	/** 新文件入列：oversize 检查 → beforeUpload 钩子 → ready →（autoUpload 时）上传 */
+	const addFile = (raw: XqUploadRawFile) => {
+		const item: XqUploadFile = {
+			uid: ++uidSeed,
+			name: raw.name !== undefined && raw.name !== '' ? raw.name : extractName(raw.path),
+			status: 'ready',
+			url: raw.path,
+			size: raw.size,
+			percentage: 0,
+		}
+		if (props.maxSize > 0 && raw.size > props.maxSize) {
+			item.status = 'fail'
+			item.error = t('overSize')
+			fileList.value.push(item)
+			emit('oversize', item)
+			fireHooks('change', item)
+			return
+		}
+		const hook = props.beforeUpload
+		if (hook !== null) {
+			const result = hook(item)
+			if (result === false) return
+			if (isPromiseLike(result)) {
+				;(result as Promise<boolean>)
+					.then((ok: boolean) => {
+						if (ok === false) return
+						pushAndMaybeUpload(item)
+					})
+					.catch(() => {})
+				return
+			}
+		}
+		pushAndMaybeUpload(item)
+	}
+
+	const pushAndMaybeUpload = (item: XqUploadFile) => {
+		fileList.value.push(item)
+		fireHooks('change', item)
+		if (props.autoUpload) {
+			startUpload(item)
+		}
+	}
+
+	const isPromiseLike = (v: unknown): boolean => {
+		return v !== null && v !== undefined && typeof (v as Promise<boolean>).then === 'function'
+	}
+
+	// ---- 上传 ----
+	const startUpload = (item: XqUploadFile) => {
+		if (props.httpRequest !== null) {
+			runCustomRequest(item)
+			return
+		}
+		if (props.action === '') {
+			// 无上传地址：仅本地预览，直接标成功
+			item.status = 'success'
+			item.percentage = 100
+			fireHooks('success', item)
+			return
+		}
+		item.status = 'uploading'
+		fireHooks('change', item)
+		const task = uni.uploadFile({
+			url: props.action,
+			filePath: item.url,
+			name: props.name,
+			formData: props.data,
+			header: props.headers,
+			success: (res) => {
+				tasks.delete(item.uid)
+				if (res.statusCode < 200 || res.statusCode >= 300) {
+					markFail(item, `HTTP ${res.statusCode}`)
+					return
+				}
+				item.status = 'success'
+				item.response = res.data
+				item.percentage = 100
+				fireHooks('success', item)
+			},
+			fail: (err) => {
+				tasks.delete(item.uid)
+				markFail(item, err.errMsg)
+			},
+		})
+		if (task !== null && task !== undefined) {
+			tasks.set(item.uid, task as XqUploadTaskLike)
+			task.onProgressUpdate((res) => {
+				item.percentage = res.progress
+				const payload = { file: item, percent: res.progress }
+				emit('progress', payload)
+				if (props.onProgress !== null) props.onProgress(payload)
+			})
+		}
+	}
+
+	const runCustomRequest = (item: XqUploadFile) => {
+		item.status = 'uploading'
+		fireHooks('change', item)
+		props.httpRequest(item, {
+			onSuccess: (response) => {
+				item.status = 'success'
+				item.response = response
+				item.percentage = 100
+				fireHooks('success', item)
+			},
+			onError: (message) => {
+				markFail(item, message)
+			},
+			onProgress: (percent) => {
+				item.percentage = percent
+				const payload = { file: item, percent }
+				emit('progress', payload)
+				if (props.onProgress !== null) props.onProgress(payload)
+			},
+		})
+	}
+
+	const markFail = (item: XqUploadFile, message: string) => {
+		item.status = 'fail'
+		item.error = message
+		fireHooks('error', item)
+	}
+
+	// ---- 删除 ----
+	const onRemoveClick = (item: XqUploadFile, index: number) => {
+		const hook = props.beforeRemove
+		if (hook !== null) {
+			const files = fileList.value.map((i) => ({ ...i }))
+			const result = hook(item, files)
+			if (result === false) return
+			if (isPromiseLike(result)) {
+				;(result as Promise<boolean>)
+					.then((ok: boolean) => {
+						if (ok !== false) removeFile(item, index)
+					})
+					.catch(() => {})
+				return
+			}
+		}
+		removeFile(item, index)
+	}
+
+	const removeFile = (item: XqUploadFile, index: number) => {
+		const task = tasks.get(item.uid)
+		if (task !== undefined) {
+			task.abort()
+			tasks.delete(item.uid)
+		}
+		fileList.value.splice(index, 1)
+		fireHooks('remove', item)
+	}
+
+	// ---- 点击文件 ----
+	const onItemClick = (item: XqUploadFile, index: number) => {
+		if (props.disabled) return
+		emit('preview', item)
+		if (props.onPreview !== null) {
+			const files = fileList.value.map((i) => ({ ...i }))
+			const verdict = props.onPreview(item, files)
+			if (verdict === false) return
+		}
+		// 内置行为：图片预览（成功状态的文件）；current 按 URL 定位，避免索引错位
+		if (item.status !== 'success') return
+		const idx = successUrls.value.indexOf(item.url)
+		uni.previewImage({
+			current: idx >= 0 ? idx : 0,
+			urls: successUrls.value,
+		})
+	}
+
+	// ---- 对外方法 ----
+	/** 取消上传：不传文件取消全部进行中的任务并标为失败，传文件只取消对应任务 */
+	const abort = (file?: XqUploadFile) => {
+		if (file === undefined) {
+			fileList.value.forEach((i) => {
+				const task = tasks.get(i.uid)
+				if (task !== undefined) {
+					task.abort()
+					tasks.delete(i.uid)
+				}
+				if (i.status === 'uploading') {
+					i.status = 'fail'
+					i.error = t('canceled')
+				}
+			})
+			emitModel()
+			return
+		}
+		const task = tasks.get(file.uid)
+		if (task === undefined) return
+		task.abort()
+		tasks.delete(file.uid)
+		if (file.status === 'uploading') {
+			file.status = 'fail'
+			file.error = t('canceled')
+			emitModel()
+		}
+	}
+
+	/** 手动上传：把所有 ready（含被取消 / 待上传）状态的文件开始上传 */
+	const submit = () => {
+		fileList.value.forEach((item) => {
+			if (item.status === 'ready') {
+				startUpload(item)
+			}
+		})
+	}
+
+	/** 清空文件列表（并中止进行中的上传） */
+	const clearFiles = () => {
+		tasks.forEach((task) => {
+			task.abort()
+		})
+		tasks.clear()
+		if (fileList.value.length > 0) {
+			const removed = fileList.value[0]
+			fileList.value = []
+			fireHooks('change', removed)
+			return
+		}
+		emitModel()
+	}
+
+	/** 手动添加一个原始文件（走完整的 limit / maxSize / beforeUpload 流程） */
+	const handleStart = (raw: XqUploadRawFile) => {
+		addFile(raw)
+	}
+
+	/** 手动移除文件（不经过 beforeRemove） */
+	const handleRemove = (file: XqUploadFile) => {
+		const index = fileList.value.indexOf(file)
+		if (index >= 0) {
+			removeFile(file, index)
+		}
+	}
+
+	defineExpose({ abort, submit, clearFiles, handleStart, handleRemove })
+</script>
+
+<style lang="scss">
+	.xq-upload {
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* ---- text 模式 ---- */
+	.xq-upload__list {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.xq-upload__item {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		width: 100%;
+		box-sizing: border-box;
+		padding: 8px 12px;
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-fill-color-light, #f5f7fa);
+	}
+
+	.xq-upload__item--disabled {
+		opacity: 0.6;
+	}
+
+	.xq-upload__item + .xq-upload__item {
+		margin-top: 8px;
+	}
+
+	.xq-upload__file-icon {
+		font-size: 16px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-upload__file-name {
+		flex: 1;
+		margin-left: 8px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-content, #606266);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.xq-upload__status-text {
+		margin-left: 8px;
+		font-size: var(--xq-font-size-xs, 10px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-upload__status-text--fail {
+		color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-upload__remove-icon {
+		margin-left: 12px;
+		font-size: 14px;
+		line-height: 1;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	/* ---- picture-card 模式 ---- */
+	.xq-upload__grid {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.xq-upload__card {
+		position: relative;
+		box-sizing: border-box;
+		margin-bottom: 12px;
+		margin-right: 12px;
+	}
+
+	.xq-upload__card-img {
+		width: 100%;
+		height: 100%;
+		border-radius: var(--xq-border-radius-base, 6px);
+	}
+
+	.xq-upload__card-mask {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		background-color: var(--xq-mask-color, rgba(0, 0, 0, 0.4));
+		border-radius: var(--xq-border-radius-base, 6px);
+	}
+
+	.xq-upload__card-status {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-upload__card-status--fail {
+		color: #ffb3b3;
+	}
+
+	.xq-upload__card-delete {
+		position: absolute;
+		top: 2px;
+		right: 2px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 18px;
+		height: 18px;
+		border-radius: var(--xq-border-radius-round, 999px);
+		background-color: var(--xq-text-color-tips, #909399);
+		font-size: 10px;
+		line-height: 1;
+		color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-upload__card--add {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		border-width: 1px;
+		border-style: dashed;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.xq-upload__add-icon {
+		font-size: 22px;
+		line-height: 1;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-upload__add-text {
+		margin-top: 4px;
+		font-size: var(--xq-font-size-xs, 10px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	/* ---- text 模式触发区 ---- */
+	.xq-upload__trigger-row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-upload__trigger {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 8px 16px;
+		border-width: 1px;
+		border-style: dashed;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.xq-upload__trigger-icon {
+		font-size: 16px;
+		line-height: 1;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-upload__trigger-text {
+		margin-left: 6px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.xq-upload__tip-wrap {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-left: 12px;
+	}
+</style>

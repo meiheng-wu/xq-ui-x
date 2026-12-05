@@ -1,0 +1,219 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<slot></slot>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, provide, ref, watch } from 'vue'
+	import type {
+		XqCollapseBeforeChange,
+		XqCollapseIconPosition,
+		XqCollapseName,
+		XqCollapseProvide,
+		XqCollapseStyleConfig,
+		XqCollapseStyleObject,
+	} from './types'
+
+	defineOptions({ name: 'xq-collapse' })
+
+	interface Props {
+		/** 当前展开面板集合（v-model）；手风琴模式下也可传单个 name */
+		modelValue?: XqCollapseName | XqCollapseName[] | null
+		/** 手风琴模式：同时只展开一个 */
+		accordion?: boolean
+		/** 是否显示展开图标（箭头） */
+		arrow?: boolean
+		/** 展开图标位置：right 右侧 / left 标题左侧 */
+		expandIconPosition?: XqCollapseIconPosition
+		/** 切换前置钩子：返回 false 或 Promise.reject 阻止本次切换 */
+		beforeChange?: XqCollapseBeforeChange | null
+		/** 是否显示外边框 */
+		border?: boolean
+		/** 头部样式对象，由容器统一下发到每个面板头部 */
+		headStyle?: XqCollapseStyleObject
+		/** 内容区样式对象，由容器统一下发到每个面板内容 */
+		bodyStyle?: XqCollapseStyleObject
+		/** 面板整体样式对象，由容器统一下发 */
+		itemStyle?: XqCollapseStyleObject
+		/** 箭头颜色，主题色名或色值；空串取内置文字提示色 */
+		arrowColor?: string
+		/** 标题按压态样式类，'none' 表示无效果 */
+		hoverClass?: string
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: null,
+		accordion: false,
+		arrow: true,
+		expandIconPosition: 'right',
+		beforeChange: null,
+		border: true,
+		headStyle: () => ({}),
+		bodyStyle: () => ({}),
+		itemStyle: () => ({}),
+		arrowColor: '',
+		hoverClass: 'xq-collapse-item__head--hover',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: XqCollapseName[]): void
+		(e: 'change', value: XqCollapseName[]): void
+	}>()
+
+	/** 内部展开集合（唯一状态源）；外部传入 modelValue 时同步进来 */
+	const innerValue = ref<XqCollapseName[]>([])
+
+	const normalizeNames = (): XqCollapseName[] => {
+		const value = props.modelValue
+		if (value === null || value === undefined || value === '') return []
+		return Array.isArray(value) ? value : [value]
+	}
+
+	// 外部传入 modelValue（含 v-model 回写）时同步到内部状态
+	if (props.modelValue !== null && props.modelValue !== undefined) {
+		innerValue.value = [...normalizeNames()]
+	}
+	watch(
+		() => props.modelValue,
+		(value) => {
+			if (value === null || value === undefined) return
+			const next = Array.isArray(value) ? value : [value]
+			const current = innerValue.value
+			if (next.length !== current.length || next.some((n, i) => n !== current[i])) {
+				innerValue.value = [...next]
+			}
+		},
+	)
+
+	/** 切换前置钩子：false / Promise.reject 阻止切换 */
+	const runBeforeChange = async (): Promise<boolean> => {
+		if (!props.beforeChange) return true
+		try {
+			const result = await props.beforeChange()
+			return result !== false
+		} catch {
+			return false
+		}
+	}
+
+	/** 容器统一裁决：手风琴只保留一个，否则取反切换 */
+	const toggle = async (name: XqCollapseName) => {
+		if (!(await runBeforeChange())) return
+		const current = innerValue.value
+		let next: XqCollapseName[]
+		if (props.accordion) {
+			next = current.includes(name) ? [] : [name]
+		} else {
+			next = current.filter((item) => item !== name)
+			if (next.length === current.length) {
+				next = [...current, name]
+			}
+		}
+		innerValue.value = next
+		emit('update:modelValue', next)
+		emit('change', next)
+	}
+
+	/** 面板初始展开（open 属性）在挂载时登记；手风琴模式下只保留第一个 */
+	const applyInitialOpen = (name: XqCollapseName) => {
+		if (props.accordion) {
+			if (innerValue.value.length === 0) {
+				innerValue.value = [name]
+			}
+			return
+		}
+		if (!innerValue.value.includes(name)) {
+			innerValue.value = [...innerValue.value, name]
+		}
+	}
+
+	/** 挂载顺序登记：未设 name / index 的面板按顺序自动编号 */
+	const order = ref<number[]>([])
+	let uid = 0
+	const registerItem = (): number => {
+		const id = ++uid
+		order.value.push(id)
+		return order.value.length - 1
+	}
+	const unregisterItem = (id: number) => {
+		const index = order.value.indexOf(id)
+		if (index > -1) order.value.splice(index, 1)
+	}
+
+	/** 容器统一下发的样式配置（每次读取实时取 props，保证动态变更生效） */
+	const getStyleConfig = (): XqCollapseStyleConfig => ({
+		headStyle: props.headStyle,
+		bodyStyle: props.bodyStyle,
+		itemStyle: props.itemStyle,
+		arrowColor: props.arrowColor,
+		hoverClass: props.hoverClass,
+	})
+
+	provide('xqCollapse', {
+		accordion: () => props.accordion,
+		arrow: () => props.arrow,
+		iconPosition: () => props.expandIconPosition,
+		expanedNames: () => innerValue.value,
+		toggle,
+		registerItem,
+		unregisterItem,
+		applyInitialOpen,
+		styleConfig: getStyleConfig,
+		beforeChange: () => props.beforeChange,
+	} satisfies XqCollapseProvide)
+
+	const rootClasses = computed<string>(() => {
+		return [
+			'xq-collapse',
+			props.border ? 'xq-collapse--border' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	/** 打开指定面板（手风琴模式下替换为该面板）；已打开则不操作 */
+	const openItem = async (name: XqCollapseName): Promise<void> => {
+		if (innerValue.value.includes(name)) return
+		await toggle(name)
+	}
+	/** 关闭指定面板；未打开则不操作 */
+	const closeItem = async (name: XqCollapseName): Promise<void> => {
+		if (!innerValue.value.includes(name)) return
+		await toggle(name)
+	}
+
+	/**
+	 * 外部可通过 ref 调用。
+	 * 说明：容器不持有面板名登记表（面板名由各 xq-collapse-item 自行按 name > index > 顺序编号计算），
+	 * 因此不提供 openAll / closeAll；需要全开时请用 v-model 直接赋值全部面板名。
+	 */
+	defineExpose({
+		toggle,
+		open: openItem,
+		close: closeItem,
+	})
+
+</script>
+
+<style lang="scss">
+	.xq-collapse {
+		display: flex;
+		flex-direction: column;
+		border-radius: var(--xq-border-radius-lg, 10px);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-collapse--border {
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+	}
+</style>

@@ -1,0 +1,265 @@
+/*
+ * Xq UI X 主题 token（SCSS 源）
+ *
+ * 这里的 SCSS map 是唯一数据源：
+ *   - theme/index.scss 用 mixin 把它们展开为 --xq-* 变量
+ *   - 组件库内部样式也可以 @import 这个文件直接用 $xq-* 变量
+ *
+ * CSS 变量统一使用 --xq- 前缀。
+ * 语义色每族四档：base / -dark / -disabled / -light。
+ */
+
+/* ============ 亮色 ============ */
+$xq-light: (
+	'color-primary': #4080ff,
+	'color-primary-dark': #2d63cc,
+	'color-primary-disabled': #a0c4ff,
+	'color-primary-light': #eaf2ff,
+
+	'color-success': #18b668,
+	'color-success-dark': #129252,
+	'color-success-disabled': #8fd9b4,
+	'color-success-light': #e6f8ee,
+
+	'color-warning': #ff9f1a,
+	'color-warning-dark': #cc7f15,
+	'color-warning-disabled': #ffcf8d,
+	'color-warning-light': #fff4e5,
+
+	'color-error': #fa5151,
+	'color-error-dark': #c84141,
+	'color-error-disabled': #fba8a8,
+	'color-error-light': #feecec,
+
+	'color-info': #909399,
+	'color-info-dark': #73767a,
+	'color-info-disabled': #c8c9cc,
+	'color-info-light': #f4f4f5,
+
+	'text-color': #303133,
+	'text-color-content': #606266,
+	'text-color-tips': #909399,
+	'text-color-light': #c0c4cc,
+	'text-color-inverse': #ffffff,
+
+	'border-color': #dcdfe6,
+	'divider-color': #e4e7ed,
+	'mask-color': rgba(0, 0, 0, 0.4),
+	'shadow-color': rgba(0, 0, 0, 0.1),
+
+	'bg-color': #f3f4f6,
+	'bg-color-white': #ffffff,
+	'bg-color-gray-light': #f1f1f1,
+	'bg-color-gray-dark': #2f343c,
+	'bg-color-black': #000000,
+
+	'white': #ffffff,
+	'black': #000000,
+
+	'background': #ffffff,
+	'surface': #f7f8fa,
+);
+
+/* ============ 暗色 ============ */
+$xq-dark: (
+	'color-primary': #6ba1ff,
+	'color-primary-dark': #8ab4ff,
+	'color-primary-disabled': #3a4d73,
+	'color-primary-light': #1b2a45,
+
+	'color-success': #4ade80,
+	'color-success-dark': #6ee7a0,
+	'color-success-disabled': #2a4d3a,
+	'color-success-light': #12301f,
+
+	'color-warning': #fbbf24,
+	'color-warning-dark': #fcd34d,
+	'color-warning-disabled': #4d3f1a,
+	'color-warning-light': #3a2c0f,
+
+	'color-error': #ff6b6b,
+	'color-error-dark': #ff8787,
+	'color-error-disabled': #5a2a2a,
+	'color-error-light': #3b1717,
+
+	'color-info': #a0a7b8,
+	'color-info-dark': #b8becd,
+	'color-info-disabled': #3d414a,
+	'color-info-light': #24262b,
+
+	'text-color': #f5f6f7,
+	'text-color-content': #c5c9d1,
+	'text-color-tips': #8a919f,
+	'text-color-light': #5c6370,
+	'text-color-inverse': #000000,
+
+	'border-color': #3a4251,
+	'divider-color': #2f343c,
+	'mask-color': rgba(0, 0, 0, 0.7),
+	'shadow-color': rgba(0, 0, 0, 0.3),
+
+	'bg-color': #111827,
+	'bg-color-white': #1f2937,
+	'bg-color-gray-light': #26303f,
+	'bg-color-gray-dark': #f5f7fa,
+	'bg-color-black': #ffffff,
+
+	'white': #f5f6f7,
+	'black': #f5f6f7,
+
+	'background': #0f1115,
+	'surface': #1c2233,
+);
+
+/* ============ 尺寸类 token（与主题无关） ============ */
+$xq-size: (
+	'font-size-xs': 10px,
+	'font-size-sm': 12px,
+	'font-size-base': 14px,
+	'font-size-md': 15px,
+	'font-size-lg': 16px,
+	'font-size-xl': 18px,
+	'font-size-xxl': 22px,
+
+	'border-radius-sm': 4px,
+	'border-radius-base': 6px,
+	'border-radius-lg': 10px,
+	'border-radius-round': 999px,
+
+	'spacing-xs': 4px,
+	'spacing-sm': 8px,
+	'spacing-md': 12px,
+	'spacing-lg': 16px,
+	'spacing-xl': 24px,
+
+	'button-height': 40px,
+	'button-height-large': 48px,
+	'button-height-small': 32px,
+	'button-height-mini': 24px,
+	'cell-padding': 12px 16px,
+
+	'navbar-height': 44px,
+	'tabbar-height': 50px,
+);
+
+/* ============ 预设主题（只写与默认蓝不同的键） ============ */
+$xq-theme-purple: (
+	'color-primary': #7c3aed,
+	'color-primary-dark': #6d28d9,
+	'color-primary-disabled': #c4b5fd,
+	'color-primary-light': #f3e8ff,
+	'color-error': #f43f5e,
+	'color-error-dark': #e11d48,
+	'color-error-disabled': #fbcfe8,
+	'color-error-light': #ffe4e6,
+	'color-warning': #f59e0b,
+	'color-warning-dark': #d97706,
+	'color-warning-disabled': #fde68a,
+	'color-warning-light': #fef3c7,
+	'color-success': #10b981,
+	'color-success-dark': #059669,
+	'color-success-disabled': #a7f3d0,
+	'color-success-light': #d1fae5,
+	'color-info': #6b7280,
+	'color-info-dark': #4b5563,
+	'color-info-disabled': #d1d5db,
+	'color-info-light': #f3f4f6,
+);
+
+$xq-theme-green: (
+	'color-primary': #059669,
+	'color-primary-dark': #047857,
+	'color-primary-disabled': #6ee7b7,
+	'color-primary-light': #ecfdf5,
+	'color-error': #dc2626,
+	'color-error-dark': #b91c1c,
+	'color-error-disabled': #fca5a5,
+	'color-error-light': #fee2e2,
+	'color-warning': #eab308,
+	'color-warning-dark': #ca8a04,
+	'color-warning-disabled': #facc15,
+	'color-warning-light': #fefce8,
+	'color-success': #16a34a,
+	'color-success-dark': #15803d,
+	'color-success-disabled': #86efac,
+	'color-success-light': #dcfce7,
+	'color-info': #78716c,
+	'color-info-dark': #57534e,
+	'color-info-disabled': #e7e5e4,
+	'color-info-light': #fafaf9,
+);
+
+$xq-theme-orange: (
+	'color-primary': #ff6b35,
+	'color-primary-dark': #ea580c,
+	'color-primary-disabled': #fed7aa,
+	'color-primary-light': #fff7ed,
+	'color-error': #dc2626,
+	'color-error-dark': #b91c1c,
+	'color-error-disabled': #fca5a5,
+	'color-error-light': #fee2e2,
+	'color-warning': #f59e0b,
+	'color-warning-dark': #d97706,
+	'color-warning-disabled': #fcd34d,
+	'color-warning-light': #fef3c7,
+	'color-success': #059669,
+	'color-success-dark': #047857,
+	'color-success-disabled': #6ee7b7,
+	'color-success-light': #d1fae5,
+	'color-info': #2563eb,
+	'color-info-dark': #1d4ed8,
+	'color-info-disabled': #93c5fd,
+	'color-info-light': #dbeafe,
+);
+
+$xq-theme-deepblue: (
+	'color-primary': #1e3a8a,
+	'color-primary-dark': #1e40af,
+	'color-primary-disabled': #93c5fd,
+	'color-primary-light': #dbeafe,
+	'color-error': #dc2626,
+	'color-error-dark': #b91c1c,
+	'color-error-disabled': #fca5a5,
+	'color-error-light': #fee2e2,
+	'color-warning': #d97706,
+	'color-warning-dark': #b45309,
+	'color-warning-disabled': #fcd34d,
+	'color-warning-light': #fef3c7,
+	'color-success': #059669,
+	'color-success-dark': #047857,
+	'color-success-disabled': #6ee7b7,
+	'color-success-light': #d1fae5,
+	'color-info': #2563eb,
+	'color-info-dark': #1d4ed8,
+	'color-info-disabled': #93c5fd,
+	'color-info-light': #dbeafe,
+);
+
+/* ============ SCSS 变量别名（供组件库内部 @import 使用） ============ */
+$xq-color-primary: var(--xq-color-primary, #4080ff);
+$xq-color-primary-dark: var(--xq-color-primary-dark, #2d63cc);
+$xq-color-primary-disabled: var(--xq-color-primary-disabled, #a0c4ff);
+$xq-color-primary-light: var(--xq-color-primary-light, #eaf2ff);
+$xq-color-success: var(--xq-color-success, #18b668);
+$xq-color-warning: var(--xq-color-warning, #ff9f1a);
+$xq-color-error: var(--xq-color-error, #fa5151);
+$xq-color-info: var(--xq-color-info, #909399);
+$xq-text-color: var(--xq-text-color, #303133);
+$xq-text-color-content: var(--xq-text-color-content, #606266);
+$xq-text-color-tips: var(--xq-text-color-tips, #909399);
+$xq-text-color-light: var(--xq-text-color-light, #c0c4cc);
+$xq-bg-color: var(--xq-bg-color, #f3f4f6);
+$xq-bg-color-white: var(--xq-bg-color-white, #ffffff);
+$xq-bg-color-gray-light: var(--xq-bg-color-gray-light, #f1f1f1);
+$xq-border-color: var(--xq-border-color, #dcdfe6);
+$xq-divider-color: var(--xq-divider-color, #e4e7ed);
+$xq-mask-color: var(--xq-mask-color, rgba(0, 0, 0, 0.4));
+$xq-font-size-xs: var(--xq-font-size-xs, 10px);
+$xq-font-size-sm: var(--xq-font-size-sm, 12px);
+$xq-font-size-base: var(--xq-font-size-base, 14px);
+$xq-font-size-lg: var(--xq-font-size-lg, 16px);
+$xq-font-size-xl: var(--xq-font-size-xl, 18px);
+$xq-border-radius-sm: var(--xq-border-radius-sm, 4px);
+$xq-border-radius-base: var(--xq-border-radius-base, 6px);
+$xq-border-radius-lg: var(--xq-border-radius-lg, 10px);
+$xq-border-radius-round: var(--xq-border-radius-round, 999px);

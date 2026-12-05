@@ -1,0 +1,235 @@
+<template>
+	<view v-if="!loading" class="xq-skeleton__content" :style="customStyle">
+		<slot></slot>
+	</view>
+	<view v-else :class="rootClasses" :style="customStyle">
+		<!-- 头像 + 标题/段落行 -->
+		<view class="xq-skeleton__header">
+			<view v-if="avatar" :class="avatarClasses" :style="avatarStyle"></view>
+			<view class="xq-skeleton__body">
+				<view v-if="title" :class="titleClasses" :style="titleStyle"></view>
+				<view
+					v-for="(row, idx) in rowsWidthList"
+					:key="idx"
+					:class="rowClasses(idx)"
+					:style="rowStyle(idx)"
+				></view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import type { XqSkeletonAvatarShape } from './types'
+
+	defineOptions({ name: 'xq-skeleton' })
+
+	interface Props {
+		/** 是否显示骨架占位图（false 时渲染默认插槽的真实内容） */
+		loading?: boolean
+		/** 是否开启动画效果 */
+		animate?: boolean
+		/** 段落占位图行数 */
+		rows?: string | number
+		/** 段落占位图的宽度，支持单值或按行数组 */
+		rowsWidth?: string | number | string[]
+		/** 段落占位图的高度，支持单值或按行数组 */
+		rowsHeight?: string | number | string[]
+		/** 是否展示标题占位图 */
+		title?: boolean
+		/** 标题占位图宽度 */
+		titleWidth?: string | number
+		/** 标题占位图高度 */
+		titleHeight?: string | number
+		/** 是否展示头像占位图 */
+		avatar?: boolean
+		/** 头像占位图大小 */
+		avatarSize?: string | number
+		/** 头像占位图形状 */
+		avatarShape?: XqSkeletonAvatarShape
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		loading: true,
+		animate: true,
+		rows: 0,
+		rowsWidth: '100%',
+		rowsHeight: 18,
+		title: true,
+		titleWidth: '50%',
+		titleHeight: 18,
+		avatar: false,
+		avatarSize: 32,
+		avatarShape: 'circle',
+		customClass: '',
+		customStyle: '',
+	})
+
+	/** 数字或纯数字字符串补 px；数组按行索引取值，越界回退默认 */
+	const normalize = (v: string | number | undefined, fallback: string): string => {
+		const unit = addUnit(v)
+		return unit === '' ? fallback : unit
+	}
+
+	/** 每行宽度：数组按行取，单值通用；数组长度不足时最后一行 70%、其余 100% */
+	const rowsWidthList = computed<string[]>(() => {
+		const n = Number(props.rows) || 0
+		const arr = Array.isArray(props.rowsWidth) ? props.rowsWidth : null
+		const list: string[] = []
+		for (let i = 0; i < n; i++) {
+			if (arr) {
+				list.push(normalize(arr[i], i === n - 1 ? '70%' : '100%'))
+			} else {
+				list.push(normalize(props.rowsWidth as string | number, '100%'))
+			}
+		}
+		return list
+	})
+
+	/** 每行高度：数组按行取，单值通用；数组越界统一回退 18px */
+	const rowsHeightList = computed<string[]>(() => {
+		const n = Number(props.rows) || 0
+		const arr = Array.isArray(props.rowsHeight) ? props.rowsHeight : null
+		const list: string[] = []
+		for (let i = 0; i < n; i++) {
+			list.push(normalize(arr ? arr[i] : (props.rowsHeight as string | number), '18px'))
+		}
+		return list
+	})
+
+	const titleWidthValue = computed<string>(() => normalize(props.titleWidth, '50%'))
+	const titleHeightValue = computed<string>(() => normalize(props.titleHeight, '18px'))
+	const avatarSizeValue = computed<string>(() => normalize(props.avatarSize, '32px'))
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-skeleton', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const avatarClasses = computed<string>(() => {
+		return ['xq-skeleton__avatar', `xq-skeleton__avatar--${props.avatarShape}`].join(' ')
+	})
+
+	const avatarStyle = computed<string>(() => {
+		return `width: ${avatarSizeValue.value}; height: ${avatarSizeValue.value};`
+	})
+
+	const titleClasses = computed<string>(() => {
+		return ['xq-skeleton__item', 'xq-skeleton__title', props.animate ? 'xq-skeleton__item--animate' : ''].join(' ')
+	})
+
+	const titleStyle = computed<string>(() => {
+		return `width: ${titleWidthValue.value}; height: ${titleHeightValue.value};`
+	})
+
+	const rowClasses = (_idx: number): string => {
+		return ['xq-skeleton__item', 'xq-skeleton__row', props.animate ? 'xq-skeleton__item--animate' : ''].join(' ')
+	}
+
+	const rowStyle = (idx: number): string => {
+		const w = rowsWidthList.value[idx] ?? '100%'
+		const h = rowsHeightList.value[idx] ?? '18px'
+		return `width: ${w}; height: ${h};`
+	}
+</script>
+
+<style lang="scss">
+	.xq-skeleton {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+
+	.xq-skeleton__content {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+
+	.xq-skeleton__header {
+		display: flex;
+		flex-direction: row;
+		width: 100%;
+	}
+
+	.xq-skeleton__body {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+	}
+
+	/* 占位块基类：块内裁剪扫光 */
+	.xq-skeleton__item {
+		position: relative;
+		overflow: hidden;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+		border-radius: var(--xq-border-radius-base, 6px);
+	}
+
+	.xq-skeleton__title {
+		margin-bottom: 12px;
+	}
+
+	.xq-skeleton__row {
+		margin-bottom: 12px;
+	}
+
+	.xq-skeleton__row:last-child {
+		margin-bottom: 0;
+	}
+
+	.xq-skeleton__avatar {
+		flex-shrink: 0;
+		margin-right: 12px;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+		overflow: hidden;
+	}
+
+	.xq-skeleton__avatar--circle {
+		border-radius: var(--xq-border-radius-round, 999px);
+	}
+
+	.xq-skeleton__avatar--square {
+		border-radius: var(--xq-border-radius-sm, 4px);
+	}
+
+	/* 动画：App 蒸汽模式降级为呼吸透明度；H5 / 小程序用渐变高光横向扫过 */
+	.xq-skeleton__item--animate {
+		animation: xq-skeleton-breathe 1.4s ease-in-out infinite;
+	}
+
+	@keyframes xq-skeleton-breathe {
+		0% {
+			opacity: 1;
+		}
+		50% {
+			opacity: 0.5;
+		}
+		100% {
+			opacity: 1;
+		}
+	}
+
+	/* #ifndef APP-ANDROID || APP-IOS || APP-HARMONY */
+	.xq-skeleton__item--animate {
+		background-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, rgba(255, 255, 255, 0.55) 50%, rgba(0, 0, 0, 0) 100%);
+		background-repeat: no-repeat;
+		background-size: 200% 100%;
+		animation: xq-skeleton-shine 1.6s linear infinite;
+	}
+
+	@keyframes xq-skeleton-shine {
+		0% {
+			background-position: 200% 0;
+		}
+		100% {
+			background-position: -200% 0;
+		}
+	}
+	/* #endif */
+</style>

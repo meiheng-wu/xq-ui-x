@@ -1,0 +1,1507 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<view :class="triggerClasses" @click="onToggle">
+			<view class="xq-tree-select__content" :style="contentStyle">
+				<slot v-if="$slots.selected !== undefined && selectedLabels.length > 0" name="selected" :selected-labels="selectedLabels" :selected-nodes="selectedNodes"></slot>
+				<view v-else-if="multiple && selectedLabels.length > 0" :class="tagsClasses">
+					<view v-for="(item, idx) in visibleTags" :key="'t' + idx" class="xq-tree-select__tag">
+						<text class="xq-tree-select__tag-text">{{ item }}</text>
+						<view class="xq-tree-select__tag-close" @click.stop="onRemoveTag(idx)">
+							<xq-icon name="close" :size="10" color="currentColor" />
+						</view>
+					</view>
+					<text v-if="hiddenTagCount > 0" class="xq-tree-select__tag-more">+{{ hiddenTagCount }}</text>
+				</view>
+				<text v-else-if="selectedLabels.length > 0" :class="labelClasses">{{ selectedLabels[0] }}</text>
+				<text v-else :class="placeholderClasses">{{ placeholderText }}</text>
+			</view>
+			<view v-if="showClear" class="xq-tree-select__suffix" @click.stop="onClear">
+				<xq-icon name="close-circle" :size="14" color="#c0c4cc" />
+			</view>
+			<view v-else-if="!hideSuffix" class="xq-tree-select__suffix">
+				<xq-icon :name="open ? 'expand-less' : 'expand-more'" :size="14" :color="open ? primaryColor : '#909399'" />
+			</view>
+		</view>
+
+		<view v-if="open" class="xq-tree-select__mask" :style="`z-index: ${zIndex - 1};`" @click="onMaskClick"></view>
+		<view v-if="open && panelReady" :class="panelClasses" :style="panelStyle">
+			<slot v-if="$slots.header !== undefined" name="header"></slot>
+			<view v-if="filterable" class="xq-tree-select__search">
+				<xq-icon name="search" :size="14" color="#909399" />
+				<input
+					class="xq-tree-select__search-input"
+					:style="filterInputStyle"
+					:value="filterText"
+					:focus="true"
+					:placeholder="filterPlaceholderText"
+					placeholder-class="xq-tree-select__search-placeholder"
+					@click.stop
+					@input="onFilterInput"
+				/>
+				<view v-if="filterText !== ''" class="xq-tree-select__search-clear" @click.stop="onClearFilter">
+					<xq-icon name="close-circle" :size="14" color="#c0c4cc" />
+				</view>
+			</view>
+			<scroll-view class="xq-tree-select__body" scroll-y :style="`height: ${listHeight}px;`">
+				<view v-if="flatNodes.length === 0" class="xq-tree-select__empty">
+					<slot name="empty"><text class="xq-tree-select__empty-text">{{ emptyTextComputed }}</text></slot>
+				</view>
+				<view
+					v-for="(node, index) in flatNodes"
+					:key="'n' + index"
+					:class="nodeClasses(node)"
+					@click="onNodeClick(node)"
+				>
+					<view class="xq-tree-select__indent" :style="`width: ${node.level * indent}px;`"></view>
+					<view :class="nodeToggleClasses(node)" @click.stop="onToggleIcon(node)">
+						<view v-if="node.hasChildren" class="xq-tree-select__caret"></view>
+					</view>
+					<view
+						v-if="multiple && showCheckbox"
+						:class="checkboxClasses(node)"
+						@click.stop="onCheckboxClick(node)"
+					>
+						<xq-icon v-if="node.checked === true" name="check" :size="12" color="#ffffff" />
+						<view v-else-if="node.indeterminate === true" class="xq-tree-select__checkbox-half"></view>
+					</view>
+					<slot v-if="$slots.node !== undefined" name="node" :node="node.source" :level="node.level" :expanded="node.expanded" :checked="node.checked === true"></slot>
+					<text v-else :class="nodeLabelClasses(node)">{{ nodeLabel(node) }}</text>
+					<view v-if="node.selected === true" class="xq-tree-select__check">
+						<xq-icon name="check" :size="12" :color="primaryColor" />
+					</view>
+				</view>
+			</scroll-view>
+			<view v-if="showFooter" class="xq-tree-select__footer">
+				<slot v-if="$slots.footer !== undefined" name="footer" :confirm="onConfirm" :cancel="onCancel"></slot>
+				<template v-else>
+					<xq-button size="small" custom-style="margin-left: 8px;" @click="onCancel">{{ cancelTextComputed }}</xq-button>
+					<xq-button size="small" :type="confirmType" custom-style="margin-left: 8px;" @click="onConfirm">{{ confirmTextComputed }}</xq-button>
+				</template>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, onMounted, onUnmounted, ref, watch } from 'vue'
+	import { getRect } from '../../libs/function/getRect'
+	import { useWindowInfo } from '../../libs/hooks/useWindowInfo'
+	import { useFormInject } from '../../libs/hooks/useFormInject'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import { useToast } from '../../libs/hooks/useToast'
+	import type { XqRect } from '../../types/global'
+	import type { XqTreeNodeData, XqTreeSelectModelValue, XqTreeSelectPlacement, XqTreeSelectSize } from './types'
+	import type { XqButtonSize, XqButtonType } from '../xq-button/types'
+
+	defineOptions({ name: 'xq-tree-select' })
+
+	interface Props {
+		/** 树形选项数据 */
+		data?: XqTreeNodeData[]
+		/** 当前值：单选 string | number（清空为 null），multiple 时为 (string | number)[] */
+		modelValue?: XqTreeSelectModelValue
+		/** 节点唯一标识字段名 */
+		nodeKey?: string
+		/** 节点显示文本字段名 */
+		labelKey?: string
+		/** 子节点数组字段名 */
+		childrenKey?: string
+		/** 多选，绑定值为叶子 key 数组（checkStrictly 时为任意节点 key 数组） */
+		multiple?: boolean
+		/** 多选时节点前显示 checkbox */
+		showCheckbox?: boolean
+		/** true-父子勾选互不关联（任意节点可独立选中）；false-级联联动，父选中带动全部子节点 */
+		checkStrictly?: boolean
+		/** 单选是否只能选中叶子节点；true 时父节点点击仅切换展开、不选中 */
+		leafOnly?: boolean
+		/** 多选：最多可选叶子节点数量（checkStrictly 时为任意节点数量），0 不限制 */
+		multipleLimit?: number
+		/** 多选达上限再点选时的 toast 提示文案；空串取内置文案，传 null 关闭提示（仍派发 limitExceed 事件） */
+		limitToast?: string | null
+		/** 禁用 */
+		disabled?: boolean
+		/** 显示清空按钮（有选中值时） */
+		clearable?: boolean
+		/** 可搜索：面板顶部显示搜索框，按 label 过滤，命中节点的子树整体保留 */
+		filterable?: boolean
+		/** 搜索框占位文字；空串取内置文案 */
+		filterPlaceholder?: string
+		/** 自定义过滤函数，返回 true 表示命中；不传按 label 包含关键字过滤 */
+		filterMethod?: ((keyword: string, node: XqTreeNodeData) => boolean) | null
+		/** 占位文字 */
+		placeholder?: string
+		/** 无数据 / 过滤无结果时的文字 */
+		emptyText?: string
+		/** 默认展开的节点 key 数组 */
+		defaultExpandedKeys?: (string | number)[]
+		/** 手风琴模式：同级节点互斥展开 */
+		accordion?: boolean
+		/** 展开缩进距离（px），按层级叠加 */
+		indent?: number
+		/** 弹出方向：bottom-下方，top-上方，auto-按空间自动适配 */
+		placement?: XqTreeSelectPlacement
+		/** 面板最大高度（px） */
+		maxHeight?: number
+		/** 尺寸 */
+		size?: 'small' | 'normal' | 'large'
+		/** 边框样式：default-四周边框，underline-下边框，none-无边框 */
+		mode?: 'default' | 'underline' | 'none'
+		/** 选中文字对齐 */
+		align?: 'left' | 'center' | 'right'
+		/** 多选：允许换行展示全部标签 */
+		wrap?: boolean
+		/** 多选：折叠标签，超出部分显示 +N */
+		collapseTags?: boolean
+		/** 折叠时展示的标签数量 */
+		maxCollapseTags?: number
+		/** 面板底部显示确认 / 取消按钮（推荐多选时开启，点选过程不回写 v-model） */
+		showFooter?: boolean
+		/** 确认按钮文字；空串取内置文案 */
+		confirmText?: string
+		/** 取消按钮文字；空串取内置文案 */
+		cancelText?: string
+		/** 确认按钮类型 */
+		confirmType?: XqButtonType
+		/** 底部按钮尺寸 */
+		buttonSize?: XqButtonSize
+		/** 隐藏右侧箭头 */
+		hideSuffix?: boolean
+		/** 弹层 z-index */
+		zIndex?: number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		data: () => [],
+		modelValue: null,
+		nodeKey: 'id',
+		labelKey: 'label',
+		childrenKey: 'children',
+		multiple: false,
+		showCheckbox: true,
+		checkStrictly: false,
+		leafOnly: false,
+		multipleLimit: 0,
+		limitToast: '',
+		disabled: false,
+		clearable: false,
+		filterable: false,
+		filterPlaceholder: '',
+		filterMethod: null,
+		placeholder: '',
+		emptyText: '',
+		defaultExpandedKeys: () => [],
+		accordion: false,
+		indent: 16,
+		placement: 'bottom',
+		maxHeight: 320,
+		size: 'normal',
+		mode: 'default',
+		align: 'left',
+		wrap: false,
+		collapseTags: false,
+		maxCollapseTags: 1,
+		showFooter: false,
+		confirmText: '',
+		cancelText: '',
+		confirmType: 'primary',
+		buttonSize: 'small',
+		hideSuffix: false,
+		zIndex: 1091,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: XqTreeSelectModelValue): void
+		(e: 'change', value: XqTreeSelectModelValue, nodes: XqTreeNodeData[]): void
+		(e: 'open'): void
+		(e: 'close'): void
+		(e: 'clear'): void
+		(e: 'node-click', node: XqTreeNodeData): void
+		(e: 'node-expand', node: XqTreeNodeData): void
+		(e: 'node-collapse', node: XqTreeNodeData): void
+		(e: 'check', checkedKeys: (string | number)[], nodes: XqTreeNodeData[]): void
+		(e: 'removeTag', value: string | number): void
+		(e: 'limitExceed', limit: number): void
+	}>()
+
+	/** 表单上下文：错误态 / size、disabled 继承 / change 触发校验（不在 form-item 内时无影响） */
+	const { error: formError, size: formSize, disabled: formDisabled, notifyChange } = useFormInject()
+
+	/** 生效禁用态：自身 prop 或继承自 form */
+	const isDisabled = computed<boolean>(() => props.disabled || formDisabled.value === true)
+
+	/** 生效尺寸：自身 prop 优先（显式设置非 normal 时），其次继承 form-item / form */
+	const activeSize = computed<XqTreeSelectSize>(() => {
+		if (props.size !== 'normal' || formSize.value === undefined) return props.size
+		return formSize.value === '' ? props.size : (formSize.value as XqTreeSelectSize)
+	})
+
+	defineSlots<{
+		selected?: (props: { selectedLabels: string[]; selectedNodes: XqTreeNodeData[] }) => unknown
+		header?: () => unknown
+		footer?: (props: { confirm: () => void; cancel: () => void }) => unknown
+		node?: (props: { node: XqTreeNodeData; level: number; expanded: boolean; checked: boolean }) => unknown
+		empty?: () => unknown
+	}>()
+
+	const instance = getCurrentInstance()
+	const { windowHeight } = useWindowInfo()
+	const { t } = useLocale('xqTreeSelect')
+	const toast = useToast()
+
+	// #ifdef WEB
+	/**
+	 * H5 端原生导航栏占据的视口高度（--window-top，自定义导航栏场景为 44px）。
+	 * getRect 返回页面内容坐标（原点在导航栏下沿），而面板 position: fixed 的 top 以视口顶为原点，
+	 * 页面坐标 + windowTop 才是 fixed 坐标；bottom 属性以「视口顶 + windowHeight」为原点，需减 windowTop。
+	 * App / 小程序端导航栏不占文档流，无此偏移。
+	 */
+	const windowTop = ref(0)
+	if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+		const readWindowTop = () => {
+			// --window-top 的值形如 calc(44px + 0px)，parseFloat 无法直接解析，用正则提取第一个 px 数值
+			const raw = getComputedStyle(document.documentElement).getPropertyValue('--window-top')
+			const m = raw.match(/(-?\d+(?:\.\d+)?)px/)
+			windowTop.value = m ? parseFloat(m[1]) : 0
+		}
+		readWindowTop()
+		window.addEventListener('resize', readWindowTop)
+		onUnmounted(() => {
+			window.removeEventListener('resize', readWindowTop)
+		})
+	}
+	// #endif
+
+	const open = ref(false)
+	/** 面板定位完成，允许渲染（避免首帧闪现在左上角） */
+	const panelReady = ref(false)
+	/** 过渡动画状态：false 处于进入前 / 离开后的隐藏位 */
+	const entered = ref(false)
+	/** 正在执行收起过渡 */
+	const closing = ref(false)
+	const filterText = ref('')
+	const panelMaxHeight = ref(props.maxHeight)
+	const menuLeft = ref(0)
+	const menuTop = ref(0)
+	const menuBottom = ref(0)
+	const menuWidth = ref(0)
+	const panelPlace = ref<'bottom' | 'top'>('bottom')
+
+	const primaryColor = 'var(--xq-color-primary, #4080ff)'
+
+	/** 树节点行高估算值（用于 auto 方向的空间判定） */
+	const NODE_HEIGHT = 36
+
+	// ---------- 内部状态 ----------
+	type FlatNode = {
+		/** 唯一标识 */
+		key: string | number
+		/** 层级，根节点为 0 */
+		level: number
+		/** 是否有子节点 */
+		hasChildren: boolean
+		/** 是否展开 */
+		expanded: boolean
+		/** checkbox 勾选态（叶子已选 / 父节点全部叶子已选 / strict 已勾选） */
+		checked: boolean
+		/** 是否显示为选中（蓝字 + 行尾对勾）：叶子看 key 是否在选中集合，级联父节点看子树是否被全部勾选 */
+		selected: boolean
+		/** 半选（部分子节点选中） */
+		indeterminate: boolean
+		/** 是否禁用 */
+		disabled: boolean
+		/** 原始数据 */
+		source: XqTreeNodeData
+	}
+
+	type NodeRecord = {
+		node: XqTreeNodeData
+		parentKey: string | number | null
+		childKeys: (string | number)[]
+		/** 全部后代叶子 key（叶子节点的 leafKeys 为空数组） */
+		leafKeys: (string | number)[]
+		/** 可勾选的后代叶子 key（排除 disabled，级联勾选只作用于这些节点） */
+		checkableLeafKeys: (string | number)[]
+		disabled: boolean
+		label: string
+	}
+
+	/** 展开状态（有子节点的 key 集合） */
+	const expandedKeys = ref<Set<string | number>>(new Set())
+	/** 选中集合：单选为被选 key；多选级联为叶子 key 集合；checkStrictly 为任意勾选 key 集合 */
+	const checkedSet = ref<Set<string | number>>(new Set())
+	/** 多选 + showFooter 时的草稿集合，打开面板时从 checkedSet 拷贝，确认时回写 */
+	const draftCheckedKeys = ref<Set<string | number>>(new Set())
+	/** 数据索引：key → 节点记录（含父子关系） */
+	const nodeMap = ref<Map<string | number, NodeRecord>>(new Map())
+	/** 根节点 key 顺序 */
+	const rootKeys = ref<(string | number)[]>([])
+	/** 数据版本号：数据重建时自增，驱动列表重算 */
+	const dataVersion = ref(0)
+
+	const normalizeKey = (v: unknown): string | number => (typeof v === 'number' ? v : String(v))
+
+	/** 与 rebuild 一致的缺省 key 推导（数据未配 nodeKey 时按层级路径生成） */
+	const getRecordKey = (item: XqTreeNodeData, index: number, parentKey: string | number | null): string | number => {
+		const rawKey = item[props.nodeKey]
+		if (rawKey !== undefined && rawKey !== null) return normalizeKey(rawKey)
+		return `__idx_${parentKey === null ? 'root' : String(parentKey)}_${index}`
+	}
+
+	// ---------- 数据重建 ----------
+	const rebuild = () => {
+		const map = new Map<string | number, NodeRecord>()
+		const roots: (string | number)[] = []
+		const collectLeaves = (list: XqTreeNodeData[], parentKey: string | number | null): { leaves: (string | number)[]; checkable: (string | number)[] } => {
+			const leaves: (string | number)[] = []
+			const checkable: (string | number)[] = []
+			list.forEach((item, index) => {
+				const key = getRecordKey(item, index, parentKey)
+				const childList = Array.isArray(item[props.childrenKey]) ? (item[props.childrenKey] as XqTreeNodeData[]) : []
+				const childKeys = childList.map((c, ci) => getRecordKey(c, ci, key))
+				let leafKeys: (string | number)[] = []
+				let checkableLeafKeys: (string | number)[] = []
+				if (childList.length > 0) {
+					const sub = collectLeaves(childList, key)
+					leafKeys = sub.leaves
+					checkableLeafKeys = sub.checkable
+					// 子树叶子并入本层返回值：祖先节点才能聚合到全部后代叶子
+					sub.leaves.forEach((lk) => leaves.push(lk))
+					sub.checkable.forEach((lk) => checkable.push(lk))
+				} else {
+					leaves.push(key)
+					if (item.disabled !== true) checkable.push(key)
+				}
+				map.set(key, {
+					node: item,
+					parentKey,
+					childKeys,
+					leafKeys,
+					checkableLeafKeys,
+					disabled: item.disabled === true,
+					label: String(item[props.labelKey] ?? ''),
+				})
+				if (parentKey === null) roots.push(key)
+			})
+			return { leaves, checkable }
+		}
+		collectLeaves(props.data, null)
+		nodeMap.value = map
+		rootKeys.value = roots
+
+		// 初始化展开状态：defaultExpandedKeys ∩ 有子节点的 key
+		const nextExpanded = new Set<string | number>()
+		const expandableDefault = props.defaultExpandedKeys.map((k) => normalizeKey(k))
+		map.forEach((record, key) => {
+			if (record.childKeys.length > 0 && expandableDefault.indexOf(key) !== -1) {
+				nextExpanded.add(key)
+			}
+		})
+		expandedKeys.value = nextExpanded
+		dataVersion.value += 1
+	}
+
+	watch(
+		() => [props.data, props.nodeKey, props.labelKey, props.childrenKey],
+		() => rebuild(),
+		{ immediate: true }
+	)
+
+	watch(
+		() => props.defaultExpandedKeys,
+		() => {
+			const nextExpanded = new Set<string | number>()
+			const expandableDefault = props.defaultExpandedKeys.map((k) => normalizeKey(k))
+			nodeMap.value.forEach((record, key) => {
+				if (record.childKeys.length > 0 && expandableDefault.indexOf(key) !== -1) {
+					nextExpanded.add(key)
+				}
+			})
+			expandedKeys.value = nextExpanded
+			dataVersion.value += 1
+		},
+		{ deep: true }
+	)
+
+	// ---------- 选中集合与绑定值同步 ----------
+	const modelKeys = computed<(string | number)[]>(() => {
+		const v = props.modelValue
+		if (v === undefined || v === null) return []
+		if (props.multiple) return Array.isArray(v) ? v.map((k) => normalizeKey(k)) : []
+		return [normalizeKey(v)]
+	})
+
+	/** 级联模式：checkedSet 只保留叶子勾选（父节点勾选态由渲染时按叶子推导） */
+	const applyCascade = () => {
+		const next = new Set<string | number>()
+		nodeMap.value.forEach((record, key) => {
+			if (record.childKeys.length === 0 && checkedSet.value.has(key)) {
+				next.add(key)
+			}
+		})
+		checkedSet.value = next
+	}
+
+	/** 外部绑定值变化 → 内部选中集合 */
+	const syncCheckedFromModel = () => {
+		const next = new Set<string | number>()
+		modelKeys.value.forEach((k) => {
+			if (!props.multiple) {
+				if (nodeMap.value.has(k)) next.add(k)
+				return
+			}
+			if (props.checkStrictly) {
+				if (nodeMap.value.has(k)) next.add(k)
+			} else {
+				// 级联模式：绑定为叶子 key
+				const record = nodeMap.value.get(k)
+				if (record !== undefined && record.childKeys.length === 0) next.add(k)
+			}
+		})
+		checkedSet.value = next
+		if (props.multiple && props.showFooter) {
+			draftCheckedKeys.value = new Set(next)
+		}
+	}
+
+	watch(
+		() => props.modelValue,
+		() => syncCheckedFromModel(),
+		{ immediate: true, deep: true }
+	)
+
+	// ---------- 过滤 ----------
+	const matchNode = (keyword: string, node: XqTreeNodeData): boolean => {
+		if (props.filterMethod !== null && props.filterMethod !== undefined) {
+			return props.filterMethod(keyword, node) === true
+		}
+		return String(node[props.labelKey] ?? '').toLowerCase().indexOf(keyword) !== -1
+	}
+
+	/** 过滤：命中节点整体保留（含子树），未命中节点的命中后代保留（祖先链自动展开） */
+	const filteredData = computed<XqTreeNodeData[]>(() => {
+		dataVersion.value
+		const kw = filterText.value.trim().toLowerCase()
+		if (!props.filterable || kw === '') return props.data
+
+		const walk = (keys: (string | number)[]): XqTreeNodeData[] => {
+			const result: XqTreeNodeData[] = []
+			keys.forEach((key) => {
+				const record = nodeMap.value.get(key)
+				if (record === undefined) return
+				if (matchNode(kw, record.node)) {
+					result.push(record.node)
+					return
+				}
+				const keptChildren = record.childKeys.length > 0 ? walk(record.childKeys) : []
+				if (keptChildren.length > 0) {
+					const copy: XqTreeNodeData = { ...record.node }
+					copy[props.childrenKey] = keptChildren
+					result.push(copy)
+				}
+			})
+			return result
+		}
+		return walk(rootKeys.value)
+	})
+
+	/** 过滤期间全部展开（过滤后自动展开祖先链） */
+	const isFiltering = computed<boolean>(() => props.filterable && filterText.value.trim() !== '')
+
+	/** 展示层选中集合（footer 草稿优先），供勾选渲染与行样式取值 */
+	const displayChecked = computed<Set<string | number>>(() => (props.multiple && props.showFooter ? draftCheckedKeys.value : checkedSet.value))
+
+	/** 过滤后可见的拍平节点列表 */
+	const flatNodes = computed<FlatNode[]>(() => {
+		dataVersion.value
+		const list: FlatNode[] = []
+		const filtering = isFiltering.value
+		const checkedSource = displayChecked.value
+
+		const isNodeChecked = (key: string | number, record: NodeRecord): boolean => {
+			if (!props.multiple || props.checkStrictly) return checkedSource.has(key)
+			if (record.childKeys.length === 0) return checkedSource.has(key)
+			// 勾满判定包含禁用叶子：禁用叶子无法勾选，含未勾禁用叶子的父级最多半选
+			if (record.leafKeys.length === 0) return false
+			return record.leafKeys.every((lk) => checkedSource.has(lk))
+		}
+		const isNodeIndeterminate = (key: string | number, record: NodeRecord): boolean => {
+			if (!props.multiple || props.checkStrictly) return false
+			if (record.childKeys.length === 0 || record.leafKeys.length === 0) return false
+			const hit = record.leafKeys.filter((lk) => checkedSource.has(lk)).length
+			return hit > 0 && hit < record.leafKeys.length
+		}
+
+		const walk = (keys: (string | number)[], level: number) => {
+			keys.forEach((key) => {
+				const record = nodeMap.value.get(key)
+				if (record === undefined) return
+				const hasChildren = record.childKeys.length > 0
+				const expanded = hasChildren && (filtering || expandedKeys.value.has(key))
+				const checked = isNodeChecked(key, record)
+				list.push({
+					key,
+					level,
+					hasChildren,
+					expanded,
+					checked,
+					// 级联模式下子树被全部勾选的父节点本身不在选中集合里，也要按「已选中」高亮，
+					// 否则只有复选框有勾、行文字与行尾对勾都不显示，看起来像没选中
+					selected: checked,
+					indeterminate: isNodeIndeterminate(key, record),
+					disabled: record.disabled,
+					source: record.node,
+				})
+				if (hasChildren && expanded) {
+					walk(record.childKeys, level + 1)
+				}
+			})
+		}
+		// 非过滤时直接走原始根序；过滤后的副本结构按原 nodeKey 重新取根 key
+		const visibleRoots: (string | number)[] =
+			filteredData.value === props.data
+				? rootKeys.value
+				: filteredData.value.map((item, index) => getRecordKey(item, index, null))
+		walk(visibleRoots, 0)
+		return list
+	})
+
+	// ---------- 选中回显 ----------
+	const keyToLabel = (key: string | number): string => {
+		const record = nodeMap.value.get(key)
+		return record !== undefined ? record.label : String(key)
+	}
+
+	const selectedLabels = computed<string[]>(() => modelKeys.value.map((k) => keyToLabel(k)))
+
+	const selectedNodes = computed<XqTreeNodeData[]>(() => {
+		const nodes: XqTreeNodeData[] = []
+		modelKeys.value.forEach((k) => {
+			const record = nodeMap.value.get(k)
+			if (record !== undefined) nodes.push(record.node)
+		})
+		return nodes
+	})
+
+	const collapsedTags = computed<string[]>(() => selectedLabels.value.slice(0, Math.max(props.maxCollapseTags, 0)))
+
+	/** 触发框实际渲染的标签：折叠模式取前 maxCollapseTags 个，否则展示全部选中项 */
+	const visibleTags = computed<string[]>(() => (props.collapseTags ? collapsedTags.value : selectedLabels.value))
+
+	const hiddenTagCount = computed<number>(() => Math.max(selectedLabels.value.length - visibleTags.value.length, 0))
+
+	const tagsClasses = computed<string>(() => {
+		return ['xq-tree-select__tags', props.wrap && !props.collapseTags ? 'xq-tree-select__tags--wrap' : ''].filter(Boolean).join(' ')
+	})
+
+	const multipleValues = computed<(string | number)[]>(() => (Array.isArray(props.modelValue) ? props.modelValue.map((k) => normalizeKey(k)) : []))
+
+	/** 多选是否已达可选上限（multipleLimit > 0 且已选数量 >= 上限） */
+	const isLimitExceeded = computed<boolean>(() => {
+		if (!props.multiple || props.multipleLimit <= 0) return false
+		return multipleValues.value.length >= props.multipleLimit
+	})
+
+	const showClear = computed<boolean>(() => props.clearable && !props.disabled && selectedLabels.value.length > 0 && !open.value)
+
+	// ---------- 内置文案 ----------
+	const filterPlaceholderText = computed<string>(() => (props.filterPlaceholder !== '' ? props.filterPlaceholder : t('filterPlaceholder')))
+	const emptyTextComputed = computed<string>(() => (props.emptyText !== '' ? props.emptyText : t('emptyText')))
+	const placeholderText = computed<string>(() => (props.placeholder !== '' ? props.placeholder : t('placeholder')))
+	const confirmTextComputed = computed<string>(() => (props.confirmText !== '' ? props.confirmText : t('confirmText')))
+	const cancelTextComputed = computed<string>(() => (props.cancelText !== '' ? props.cancelText : t('cancelText')))
+
+	const onFilterInput = (event: UniInputEvent) => {
+		filterText.value = event.detail.value
+	}
+
+	const onClearFilter = () => {
+		filterText.value = ''
+	}
+
+	// ---------- 弹开与定位 ----------
+
+	/** 由触发框位置计算面板坐标与最大高度（打开时测量、滚动时重测得同一套结果） */
+	const updateGeometry = (rect: XqRect) => {
+		// H5 端 getRect 返回页面坐标（原点在导航栏下方），fixed 定位以视口（导航栏下沿）为原点，需补上导航栏高度
+		let offsetX = 0
+		// #ifdef WEB
+		offsetX = windowTop.value
+		// #endif
+		menuLeft.value = rect.left
+		menuWidth.value = rect.width
+		const below = windowHeight.value - rect.bottom
+		const above = rect.top
+		const visibleCount = flatNodes.value.length > 0 ? flatNodes.value.length : 1
+		const footerHeight = props.showFooter ? 46 : 0
+		const needed = Math.min(props.maxHeight, visibleCount * NODE_HEIGHT + 8) + 8 + footerHeight
+		if (props.placement === 'auto') {
+			panelPlace.value = below >= needed || below >= above ? 'bottom' : 'top'
+		} else {
+			panelPlace.value = props.placement
+		}
+		const space = panelPlace.value === 'bottom' ? below - 8 : above - 8
+		panelMaxHeight.value = Math.max(120, Math.min(props.maxHeight, space))
+		// 触发框下方 4px 弹出（top 方向为上方 4px），不遮挡触发框。
+		// H5 端 fixed 参照盒顶部为 0、高度为 windowHeight：top 以盒顶为原点需加 windowTop，
+		// bottom 以盒底（windowHeight 处）为原点需减 windowTop
+		menuTop.value = rect.bottom + 4 + offsetX
+		menuBottom.value = Math.max(0, windowHeight.value - rect.top + 4 - offsetX)
+	}
+
+	const measure = () => {
+		const finish = () => {
+			panelReady.value = true
+			// 下一帧再置 entered，让 transition 从隐藏位过渡到正常位
+			setTimeout(() => {
+				entered.value = true
+			}, 16)
+		}
+		getRect('.xq-tree-select__trigger', instance)
+			.then((rect) => {
+				if (!rect || Array.isArray(rect)) {
+					finish()
+					return
+				}
+				updateGeometry(rect)
+				finish()
+			})
+			.catch(() => {
+				finish()
+			})
+	}
+
+	/**
+	 * 页面 / 内部滚动容器滚动后重新贴回触发框。
+	 * 面板是 fixed 定位，不会随页面滚动移动；重新量一次坐标让它「跟手」，
+	 * 触发框完全滚出视口时直接收起，避免浮层悬停在无关内容上。
+	 */
+	const reanchor = () => {
+		if (!open.value) return
+		getRect('.xq-tree-select__trigger', instance)
+			.then((rect) => {
+				if (!open.value) return
+				if (!rect || Array.isArray(rect)) {
+					close()
+					return
+				}
+				// 触发框完全滚出视口（含导航栏偏移）时不跟随，直接收起
+				let offsetY = 0
+				// #ifdef WEB
+				offsetY = windowTop.value
+				// #endif
+				if (rect.bottom + offsetY <= 0 || rect.top + offsetY >= windowHeight.value) {
+					close()
+					return
+				}
+				updateGeometry(rect)
+			})
+			.catch(() => {})
+	}
+
+	/** 列表实际高度：内容不足时取内容高，超出时取面板最大高（显式高度，避免滚动区高度塌陷导致渲染错位） */
+	const listHeight = computed<number>(() => {
+		const searchHeight = props.filterable && open.value ? 40 : 0
+		const footerHeight = props.showFooter ? 46 : 0
+		const count = flatNodes.value.length
+		if (count === 0) return Math.min(72, Math.max(40, panelMaxHeight.value - searchHeight - footerHeight))
+		return Math.min(count * NODE_HEIGHT + 8, Math.max(120, panelMaxHeight.value - searchHeight - footerHeight))
+	})
+
+	const panelStyle = computed<string>(() => {
+		// 面板必须高于遮罩（z-index: zIndex - 1），否则透明遮罩会拦截节点点击
+		const z = `z-index: ${props.zIndex};`
+		if (panelPlace.value === 'top') {
+			return `${z} left: ${menuLeft.value}px; bottom: ${menuBottom.value}px; width: ${menuWidth.value}px;`
+		}
+		return `${z} left: ${menuLeft.value}px; top: ${menuTop.value}px; width: ${menuWidth.value}px;`
+	})
+
+	const close = () => {
+		if (!open.value || closing.value) return
+		closing.value = true
+		entered.value = false
+		filterText.value = ''
+		emit('close')
+		// 等收起过渡结束后再移除面板
+		setTimeout(() => {
+			open.value = false
+			closing.value = false
+			panelReady.value = false
+		}, 180)
+	}
+
+	const onToggle = () => {
+		if (isDisabled.value) return
+		if (open.value) {
+			close()
+			return
+		}
+		if (closing.value) return
+		filterText.value = ''
+		panelReady.value = false
+		entered.value = false
+		open.value = true
+		if (props.multiple && props.showFooter) {
+			draftCheckedKeys.value = new Set(checkedSet.value)
+		}
+		emit('open')
+		measure()
+	}
+
+	const onMaskClick = () => {
+		close()
+	}
+
+	// ---------- 滚动跟随 / 划走收起 ----------
+	// #ifdef WEB
+	/** 滚动重测的节流句柄 */
+	let scrollTimer: ReturnType<typeof setTimeout> | null = null
+
+	const onPageScroll = () => {
+		if (!open.value) return
+		if (scrollTimer !== null) clearTimeout(scrollTimer)
+		scrollTimer = setTimeout(() => {
+			scrollTimer = null
+			reanchor()
+		}, 32)
+	}
+
+	const unbindScroll = () => {
+		if (typeof document !== 'undefined') {
+			document.removeEventListener('scroll', onPageScroll, true)
+		}
+		if (typeof window !== 'undefined') {
+			window.removeEventListener('scroll', onPageScroll, true)
+		}
+		if (scrollTimer !== null) {
+			clearTimeout(scrollTimer)
+			scrollTimer = null
+		}
+	}
+
+	// scroll 不冒泡，只能在捕获阶段监听，才能收到页面 / 任意滚动容器的滚动
+	if (typeof document !== 'undefined') {
+		document.addEventListener('scroll', onPageScroll, true)
+	}
+	if (typeof window !== 'undefined') {
+		window.addEventListener('scroll', onPageScroll, true)
+	}
+	onUnmounted(unbindScroll)
+	// #endif
+
+	/**
+	 * 交叉观察兜底：触发框完全离开视口时收起面板。
+	 * 面板是 fixed 定位，页面滚走后不会跟着走，不收起就会悬停在无关内容上；
+	 * 页面滚动发生在 scroll-view 内部（shadow DOM），H5 的 document 捕获阶段收不到 scroll，
+	 * 因此各端统一用交叉观察判定「已划走」。
+	 */
+	let viewObserver: IntersectionObserver | null = null
+
+	const bindViewObserver = () => {
+		if (viewObserver !== null || instance === null) return
+		if (typeof uni === 'undefined' || typeof uni.createIntersectionObserver !== 'function') return
+		try {
+			const observer = uni.createIntersectionObserver(instance.proxy, { thresholds: [0] })
+			viewObserver = observer
+			observer.relativeToViewport({ top: 0, bottom: 0 }).observe('.xq-tree-select__trigger', (res) => {
+				if (open.value && res.intersectionRatio <= 0) close()
+			})
+		} catch (e) {
+			viewObserver = null
+		}
+	}
+
+	onMounted(() => {
+		bindViewObserver()
+	})
+
+	onUnmounted(() => {
+		viewObserver?.disconnect()
+		viewObserver = null
+	})
+
+
+	// ---------- 值提交 ----------
+	const emitValue = (keys: (string | number)[]) => {
+		const value: XqTreeSelectModelValue = props.multiple ? keys.slice() : keys.length > 0 ? keys[0] : null
+		emit('update:modelValue', value)
+		const nodes: XqTreeNodeData[] = []
+		keys.forEach((k) => {
+			const record = nodeMap.value.get(k)
+			if (record !== undefined) nodes.push(record.node)
+		})
+		emit('change', value, nodes)
+		notifyChange()
+	}
+
+	/** 多选提交：级联模式只提交叶子 key，checkStrictly 提交勾选集合 */
+	const commitMultiple = () => {
+		const source = displayChecked.value
+		if (props.checkStrictly) {
+			emitValue(Array.from(source))
+			return
+		}
+		const leaves: (string | number)[] = []
+		nodeMap.value.forEach((record, key) => {
+			if (record.childKeys.length === 0 && source.has(key)) leaves.push(key)
+		})
+		emitValue(leaves)
+	}
+
+	// ---------- 展开收起 ----------
+	const onToggleIcon = (node: FlatNode) => {
+		if (node.disabled || !node.hasChildren) return
+		const next = new Set(expandedKeys.value)
+		if (next.has(node.key)) {
+			next.delete(node.key)
+			emit('node-collapse', node.source)
+		} else {
+			if (props.accordion) {
+				// 手风琴：收起同级其它节点
+				const record = nodeMap.value.get(node.key)
+				const parentKey = record !== undefined ? record.parentKey : null
+				nodeMap.value.forEach((sibling, siblingKey) => {
+					if (siblingKey !== node.key && sibling.parentKey === parentKey) next.delete(siblingKey)
+				})
+			}
+			next.add(node.key)
+			emit('node-expand', node.source)
+		}
+		expandedKeys.value = next
+	}
+
+	// ---------- 勾选 ----------
+	/** 一次勾选的结果：next 为新选中集合，skipped 为因数量上限未能勾上的节点数 */
+	type CheckResult = {
+		next: Set<string | number>
+		skipped: number
+	}
+
+	/**
+	 * 计算一次勾选后的选中集合；返回 null 表示整体未变更（禁用 / 上限拦截）。
+	 * 级联模式勾父级时，若下级节点放不进剩余名额：按子树顺序只勾「剩余名额」个（父级变半选），
+	 * 其余计入 skipped；单个叶子放不下或一个名额都没有时才整体拦截。
+	 */
+	const toggleCheck = (node: FlatNode): CheckResult | null => {
+		const record = nodeMap.value.get(node.key)
+		if (record === undefined) return null
+		const base = new Set(displayChecked.value)
+
+		if (props.checkStrictly) {
+			// 严格模式：点谁选谁，父子互不影响
+			if (base.has(node.key)) {
+				base.delete(node.key)
+				return { next: base, skipped: 0 }
+			}
+			if (isLimitExceeded.value) return null
+			base.add(node.key)
+			return { next: base, skipped: 0 }
+		}
+
+		// 级联模式：只操作可勾选叶子（禁用叶子不参与级联勾选）
+		const leafKeys = record.childKeys.length > 0 ? record.checkableLeafKeys : [node.key]
+		const allChecked = leafKeys.length > 0 && leafKeys.every((lk) => base.has(lk))
+		const next = new Set(base)
+		if (allChecked) {
+			leafKeys.forEach((lk) => next.delete(lk))
+			return { next, skipped: 0 }
+		}
+
+		const unchecked = leafKeys.filter((lk) => !base.has(lk))
+		if (props.multipleLimit > 0 && base.size + unchecked.length > props.multipleLimit) {
+			const remaining = props.multipleLimit - base.size
+			if (remaining <= 0 || leafKeys.length === 1) {
+				// 一个名额都没有，或单个叶子本身放不下：整体拦截
+				return null
+			}
+			// 尽力勾选：按子树顺序勾满剩余名额，其余不动
+			unchecked.slice(0, remaining).forEach((lk) => next.add(lk))
+			return { next, skipped: unchecked.length - remaining }
+		}
+		unchecked.forEach((lk) => next.add(lk))
+		return { next, skipped: 0 }
+	}
+
+	const selectedNodesFromSet = (set: Set<string | number>): XqTreeNodeData[] => {
+		const nodes: XqTreeNodeData[] = []
+		set.forEach((k) => {
+			const record = nodeMap.value.get(k)
+			if (record !== undefined) nodes.push(record.node)
+		})
+		return nodes
+	}
+
+	const onCheckboxClick = (node: FlatNode) => {
+		if (isDisabled.value || node.disabled) return
+		const record = nodeMap.value.get(node.key)
+		if (props.multiple && !props.checkStrictly && record !== undefined && record.childKeys.length > 0 && record.checkableLeafKeys.length === 0) {
+			// 级联模式下叶子全部禁用的父节点：无可勾选目标，忽略点击
+			return
+		}
+		const result = toggleCheck(node)
+		if (result === null) {
+			emit('limitExceed', props.multipleLimit)
+			if (props.limitToast !== null) {
+				toast.warning(props.limitToast !== '' ? props.limitToast : t('limitToastText', [props.multipleLimit]))
+			}
+			return
+		}
+		if (result.skipped > 0) {
+			// 部分勾选：已按上限勾了一部分，提示还有几个没勾上（同样派发 limitExceed）
+			emit('limitExceed', props.multipleLimit)
+			if (props.limitToast !== null) {
+				toast.warning(t('limitPartialToastText', [props.multipleLimit, result.skipped]))
+			}
+		}
+		if (props.showFooter) {
+			// 确认模式：只更新草稿，不回写 v-model
+			draftCheckedKeys.value = result.next
+		} else {
+			checkedSet.value = result.next
+			commitMultiple()
+		}
+		emit('check', Array.from(result.next), selectedNodesFromSet(result.next))
+	}
+
+	// ---------- 节点点击 ----------
+	const onNodeClick = (node: FlatNode) => {
+		if (isDisabled.value || node.disabled) return
+		emit('node-click', node.source)
+		const record = nodeMap.value.get(node.key)
+		if (record === undefined) return
+		const isParent = record.childKeys.length > 0
+
+		if (props.multiple) {
+			if (!props.showCheckbox && !props.checkStrictly && isParent) {
+				// 无 checkbox 的级联多选：父节点点击切换展开
+				onToggleIcon(node)
+				return
+			}
+			onCheckboxClick(node)
+			return
+		}
+
+		// 单选：点击哪个节点就选中哪个（含父节点），展开 / 收起仅由箭头图标触发；leafOnly=true 时父节点点击仅展开
+		if (props.leafOnly && isParent) {
+			onToggleIcon(node)
+			return
+		}
+		checkedSet.value = new Set([node.key])
+		if (props.showFooter) {
+			draftCheckedKeys.value = new Set(checkedSet.value)
+		} else {
+			emitValue([node.key])
+			close()
+		}
+	}
+
+	// ---------- footer / 清空 / 移除标签 ----------
+	const onConfirm = () => {
+		if (props.multiple) {
+			checkedSet.value = new Set(draftCheckedKeys.value)
+			commitMultiple()
+		} else {
+			emitValue(Array.from(displayChecked.value))
+		}
+		close()
+	}
+
+	const onCancel = () => {
+		draftCheckedKeys.value = new Set(checkedSet.value)
+		close()
+	}
+
+	const onClear = () => {
+		if (isDisabled.value) return
+		checkedSet.value = new Set()
+		draftCheckedKeys.value = new Set()
+		emitValue([])
+		emit('clear')
+	}
+
+	const onRemoveTag = (index: number) => {
+		if (isDisabled.value) return
+		const key = modelKeys.value[index]
+		if (key === undefined) return
+		const arr = multipleValues.value.slice()
+		arr.splice(index, 1)
+		emit('removeTag', key)
+		checkedSet.value = new Set(arr)
+		if (props.multiple && props.showFooter) {
+			draftCheckedKeys.value = new Set(arr)
+		}
+		emitValue(arr)
+	}
+
+	// ---------- 样式 ----------
+	const rootClasses = computed<string>(() => {
+		return ['xq-tree-select', isDisabled.value ? 'xq-tree-select--disabled' : '', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const triggerClasses = computed<string>(() => {
+		return [
+			'xq-tree-select__trigger',
+			`xq-tree-select__trigger--${activeSize.value}`,
+			`xq-tree-select__trigger--${props.mode}`,
+			open.value ? 'xq-tree-select__trigger--active' : '',
+			formError.value ? 'xq-tree-select__trigger--error' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const justifyValue = computed<string>(() => {
+		if (props.align === 'center') return 'center'
+		if (props.align === 'right') return 'flex-end'
+		return 'flex-start'
+	})
+
+	const contentStyle = computed<string>(() => `justify-content: ${justifyValue.value};`)
+
+	const sizeFont = computed<number>(() => (activeSize.value === 'small' ? 12 : activeSize.value === 'large' ? 15 : 14))
+
+	const filterInputStyle = computed<string>(() => `font-size: ${sizeFont.value}px;`)
+
+	const labelClasses = computed<string>(() => {
+		return ['xq-tree-select__label', `xq-tree-select__label--${activeSize.value}`].join(' ')
+	})
+
+	const placeholderClasses = computed<string>(() => {
+		return ['xq-tree-select__placeholder', `xq-tree-select__placeholder--${activeSize.value}`].join(' ')
+	})
+
+	const panelClasses = computed<string>(() => {
+		return [
+			'xq-tree-select__panel',
+			panelPlace.value === 'top' ? 'xq-tree-select__panel--top' : '',
+			entered.value ? '' : panelPlace.value === 'top' ? 'xq-tree-select__panel--enter-top' : 'xq-tree-select__panel--enter',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const nodeClasses = (node: FlatNode): string => {
+		return [
+			'xq-tree-select__node',
+			node.disabled ? 'xq-tree-select__node--disabled' : '',
+			node.selected ? 'xq-tree-select__node--selected' : '',
+			isLimitExceeded.value && !node.checked ? 'xq-tree-select__node--limited' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const nodeToggleClasses = (node: FlatNode): string => {
+		return ['xq-tree-select__toggle', node.expanded ? 'xq-tree-select__toggle--expanded' : '', node.hasChildren ? '' : 'xq-tree-select__toggle--leaf'].join(' ')
+	}
+
+	const checkboxClasses = (node: FlatNode): string => {
+		return [
+			'xq-tree-select__checkbox',
+			node.checked ? 'xq-tree-select__checkbox--checked' : '',
+			node.indeterminate ? 'xq-tree-select__checkbox--indeterminate' : '',
+			node.disabled ? 'xq-tree-select__checkbox--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const nodeLabelClasses = (node: FlatNode): string => {
+		return [
+			'xq-tree-select__node-label',
+			node.disabled ? 'xq-tree-select__node-label--disabled' : '',
+			isLimitExceeded.value && !node.checked ? 'xq-tree-select__node-label--limited' : '',
+			node.selected ? 'xq-tree-select__node-label--checked' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const nodeLabel = (node: FlatNode): string => {
+		const record = nodeMap.value.get(node.key)
+		return record !== undefined ? record.label : ''
+	}
+
+	// ---------- 对外方法 ----------
+	const openPanel = () => onToggle()
+
+	defineExpose({
+		open: openPanel,
+		close,
+		/** 当前勾选的 key 数组（含级联推导前的叶子集合） */
+		checkedKeys: () => Array.from(displayChecked.value),
+		/** 清空选中 */
+		clear: onClear,
+	})
+</script>
+
+<style lang="scss">
+	.xq-tree-select {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.xq-tree-select--disabled {
+		opacity: 0.55;
+	}
+
+	.xq-tree-select__trigger {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		width: 100%;
+		padding: 0 12px;
+		border-radius: 6px;
+	}
+
+	.xq-tree-select__trigger--normal {
+		min-height: 40px;
+	}
+
+	.xq-tree-select__trigger--small {
+		min-height: 32px;
+		padding: 0 10px;
+	}
+
+	.xq-tree-select__trigger--large {
+		min-height: 44px;
+		padding: 0 14px;
+	}
+
+	.xq-tree-select__trigger--default {
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-tree-select__trigger--underline {
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color, #dcdfe6);
+		border-radius: 0;
+	}
+
+	.xq-tree-select__trigger--active {
+		border-color: var(--xq-color-primary, #4080ff);
+	}
+
+	/* 表单错误态：边框变红（由 xq-form-item 校验状态驱动；放在 active 之后，错误优先） */
+	.xq-tree-select__trigger--error {
+		border-color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-tree-select__content {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+		overflow: hidden;
+	}
+
+	.xq-tree-select__label {
+		font-size: 14px;
+		color: var(--xq-text-color, #303133);
+		text-overflow: ellipsis;
+		overflow: hidden;
+	}
+
+	.xq-tree-select__placeholder {
+		font-size: 14px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-tree-select__label--small,
+	.xq-tree-select__placeholder--small {
+		font-size: 12px;
+	}
+
+	.xq-tree-select__label--large,
+	.xq-tree-select__placeholder--large {
+		font-size: 15px;
+	}
+
+	.xq-tree-select__tags {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-wrap: nowrap;
+	}
+
+	.xq-tree-select__tags--wrap {
+		flex-wrap: wrap;
+	}
+
+	.xq-tree-select__tag {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		height: 20px;
+		margin: 2px 6px 2px 0;
+		padding: 0 6px;
+		border-radius: 4px;
+		background-color: var(--xq-color-primary-light, #ecf3ff);
+	}
+
+	.xq-tree-select__tag-text {
+		font-size: 11px;
+		line-height: 1;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-tree-select__tag-close {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 14px;
+		height: 14px;
+		margin-left: 2px;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-tree-select__tag-more {
+		font-size: 12px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-tree-select__suffix {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		margin-left: 4px;
+	}
+
+	.xq-tree-select__mask {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+	}
+
+	.xq-tree-select__panel {
+		display: flex;
+		flex-direction: column;
+		position: fixed;
+		box-sizing: border-box;
+		border-radius: 8px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		box-shadow: 0 8px 16px rgba(0, 0, 0, 0.12);
+		transition-property: opacity, transform;
+		transition-duration: 160ms;
+		transition-timing-function: ease-out;
+		opacity: 1;
+	}
+
+	/* 进入前 / 离开后的隐藏位：bottom 从触发框下方淡入，top 从上方淡入 */
+	.xq-tree-select__panel--enter {
+		opacity: 0;
+		transform: translateY(-8px);
+	}
+
+	.xq-tree-select__panel--enter-top {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+
+	.xq-tree-select__search {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin: 2px 8px 6px 8px;
+		padding: 0 8px;
+		height: 32px;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.xq-tree-select__search-input {
+		flex: 1;
+		height: 100%;
+		margin-left: 6px;
+		font-size: 13px;
+		background-color: transparent;
+	}
+
+	.xq-tree-select__search-placeholder {
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-tree-select__search-clear {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 20px;
+		height: 20px;
+	}
+
+	.xq-tree-select__body {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.xq-tree-select__node {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		height: 36px;
+		padding: 0 12px;
+		background-color: transparent;
+	}
+
+	/* 选中行（node--selected）默认不加底色，与 xq-select 选中项一致：蓝字 + 行尾对勾 */
+
+	.xq-tree-select__node--disabled {
+		opacity: 0.4;
+	}
+
+	/* 多选达上限后，未选中项置灰不可选 */
+	.xq-tree-select__node--limited {
+		opacity: 0.45;
+	}
+
+	.xq-tree-select__indent {
+		flex-shrink: 0;
+	}
+
+	.xq-tree-select__toggle {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 16px;
+		height: 16px;
+		margin-right: 4px;
+		transition-property: transform;
+		transition-duration: 160ms;
+		transition-timing-function: ease-out;
+	}
+
+	.xq-tree-select__toggle--expanded {
+		transform: rotate(90deg);
+	}
+
+	/* 实心三角展开指示，随容器旋转 */
+	.xq-tree-select__caret {
+		width: 0px;
+		height: 0px;
+		border-left-width: 5px;
+		border-left-style: solid;
+		border-left-color: var(--xq-text-color-tips, #909399);
+		border-top-width: 4px;
+		border-top-style: solid;
+		border-top-color: transparent;
+		border-bottom-width: 4px;
+		border-bottom-style: solid;
+		border-bottom-color: transparent;
+	}
+
+	.xq-tree-select__toggle--leaf {
+		visibility: hidden;
+	}
+
+	.xq-tree-select__checkbox {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 16px;
+		height: 16px;
+		margin-right: 6px;
+		box-sizing: border-box;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: 3px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-tree-select__checkbox--checked {
+		border-color: var(--xq-color-primary, #4080ff);
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-tree-select__checkbox--indeterminate {
+		border-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-tree-select__checkbox-half {
+		width: 8px;
+		height: 2px;
+		border-radius: 1px;
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-tree-select__checkbox--disabled {
+		opacity: 0.4;
+	}
+
+	.xq-tree-select__node-label {
+		flex: 1;
+		font-size: 14px;
+		color: var(--xq-text-color, #303133);
+		text-overflow: ellipsis;
+		overflow: hidden;
+	}
+
+	.xq-tree-select__node-label--disabled {
+		color: var(--xq-text-color-disabled, #c0c4cc);
+	}
+
+	.xq-tree-select__node-label--limited {
+		color: var(--xq-text-color-disabled, #c0c4cc);
+	}
+
+	.xq-tree-select__node-label--checked {
+		color: var(--xq-color-primary, #4080ff);
+		font-weight: bold;
+	}
+
+	/* 多选：选中节点行尾对勾占位 */
+	.xq-tree-select__check {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 16px;
+		height: 16px;
+		margin-left: 6px;
+	}
+
+	.xq-tree-select__empty {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		padding: 24px 16px;
+	}
+
+	.xq-tree-select__empty-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-tree-select__footer {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-end;
+		height: 46px;
+		padding: 0 8px;
+		border-top-width: 1px;
+		border-top-style: solid;
+		border-top-color: var(--xq-border-color-light, #ebeef5);
+	}
+</style>

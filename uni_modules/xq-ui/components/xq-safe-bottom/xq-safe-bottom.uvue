@@ -1,0 +1,66 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle"></view>
+</template>
+
+<script setup lang="ts">
+	import { computed, onMounted } from 'vue'
+	import { useSafeArea } from '../../libs/hooks/useWindowInfo'
+	import { toStyle } from '../../libs/function/styleUtils'
+
+	defineOptions({ name: 'xq-safe-bottom' })
+
+	interface Props {
+		/** 背景色，主题色名或色值；为空透明 */
+		bgColor?: string
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式；字符串或键值对对象 */
+		customStyle?: Record<string, string> | string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		bgColor: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const { bottom, refresh } = useSafeArea()
+
+	// 安全区高度由 JS 计算（UCSS 不支持 env()）；App 端首次布局前可能取到 0，
+	// onMounted 后延迟刷新一次，确保全面屏机型撑起真实高度
+	onMounted(() => {
+		setTimeout(() => {
+			refresh()
+		}, 50)
+	})
+
+	const bgColorValue = computed<string>(() => {
+		if (props.bgColor === '') return 'rgba(0, 0, 0, 0)'
+		return props.bgColor
+	})
+
+	const customStyleValue = computed<string>(() => toStyle(props.customStyle))
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-safe-bottom', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		const styles: string[] = [`height: ${bottom.value}px;`]
+		if (props.bgColor !== '') {
+			styles.push(`background-color: ${bgColorValue.value};`)
+		}
+		if (customStyleValue.value !== '') {
+			styles.push(customStyleValue.value)
+		}
+		return styles.join(' ')
+	})
+</script>
+
+<style lang="scss">
+	.xq-safe-bottom {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+</style>

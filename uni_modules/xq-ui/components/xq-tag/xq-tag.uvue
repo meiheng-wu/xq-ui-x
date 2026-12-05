@@ -1,0 +1,354 @@
+<template>
+	<view :class="classes" :style="rootStyle" @click="onClick">
+		<text v-if="slotHasDefault" :class="textClasses" :style="textStyle"><slot /></text>
+		<text v-else-if="propText !== ''" :class="textClasses" :style="textStyle">{{ propText }}</text>
+		<view v-if="closeable" :class="closeClasses" @click.stop="onClose">
+			<xq-icon name="close" :size="closeIconSize" :color="closeIconColor" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, useSlots } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { getUnit, resolveThemeColor } from '../../libs/function/color'
+	import type { XqTagEffect, XqTagShape, XqTagSize, XqTagType } from './types'
+
+	interface Props {
+		/** 标签文本（默认插槽可替代） */
+		text?: string | number
+		/** 类型色；danger 为 error 别名 */
+		type?: XqTagType
+		/** 标签尺寸 */
+		size?: XqTagSize
+		/** 形状：round 胶囊 / square 小圆角 / roundLeft / roundRight 单侧胶囊 */
+		shape?: XqTagShape
+		/** 主题：light 浅色底 / dark 实底 / plain 白底描边 */
+		effect?: XqTagEffect
+		/** 是否镂空：等价 effect="plain"，显式 effect 优先 */
+		plain?: boolean
+		/** 是否显示描边，默认 true；false 时无边框 */
+		hairline?: boolean
+		/** 是否可关闭，右侧显示关闭按钮 */
+		closeable?: boolean
+		/** 自定义主色：作背景与描边，文字仍按类型/效果取色；深色底请配 text-color */
+		color?: string
+		/** 自定义背景色，优先于 color */
+		bgColor?: string
+		/** 自定义边框色，plain 模式下常用 */
+		borderColor?: string
+		/** 文字颜色，优先于类型/效果派生 */
+		textColor?: string
+		/** 文字大小，数字按全局单位补全；不传按 size 档位 */
+		fontSize?: string | number
+		/** 文字加粗 */
+		bold?: boolean
+		/** 自定义圆角，数字按全局单位补全；优先于 shape 预设 */
+		borderRadius?: string | number
+		/** 是否禁用：置灰且不派发 click / close */
+		disabled?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		text: '',
+		type: 'primary',
+		size: 'normal',
+		shape: 'round',
+		effect: 'light',
+		plain: false,
+		hairline: true,
+		closeable: false,
+		color: '',
+		bgColor: '',
+		borderColor: '',
+		textColor: '',
+		fontSize: '',
+		bold: false,
+		borderRadius: '',
+		disabled: false,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'click', event: UniPointerEvent): void
+		(e: 'close', event: UniPointerEvent): void
+	}>()
+
+	const slots = useSlots()
+
+	/** danger 是 error 的别名 */
+	const resolvedType = computed<XqTagType>(() => (props.type === 'danger' ? 'error' : props.type))
+
+	/** plain 属性等价 effect="plain"；显式 effect 非 light 时优先 */
+	const resolvedEffect = computed<XqTagEffect>(() => {
+		if (props.effect !== 'light') return props.effect
+		return props.plain ? 'plain' : 'light'
+	})
+
+	const classes = computed<string>(() => {
+		return [
+			'xq-tag',
+			`xq-tag--${resolvedType.value}`,
+			`xq-tag--${props.size}`,
+			`xq-tag--${props.shape}`,
+			`xq-tag--${resolvedEffect.value}`,
+			props.hairline ? '' : 'xq-tag--hairline-off',
+			props.disabled ? 'xq-tag--disabled' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const unit = getUnit()
+
+	/** 自定义背景色：bgColor 优先于 color */
+	const customBgColor = computed<string>(() => props.bgColor || props.color)
+
+	/** 根节点内联样式：borderRadius / 自定义背景与描边 / dark 实底 / plain 白底派生 */
+	const rootStyle = computed<string>(() => {
+		const list: string[] = []
+		if (props.borderRadius !== '' && props.borderRadius !== undefined) {
+			list.push(`border-radius: ${addUnit(props.borderRadius, unit)}`)
+		}
+		const bg = customBgColor.value
+		if (bg) {
+			// 自定义背景：描边随底色；单改边框用 border-color
+			const c = resolveThemeColor(bg)
+			list.push(`background-color: ${c}`)
+			if (!props.borderColor) list.push(`border-color: ${c}`)
+		} else if (resolvedEffect.value === 'dark') {
+			// dark 实底：背景与描边用类型色，default 类型用 info 灰
+			const c = resolvedType.value === 'default' ? resolveThemeColor('info') : resolveThemeColor(resolvedType.value)
+			list.push(`background-color: ${c}; border-color: ${c}`)
+		} else if (resolvedEffect.value === 'plain') {
+			// plain 白底：描边保持类型色
+			list.push('background-color: var(--xq-bg-color-white, #ffffff)')
+		}
+		if (props.borderColor) {
+			list.push(`border-color: ${resolveThemeColor(props.borderColor)}`)
+		}
+		if (props.customStyle) {
+			list.push(props.customStyle)
+		}
+		return list.join('; ')
+	})
+
+	/** 默认插槽存在性（蒸汽模式运行时读不到插槽文本内容，动态文本请用 text 属性） */
+	const slotHasDefault = computed<boolean>(() => !!slots.default)
+
+	const propText = computed<string>(() => {
+		const t = props.text
+		if (t === undefined || t === null || t === '') return ''
+		return String(t)
+	})
+
+	const textClasses = computed<string>(() => {
+		return [
+			'xq-tag__text',
+			`xq-tag__text--${resolvedType.value}`,
+			`xq-tag__text--${props.size}`,
+			resolvedEffect.value === 'dark' ? 'xq-tag__text--dark' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	/** 文字内联样式：fontSize / textColor / bold */
+	const textStyle = computed<string>(() => {
+		const list: string[] = []
+		if (props.fontSize !== '' && props.fontSize !== undefined) {
+			list.push(`font-size: ${addUnit(props.fontSize, unit)}`)
+		}
+		if (props.textColor) {
+			list.push(`color: ${resolveThemeColor(props.textColor)}`)
+		}
+		if (props.bold) {
+			list.push('font-weight: bold')
+		}
+		return list.join('; ')
+	})
+
+	const closeClasses = computed<string>(() => {
+		return ['xq-tag__close', props.size === 'large' ? 'xq-tag__close--large' : ''].filter(Boolean).join(' ')
+	})
+
+	/** 关闭图标字号：按 size 档位 */
+	const closeIconSize = computed<number>(() => {
+		if (props.size === 'large') return 14
+		if (props.size === 'small' || props.size === 'mini') return 10
+		return 12
+	})
+
+	/** 关闭图标颜色（App 端样式不继承，必须内联显式给色）：
+	    textColor > dark 反白 > 类型色（对齐描边文字） > 灰兜底 */
+	const closeIconColor = computed<string>(() => {
+		if (props.textColor) return resolveThemeColor(props.textColor)
+		if (resolvedEffect.value === 'dark') return '#ffffff'
+		if (resolvedType.value !== 'default') return resolveThemeColor(resolvedType.value)
+		return resolveThemeColor('info')
+	})
+
+	const onClick = (event: UniPointerEvent) => {
+		if (props.disabled) return
+		emit('click', event)
+	}
+
+	const onClose = (event: UniPointerEvent) => {
+		if (props.disabled) return
+		emit('close', event)
+	}
+</script>
+
+<style lang="scss">
+	/* 单类选择器：覆盖关系靠 class 属性书写顺序 + 样式表顺序双保证（同 xq-button 约定），
+	   effect / 禁用等修饰类排在 type / size / shape 之后。 */
+
+	.xq-tag {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		height: 24px;
+		padding: 0 8px;
+		border-width: 1px;
+		border-style: solid;
+		border-radius: var(--xq-border-radius-round, 999px);
+	}
+
+	/* 尺寸 */
+	.xq-tag--large {
+		height: 32px;
+		padding: 0 12px;
+	}
+
+	.xq-tag--small {
+		height: 20px;
+		padding: 0 6px;
+	}
+
+	.xq-tag--mini {
+		height: 16px;
+		padding: 0 5px;
+	}
+
+	/* 形状 */
+	.xq-tag--square {
+		border-radius: var(--xq-border-radius-base, 6px);
+	}
+
+	.xq-tag--roundLeft {
+		border-top-left-radius: var(--xq-border-radius-round, 999px);
+		border-bottom-left-radius: var(--xq-border-radius-round, 999px);
+		border-top-right-radius: var(--xq-border-radius-base, 6px);
+		border-bottom-right-radius: var(--xq-border-radius-base, 6px);
+	}
+
+	.xq-tag--roundRight {
+		border-top-left-radius: var(--xq-border-radius-base, 6px);
+		border-bottom-left-radius: var(--xq-border-radius-base, 6px);
+		border-top-right-radius: var(--xq-border-radius-round, 999px);
+		border-bottom-right-radius: var(--xq-border-radius-round, 999px);
+	}
+
+	/* 类型（light / plain 共用）：浅色背景 + 类型色描边，文字用类型色 */
+	.xq-tag--default {
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+		border-color: var(--xq-border-color, #dcdfe6);
+	}
+
+	.xq-tag--primary {
+		background-color: var(--xq-color-primary-light, #eaf2ff);
+		border-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-tag--success {
+		background-color: var(--xq-color-success-light, #e6f8ee);
+		border-color: var(--xq-color-success, #18b668);
+	}
+
+	.xq-tag--warning {
+		background-color: var(--xq-color-warning-light, #fff4e5);
+		border-color: var(--xq-color-warning, #ff9f1a);
+	}
+
+	.xq-tag--error {
+		background-color: var(--xq-color-error-light, #feecec);
+		border-color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-tag--info {
+		background-color: var(--xq-color-info-light, #f4f4f5);
+		border-color: var(--xq-color-info, #909399);
+	}
+
+	/* 描边与禁用 */
+	.xq-tag--hairline-off {
+		border-width: 0;
+	}
+
+	.xq-tag--disabled {
+		opacity: 0.5;
+	}
+
+	/* 文字 */
+	.xq-tag__text {
+		line-height: 1;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-tag__text--primary {
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-tag__text--success {
+		color: var(--xq-color-success, #18b668);
+	}
+
+	.xq-tag__text--warning {
+		color: var(--xq-color-warning, #ff9f1a);
+	}
+
+	.xq-tag__text--error {
+		color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-tag__text--info {
+		color: var(--xq-color-info, #909399);
+	}
+
+	.xq-tag__text--large {
+		font-size: var(--xq-font-size-base, 14px);
+	}
+
+	.xq-tag__text--small {
+		font-size: var(--xq-font-size-xs, 10px);
+	}
+
+	.xq-tag__text--mini {
+		font-size: var(--xq-font-size-xs, 10px);
+	}
+
+	/* dark 实底：文字反白（排在类型文字之后以覆盖） */
+	.xq-tag__text--dark {
+		color: var(--xq-text-color-inverse, #ffffff);
+	}
+
+	/* 关闭按钮容器：颜色由 xq-icon 内联给色（App 端样式不继承） */
+	.xq-tag__close {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-left: 4px;
+	}
+
+	.xq-tag__close--large {
+		margin-left: 6px;
+	}
+</style>

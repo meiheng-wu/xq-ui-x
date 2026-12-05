@@ -1,0 +1,347 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle">
+		<!-- 列表 / 宫格 -->
+		<template v-if="mode !== 'none'">
+			<slot v-if="items.length === 0" name="empty">
+				<xq-empty v-if="mode === 'list'" mode="data" :text="t('empty')" />
+			</slot>
+			<view v-else :class="mode === 'grid' ? 'xq-file-preview__grid' : 'xq-file-preview__list'">
+				<template v-for="(item, index) in items" :key="`f${index}`">
+					<slot name="item" :item="item" :index="index">
+						<!-- 列表卡片 -->
+						<view v-if="mode === 'list'" class="xq-file-preview__item" @click="open(index)">
+							<view class="xq-file-preview__icon" :style="`background-color: ${iconBg(item)};`">
+								<text class="xq-file-preview__ext" :style="`color: ${iconColor(item)};`">{{ extOf(item) }}</text>
+							</view>
+							<view class="xq-file-preview__meta">
+								<text class="xq-file-preview__name">{{ nameOf(item) }}</text>
+								<text v-if="sizeOf(item) !== ''" class="xq-file-preview__size">{{ sizeOf(item) }}</text>
+							</view>
+							<xq-icon name="chevron-right" :size="16" color="var(--xq-text-color-tips, #909399)" />
+						</view>
+						<!-- 宫格卡片 -->
+						<view v-else class="xq-file-preview__cell" @click="open(index)">
+							<image v-if="kindOf(item) === 'image' && thumbOf(item) !== ''" class="xq-file-preview__thumb" :src="thumbOf(item)" mode="aspectFill" />
+							<view v-else class="xq-file-preview__icon xq-file-preview__icon--lg" :style="`background-color: ${iconBg(item)};`">
+								<text class="xq-file-preview__ext xq-file-preview__ext--lg" :style="`color: ${iconColor(item)};`">{{ extOf(item) }}</text>
+							</view>
+							<text class="xq-file-preview__cell-name">{{ nameOf(item) }}</text>
+						</view>
+					</slot>
+				</template>
+			</view>
+		</template>
+
+		<!-- 查看器：v-if 挂载，关闭即卸载（彻底释放临时资源，避免多实例状态串台） -->
+		<xq-file-viewer
+			v-if="viewerVisible"
+			:visible="viewerVisible"
+			:file="current"
+			:gallery="galleryItems"
+			:gallery-index="galleryIndex"
+			:downloadable="downloadable"
+			:wrap="wrap"
+			:z-index="zIndex"
+			@close="onViewerClose"
+			@error="onViewerError"
+			@download="onViewerDownload"
+			@gallery-change="onGalleryChange"
+		>
+			<template #viewer-top>
+				<slot name="viewer-top" :current="current" />
+			</template>
+		</xq-file-viewer>
+	</view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useLocale } from '../../libs/hooks/useLocale'
+import { formatFileSize } from '../../libs/function/format'
+import { getFileInfo, getFileKindColor, getFileDocColor } from '../../libs/function/file-type'
+import { guessFileName, guessFileExt, guessFileSize, isDataUrl } from '../../libs/function/file-source'
+import type { XqFileItem, XqFileErrorPayload } from '../xq-file-viewer/types'
+
+defineOptions({ name: 'xq-file-preview' })
+
+interface Props {
+	/** 文件列表：字符串自动包装为 { url }；对象项支持 url / data / base64 三来源 */
+	files?: (XqFileItem | string)[]
+	/** 展示模式：list 列表 / grid 宫格 / none 不渲染列表（仅方法可用） */
+	mode?: 'list' | 'grid' | 'none'
+	/** 初始自动打开的索引；-1 不自动打开 */
+	initialIndex?: number
+	/** 失败 / 不支持态是否展示下载入口 */
+	downloadable?: boolean
+	/** 文本是否自动换行 */
+	wrap?: boolean
+	/** 查看器层级；0 取全局配置 */
+	zIndex?: number
+	/** 追加到根节点的类名 */
+	customClass?: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+	files: () => [],
+	mode: 'list',
+	initialIndex: -1,
+	downloadable: true,
+	wrap: true,
+	zIndex: 0,
+	customClass: '',
+})
+
+const emit = defineEmits<{
+	/** 打开查看器 */
+	(e: 'open', payload: { file: XqFileItem; index: number }): void
+	/** 关闭查看器 */
+	(e: 'close'): void
+	/** 预览失败 */
+	(e: 'error', payload: XqFileErrorPayload): void
+	/** 下载按钮被点击 */
+	(e: 'download', file: XqFileItem): void
+}>()
+
+const { t } = useLocale('xqFilePreview')
+
+/* ------------------------------ 列表归一化 ------------------------------ */
+
+const normalize = (raw: XqFileItem | string): XqFileItem => {
+	if (typeof raw === 'string') return { url: raw }
+	return raw
+}
+
+const items = computed<XqFileItem[]>(() => props.files.map(normalize))
+
+const extOf = (item: XqFileItem): string => {
+	const ext = guessFileExt(item)
+	return ext !== '' ? ext.toUpperCase().slice(0, 4) : 'FILE'
+}
+const nameOf = (item: XqFileItem): string => guessFileName(item)
+const kindOf = (item: XqFileItem): string => getFileInfo(guessFileExt(item)).kind
+const sizeOf = (item: XqFileItem): string => {
+	const size = guessFileSize(item)
+	return size >= 0 ? formatFileSize(size) : ''
+}
+const iconColor = (item: XqFileItem): string => {
+	const info = getFileInfo(guessFileExt(item))
+	return info.kind === 'document' ? getFileDocColor(info.doc) : getFileKindColor(info.kind)
+}
+const iconBg = (item: XqFileItem): string => `${iconColor(item)}1a`
+/** 宫格缩略图：图片且为 URL / Data URL / Blob URL 时直接展示 */
+const thumbOf = (item: XqFileItem): string => {
+	if (kindOf(item) !== 'image') return ''
+	const url = item.url ?? ''
+	// 非 Web 端 image 不支持 data: 协议，不作为缩略图（走图标）
+	if (isDataUrl(url) && typeof document === 'undefined') return ''
+	return url
+}
+
+const rootClasses = computed<string>(() => ['xq-file-preview', props.customClass].filter(Boolean).join(' '))
+/**
+ * 根节点样式。mode=none 时不能用 display:none —— 查看器是 position:fixed 的子孙，
+ * 在 Web 端会脱离隐藏祖先仍然可见，导致"看不见的入口"弹出查看器。
+ * none 模式下列表本就不渲染、查看器仅在打开时挂载，根节点天然为空，无需隐藏。
+ */
+const rootStyle = computed<string>(() => '')
+
+/* ------------------------------ 查看器 ------------------------------ */
+
+const viewerVisible = ref(false)
+const current = ref<XqFileItem | null>(null)
+const currentIndex = ref(-1)
+
+/** 图片画廊：列表内全部图片项（打开图片时左右滑切换；单图不显示指示器） */
+const galleryItems = computed<XqFileItem[]>(() => items.value.filter((item) => kindOf(item) === 'image'))
+
+/** 项相等判定：引用相同或来源字段全部相同（open/preview 会 normalize 出新对象，不能只用 indexOf） */
+const sameItem = (a: XqFileItem, b: XqFileItem): boolean => {
+	if (a === b) return true
+	return (a.url ?? '') === (b.url ?? '') && (a.base64 ?? '') === (b.base64 ?? '') && (a.name ?? '') === (b.name ?? '') && a.data === b.data
+}
+
+/** 当前文件在画廊中的下标；非图片 / 单文件 preview 为 -1 */
+const galleryIndex = computed<number>(() => {
+	if (current.value === null) return -1
+	if (kindOf(current.value) !== 'image') return -1
+	const idx = galleryItems.value.findIndex((g) => sameItem(g, current.value as XqFileItem))
+	return idx
+})
+
+/** swiper 滑动切换图片：同步 current 与 currentIndex 到对应文件 */
+const onGalleryChange = (index: number): void => {
+	const item = galleryItems.value[index]
+	if (item === undefined) return
+	current.value = item
+	const listIdx = items.value.findIndex((it) => sameItem(it, item))
+	if (listIdx >= 0) currentIndex.value = listIdx
+}
+
+const open = (index: number = 0): void => {
+	const item = items.value[index]
+	if (item === undefined) return
+	current.value = item
+	currentIndex.value = index
+	viewerVisible.value = true
+	emit('open', { file: item, index })
+}
+
+/** 免列表单文件直开（支持 ArrayBuffer / base64） */
+const preview = (item: XqFileItem | string): void => {
+	current.value = normalize(item)
+	currentIndex.value = -1
+	viewerVisible.value = true
+	emit('open', { file: current.value, index: -1 })
+}
+
+const close = (): void => {
+	viewerVisible.value = false
+	emit('close')
+}
+
+const onViewerClose = (): void => {
+	viewerVisible.value = false
+	emit('close')
+}
+
+const onViewerError = (payload: XqFileErrorPayload): void => {
+	emit('error', payload)
+}
+
+const onViewerDownload = (file: XqFileItem): void => {
+	emit('download', file)
+}
+
+/** 列表内全部文件类型（小写扩展名去重） */
+const getFileTypes = (): string[] => {
+	const set: string[] = []
+	items.value.forEach((item) => {
+		const ext = guessFileExt(item)
+		if (ext !== '' && set.indexOf(ext) < 0) set.push(ext)
+	})
+	return set
+}
+
+watch(
+	() => props.initialIndex,
+	(v: number) => {
+		if (v >= 0 && v < items.value.length) open(v)
+	},
+	{ immediate: true },
+)
+
+defineExpose({
+	open,
+	close,
+	preview,
+	getFileTypes,
+	/** 当前打开的文件索引；单文件 preview 时为 -1 */
+	getCurrentIndex: (): number => currentIndex.value,
+})
+</script>
+
+<style lang="scss">
+.xq-file-preview {
+	display: flex;
+	flex-direction: column;
+}
+
+.xq-file-preview__list {
+	display: flex;
+	flex-direction: column;
+}
+
+.xq-file-preview__item {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	padding: 12px;
+	background-color: var(--xq-bg-color, #ffffff);
+	border-bottom-width: 1px;
+	border-bottom-style: solid;
+	border-bottom-color: var(--xq-border-color-light, #ebeef5);
+}
+
+.xq-file-preview__icon {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	border-radius: 8px;
+}
+
+.xq-file-preview__icon--lg {
+	width: 56px;
+	height: 56px;
+}
+
+.xq-file-preview__ext {
+	font-size: 10px;
+	font-weight: 700;
+	letter-spacing: 0.5px;
+}
+
+.xq-file-preview__ext--lg {
+	font-size: 11px;
+}
+
+.xq-file-preview__meta {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	margin-left: 12px;
+	margin-right: 8px;
+}
+
+.xq-file-preview__name {
+	font-size: 14px;
+	color: var(--xq-text-color, #303133);
+	lines: 1;
+	text-overflow: ellipsis;
+	overflow: hidden;
+}
+
+.xq-file-preview__size {
+	margin-top: 2px;
+	font-size: 11px;
+	color: var(--xq-text-color-tips, #909399);
+}
+
+.xq-file-preview__grid {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	padding: 4px;
+}
+
+.xq-file-preview__cell {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	width: 33.33%;
+	padding: 8px 4px;
+}
+
+.xq-file-preview__thumb {
+	width: 56px;
+	height: 56px;
+	border-radius: 8px;
+}
+
+.xq-file-preview__cell-name {
+	margin-top: 6px;
+	width: 100%;
+	font-size: 11px;
+	color: var(--xq-text-color, #303133);
+	text-align: center;
+	lines: 1;
+	text-overflow: ellipsis;
+	overflow: hidden;
+}
+
+.xq-file-preview__empty {
+	padding: 32px;
+}
+</style>

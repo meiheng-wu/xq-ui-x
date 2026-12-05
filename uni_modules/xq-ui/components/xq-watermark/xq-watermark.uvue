@@ -1,0 +1,252 @@
+<template>
+	<view :id="rootId" :class="rootClasses" :style="rootStyle">
+		<template v-if="lines.length > 0">
+			<!-- 测量探针：与瓦片同款文本（不旋转），用于量取文本块自然尺寸 -->
+			<view :id="probeId" class="xq-watermark__probe">
+				<view class="xq-watermark__box" :style="textBoxStyle">
+					<text v-for="(line, i) in lines" :key="i" class="xq-watermark__line" :style="lineStyle">{{ line }}</text>
+				</view>
+			</view>
+			<!-- 平铺瓦片层 -->
+			<view
+				v-for="(tile, i) in tiles"
+				:key="i"
+				class="xq-watermark__tile"
+				:style="tileStyle(tile)"
+			>
+				<view class="xq-watermark__box" :style="textBoxStyle">
+					<text v-for="(line, li) in lines" :key="li" class="xq-watermark__line" :style="lineStyle">{{ line }}</text>
+				</view>
+			</view>
+		</template>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, nextTick, onMounted, ref, watch } from 'vue'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import { getRect } from '../../libs/function/getRect'
+	import { guid } from '../../libs/function/guid'
+	import { buildWatermarkTiles } from './watermark'
+	import type { XqWatermarkContent, XqWatermarkTile } from './types'
+
+	defineOptions({ name: 'xq-watermark' })
+
+	interface Props {
+		/** 水印文本：字符串或字符串数组（数组时逐行显示），空值不渲染 */
+		content?: XqWatermarkContent
+		/** 文本字号（px） */
+		fontSize?: number
+		/** 文本字重：normal / bold / 100-900 */
+		fontWeight?: string
+		/** 文字样式：normal / italic */
+		fontStyle?: string
+		/** 文本颜色：主题色名或色值；传空串（默认）自动跟随主题：亮色 #c0c4cc / 暗色 #5c6370 */
+		color?: string
+		/** 旋转角度（deg），负值逆时针 */
+		rotate?: number
+		/** 瓦片间距 [水平, 垂直]（px） */
+		gap?: number[]
+		/** 起始偏移 [水平, 垂直]（px），缺省为间距的一半 */
+		offset?: number[]
+		/** 层级 */
+		zIndex?: number
+		/** 是否全屏：fixed 覆盖整个视口 */
+		fullscreen?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		content: '',
+		fontSize: 16,
+		fontWeight: 'normal',
+		fontStyle: 'normal',
+		color: '',
+		rotate: -22,
+		gap: () => [100, 100],
+		offset: () => [],
+		zIndex: 9,
+		fullscreen: false,
+		customClass: '',
+		customStyle: '',
+	})
+
+	/* ------------------------------ 基础状态 ------------------------------ */
+
+	const instance = getCurrentInstance()
+	const uid = guid(8)
+	const rootId = `xq-wm-root-${uid}`
+	const probeId = `xq-wm-probe-${uid}`
+
+	/** 多行文本：数组逐行，字符串单行，空值不渲染 */
+	const lines = computed<string[]>(() => {
+		const c = props.content
+		if (Array.isArray(c)) return c.filter((l) => l !== '')
+		return c === '' ? [] : [c]
+	})
+
+	/** 有效间距（非法值回退默认 100） */
+	const gapX = computed<number>(() => {
+		return Array.isArray(props.gap) && props.gap.length > 0 && props.gap[0] > 0 ? props.gap[0] : 100
+	})
+	const gapY = computed<number>(() => {
+		return Array.isArray(props.gap) && props.gap.length > 1 && props.gap[1] > 0 ? props.gap[1] : 100
+	})
+
+	/** 有效偏移：未传入时取间距的一半 */
+	const offsetX = computed<number>(() => {
+		return Array.isArray(props.offset) && props.offset.length > 0 && props.offset[0] >= 0 ? props.offset[0] : gapX.value / 2
+	})
+	const offsetY = computed<number>(() => {
+		return Array.isArray(props.offset) && props.offset.length > 1 && props.offset[1] >= 0 ? props.offset[1] : gapY.value / 2
+	})
+
+	/* ------------------------------ 测量与平铺 ------------------------------ */
+
+	const containerW = ref(0)
+	const containerH = ref(0)
+	const textW = ref(0)
+	const textH = ref(0)
+	const measuring = ref(false)
+
+	const measure = (): void => {
+		if (lines.value.length === 0 || measuring.value) return
+		measuring.value = true
+		nextTick(() => {
+			Promise.all([
+				getRect(`#${rootId}`, instance),
+				getRect(`#${probeId}`, instance),
+			])
+				.then((results) => {
+					const rootRect = results[0]
+					const probeRect = results[1]
+					if (rootRect && !Array.isArray(rootRect) && rootRect.width > 0 && rootRect.height > 0) {
+						containerW.value = rootRect.width
+						containerH.value = rootRect.height
+					}
+					if (probeRect && !Array.isArray(probeRect) && probeRect.width > 0 && probeRect.height > 0) {
+						textW.value = probeRect.width
+						textH.value = probeRect.height
+					}
+					measuring.value = false
+				})
+				.catch(() => {
+					measuring.value = false
+				})
+		})
+	}
+
+	onMounted(() => {
+		measure()
+	})
+
+	watch(
+		() => [props.content, props.fontSize, props.fontWeight, props.fontStyle, props.fullscreen] as unknown[],
+		() => measure(),
+	)
+
+	/** 重新测量容器与文本块尺寸并重排（布局变化后可手动调用） */
+	const refresh = (): void => measure()
+
+	defineExpose({ refresh })
+
+	/** 平铺瓦片：网格步长 = 文本块 + 间距 */
+	const tiles = computed<XqWatermarkTile[]>(() => {
+		return buildWatermarkTiles({
+			containerWidth: containerW.value,
+			containerHeight: containerH.value,
+			textWidth: textW.value,
+			textHeight: textH.value,
+			gapX: gapX.value,
+			gapY: gapY.value,
+			offsetX: offsetX.value,
+			offsetY: offsetY.value,
+		})
+	})
+
+	/* ------------------------------ 样式 ------------------------------ */
+
+	const rootClasses = computed<string>(() =>
+		['xq-watermark', props.fullscreen ? 'xq-watermark--fullscreen' : '', props.customClass]
+			.filter(Boolean)
+			.join(' '),
+	)
+
+	const rootStyle = computed<string>(() => {
+		const list: string[] = []
+		list.push(`z-index: ${props.zIndex}`)
+		if (props.customStyle !== '') list.push(props.customStyle)
+		return `${list.join('; ')};`
+	})
+
+	/** 文本块：固定宽高为测量出的自然尺寸，旋转后仍是定长定高的独立单元 */
+	const textBoxStyle = computed<string>(() => {
+		if (textW.value <= 0 || textH.value <= 0) return ''
+		return `width: ${textW.value}px; height: ${textH.value}px;`
+	})
+
+	const lineStyle = computed<string>(() => {
+		const list: string[] = []
+		list.push(`font-size: ${props.fontSize}px`)
+		list.push(`font-weight: ${props.fontWeight}`)
+		list.push(`font-style: ${props.fontStyle === 'italic' ? 'italic' : 'normal'}`)
+		// 默认色跟随主题：亮色 #c0c4cc / 暗色 #5c6370（与 xq-empty 占位图标同一变量）
+		list.push(`color: ${props.color === '' ? 'var(--xq-text-color-light, #c0c4cc)' : resolveThemeColor(props.color)}`)
+		return `${list.join('; ')};`
+	})
+
+	const tileStyle = (tile: XqWatermarkTile): string => {
+		const list: string[] = []
+		list.push(`left: ${tile.x}px`)
+		list.push(`top: ${tile.y}px`)
+		list.push(`transform: rotate(${props.rotate}deg)`)
+		return `${list.join('; ')};`
+	}
+</script>
+
+<style lang="scss">
+	.xq-watermark {
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		overflow: hidden;
+		/* 水印纯展示，不拦截下层点击 */
+		pointer-events: none;
+	}
+
+	.xq-watermark--fullscreen {
+		position: fixed;
+	}
+
+	.xq-watermark__probe {
+		position: absolute;
+		top: 0;
+		left: 0;
+		opacity: 0;
+	}
+
+	.xq-watermark__tile {
+		position: absolute;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.xq-watermark__box {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.xq-watermark__line {
+		line-height: 1.4;
+		white-space: nowrap;
+	}
+</style>

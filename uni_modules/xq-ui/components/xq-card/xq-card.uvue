@@ -1,0 +1,313 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle" @click.stop="onRootClick">
+		<view v-if="hasHead" :class="headClasses" :style="headStyleValue" @click="onHeadClick">
+			<template v-if="hasHeadSlot">
+				<view class="xq-card__head-slot">
+					<slot name="head"></slot>
+				</view>
+			</template>
+			<template v-else>
+				<view v-if="title !== ''" class="xq-card__head-left">
+					<image v-if="thumb !== ''" class="xq-card__thumb" :src="thumb" mode="aspectFill" :style="thumbStyle" />
+					<text class="xq-card__title" :style="titleStyle">{{ title }}</text>
+				</view>
+				<view v-if="subTitle !== ''" class="xq-card__head-right">
+					<text class="xq-card__sub-title" :style="subTitleStyle">{{ subTitle }}</text>
+				</view>
+			</template>
+		</view>
+
+		<view class="xq-card__body" :style="bodyStyleValue" @click="onBodyClick">
+			<slot></slot>
+			<slot name="body"></slot>
+		</view>
+
+		<view v-if="hasFoot" :class="footClasses" :style="footStyleValue" @click="onFootClick">
+			<slot name="foot"></slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, useSlots } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import { toStyle } from '../../libs/function/styleUtils'
+	import type { XqCardIndex, XqCardStyle } from './types'
+
+	defineOptions({ name: 'xq-card' })
+
+	interface Props {
+		/** 头部左边的标题 */
+		title?: string
+		/** 标题颜色，主题色名或色值；为空用正文色 */
+		titleColor?: string
+		/** 标题字号，数字按 px */
+		titleSize?: string | number
+		/** 头部右边的副标题 */
+		subTitle?: string
+		/** 副标题颜色，主题色名或色值；为空用提示色 */
+		subTitleColor?: string
+		/** 副标题字号，数字按 px */
+		subTitleSize?: string | number
+		/** 标题左侧缩略图地址（仅在 title 非空时显示） */
+		thumb?: string
+		/** 缩略图宽高（正方形），数字按 px */
+		thumbWidth?: string | number
+		/** 缩略图是否圆形 */
+		thumbCircle?: boolean
+		/** 头部 / 主体 / 底部内边距，数字按 px；false 等价 0 */
+		padding?: string | number | boolean
+		/** 是否显示外部边框 */
+		border?: boolean
+		/** 卡片整体圆角，数字按 px，0 为直角 */
+		borderRadius?: string | number
+		/** 卡片外边距，需带单位，如 '15px'、'10px 15px' */
+		margin?: string
+		/** 与屏幕两侧不留空隙：外边距归零、宽度占满父级，此时 margin 不生效 */
+		full?: boolean
+		/** 卡片外围阴影，CSS box-shadow 字符串 */
+		boxShadow?: string
+		/** 是否显示头部；无 title / sub-title / head 插槽时不渲染 */
+		showHead?: boolean
+		/** 是否显示底部；无 foot 插槽时不渲染 */
+		showFoot?: boolean
+		/** 头部下边框 */
+		headBorderBottom?: boolean
+		/** 底部上边框 */
+		footBorderTop?: boolean
+		/** 头部自定义样式对象，与内边距合并 */
+		headStyle?: XqCardStyle
+		/** 主体自定义样式对象，与内边距合并 */
+		bodyStyle?: XqCardStyle
+		/** 底部自定义样式对象，与内边距合并 */
+		footStyle?: XqCardStyle
+		/** 卡片标识，点击事件原样回传，便于列表区分第几张卡片 */
+		index?: XqCardIndex
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式，字符串或键值对对象 */
+		customStyle?: Record<string, unknown> | string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		title: '',
+		titleColor: '',
+		titleSize: '15',
+		subTitle: '',
+		subTitleColor: '',
+		subTitleSize: '13',
+		thumb: '',
+		thumbWidth: '30',
+		thumbCircle: false,
+		padding: '15',
+		border: false,
+		borderRadius: '8',
+		margin: '15px',
+		full: false,
+		boxShadow: 'none',
+		showHead: true,
+		showFoot: true,
+		headBorderBottom: true,
+		footBorderTop: true,
+		headStyle: () => ({}),
+		bodyStyle: () => ({}),
+		footStyle: () => ({}),
+		index: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'click', index: XqCardIndex): void
+		(e: 'head-click', index: XqCardIndex): void
+		(e: 'body-click', index: XqCardIndex): void
+		(e: 'foot-click', index: XqCardIndex): void
+	}>()
+
+	const slots = useSlots()
+
+	const hasHeadSlot = computed<boolean>(() => slots.head != null)
+	const hasFootSlot = computed<boolean>(() => slots.foot != null)
+
+	/** 头部：show-head 打开且确实有内容才渲染，避免无标题卡片顶部留一段空白 */
+	const hasHead = computed<boolean>(() => {
+		return props.showHead && (hasHeadSlot.value || props.title !== '' || props.subTitle !== '')
+	})
+
+	/** 底部：show-foot 打开且传了 foot 插槽才渲染，避免空底部多出一条上边框 */
+	const hasFoot = computed<boolean>(() => props.showFoot && hasFootSlot.value)
+
+	const paddingValue = computed<string>(() => {
+		if (props.padding === false) return '0px'
+		if (props.padding === true) return '15px'
+		return addUnit(props.padding)
+	})
+
+	const radiusValue = computed<string>(() => addUnit(props.borderRadius))
+
+	const thumbStyle = computed<string>(() => {
+		const size = addUnit(props.thumbWidth)
+		const radius = props.thumbCircle ? '999px' : '6px'
+		return toStyle({ width: size, height: size, borderRadius: radius })
+	})
+
+	const titleStyle = computed<string>(() => {
+		const styles: string[] = [`font-size: ${addUnit(props.titleSize)};`]
+		if (props.titleColor !== '') styles.push(`color: ${resolveThemeColor(props.titleColor)};`)
+		return styles.join(' ')
+	})
+
+	const subTitleStyle = computed<string>(() => {
+		const styles: string[] = [`font-size: ${addUnit(props.subTitleSize)};`]
+		if (props.subTitleColor !== '') styles.push(`color: ${resolveThemeColor(props.subTitleColor)};`)
+		return styles.join(' ')
+	})
+
+	const rootClasses = computed<string>(() => {
+		return [
+			'xq-card',
+			props.full ? 'xq-card--full' : '',
+			props.border ? 'xq-card--border' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const headClasses = computed<string>(() => {
+		return ['xq-card__head', props.headBorderBottom ? 'xq-card__head--border' : ''].filter(Boolean).join(' ')
+	})
+
+	const footClasses = computed<string>(() => {
+		return ['xq-card__foot', props.footBorderTop ? 'xq-card__foot--border' : ''].filter(Boolean).join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		const styles: string[] = [`border-radius: ${radiusValue.value};`]
+		// full 强制贴边：外边距归零并占满父级，margin 属性不再生效
+		styles.push(props.full ? 'margin: 0;' : `margin: ${props.margin};`)
+		if (props.full) styles.push('width: 100%;')
+		if (props.boxShadow !== '') styles.push(`box-shadow: ${props.boxShadow};`)
+		return toStyle(styles.join(' '), props.customStyle)
+	})
+
+	const headStyleValue = computed<string>(() => toStyle({ padding: paddingValue.value }, props.headStyle))
+	const bodyStyleValue = computed<string>(() => toStyle({ padding: paddingValue.value }, props.bodyStyle))
+	const footStyleValue = computed<string>(() => toStyle({ padding: paddingValue.value }, props.footStyle))
+
+	const onRootClick = (): void => {
+		emit('click', props.index)
+	}
+
+	const onHeadClick = (): void => {
+		emit('head-click', props.index)
+	}
+
+	const onBodyClick = (): void => {
+		emit('body-click', props.index)
+	}
+
+	const onFootClick = (): void => {
+		emit('foot-click', props.index)
+	}
+</script>
+
+<style lang="scss">
+	.xq-card {
+		display: flex;
+		flex-direction: column;
+		position: relative;
+		overflow: hidden;
+		box-sizing: border-box;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		font-size: var(--xq-font-size-base, 14px);
+	}
+
+	.xq-card--full {
+		width: 100%;
+	}
+
+	.xq-card--border {
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+	}
+
+	.xq-card__head {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.xq-card__head--border {
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-divider-color, #e4e7ed);
+	}
+
+	.xq-card__head-slot {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+
+	.xq-card__head-left {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+		overflow: hidden;
+	}
+
+	.xq-card__thumb {
+		flex-shrink: 0;
+		margin-right: 8px;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.xq-card__title {
+		max-width: 200px;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-card__head-right {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		margin-left: 3px;
+		overflow: hidden;
+	}
+
+	.xq-card__sub-title {
+		color: var(--xq-text-color-tips, #909399);
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+
+	.xq-card__body {
+		display: flex;
+		flex-direction: column;
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.xq-card__foot {
+		display: flex;
+		flex-direction: column;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-card__foot--border {
+		border-top-width: 1px;
+		border-top-style: solid;
+		border-top-color: var(--xq-divider-color, #e4e7ed);
+	}
+</style>

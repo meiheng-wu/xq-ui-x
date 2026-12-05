@@ -1,0 +1,698 @@
+<template>
+	<view
+		:class="classes"
+		:style="rootStyle"
+		:hover-class="hoverEnabled ? hoverClassName : 'none'"
+		:hover-start-time="hoverStartTime"
+		:hover-stay-time="hoverStayTime"
+		@click="onClick"
+	>
+		<view v-if="showIcon" :class="iconWrapClasses" :style="iconWrapStyle">
+			<xq-icon v-if="iconName" :name="iconName" :size="iconFontSize" :color="iconThemeColor" :top="iconTop" />
+			<slot v-else name="icon" />
+		</view>
+		<view v-if="loading" :class="loadingClasses" :style="loadingRingStyle" />
+		<view v-if="$slots.content" class="xq-button__content">
+			<slot name="content" />
+		</view>
+		<text v-else-if="slotHasText" :class="textClasses" :style="textStyle"><slot /></text>
+		<text v-else-if="showText" :class="textClasses" :style="textStyle">{{ propText }}</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, inject, onUnmounted, ref, useSlots, watch } from 'vue'
+	import type { ComputedRef } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { getUnit, resolveThemeColor } from '../../libs/function/color'
+	import { getIconCode } from '../../libs/icon/codes'
+	import type { XqButtonNativeType, XqButtonShape, XqButtonSize, XqButtonType } from './types'
+
+	interface Props {
+		/** 按钮类型；danger 为 error 的别名 */
+		type?: XqButtonType
+		/** 按钮尺寸 */
+		size?: XqButtonSize
+		/** 按钮形状：round 两端半圆，square 小圆角，circle 等宽高 */
+		shape?: XqButtonShape
+		/** 是否镂空（透明背景 + 类型色文字） */
+		plain?: boolean
+		/** 文字按钮：无边框背景，文字用类型色 */
+		text?: boolean
+		/** 文字按钮是否显示浅色背景（仅在 text 为 true 时生效） */
+		bg?: boolean
+		/** 链接按钮：无背景无边框 */
+		link?: boolean
+		/** 是否虚线边框（App 端退化实线） */
+		dashed?: boolean
+		/** 是否细边框：false 时边框加粗为 2px */
+		hairline?: boolean
+		/** 自定义圆角，数字按全局单位补全；优先级高于 shape 预设 */
+		borderRadius?: string | number
+		/** 自定义按钮主色：普通态派生背景/边框，text/link/plain 态派生文字色 */
+		color?: string
+		/** 按钮高度，数字按全局单位补全；不传按 size 档位 */
+		height?: string | number
+		/** 文字颜色，不传跟随 type/plain/text 派生 */
+		textColor?: string
+		/** 文字大小，数字按全局单位补全；不传按 size 档位 */
+		fontSize?: string | number
+		/** 文字是否加粗 */
+		bold?: boolean
+		/** 按钮文本（纯文字场景与默认插槽等价，组件自动着色；富内容用 content 插槽） */
+		textValue?: string
+		/** 图标名称（内置图标集，见 xq-icon），loading 时自动隐藏 */
+		icon?: string
+		/** 图标大小，不传时按按钮尺寸自动匹配 */
+		iconSize?: string | number
+		/** 图标颜色，不传时跟随文字色 */
+		iconColor?: string
+		/** 图标垂直偏移，正数向上 */
+		iconTop?: string | number
+		/** 是否显示加载状态，加载中不响应点击 */
+		loading?: boolean
+		/** 加载中显示的文案，不传沿用按钮文本 */
+		loadingText?: string
+		/** 加载图标大小，不传时按按钮尺寸自动匹配 */
+		loadingSize?: string | number
+		/** 是否禁用 */
+		disabled?: boolean
+		/** 是否块级（占满一行） */
+		block?: boolean
+		/** 两个中文字符之间自动插入空格（仅对 textValue 生效：长度为 2 且均为中文） */
+		autoInsertSpace?: boolean
+		/** 节流间隔（毫秒），0 为不节流 */
+		throttleTime?: number
+		/** 防抖延迟（毫秒）：停止点击后达到该间隔才触发，0 为不防抖 */
+		debounceTime?: number
+		/** 按压态类名；不传用内置按压反馈 */
+		hoverClass?: string
+		/** 按住后多久出现按压态（毫秒） */
+		hoverStartTime?: number
+		/** 手指松开后按压态保留时间（毫秒） */
+		hoverStayTime?: number
+		/** 原生 type 语义：submit / reset（uni-app x 无原生 form button，桥接见 xq-form 文档） */
+		nativeType?: XqButtonNativeType
+		/** submit / reset，与 nativeType 同义 */
+		formType?: 'submit' | 'reset'
+		/** 微信/支付宝小程序开放能力（参数保留；原生开放能力需外层承载，见文档注意事项） */
+		openType?: string
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		type: 'default',
+		size: 'normal',
+		shape: 'round',
+		plain: false,
+		text: false,
+		bg: false,
+		link: false,
+		dashed: false,
+		hairline: true,
+		borderRadius: '',
+		color: '',
+		textColor: '',
+		height: '',
+		fontSize: '',
+		bold: false,
+		textValue: '',
+		icon: '',
+		iconSize: '',
+		iconColor: '',
+		iconTop: 0,
+		loading: false,
+		loadingText: '',
+		loadingSize: '',
+		disabled: false,
+		block: false,
+		autoInsertSpace: false,
+		throttleTime: 0,
+		debounceTime: 0,
+		hoverClass: '',
+		hoverStartTime: 20,
+		hoverStayTime: 150,
+		nativeType: 'button',
+		formType: undefined,
+		openType: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'click', event: UniPointerEvent): void
+	}>()
+
+	const slots = useSlots()
+
+	/** 按钮组上下文：注册后按插槽顺序拿到组内位置（first / middle / last / single） */
+	interface XqButtonGroupCtx {
+		register: () => { uid: number; position: ComputedRef<string> }
+		unregister: (uid: number) => void
+	}
+	const buttonGroup = inject<XqButtonGroupCtx | null>('xqButtonGroup', null)
+	const groupPosition = ref<string>('')
+
+	if (buttonGroup !== null) {
+		const { uid, position } = buttonGroup.register()
+		groupPosition.value = position.value
+		watch(position, (v) => {
+			groupPosition.value = v
+		})
+		onUnmounted(() => {
+			buttonGroup.unregister(uid)
+		})
+	}
+
+	/** 是否可交互：未禁用且不在加载中 */
+	const interactive = computed<boolean>(() => !props.disabled && !props.loading)
+
+	/** danger 是 error 的别名 */
+	const resolvedType = computed<XqButtonType>(() => (props.type === 'danger' ? 'error' : props.type))
+
+	/** 是否为弱化形态（text / link / plain）：类型色作文字色 */
+	const isWeakMode = computed<boolean>(() => props.link || props.text || props.plain)
+
+	const classes = computed<string>(() => {
+		return [
+			'xq-button',
+			`xq-button--${resolvedType.value}`,
+			`xq-button--${props.size}`,
+			`xq-button--${props.shape}`,
+			groupPosition.value !== '' ? `xq-button--group-${groupPosition.value}` : '',
+			props.link ? 'xq-button--link' : '',
+			props.text ? 'xq-button--text' : '',
+			props.text && props.bg ? 'xq-button--bg' : '',
+			props.plain ? 'xq-button--plain' : '',
+			props.dashed ? 'xq-button--dashed' : '',
+			props.hairline ? '' : 'xq-button--bold-border',
+			props.block ? 'xq-button--block' : '',
+			interactive.value ? '' : 'xq-button--disabled',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const unit = getUnit()
+
+	/** 根节点内联样式：height / borderRadius / color 派生 */
+	const rootStyle = computed<string>(() => {
+		const list: string[] = []
+		if (props.height !== '' && props.height !== undefined) {
+			list.push(`height: ${addUnit(props.height, unit)}`)
+		}
+		if (props.borderRadius !== '' && props.borderRadius !== undefined) {
+			list.push(`border-radius: ${addUnit(props.borderRadius, unit)}`)
+		}
+		// 自定义主色：普通态派生背景/边框；弱化态不写背景，文字用主色
+		if (props.color && !isWeakMode.value) {
+			const c = resolveThemeColor(props.color)
+			list.push(`background-color: ${c}; border-color: ${c}`)
+		}
+		if (props.customStyle) {
+			list.push(props.customStyle)
+		}
+		return list.join('; ')
+	})
+
+	/** 按钮/图标高度基准（自定义 height 优先于 size 档位），用于图标与加载尺寸自动匹配 */
+	const baseSize = computed<number>(() => {
+		if (props.height !== '' && props.height !== undefined) {
+			const n = parseFloat(String(props.height))
+			if (!isNaN(n)) return n
+		}
+		return props.size === 'large' ? 48 : props.size === 'small' ? 32 : props.size === 'mini' ? 24 : 40
+	})
+
+	/** 默认插槽存在性（蒸汽模式运行时读不到插槽文本内容，动态文本请用 textValue 属性） */
+	const slotHasText = computed<boolean>(() => !!slots.default)
+
+	/** textValue 经 auto-insert-space 处理后的文本 */
+	const propText = computed<string>(() => {
+		const t = props.textValue
+		if (props.autoInsertSpace && t.length === 2 && /[\u4e00-\u9fa5]{2}/.test(t)) {
+			return t[0] + ' ' + t[1]
+		}
+		return t
+	})
+
+	/** 是否渲染 propText 文本节点：无插槽、非加载（或加载文案存在）、且有文本 */
+	const showText = computed<boolean>(() => {
+		if (slotHasText.value) return false
+		if (props.loading) return !!props.loadingText
+		return !!propText.value
+	})
+
+	/** 文字内联样式：fontSize / textColor / bold */
+	const textStyle = computed<string>(() => {
+		const list: string[] = []
+		if (props.fontSize !== '' && props.fontSize !== undefined) {
+			list.push(`font-size: ${addUnit(props.fontSize, unit)}`)
+		}
+		const tc = props.textColor
+		if (tc) {
+			list.push(`color: ${resolveThemeColor(tc)}`)
+		} else if (props.color && isWeakMode.value) {
+			// 弱化形态 + 自定义主色：文字用主色
+			list.push(`color: ${resolveThemeColor(props.color)}`)
+		}
+		if (props.bold) {
+			list.push('font-weight: bold')
+		}
+		return list.join('; ')
+	})
+
+	const textClasses = computed<string>(() => {
+		const prefix = props.link ? 'xq-button__text--link-' : props.text ? 'xq-button__text--textbtn-' : props.plain ? 'xq-button__text--plain-' : 'xq-button__text--'
+		return ['xq-button__text', `${prefix}${resolvedType.value}`, `xq-button__text--${props.size}`].join(' ')
+	})
+
+	/** 内置图标名（不在码点表内则退回插槽/不渲染） */
+	const iconName = computed<string>(() => {
+		if (!props.icon || props.loading) return ''
+		return getIconCode(props.icon) ? props.icon : ''
+	})
+
+	/** 图标字号：iconSize 优先，否则按按钮尺寸自动匹配 */
+	const iconFontSize = computed<string | number>(() => {
+		if (props.iconSize !== '' && props.iconSize !== undefined) return props.iconSize
+		return Math.round(baseSize.value * 0.45)
+	})
+
+	const iconThemeColor = computed<string>(() => props.iconColor || props.textColor || (props.color && isWeakMode.value ? props.color : ''))
+
+	const showIcon = computed<boolean>(() => !props.loading && (!!iconName.value || !!slots.icon))
+
+	/** 图标 / 加载容器：尾随 margin 仅在其后有内容时需要；纯图标按钮去掉以保持居中 */
+	const iconWrapClasses = computed<string>(() => {
+		const hasTail = slotHasText.value || showText.value || !!slots.content
+		return ['xq-button__icon', hasTail ? 'xq-button__icon--tail' : ''].filter(Boolean).join(' ')
+	})
+
+	/**
+	 * 纯图标按钮的垂直补偿：图标字体基线位于行盒底部（Material Symbols
+	 * ascent 1.11em / descent 0.11em，行高 1 时基线贴盒底），字形墨迹中心
+	 * 比行盒中心高 0.5px@18px（canvas 像素扫描实测），向下平移该校正值。
+	 */
+	const ICON_VERTICAL_OFFSET_EM = 0.028
+	const iconWrapStyle = computed<string>(() => {
+		const alone = !slotHasText.value && !showText.value && !slots.content && !props.loading
+		if (!alone || ICON_VERTICAL_OFFSET_EM === 0) return ''
+		const offset = Math.round(iconFontSize.value * ICON_VERTICAL_OFFSET_EM * 10) / 10
+		return `position: relative; top: ${offset}px`
+	})
+
+	/** 加载转圈：view + 单边 border + 圆角 50%，旋转动画 */
+	const loadingRingSize = computed<number>(() => {
+		if (props.loadingSize !== '' && props.loadingSize !== undefined) {
+			const n = parseFloat(String(props.loadingSize))
+			if (!isNaN(n)) return n
+		}
+		return Math.round(baseSize.value * 0.375)
+	})
+
+	const loadingRingStyle = computed<string>(() => {
+		const list: string[] = [`width: ${addUnit(loadingRingSize.value, unit)}`, `height: ${addUnit(loadingRingSize.value, unit)}`]
+		const weakColor = props.textColor || (props.color && isWeakMode.value ? props.color : '')
+		if (weakColor) {
+			list.push(`border-color: ${resolveThemeColor(weakColor)}`)
+		} else if (resolvedType.value === 'default') {
+			list.push('border-color: var(--xq-text-color, #303133)')
+		} else {
+			list.push('border-color: var(--xq-text-color-inverse, #ffffff)')
+		}
+		list.push('border-top-color: rgba(0, 0, 0, 0)')
+		return list.join('; ')
+	})
+
+	const loadingClasses = computed<string>(() => {
+		const hasTail = slotHasText.value || showText.value || !!slots.content
+		return ['xq-button__loading', hasTail ? 'xq-button__loading--tail' : ''].filter(Boolean).join(' ')
+	})
+
+	/** 按压态 */
+	const hoverEnabled = computed<boolean>(() => interactive.value)
+	const hoverClassName = computed<string>(() => props.hoverClass || 'xq-button--hover')
+
+	/** 节流 + 防抖点击：throttleTime 毫秒内只触发一次；debounceTime 毫秒后停止点击才触发 */
+	const lastClickTime = ref(0)
+	let debounceTimer = -1
+	const onClick = (event: UniPointerEvent) => {
+		if (!interactive.value) {
+			return
+		}
+		if (props.throttleTime > 0) {
+			const now = Date.now()
+			if (now - lastClickTime.value < props.throttleTime) {
+				return
+			}
+			lastClickTime.value = now
+		}
+		if (props.debounceTime > 0) {
+			if (debounceTimer !== -1) {
+				clearTimeout(debounceTimer)
+			}
+			debounceTimer = setTimeout(() => {
+				debounceTimer = -1
+				emit('click', event)
+			}, props.debounceTime)
+			return
+		}
+		emit('click', event)
+	}
+</script>
+
+<style lang="scss">
+	/* 单类选择器的优先级按 class 属性中的书写顺序决定，后写的优先级高。
+	   因此 classes 中 text/link/plain/block/disabled 与组位置修饰符必须排在 type / size / shape 之后。 */
+
+	.xq-button {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		height: var(--xq-button-height, 40px);
+		padding: 0 16px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: rgba(0, 0, 0, 0);
+		border-radius: var(--xq-border-radius-round, 999px);
+	}
+
+	/* 按钮组内：按组内位置贴合（xq-button-group 注入分配，App 端无伪类选择器的替代方案）。
+	   规则必须在样式表末尾：同名优先级按样式表顺序取胜，需压过 shape 的 border-radius 简写。 */
+
+	/* 类型：背景与边框 */
+	.xq-button--default {
+		background-color: var(--xq-bg-color-white, #ffffff);
+		border-color: var(--xq-border-color, #dcdfe6);
+	}
+
+	.xq-button--primary {
+		background-color: var(--xq-color-primary, #4080ff);
+		border-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-button--success {
+		background-color: var(--xq-color-success, #18b668);
+		border-color: var(--xq-color-success, #18b668);
+	}
+
+	.xq-button--warning {
+		background-color: var(--xq-color-warning, #ff9f1a);
+		border-color: var(--xq-color-warning, #ff9f1a);
+	}
+
+	.xq-button--error {
+		background-color: var(--xq-color-error, #fa5151);
+		border-color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-button--info {
+		background-color: var(--xq-color-info, #909399);
+		border-color: var(--xq-color-info, #909399);
+	}
+
+	/* 尺寸 */
+	.xq-button--large {
+		height: var(--xq-button-height-large, 48px);
+	}
+
+	.xq-button--small {
+		height: var(--xq-button-height-small, 32px);
+		padding: 0 12px;
+	}
+
+	.xq-button--mini {
+		height: var(--xq-button-height-mini, 24px);
+		padding: 0 8px;
+	}
+
+	/* 形状 */
+	.xq-button--square {
+		border-radius: var(--xq-border-radius-base, 6px);
+	}
+
+	.xq-button--circle {
+		padding: 0;
+		border-radius: var(--xq-border-radius-round, 999px);
+	}
+
+	.xq-button--circle.xq-button--normal {
+		width: var(--xq-button-height, 40px);
+	}
+
+	.xq-button--circle.xq-button--large {
+		width: var(--xq-button-height-large, 48px);
+	}
+
+	.xq-button--circle.xq-button--small {
+		width: var(--xq-button-height-small, 32px);
+	}
+
+	.xq-button--circle.xq-button--mini {
+		width: var(--xq-button-height-mini, 24px);
+	}
+
+	/* 弱化形态公共：透明背景 */
+	.xq-button--plain,
+	.xq-button--text,
+	.xq-button--link {
+		background-color: rgba(0, 0, 0, 0);
+	}
+
+	/* text 文字按钮：无边框；bg 开启时显示浅色背景 */
+	.xq-button--text {
+		border-color: rgba(0, 0, 0, 0);
+	}
+
+	.xq-button--text.xq-button--bg {
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	/* link 链接按钮：无边框 */
+	.xq-button--link {
+		border-color: rgba(0, 0, 0, 0);
+		padding: 0 8px;
+	}
+
+	/* 虚线边框；App 端（Android/鸿蒙）退化实线 */
+	.xq-button--dashed {
+		border-style: dashed;
+	}
+
+	/* #ifdef APP-ANDROID || APP-HARMONY */
+	.xq-button--dashed {
+		border-style: solid;
+	}
+	/* #endif */
+
+	/* 非细边框 */
+	.xq-button--bold-border {
+		border-width: 2px;
+	}
+
+	.xq-button--block {
+		width: 100%;
+	}
+
+	.xq-button--disabled {
+		opacity: 0.5;
+	}
+
+	.xq-button--hover {
+		opacity: 0.75;
+	}
+
+	/* 图标与加载：默认无尾随间距（纯图标 / 纯加载保持居中），后跟文字时加 --tail */
+	.xq-button__icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-button__icon--tail {
+		margin-right: 4px;
+	}
+
+	.xq-button__loading {
+		box-sizing: border-box;
+		border-width: 2px;
+		border-style: solid;
+		border-color: rgba(255, 255, 255, 0.9);
+		border-top-color: rgba(0, 0, 0, 0);
+		border-radius: var(--xq-border-radius-round, 999px);
+		animation: xq-button-spin 0.8s linear infinite;
+	}
+
+	.xq-button__loading--tail {
+		margin-right: 4px;
+	}
+
+	@keyframes xq-button-spin {
+		from {
+			transform: rotate(0deg);
+		}
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+	.xq-button__content {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	/* 文字：默认（非弱化）类型色 */
+	.xq-button__text {
+		line-height: 1;
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-button__text--primary {
+		color: var(--xq-text-color-inverse, #ffffff);
+	}
+
+	.xq-button__text--success {
+		color: var(--xq-text-color-inverse, #ffffff);
+	}
+
+	.xq-button__text--warning {
+		color: var(--xq-text-color-inverse, #ffffff);
+	}
+
+	.xq-button__text--error {
+		color: var(--xq-text-color-inverse, #ffffff);
+	}
+
+	.xq-button__text--info {
+		color: var(--xq-text-color-inverse, #ffffff);
+	}
+
+	/* 文字：镂空，使用类型色 */
+	.xq-button__text--plain-default {
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-button__text--plain-primary {
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-button__text--plain-success {
+		color: var(--xq-color-success, #18b668);
+	}
+
+	.xq-button__text--plain-warning {
+		color: var(--xq-color-warning, #ff9f1a);
+	}
+
+	.xq-button__text--plain-error {
+		color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-button__text--plain-info {
+		color: var(--xq-color-info, #909399);
+	}
+
+	/* 文字：text 文字按钮，使用类型色 */
+	.xq-button__text--textbtn-default {
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-button__text--textbtn-primary {
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-button__text--textbtn-success {
+		color: var(--xq-color-success, #18b668);
+	}
+
+	.xq-button__text--textbtn-warning {
+		color: var(--xq-color-warning, #ff9f1a);
+	}
+
+	.xq-button__text--textbtn-error {
+		color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-button__text--textbtn-info {
+		color: var(--xq-color-info, #909399);
+	}
+
+	/* 文字：link 链接按钮，使用类型色 */
+	.xq-button__text--link-default {
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-button__text--link-primary {
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-button__text--link-success {
+		color: var(--xq-color-success, #18b668);
+	}
+
+	.xq-button__text--link-warning {
+		color: var(--xq-color-warning, #ff9f1a);
+	}
+
+	.xq-button__text--link-error {
+		color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-button__text--link-info {
+		color: var(--xq-color-info, #909399);
+	}
+
+	/* 文字：尺寸 */
+	.xq-button__text--large {
+		font-size: var(--xq-font-size-lg, 16px);
+	}
+
+	.xq-button__text--small {
+		font-size: var(--xq-font-size-sm, 12px);
+	}
+
+	.xq-button__text--mini {
+		font-size: var(--xq-font-size-xs, 10px);
+	}
+
+	/* 按钮组内：按组内位置贴合（xq-button-group 注入分配，App 端无伪类选择器的替代方案）。
+	   规则必须在样式表末尾：同名优先级按样式表顺序取胜，需压过 shape 的 border-radius 简写。 */
+	.xq-button--group-first,
+	.xq-button--group-middle,
+	.xq-button--group-last,
+	.xq-button--group-single {
+		margin: 0;
+	}
+
+	.xq-button--group-first {
+		border-top-right-radius: 0;
+		border-bottom-right-radius: 0;
+	}
+
+	.xq-button--group-middle {
+		border-top-left-radius: 0;
+		border-bottom-left-radius: 0;
+		border-top-right-radius: 0;
+		border-bottom-right-radius: 0;
+		border-left-width: 0;
+	}
+
+	.xq-button--group-last {
+		border-top-left-radius: 0;
+		border-bottom-left-radius: 0;
+		border-left-width: 0;
+	}
+
+	.xq-button--group-single {
+		margin: 0;
+	}
+</style>

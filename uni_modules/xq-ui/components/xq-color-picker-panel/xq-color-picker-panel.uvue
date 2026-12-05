@@ -1,0 +1,542 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<!-- 饱和度 / 明度面板 -->
+		<view
+			class="xq-color-picker-panel__sv"
+			:style="svStyle"
+			@touchstart="onSvTouchStart"
+			@touchmove.stop="onSvTouchMove"
+			@touchend="onSvTouchEnd"
+			@touchcancel="onSvTouchEnd"
+		>
+			<view class="xq-color-picker-panel__sv-white"></view>
+			<view class="xq-color-picker-panel__sv-black"></view>
+			<view class="xq-color-picker-panel__sv-thumb" :style="svThumbStyle"></view>
+		</view>
+
+		<!-- 色相滑块 -->
+		<view
+			class="xq-color-picker-panel__track"
+			@touchstart="onHueTouchStart"
+			@touchmove.stop="onHueTouchMove"
+			@touchend="onHueTouchEnd"
+			@touchcancel="onHueTouchEnd"
+		>
+			<view class="xq-color-picker-panel__hue-bar"></view>
+			<view class="xq-color-picker-panel__thumb" :style="hueThumbStyle"></view>
+		</view>
+
+		<!-- 透明度滑块 -->
+		<view
+			v-if="showAlpha"
+			class="xq-color-picker-panel__track"
+			@touchstart="onAlphaTouchStart"
+			@touchmove.stop="onAlphaTouchMove"
+			@touchend="onAlphaTouchEnd"
+			@touchcancel="onAlphaTouchEnd"
+		>
+			<view class="xq-color-picker-panel__alpha-checker">
+				<view class="xq-color-picker-panel__alpha-color" :style="alphaColorStyle"></view>
+			</view>
+			<view class="xq-color-picker-panel__thumb" :style="alphaThumbStyle"></view>
+		</view>
+
+		<!-- 预定义颜色 -->
+		<view v-if="predefineItems.length > 0" class="xq-color-picker-panel__predefine">
+			<view
+				v-for="(item, idx) in predefineItems"
+				:key="'pd' + idx"
+				class="xq-color-picker-panel__predefine-item"
+				:style="item.style"
+				@click.stop="onPredefineClick(item)"
+			></view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, ref, watch } from 'vue'
+	import { getRect } from '../../libs/function/getRect'
+	import {
+		clampAlpha,
+		formatAuto,
+		formatColor,
+		parseColor,
+		type XqColorFormat,
+		type XqColorHsv,
+	} from '../../libs/function/colorPicker'
+
+	defineOptions({ name: 'xq-color-picker-panel' })
+
+	/** 预定义颜色项 */
+	interface PredefineItem {
+		/** 色块样式（背景色，含透明度时叠加棋盘格） */
+		style: string
+		/** 原始颜色字符串 */
+		color: string
+		/** 解析失败（置灰） */
+		invalid: boolean
+	}
+
+	interface Props {
+		/** 绑定值（v-model）：支持 hex / rgba / hsl / hsv 等格式字符串 */
+		modelValue?: string
+		/** 是否显示透明度滑块 */
+		showAlpha?: boolean
+		/** 写入 v-model 的颜色格式：hex | hexa | rgb | rgba | hsl | hsla | hsv | hsva；留空按绑定值原始形态回写 */
+		colorFormat?: string
+		/** 预定义颜色（颜色字符串数组），点击后立即应用并提交 */
+		predefine?: string[]
+		/** 是否禁用 */
+		disabled?: boolean
+		/** 面板是否带边框与背景 */
+		border?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: '',
+		showAlpha: false,
+		colorFormat: '',
+		predefine: () => [],
+		disabled: false,
+		border: true,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: string): void
+		/** 绑定值变化（提交语义：拖动结束 / 点选预定义色） */
+		(e: 'change', value: string): void
+		/** 面板中当前显示颜色变化（拖动过程中实时派发） */
+		(e: 'active-change', value: string): void
+	}>()
+
+	const instance = getCurrentInstance()
+
+	/** 当前显示的颜色状态（面板中的"临时色"） */
+	const hsv = ref<XqColorHsv>({ h: 0, s: 0, v: 100, a: 1 })
+	/** 原始值是否携带 alpha（决定未指定 color-format 时的回写格式） */
+	const hasAlpha = ref(false)
+
+	// ---------- 拖动定位 ----------
+	const svWidth = ref(0)
+	const svHeight = ref(0)
+	const svLeft = ref(0)
+	const svTop = ref(0)
+	const hueWidth = ref(0)
+	const hueLeft = ref(0)
+	const alphaWidth = ref(0)
+	const alphaLeft = ref(0)
+
+	/** 本次触摸是否已成功定位（拿到区域 rect），决定是否继续处理 move/end */
+	const dragging = ref(false)
+
+	const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
+
+	const firstTouch = (event: TouchEvent): { x: number; y: number } => {
+		const touch =
+			event.touches && event.touches.length > 0
+				? event.touches[0]
+				: event.changedTouches && event.changedTouches.length > 0
+					? event.changedTouches[0]
+					: null
+		if (!touch) return { x: Number.NaN, y: Number.NaN }
+		return { x: touch.clientX, y: touch.clientY }
+	}
+
+	const querySv = () => {
+		getRect('.xq-color-picker-panel__sv', instance)
+			.then((rect) => {
+				if (rect && !Array.isArray(rect)) {
+					svWidth.value = rect.width
+					svHeight.value = rect.height
+					svLeft.value = rect.left
+					svTop.value = rect.top
+				}
+			})
+			.catch(() => {})
+	}
+
+	const queryHue = () => {
+		getRect('.xq-color-picker-panel__track', instance)
+			.then((rect) => {
+				if (rect && !Array.isArray(rect)) {
+					hueWidth.value = rect.width
+					hueLeft.value = rect.left
+				}
+			})
+			.catch(() => {})
+	}
+
+	/** 透明度滑块是第二个 .xq-color-picker-panel__track */
+	const queryAlpha = () => {
+		getRect('.xq-color-picker-panel__track', instance, true)
+			.then((rects) => {
+				if (rects && Array.isArray(rects) && rects.length > 1) {
+					const rect = rects[rects.length - 1]
+					alphaWidth.value = rect.width
+					alphaLeft.value = rect.left
+				}
+			})
+			.catch(() => {})
+	}
+
+	// ---------- 回写 ----------
+	const outFormat = computed<XqColorFormat | ''>(() => {
+		const raw = props.colorFormat.trim().toLowerCase()
+		const allowed: XqColorFormat[] = ['hex', 'hexa', 'rgb', 'rgba', 'hsl', 'hsla', 'hsv', 'hsva']
+		return allowed.indexOf(raw as XqColorFormat) !== -1 ? (raw as XqColorFormat) : ''
+	})
+
+	const outValue = computed<string>(() => {
+		const h = hsv.value
+		if (outFormat.value !== '') return formatColor(h, outFormat.value)
+		return formatAuto(h, hasAlpha.value || props.showAlpha)
+	})
+
+	/** 拖动中：实时派发 active-change；结束时提交 v-model + change */
+	const emitActive = () => {
+		emit('active-change', outValue.value)
+	}
+
+	const emitCommit = () => {
+		const value = outValue.value
+		emit('update:modelValue', value)
+		emit('change', value)
+	}
+
+	// ---------- 外部值同步 ----------
+	watch(
+		() => props.modelValue,
+		(val) => {
+			const parsed = parseColor(`${val ?? ''}`)
+			if (parsed) {
+				hsv.value = { h: parsed.h, s: parsed.s, v: parsed.v, a: parsed.a }
+				hasAlpha.value = parsed.hasAlpha
+			}
+		},
+		{ immediate: true },
+	)
+
+	// ---------- 饱和度 / 明度面板 ----------
+	const applySv = (x: number, y: number) => {
+		if (svWidth.value <= 0 || svHeight.value <= 0) return
+		const s = clamp(((x - svLeft.value) / svWidth.value) * 100, 0, 100)
+		const v = clamp((1 - (y - svTop.value) / svHeight.value) * 100, 0, 100)
+		hsv.value = { h: hsv.value.h, s, v, a: hsv.value.a }
+		emitActive()
+	}
+
+	const onSvTouchStart = (event: TouchEvent) => {
+		if (props.disabled) return
+		const pos = firstTouch(event)
+		if (Number.isNaN(pos.x)) return
+		querySv()
+		// rect 查询是异步的：先用当前光标位置反推面板左上角，保证点击立即生效
+		if (svWidth.value <= 0 || svHeight.value <= 0) {
+			svLeft.value = pos.x - (hsv.value.s / 100) * 200
+			svTop.value = pos.y - (1 - hsv.value.v / 100) * 140
+			svWidth.value = 200
+			svHeight.value = 140
+		}
+		dragging.value = true
+		applySv(pos.x, pos.y)
+	}
+
+	const onSvTouchMove = (event: TouchEvent) => {
+		if (props.disabled || !dragging.value) return
+		const pos = firstTouch(event)
+		if (Number.isNaN(pos.x)) return
+		applySv(pos.x, pos.y)
+	}
+
+	const onSvTouchEnd = () => {
+		if (props.disabled || !dragging.value) return
+		dragging.value = false
+		emitCommit()
+	}
+
+	// ---------- 色相滑块 ----------
+	const applyHue = (x: number) => {
+		if (hueWidth.value <= 0) return
+		const h = clamp(((x - hueLeft.value) / hueWidth.value) * 360, 0, 360)
+		hsv.value = { h, s: hsv.value.s, v: hsv.value.v, a: hsv.value.a }
+		emitActive()
+	}
+
+	const onHueTouchStart = (event: TouchEvent) => {
+		if (props.disabled) return
+		const pos = firstTouch(event)
+		if (Number.isNaN(pos.x)) return
+		queryHue()
+		if (hueWidth.value <= 0) {
+			hueLeft.value = pos.x - (hsv.value.h / 360) * 200
+			hueWidth.value = 200
+		}
+		dragging.value = true
+		applyHue(pos.x)
+	}
+
+	const onHueTouchMove = (event: TouchEvent) => {
+		if (props.disabled || !dragging.value) return
+		const pos = firstTouch(event)
+		if (Number.isNaN(pos.x)) return
+		applyHue(pos.x)
+	}
+
+	const onHueTouchEnd = () => {
+		if (props.disabled || !dragging.value) return
+		dragging.value = false
+		emitCommit()
+	}
+
+	// ---------- 透明度滑块 ----------
+	const applyAlpha = (x: number) => {
+		if (alphaWidth.value <= 0) return
+		const a = clampAlpha((x - alphaLeft.value) / alphaWidth.value)
+		hsv.value = { h: hsv.value.h, s: hsv.value.s, v: hsv.value.v, a }
+		emitActive()
+	}
+
+	const onAlphaTouchStart = (event: TouchEvent) => {
+		if (props.disabled) return
+		const pos = firstTouch(event)
+		if (Number.isNaN(pos.x)) return
+		queryAlpha()
+		if (alphaWidth.value <= 0) {
+			alphaLeft.value = pos.x - hsv.value.a * 200
+			alphaWidth.value = 200
+		}
+		dragging.value = true
+		applyAlpha(pos.x)
+	}
+
+	const onAlphaTouchMove = (event: TouchEvent) => {
+		if (props.disabled || !dragging.value) return
+		const pos = firstTouch(event)
+		if (Number.isNaN(pos.x)) return
+		applyAlpha(pos.x)
+	}
+
+	const onAlphaTouchEnd = () => {
+		if (props.disabled || !dragging.value) return
+		dragging.value = false
+		emitCommit()
+	}
+
+	// ---------- 预定义颜色 ----------
+	const predefineItems = computed<PredefineItem[]>(() => {
+		return props.predefine.map((raw) => {
+			const parsed = parseColor(`${raw}`)
+			if (!parsed) {
+				return { style: 'background-color: rgba(0,0,0,0.08);', color: `${raw}`, invalid: true }
+			}
+			const bg = parsed.a < 1 ? formatColor(parsed, 'rgba') : formatColor(parsed, 'hex')
+			return { style: `background-color: ${bg};`, color: `${raw}`, invalid: false }
+		})
+	})
+
+	const onPredefineClick = (item: PredefineItem) => {
+		if (props.disabled || item.invalid) return
+		const parsed = parseColor(item.color)
+		if (!parsed) return
+		hsv.value = { h: parsed.h, s: parsed.s, v: parsed.v, a: parsed.a }
+		hasAlpha.value = parsed.hasAlpha
+		emit('active-change', outValue.value)
+		emitCommit()
+	}
+
+	// ---------- 样式 ----------
+	const rootClasses = computed<string>(() => {
+		return [
+			'xq-color-picker-panel',
+			props.border ? 'xq-color-picker-panel--border' : '',
+			props.disabled ? 'xq-color-picker-panel--disabled' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const svStyle = computed<string>(() => {
+		const { r, g, b } = hueRgb.value
+		return `background-color: rgb(${r}, ${g}, ${b});`
+	})
+
+	/** 当前色相处的纯色（SV 面板底色） */
+	const hueRgb = computed<{ r: number; g: number; b: number }>(() => {
+		// 色相纯色 = 饱和度 100% / 明度 100%
+		const hex = formatColor({ h: hsv.value.h, s: 100, v: 100, a: 1 }, 'hex')
+		const r = parseInt(hex.slice(1, 3), 16)
+		const g = parseInt(hex.slice(3, 5), 16)
+		const b = parseInt(hex.slice(5, 7), 16)
+		return { r, g, b }
+	})
+
+	const svThumbStyle = computed<string>(() => {
+		const left = clamp(hsv.value.s, 0, 100)
+		const top = clamp(100 - hsv.value.v, 0, 100)
+		return `left: ${left}%; top: ${top}%; border-color: #ffffff;`
+	})
+
+	const hueThumbStyle = computed<string>(() => {
+		const left = clamp((hsv.value.h / 360) * 100, 0, 100)
+		return `left: ${left}%;`
+	})
+
+	const alphaThumbStyle = computed<string>(() => {
+		const left = clamp(hsv.value.a * 100, 0, 100)
+		return `left: ${left}%;`
+	})
+
+	const alphaColorStyle = computed<string>(() => {
+		const { r, g, b } = hueRgb.value
+		return `background-image: linear-gradient(to right, rgba(${r}, ${g}, ${b}, 0), rgba(${r}, ${g}, ${b}, 1));`
+	})
+</script>
+
+<style lang="scss">
+	.xq-color-picker-panel {
+		display: flex;
+		flex-direction: column;
+		padding: 8px;
+		box-sizing: border-box;
+		width: 320px;
+	}
+
+	.xq-color-picker-panel--border {
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: 6px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-color-picker-panel--disabled {
+		opacity: 0.55;
+	}
+
+	/* 饱和度 / 明度面板：底色为当前色相纯色，覆盖白色渐变（右→左） */
+	.xq-color-picker-panel__sv {
+		position: relative;
+		width: 100%;
+		height: 140px;
+		border-radius: 6px;
+		overflow: hidden;
+		margin-bottom: 12px;
+	}
+
+	.xq-color-picker-panel__sv-white {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		background-image: linear-gradient(to right, #ffffff, rgba(255, 255, 255, 0));
+	}
+
+	/* 明度层：上透明下黑，与白色层、色相底色叠出标准 HSV 选区 */
+	.xq-color-picker-panel__sv-black {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0), #000000);
+	}
+
+	.xq-color-picker-panel__sv-thumb {
+		position: absolute;
+		width: 12px;
+		height: 12px;
+		margin-left: -6px;
+		margin-top: -6px;
+		border-radius: 999px;
+		border-width: 2px;
+		border-style: solid;
+		border-color: #ffffff;
+		box-shadow: 0 0 2px rgba(0, 0, 0, 0.35);
+	}
+
+	/* 色相 / 透明度滑块轨道 */
+	.xq-color-picker-panel__track {
+		position: relative;
+		width: 100%;
+		height: 18px;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 12px;
+	}
+
+	.xq-color-picker-panel__hue-bar {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		border-radius: 999px;
+		background-image: linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000);
+	}
+
+	/* 透明度轨道：棋盘格底 + 当前色相渐变 */
+	.xq-color-picker-panel__alpha-checker {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		border-radius: 999px;
+		overflow: hidden;
+		background-color: #ffffff;
+		/* 用 repeating-conic 不可靠，双 linear 棋盘在 App/Web 均可渲染 */
+		background-image:
+			linear-gradient(45deg, #c0c4cc 25%, transparent 25%, transparent 75%, #c0c4cc 75%),
+			linear-gradient(45deg, #c0c4cc 25%, transparent 25%, transparent 75%, #c0c4cc 75%);
+		background-size: 12px 12px;
+		background-position: 0 0, 6px 6px;
+	}
+
+	.xq-color-picker-panel__alpha-color {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+	}
+
+	.xq-color-picker-panel__thumb {
+		position: absolute;
+		top: 50%;
+		width: 14px;
+		height: 14px;
+		margin-left: -7px;
+		margin-top: -7px;
+		border-radius: 999px;
+		border-width: 2px;
+		border-style: solid;
+		border-color: #ffffff;
+		background-color: transparent;
+		box-shadow: 0 0 2px rgba(0, 0, 0, 0.35);
+	}
+
+	/* 预定义颜色 */
+	.xq-color-picker-panel__predefine {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 2px;
+	}
+
+	.xq-color-picker-panel__predefine-item {
+		width: 20px;
+		height: 20px;
+		margin: 4px 8px 0 0;
+		border-radius: 4px;
+	}
+</style>

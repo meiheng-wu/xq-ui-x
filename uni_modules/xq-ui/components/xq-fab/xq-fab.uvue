@@ -1,0 +1,325 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle">
+		<!-- 展开时的全屏透明遮罩：点外部收回（跨端；不阻断滚动的极薄拦截） -->
+		<view
+			v-if="expandedValue && closeOnClickOutside"
+			class="xq-fab__mask"
+			@click="onMaskClick"
+		></view>
+		<view v-if="actions.length > 0 && expandedValue" :class="listClasses">
+			<view
+				v-for="(action, index) in actions"
+				:key="index"
+				:class="itemClasses(index)"
+				@click.stop="onActionClick(action, index)"
+			>
+				<text v-if="action.text !== undefined && action.text !== ''" class="xq-fab__item-text" :style="actionTextStyle(action)">{{ action.text }}</text>
+				<text v-if="action.icon !== undefined && action.icon !== ''" :class="iconClasses(action)" :style="actionTextStyle(action)">{{ action.icon }}</text>
+			</view>
+		</view>
+		<view :class="triggerClasses" @click.stop="onTriggerClick">
+			<text class="xq-fab__trigger-icon" :style="triggerStyle">{{ expanded ? '✕' : (triggerIcon === '' ? '+' : triggerIcon) }}</text>
+			<text v-if="triggerText !== '' && !expanded" class="xq-fab__trigger-text" :style="triggerStyle">{{ triggerText }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref } from 'vue'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import type { XqFabAction } from './types'
+
+	defineOptions({ name: 'xq-fab' })
+
+	interface Props {
+		/** 展开的子按钮列表，为空时仅主按钮 */
+		actions?: XqFabAction[]
+		/** 主按钮图标，默认 +，展开后变 ✕ */
+		triggerIcon?: string
+		/** 主按钮文字（icon 之后追加，如"发布"） */
+		triggerText?: string
+		/** 主按钮背景色，主题色名或色值 */
+		bgColor?: string
+		/** 主按钮图标/文字颜色 */
+		color?: string
+		/** 是否默认展开 */
+		expanded?: boolean
+		/** 水平方向位置 */
+		direction?: 'up' | 'down'
+		/** 距右侧距离，数字按 px */
+		right?: number
+		/** 距底部距离，数字按 px */
+		bottom?: number
+		/** 点击组件外部时是否自动收起 */
+		closeOnClickOutside?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		actions: () => [],
+		triggerIcon: '',
+		triggerText: '',
+		bgColor: '',
+		color: '',
+		expanded: false,
+		direction: 'up',
+		right: 20,
+		bottom: 80,
+		closeOnClickOutside: true,
+		customClass: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:expanded', value: boolean): void
+		(e: 'trigger'): void
+		(e: 'select', action: XqFabAction, index: number): void
+	}>()
+
+	const innerExpanded = ref(props.expanded)
+
+	const expandedValue = computed<boolean>(() => innerExpanded.value)
+
+	const bgColorValue = computed<string>(() => {
+		if (props.bgColor === '') return 'var(--xq-color-primary, #4080ff)'
+		return resolveThemeColor(props.bgColor)
+	})
+
+	const colorValue = computed<string>(() => {
+		if (props.color === '') return '#ffffff'
+		return resolveThemeColor(props.color)
+	})
+
+	const rootClasses = computed<string>(() => {
+		return [
+			'xq-fab',
+			`xq-fab--${props.direction}`,
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		return `right: ${props.right}px; bottom: ${props.bottom}px;`
+	})
+
+	const triggerStyle = computed<string>(() => {
+		return `color: ${colorValue.value};`
+	})
+
+	const actionTextStyle = (action: XqFabAction): string => {
+		if (action.color === undefined || action.color === '') return ''
+		return `color: ${resolveThemeColor(action.color)};`
+	}
+
+	const listClasses = computed<string>(() => {
+		return [
+			'xq-fab__list',
+			props.direction === 'down' ? 'xq-fab__list--down' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const itemClasses = (index: number): string => {
+		return [
+			'xq-fab__item',
+			index === 0 ? 'xq-fab__item--first' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const iconClasses = (action: XqFabAction): string => {
+		const hasText = action.text !== undefined && action.text !== ''
+		return [
+			'xq-fab__item-icon',
+			hasText ? '' : 'xq-fab__item-icon--solo',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const triggerClasses = computed<string>(() => {
+		return [
+			'xq-fab__trigger',
+			props.triggerText !== '' ? 'xq-fab__trigger--text' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const onTriggerClick = () => {
+		if (props.actions.length === 0) {
+			// 无子按钮时直接作为普通按钮使用
+			emit('trigger')
+			return
+		}
+		innerExpanded.value = !innerExpanded.value
+		emit('update:expanded', innerExpanded.value)
+	}
+
+	const onActionClick = (action: XqFabAction, index: number) => {
+		emit('select', action, index)
+		innerExpanded.value = false
+		emit('update:expanded', false)
+	}
+
+	/* ================= 点外收回 ================= */
+
+	/** 遮罩点击：收起并同步 v-model（组件内冒泡点击天然排除自身） */
+	const onMaskClick = (): void => {
+		innerExpanded.value = false
+		emit('update:expanded', false)
+	}
+
+	const instance = getCurrentInstance()
+	let outsideBound = false
+
+	/** Web 端补充捕获级 document 监听：覆盖遮罩外拖拽松手等 pointerdown 场景 */
+	const onDocPointer = (e: Event): void => {
+		if (!innerExpanded.value || !props.closeOnClickOutside) return
+		const target = e.target as Node | null
+		const root = instance?.proxy?.$el as Node | null
+		if (target && root && typeof root.contains === 'function' && root.contains(target)) return
+		innerExpanded.value = false
+		emit('update:expanded', false)
+	}
+
+	const bindOutside = (): void => {
+		// #ifdef WEB
+		if (!outsideBound && typeof document !== 'undefined') {
+			document.addEventListener('pointerdown', onDocPointer, true)
+			outsideBound = true
+		}
+		// #endif
+	}
+
+	const unbindOutside = (): void => {
+		// #ifdef WEB
+		if (outsideBound && typeof document !== 'undefined') {
+			document.removeEventListener('pointerdown', onDocPointer, true)
+			outsideBound = false
+		}
+		// #endif
+	}
+
+	onMounted(() => {
+		// #ifdef WEB
+		bindOutside()
+		// #endif
+	})
+
+	onBeforeUnmount(() => {
+		// #ifdef WEB
+		unbindOutside()
+		// #endif
+	})
+
+	defineExpose({
+		open: () => { innerExpanded.value = true },
+		close: () => { innerExpanded.value = false },
+	})
+</script>
+
+<style lang="scss">
+	.xq-fab {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		position: fixed;
+		z-index: 860;
+	}
+
+	.xq-fab--up {
+		flex-direction: column;
+	}
+
+	.xq-fab--down {
+		flex-direction: column-reverse;
+	}
+
+	.xq-fab__mask {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		z-index: -1;
+		background-color: transparent;
+	}
+
+	.xq-fab__list {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		margin-bottom: 12px;
+	}
+
+	.xq-fab__list--down {
+		margin-bottom: 0;
+		margin-top: 12px;
+	}
+
+	.xq-fab__item {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-top: 10px;
+		padding: 8px 14px;
+		border-radius: var(--xq-border-radius-round, 999px);
+		background-color: var(--xq-bg-color-white, #ffffff);
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+	}
+
+	.xq-fab__item--first {
+		margin-top: 0;
+	}
+
+	.xq-fab__item-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-fab__item-icon {
+		margin-left: 4px;
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-fab__item-icon--solo {
+		margin-left: 0;
+	}
+
+	.xq-fab__trigger {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 48px;
+		height: 48px;
+		border-radius: var(--xq-border-radius-round, 999px);
+		background-color: var(--xq-color-primary, #4080ff);
+		box-shadow: 0 6px 16px rgba(64, 128, 255, 0.4);
+	}
+
+	.xq-fab__trigger-icon {
+		font-size: 22px;
+		line-height: 1;
+		color: #ffffff;
+	}
+
+	.xq-fab__trigger-text {
+		margin-left: 4px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: #ffffff;
+	}
+
+	.xq-fab__trigger--text {
+		width: auto;
+		height: 40px;
+		padding-left: 18px;
+		padding-right: 18px;
+	}
+</style>

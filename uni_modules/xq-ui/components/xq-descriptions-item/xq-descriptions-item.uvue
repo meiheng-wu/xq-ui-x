@@ -1,0 +1,450 @@
+<template>
+	<!-- 根格：无边框 / 垂直时承载整项；border 横向时为「前导占位段+标签+内容」的行内盒 -->
+	<view :class="rootClasses" :style="cellStyle">
+		<!-- border 横向行首且 colStart>0：前导占位段补出被跨行格占据的列，
+		     并兼任 rowspan 合并延续段（左/右/下描边、无上边框、透明底），与首行本体拼出合并大格 -->
+		<view v-if="showLeadingSpacer" class="xq-descriptions-item__spacer" :style="spacerStyle"></view>
+		<template v-if="hasBorder && !isVertical">
+			<!-- 带边框横向：标签与内容各自成格（负 margin 折叠相邻边框） -->
+			<view :class="labelClasses" :style="labelBoxStyle">
+				<slot v-if="hasLabelSlot" name="label"></slot>
+				<text v-else class="xq-descriptions-item__label-text" :style="`font-size: ${labelTextSize}`">{{ label }}</text>
+			</view>
+			<view :class="contentClasses" :style="contentBoxStyle">
+				<slot></slot>
+			</view>
+		</template>
+		<template v-else>
+			<!-- 无边框 / 垂直：标签与内容纵向块级排布（标签在上、内容在下），横向无边框时保持同行左右排布 -->
+			<view :class="cellClasses">
+				<view :class="labelClasses" :style="labelBoxStyle">
+					<slot v-if="hasLabelSlot" name="label"></slot>
+					<text v-else class="xq-descriptions-item__label-text" :style="`font-size: ${labelTextSize}`">{{ label }}</text>
+				</view>
+				<view :class="contentClasses" :style="contentBoxStyle">
+					<slot></slot>
+				</view>
+			</view>
+		</template>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, inject, onMounted, onUnmounted, useSlots } from 'vue'
+	import type {
+		XqDescriptionsAlign,
+		XqDescriptionsItemDef,
+		XqDescriptionsProvide,
+	} from '../xq-descriptions/types'
+
+	defineOptions({ name: 'xq-descriptions-item' })
+
+	interface Props {
+		/** 标签文本 */
+		label?: string
+		/** 占据的列数（超出当行剩余列时截断） */
+		span?: number | string
+		/** 跨越的行数 */
+		rowspan?: number | string
+		/** 单元格宽度（无 border 时包含标签与内容） */
+		width?: string | number
+		/** 单元格最小宽度，剩余宽度按比例分配给设置了 min-width 的列 */
+		minWidth?: string | number
+		/** 单元格标签宽；未设置时与容器 label-width 相同，优先级高于容器 */
+		labelWidth?: string | number
+		/** 内容对齐方式（无 border 时对标签和内容均生效） */
+		align?: XqDescriptionsAlign
+		/** 标签对齐方式；不设置时使用内容对齐 */
+		labelAlign?: XqDescriptionsAlign | ''
+		/** 内容自定义类名 */
+		className?: string
+		/** 标签自定义类名 */
+		labelClassName?: string
+		/** 唯一标识；不传自动生成 */
+		name?: string | number
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		label: '',
+		span: 1,
+		rowspan: 1,
+		width: '',
+		minWidth: '',
+		labelWidth: '',
+		align: 'left',
+		labelAlign: '',
+		className: '',
+		labelClassName: '',
+		name: '',
+	})
+
+	const ctx = inject<XqDescriptionsProvide | null>('xqDescriptions', null)
+
+	/** 独立使用（无容器）时降级：单列全宽，保留标签/内容结构 */
+	const standalone = ctx === null
+
+	const slots = useSlots()
+	const hasLabelSlot = computed<boolean>(() => !!slots.label)
+
+	/** 实例唯一 key：name 优先，未传用组件实例 uid（避免多实例同名覆盖） */
+	const inst = getCurrentInstance()
+	const selfKey = computed<string>(() => (props.name === '' ? `__xq_desc_${inst?.uid ?? 0}` : `${props.name}`))
+
+	const toInt = (v: string | number, fallback: number): number => {
+		const n = typeof v === 'number' ? v : parseFloat(v)
+		return isNaN(n) ? fallback : Math.max(1, Math.floor(n))
+	}
+
+	const toWidth = (v: string | number): string => {
+		if (v === '') return ''
+		if (typeof v === 'number') return `${v}px`
+		// 静态属性（width="150" / label-width="76"）传入为字符串：纯数字补 px，带单位原样
+		const s = v.trim()
+		return /^[0-9]+(\.[0-9]+)?$/.test(s) ? `${s}px` : s
+	}
+
+	const snapshot = (): XqDescriptionsItemDef => ({
+		key: selfKey.value,
+		label: props.label,
+		span: toInt(props.span, 1),
+		rowspan: toInt(props.rowspan, 1),
+		width: toWidth(props.width),
+		minWidth: toWidth(props.minWidth),
+		labelWidth: toWidth(props.labelWidth),
+		align: props.align,
+		labelAlign: props.labelAlign,
+		className: props.className,
+		labelClassName: props.labelClassName,
+	})
+
+	onMounted(() => {
+		ctx?.registerItem(snapshot())
+	})
+
+	onUnmounted(() => {
+		ctx?.unregisterItem(selfKey.value)
+	})
+
+	/* ================= 容器状态 ================= */
+
+	const hasBorder = computed<boolean>(() => (standalone ? false : ctx!.border))
+	const isVertical = computed<boolean>(() => (standalone ? false : ctx!.direction === 'vertical'))
+	const sizeOf = computed<string>(() => (standalone ? 'normal' : ctx!.size))
+	const rowEnd = computed<boolean>(() => (standalone ? true : ctx!.isRowEnd(selfKey.value)))
+	const edge = computed<{ colStart: number; lineStart: boolean; rowStart: boolean; rowEnd: boolean; firstRow: boolean; lastRow: boolean; rowBelow: boolean }>(() =>
+		standalone
+			? { colStart: 0, lineStart: true, rowStart: true, rowEnd: true, firstRow: true, lastRow: true, rowBelow: false }
+			: ctx!.edgeInfoOf(selfKey.value)
+	)
+
+	/**
+	 * 前导占位段：border 横向「视觉行首格」且 colStart>0 时渲染。
+	 * 行首格根盒从行首（x=0）排布，占位段补出 [0, colStart) 被跨行格占据的列；
+	 * 同行中后段格子随 flex 流自然接排，不加任何偏移。
+	 */
+	const showLeadingSpacer = computed<boolean>(() =>
+		hasBorder.value && !isVertical.value && edge.value.lineStart && edge.value.colStart > 0
+	)
+
+	/**
+	 * 占位偏移（margin-left）：占位段方案的等价替代，用于无边框形态与垂直形态。
+	 * 仅「视觉行首格」按 colStart 个列宽（colStart/column*100%）左移跳过被跨行格占据的列；
+	 * border 横向不偏移（由前导占位段接管，避免双重补偿）。
+	 */
+	const useOffset = computed<boolean>(() =>
+		edge.value.lineStart && edge.value.colStart > 0 && !showLeadingSpacer.value
+	)
+
+	/**
+	 * 根格宽度：
+	 * - 前导占位段模式（border 横向行首 colStart>0）：根格含占位段，总宽 (colStart+span)/column
+	 * - 其余（无边框 / 垂直 / 普通行中后段格）：span/column
+	 * - 独立使用：100%
+	 */
+	const basisPercent = computed<string>(() => {
+		if (standalone) return '100%'
+		return showLeadingSpacer.value ? ctx!.rootWidthOf(selfKey.value) : ctx!.widthOf(selfKey.value)
+	})
+
+	const alignOf = (a: XqDescriptionsAlign | ''): string => {
+		if (a === 'center') return 'center'
+		if (a === 'right') return 'flex-end'
+		return 'flex-start'
+	}
+
+	const labelAlignFinal = computed<XqDescriptionsAlign>(() => {
+		if (props.labelAlign !== '') return props.labelAlign as XqDescriptionsAlign
+		return props.align
+	})
+
+	/** 标签宽优先级：子项 label-width > 容器 label-width > 未设置 */
+	const labelWidthFinal = computed<string>(() => {
+		if (props.labelWidth !== '') return toWidth(props.labelWidth)
+		if (!standalone && ctx!.labelWidth !== '') return ctx!.labelWidth
+		return ''
+	})
+
+	/* ================= 类名 / 样式（蒸汽模式：扁平单类，禁用 :not / 后代 / 复合选择器） ================= */
+
+	const rootClasses = computed<string>(() => {
+		return [
+			'xq-descriptions-item',
+			`xq-descriptions-item--${sizeOf.value}`,
+			hasBorder.value ? 'xq-descriptions-item--bordered' : 'xq-descriptions-item--plain',
+			isVertical.value ? 'xq-descriptions-item--vertical' : '',
+			rowEnd.value ? 'xq-descriptions-item--row-end' : '',
+			props.className,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const labelClasses = computed<string>(() => {
+		return [
+			'xq-descriptions-item__label',
+			hasBorder.value ? 'xq-descriptions-item__label--bordered' : 'xq-descriptions-item__label--plain',
+			isVertical.value ? 'xq-descriptions-item__label--vertical' : '',
+			props.labelClassName,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const contentClasses = computed<string>(() => {
+		return [
+			'xq-descriptions-item__content',
+			hasBorder.value ? 'xq-descriptions-item__content--bordered' : 'xq-descriptions-item__content--plain',
+			props.className,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	/** 标签内容容器：垂直时纵向块级（标签在上内容在下），横向无边框时同行左右排布 */
+	const cellClasses = computed<string>(() => {
+		return [
+			'xq-descriptions-item__cell',
+			isVertical.value ? 'xq-descriptions-item__cell--column' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const cellStyle = computed<string>(() => {
+		const styles: string[] = [`width: ${basisPercent.value}`]
+		if (props.minWidth !== '') styles.push(`min-width: ${toWidth(props.minWidth)}`)
+		if (props.width !== '' && !hasBorder.value) styles.push(`max-width: ${toWidth(props.width)}`)
+		if (useOffset.value) {
+			const offsetPercent = ((edge.value.colStart / (standalone ? 1 : ctx!.column)) * 100).toFixed(4)
+			styles.push(`margin-left: ${offsetPercent}%`)
+		}
+		return styles.join('; ')
+	})
+
+	const labelStyle = computed<string>(() => {
+		const styles: string[] = [`justify-content: ${alignOf(labelAlignFinal.value)}`]
+		const w = labelWidthFinal.value
+		if (w !== '') {
+			// 定宽标签不可收缩，保证多行内容下列宽稳定对齐（移动端核心诉求）
+			styles.push(`width: ${w}`, 'flex-shrink: 0')
+		}
+		return styles.join('; ')
+	})
+
+	const contentStyle = computed<string>(() => {
+		return `justify-content: ${alignOf(props.align)}`
+	})
+
+	/** size 梯度：标签字号 large 14 / default 14 / small 12 */
+	const labelTextSize = computed<string>(() =>
+		sizeOf.value === 'small' ? 'var(--xq-font-size-sm, 12px)' : 'var(--xq-font-size-base, 14px)'
+	)
+
+	/** size 梯度：bordered 单元格内边距 large 12x15 / default 8x11 / small 4x7 */
+	const borderedPadding = computed<string>(() => {
+		if (sizeOf.value === 'small') return '4px 7px'
+		if (sizeOf.value === 'large') return '12px 15px'
+		return '8px 11px'
+	})
+
+	/** size 梯度：无边框标签右间距 large 16 / default 16 / small 12 */
+	const plainLabelGap = computed<string>(() => (sizeOf.value === 'small' ? '12px' : '16px'))
+
+	/** size 梯度：无边框内容底部间距 large 16 / default 12 / small 8 */
+	const plainContentPaddingBottom = computed<string>(() => {
+		if (sizeOf.value === 'small') return '8px'
+		if (sizeOf.value === 'large') return '16px'
+		return '12px'
+	})
+
+	/** size 梯度：垂直标签底部间距 large 8 / default 6 / small 4 */
+	const verticalLabelPaddingBottom = computed<string>(() => {
+		if (sizeOf.value === 'small') return '4px'
+		if (sizeOf.value === 'large') return '8px'
+		return '6px'
+	})
+
+	/**
+	 * 边框折叠（border 横向）：相邻格负 margin 让双边框叠为单线（flex 等价于 border-collapse）。
+	 * - 非行首格左缩 1px、非首行格上缩 1px；内容格始终负左 margin 压住同项标签格的右边框
+	 * - rowspan 合并主格（rowBelow）：底边框置 0，让下方延续段（他格的前导占位段）接续
+	 */
+	const borderedOffset = computed<{ label: string; content: string }>(() => {
+		if (!hasBorder.value || isVertical.value) return { label: '', content: '' }
+		const label: string[] = []
+		const content: string[] = []
+		if (!edge.value.rowStart) label.push('margin-left: -1px')
+		if (!edge.value.firstRow) label.push('margin-top: -1px')
+		content.push('margin-left: -1px')
+		if (!edge.value.firstRow) content.push('margin-top: -1px')
+		return { label: label.join('; '), content: content.join('; ') }
+	})
+
+	const suppressBottom = computed<boolean>(() =>
+		hasBorder.value && !isVertical.value && edge.value.rowBelow
+	)
+
+	/**
+	 * 前导占位段样式：占 [0, colStart) 列宽；描左/右边框拼接合并大格侧面，
+	 * 下边框仅当被占列的跨行格在本行收尾（spacerInfoOf.borderBottom）；永无上边框（合并内部开放）。
+	 */
+	const spacerStyle = computed<string>(() => {
+		if (!showLeadingSpacer.value) return ''
+		const col = standalone ? 1 : ctx!.column
+		const parts: string[] = [
+			`width: ${((edge.value.colStart / col) * 100).toFixed(4)}%`,
+			'border-left-width: 1px',
+			'border-left-style: solid',
+			'border-left-color: var(--xq-border-color, #dcdfe6)',
+			'border-right-width: 1px',
+			'border-right-style: solid',
+			'border-right-color: var(--xq-border-color, #dcdfe6)',
+		]
+		const info = standalone ? null : ctx!.spacerInfoOf(selfKey.value)
+		if (info?.borderBottom) {
+			parts.push(
+				'border-bottom-width: 1px',
+				'border-bottom-style: solid',
+				'border-bottom-color: var(--xq-border-color, #dcdfe6)'
+			)
+		}
+		// 与同行其他格一致的上缩折叠，保证底边框水平对齐
+		if (!edge.value.firstRow) parts.push('margin-top: -1px')
+		return parts.join('; ')
+	})
+
+	const labelBoxStyle = computed<string>(() => {
+		const parts = [labelStyle.value]
+		if (hasBorder.value && !isVertical.value) {
+			parts.push(`padding: ${borderedPadding.value}`)
+			if (borderedOffset.value.label !== '') parts.push(borderedOffset.value.label)
+			if (suppressBottom.value) parts.push('border-bottom-width: 0')
+		} else if (hasBorder.value && isVertical.value) {
+			// 垂直带边框：标签整行成格；负上 margin 折叠上格底边框（首行除外）、负左 margin 折叠左格右边框（首列除外）
+			parts.push(`padding: ${borderedPadding.value}`)
+			if (!edge.value.firstRow) parts.push('margin-top: -1px')
+			if (!edge.value.rowStart) parts.push('margin-left: -1px')
+		} else {
+			parts.push(`margin-right: ${plainLabelGap.value}`)
+			if (isVertical.value) parts.push(`padding-bottom: ${verticalLabelPaddingBottom.value}`)
+		}
+		return parts.filter((p) => p !== '').join('; ')
+	})
+
+	const contentBoxStyle = computed<string>(() => {
+		const parts: string[] = [contentStyle.value]
+		if (hasBorder.value && !isVertical.value) {
+			parts.push(`padding: ${borderedPadding.value}`)
+			if (borderedOffset.value.content !== '') parts.push(borderedOffset.value.content)
+			if (suppressBottom.value) parts.push('border-bottom-width: 0')
+		} else if (hasBorder.value && isVertical.value) {
+			// 垂直带边框：内容整行成格；始终负上 margin 折叠同格标签的底边框，负左 margin 折叠左格（首列除外）
+			parts.push(`padding: ${borderedPadding.value}`)
+			parts.push('margin-top: -1px')
+			if (!edge.value.rowStart) parts.push('margin-left: -1px')
+		} else {
+			parts.push(`padding-bottom: ${plainContentPaddingBottom.value}`)
+		}
+		return parts.filter((p) => p !== '').join('; ')
+	})
+</script>
+
+<style lang="scss">
+	/* 全部为扁平单类选择器；尺寸 / 边框梯度经 script 计算后以内联样式下发（App 蒸汽模式兼容） */
+
+	.xq-descriptions-item {
+		display: flex;
+		flex-direction: row;
+		box-sizing: border-box;
+		/* 默认 stretch：同一行内标签格与内容格等高（底边框对齐），垂直模式内容格满宽 */
+		align-items: stretch;
+		min-width: 0;
+	}
+
+	.xq-descriptions-item--vertical {
+		flex-direction: column;
+	}
+
+	/* 前导占位段（rowspan 合并延续段）：透明底、不收缩、等高 */
+	.xq-descriptions-item__spacer {
+		flex-shrink: 0;
+		align-self: stretch;
+	}
+
+	/* 标签内容容器：横向无边框为同行左右排布，垂直时加 --column 纵向块级 */
+	.xq-descriptions-item__cell {
+		display: flex;
+		flex-direction: row;
+		align-items: flex-start;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.xq-descriptions-item__cell--column {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.xq-descriptions-item__label {
+		display: flex;
+		flex-direction: row;
+		box-sizing: border-box;
+	}
+
+	.xq-descriptions-item__content {
+		display: flex;
+		flex-direction: row;
+		align-items: flex-start;
+		box-sizing: border-box;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.xq-descriptions-item__label-text {
+		line-height: 23px;
+		color: var(--xq-text-color, #303133);
+		flex-shrink: 0;
+	}
+
+	/* 带边框形态：格子描边 + 标签底色（内边距 / 折叠偏移 / 合并抑制走内联样式） */
+	.xq-descriptions-item__label--bordered {
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		font-weight: bold;
+		color: var(--xq-text-color-content, #606266);
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.xq-descriptions-item__content--bordered {
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		color: var(--xq-text-color, #303133);
+	}
+
+	/* 垂直排列时标签撑满整行（扁平单类；labelStyle 内联的 width 仅在设置 labelWidth 时写入） */
+	.xq-descriptions-item__label--vertical {
+		width: 100%;
+	}
+</style>

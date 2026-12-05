@@ -1,0 +1,333 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle">
+		<view :class="boxClasses" :style="boxStyle" @click="onBoxClick">
+			<view v-if="isChecked" class="xq-radio__dot" :style="dotStyle" />
+		</view>
+		<view v-if="label !== '' || hasSlot" class="xq-radio__label-wrap" @click="onLabelClick">
+			<text :class="labelClasses" :style="labelStyle"><slot>{{ label }}</slot></text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, inject, ref, useSlots, watch } from 'vue'
+	import type { Ref } from 'vue'
+	import type { XqRadioName, XqRadioSize } from './types'
+
+	defineOptions({ name: 'xq-radio' })
+
+	interface RadioGroupContext {
+		value: Ref<XqRadioName>
+		disabled: Ref<boolean>
+		shape: Ref<'circle' | 'square' | ''>
+		size: Ref<XqRadioSize | ''>
+		activeColor: Ref<string>
+		iconSize: Ref<string | number>
+		labelSize: Ref<string | number>
+		labelDisabled: Ref<boolean>
+		width: Ref<string | number>
+		select: (name: XqRadioName) => void
+	}
+
+	interface Props {
+		/** 独立使用时的绑定值（v-model），等于 value / name 即选中 */
+		modelValue?: string | number | boolean
+		/** 单选框的值（string / number），优先于 name；布尔值请用 name */
+		value?: string | number
+		/** 组内标识，未传 value 时生效 */
+		name?: XqRadioName
+		/** 右侧文字，也可用默认插槽 */
+		label?: string
+		/** 是否禁用 */
+		disabled?: boolean
+		/** 形状，空串时继承 group，组外默认 circle */
+		shape?: 'circle' | 'square' | ''
+		/** 尺寸：预设档位或数值（px），空串时继承 group */
+		size?: XqRadioSize | ''
+		/** 选中颜色，空串时继承 group，最终回退主题色 */
+		activeColor?: string
+		/** 圆框尺寸（px），优先于 size 推导 */
+		iconSize?: string | number
+		/** 文字字号（px），优先于 size 推导 */
+		labelSize?: string | number
+		/** 文字颜色 */
+		labelColor?: string
+		/** 禁止点击文字切换，仅点圆框生效 */
+		labelDisabled?: boolean
+		/** 带边框 */
+		border?: boolean
+		/** 每项宽度，空串时继承 group */
+		width?: string | number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: '',
+		name: '',
+		label: '',
+		disabled: false,
+		shape: '',
+		size: '',
+		activeColor: '',
+		iconSize: '',
+		labelSize: '',
+		labelColor: '',
+		labelDisabled: false,
+		border: false,
+		width: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: string | number | boolean): void
+		(e: 'change', value: string | number | boolean): void
+	}>()
+
+	const slots = useSlots()
+	const hasSlot = computed<boolean>(() => !!slots.default)
+
+	const group = inject<RadioGroupContext | null>('xqRadioGroup', null)
+
+	/** 匹配值：value 优先于 name */
+	const matchValue = computed<XqRadioName>(() => {
+		const v = props.value
+		if (v !== undefined) return v
+		return props.name
+	})
+
+	const innerChecked = ref<boolean>(props.modelValue === matchValue.value)
+
+	watch(
+		() => props.modelValue,
+		(mv) => {
+			if (group === null) innerChecked.value = mv === matchValue.value
+		},
+	)
+
+	const isChecked = computed<boolean>(() => {
+		if (group !== null) return group.value.value === matchValue.value
+		return innerChecked.value
+	})
+
+	const isDisabled = computed<boolean>(() => props.disabled || (group !== null && group.disabled.value))
+
+	const resolvedShape = computed<'circle' | 'square'>(() => {
+		if (props.shape !== '') return props.shape
+		if (group !== null && group.shape.value !== '') return group.shape.value
+		return 'circle'
+	})
+
+	const resolvedSize = computed<XqRadioSize>(() => {
+		if (props.size !== '') return props.size
+		if (group !== null && group.size.value !== '') return group.size.value
+		return 'default'
+	})
+
+	const toPx = (value: string | number): number => {
+		if (typeof value === 'number') return value
+		const n = parseFloat(value)
+		return isNaN(n) ? 0 : n
+	}
+
+	/** 圆框边长：iconSize > size 推导（数值档 0.6 倍并 clamp） */
+	const iconPx = computed<number>(() => {
+		const explicit = props.iconSize !== '' ? props.iconSize : group !== null ? group.iconSize.value : ''
+		if (explicit !== '') {
+			const n = toPx(explicit)
+			if (n > 0) return n
+		}
+		const s = resolvedSize.value
+		if (typeof s === 'number') return Math.min(Math.max(s * 0.6, 12), 40)
+		if (s === 'small') return 14
+		if (s === 'large') return 22
+		return 18
+	})
+
+	/** 文字字号：labelSize > size 推导（数值档 0.8 倍并 clamp） */
+	const labelPx = computed<number>(() => {
+		const explicit = props.labelSize !== '' ? props.labelSize : group !== null ? group.labelSize.value : ''
+		if (explicit !== '') {
+			const n = toPx(explicit)
+			if (n > 0) return n
+		}
+		const s = resolvedSize.value
+		if (typeof s === 'number') return Math.min(Math.max(s * 0.8, 12), 32)
+		if (s === 'small') return 12
+		if (s === 'large') return 16
+		return 14
+	})
+
+	const resolvedActiveColor = computed<string>(() => {
+		if (props.activeColor !== '') return props.activeColor
+		if (group !== null && group.activeColor.value !== '') return group.activeColor.value
+		return ''
+	})
+
+	const resolvedLabelDisabled = computed<boolean>(() => {
+		if (props.labelDisabled) return true
+		return group !== null && group.labelDisabled.value
+	})
+
+	const resolvedWidth = computed<string | number>(() => {
+		if (props.width !== '') return props.width
+		if (group !== null && group.width.value !== '') return group.width.value
+		return ''
+	})
+
+	const rootClasses = computed<string>(() => {
+		return [
+			'xq-radio',
+			props.border ? 'xq-radio--border' : '',
+			props.border && isChecked.value && resolvedActiveColor.value === '' ? 'xq-radio--border-checked' : '',
+			isDisabled.value ? 'xq-radio--disabled' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		const styles: string[] = []
+		const w = resolvedWidth.value
+		if (w !== '') styles.push(`width: ${typeof w === 'number' ? `${w}px` : w};`)
+		if (props.border && isChecked.value && resolvedActiveColor.value !== '') {
+			styles.push(`border-color: ${resolvedActiveColor.value};`)
+		}
+		if (props.customStyle !== '') styles.push(props.customStyle)
+		return styles.join(' ')
+	})
+
+	const boxClasses = computed<string>(() => {
+		return ['xq-radio__box', isChecked.value && resolvedActiveColor.value === '' ? 'xq-radio__box--checked' : '']
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const boxStyle = computed<string>(() => {
+		const size = iconPx.value
+		const radius = resolvedShape.value === 'square' ? 3 : size / 2
+		const styles: string[] = [
+			`width: ${size}px;`,
+			`height: ${size}px;`,
+			`border-radius: ${radius}px;`,
+		]
+		if (isChecked.value && resolvedActiveColor.value !== '') {
+			styles.push(`border-color: ${resolvedActiveColor.value};`)
+		}
+		return styles.join(' ')
+	})
+
+	const dotStyle = computed<string>(() => {
+		const d = Math.max(4, Math.round(iconPx.value * 0.55))
+		const color = resolvedActiveColor.value !== '' ? resolvedActiveColor.value : 'var(--xq-color-primary, #4080ff)'
+		return `width: ${d}px; height: ${d}px; border-radius: ${d / 2}px; background-color: ${color};`
+	})
+
+	const labelClasses = computed<string>(() => {
+		return ['xq-radio__label', isChecked.value ? 'xq-radio__label--checked' : ''].filter(Boolean).join(' ')
+	})
+
+	const labelStyle = computed<string>(() => {
+		const styles: string[] = [`font-size: ${labelPx.value}px;`]
+		if (props.labelColor !== '') {
+			styles.push(`color: ${props.labelColor};`)
+		} else if (isChecked.value && resolvedActiveColor.value !== '') {
+			styles.push(`color: ${resolvedActiveColor.value};`)
+		}
+		return styles.join(' ')
+	})
+
+	const toggle = (): void => {
+		if (isDisabled.value || isChecked.value) return
+		if (group !== null) {
+			group.select(matchValue.value)
+			emit('change', matchValue.value)
+			return
+		}
+		innerChecked.value = true
+		emit('update:modelValue', matchValue.value)
+		emit('change', matchValue.value)
+	}
+
+	const onBoxClick = (): void => {
+		toggle()
+	}
+
+	const onLabelClick = (): void => {
+		if (resolvedLabelDisabled.value) return
+		toggle()
+	}
+
+	/** 外部可通过 ref 调用：toggle（等价于点击；已选中时无动作） */
+	defineExpose({
+		toggle,
+	})
+
+</script>
+
+<style lang="scss">
+	.xq-radio {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-right: 16px;
+		margin-bottom: 8px;
+	}
+
+	.xq-radio--disabled {
+		opacity: 0.5;
+	}
+
+	.xq-radio--border {
+		box-sizing: border-box;
+		padding: 6px 10px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: 4px;
+	}
+
+	.xq-radio--border-checked {
+		border-color: var(--xq-color-primary, #4080ff);
+		background-color: var(--xq-color-primary-light, #ecf5ff);
+	}
+
+	.xq-radio__box {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-radio__box--checked {
+		border-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-radio__dot {
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-radio__label-wrap {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-left: 8px;
+	}
+
+	.xq-radio__label {
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-radio__label--checked {
+		color: var(--xq-color-primary, #4080ff);
+	}
+</style>

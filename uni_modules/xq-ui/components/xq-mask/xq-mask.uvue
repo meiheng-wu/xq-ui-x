@@ -1,0 +1,224 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle" @click="onMaskClick" @touchmove.stop="onTouchMove">
+		<view :class="contentClasses" :style="contentStyle">
+			<slot></slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, onUnmounted, ref, watch } from 'vue'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import type { XqMaskOpacity } from './types'
+
+	defineOptions({ name: 'xq-mask' })
+
+	interface Props {
+		/** 是否显示（v-model:show）；组件不自带关闭逻辑，show 由页面维护 */
+		show?: boolean
+		/** 透明度档位名（xq 扩展）；opacity 传 0-1 数字时优先走数字透明度 */
+		opacity?: XqMaskOpacity | number
+		/** 自定义遮罩颜色，主题色名或任意色值；设置后优先于 opacity 档位/数字透明度的背景 */
+		bgColor?: string
+		/** 点击遮罩是否关闭；false 时点击遮罩不派发 click 也不关闭（对齐 ux-mask mask-click-able） */
+		maskClosable?: boolean
+		/** 层级 */
+		zIndex?: number | string
+		/** 内容层是否缩放（打开 0.8 → 1，关闭 1 → 0.8；遮罩背景不缩放） */
+		zoom?: boolean
+		/** 遮罩淡入淡出与内容缩放的过渡时长 ms；0 无过渡 */
+		duration?: number | string
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		show: false,
+		opacity: 'default',
+		bgColor: '',
+		maskClosable: true,
+		zIndex: 980,
+		zoom: true,
+		duration: 300,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:show', value: boolean): void
+		(e: 'click'): void
+		(e: 'close'): void
+	}>()
+
+	/** 动画时长 ms；0 表示无过渡 */
+	const durationMs = computed<number>(() => {
+		const raw = Number(props.duration)
+		if (Number.isNaN(raw) || raw < 0) return 300
+		return raw
+	})
+
+	/** 透明度/缩放状态：直接跟随 show */
+	const active = ref<boolean>(props.show)
+	/** 可见窗口：关闭时保留 duration 播完淡出再收回（visibility hidden） */
+	const rendered = ref<boolean>(props.show)
+
+	let hideTimer = -1
+
+	const clearHideTimer = () => {
+		if (hideTimer !== -1) {
+			clearTimeout(hideTimer)
+			hideTimer = -1
+		}
+	}
+
+	watch(
+		() => props.show,
+		(value) => {
+			clearHideTimer()
+			if (value) {
+				rendered.value = true
+				active.value = true
+			} else {
+				active.value = false
+				if (durationMs.value > 0) {
+					hideTimer = setTimeout(() => {
+						rendered.value = false
+						hideTimer = -1
+					}, durationMs.value + 50)
+				} else {
+					rendered.value = false
+				}
+			}
+		},
+		{ immediate: true },
+	)
+
+	onUnmounted(() => {
+		clearHideTimer()
+	})
+
+	const rootClasses = computed<string>(() => {
+		const isNumOpacity = typeof props.opacity === 'number'
+		return [
+			'xq-mask',
+			isNumOpacity ? '' : `xq-mask--${props.opacity}`,
+			active.value ? '' : 'xq-mask--out',
+			rendered.value ? '' : 'xq-mask--hidden',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const contentClasses = computed<string>(() => {
+		return [
+			'xq-mask__content',
+			props.zoom ? 'xq-mask__content--zoom' : '',
+			props.zoom && !active.value ? 'xq-mask__content--shrink' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	/** 自定义背景：bgColor 优先；opacity 为 0-1 数字时生成对应黑遮罩；否则走档位类 */
+	const maskBgStyle = computed<string>(() => {
+		if (props.bgColor !== '') {
+			return `background-color: ${resolveThemeColor(props.bgColor)};`
+		}
+		if (typeof props.opacity === 'number') {
+			const alpha = Math.min(Math.max(props.opacity, 0), 1)
+			return `background-color: rgba(0, 0, 0, ${alpha});`
+		}
+		return ''
+	})
+
+	const rootStyle = computed<string>(() => {
+		const styles: string[] = [`z-index: ${props.zIndex};`]
+		const bg = maskBgStyle.value
+		if (bg !== '') {
+			styles.push(bg)
+		}
+		if (durationMs.value > 0) {
+			styles.push(`transition-duration: ${durationMs.value}ms;`)
+		}
+		if (props.customStyle !== '') {
+			styles.push(props.customStyle)
+		}
+		return styles.join(' ')
+	})
+
+	const contentStyle = computed<string>(() => {
+		if (durationMs.value > 0) {
+			return `transition-duration: ${durationMs.value}ms;`
+		}
+		return ''
+	})
+
+	const onMaskClick = () => {
+		// 对齐 ux-mask：mask-closable=false 时点击遮罩连 click 事件都不派发
+		if (!props.maskClosable) return
+		emit('click')
+		emit('update:show', false)
+		emit('close')
+	}
+
+	const onTouchMove = () => {
+		// .stop 阻止触摸穿透，显示期间下层页面不滚动
+	}
+</script>
+
+<style lang="scss">
+	.xq-mask {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		display: flex;
+		background-color: var(--xq-mask-color, rgba(0, 0, 0, 0.4));
+		transition-property: opacity, visibility;
+		transition-timing-function: ease-out;
+	}
+
+	/* 淡出态：opacity 归零，visibility 由可见窗口控制 */
+	.xq-mask--out {
+		opacity: 0;
+	}
+
+	/* 过渡播完后的收回态 */
+	.xq-mask--hidden {
+		visibility: hidden;
+	}
+
+	.xq-mask--light {
+		background-color: rgba(0, 0, 0, 0.25);
+	}
+
+	.xq-mask--dark {
+		background-color: rgba(0, 0, 0, 0.65);
+	}
+
+	.xq-mask--transparent {
+		background-color: rgba(0, 0, 0, 0);
+	}
+
+	/* 内容层：撑满遮罩，缩放只作用于这一层 */
+	.xq-mask__content {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		height: 100%;
+		transition-property: transform;
+		transition-timing-function: ease-out;
+	}
+
+	.xq-mask__content--zoom {
+		/* zoom 开关占位：缩放状态由 --shrink 控制 */
+	}
+
+	.xq-mask__content--shrink {
+		transform: scale(0.8);
+	}
+</style>

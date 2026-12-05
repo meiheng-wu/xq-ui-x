@@ -1,0 +1,191 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle">
+		<view v-if="matrix !== null" class="xq-qrcode__matrix" :style="matrixStyle">
+			<view v-for="(row, r) in matrix" :key="`r${r}`" class="xq-qrcode__row" :style="rowStyle">
+				<view
+					v-for="(dark, c) in row"
+					:key="`c${c}`"
+					class="xq-qrcode__cell"
+					:style="dark ? cellDarkStyle : cellLightStyle"
+				></view>
+			</view>
+		</view>
+		<!-- 默认插槽：叠加在二维码中央，常用于放 logo -->
+		<view v-if="hasDefaultSlot" class="xq-qrcode__overlay">
+			<slot />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref, watch } from 'vue'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import { createQrMatrix, type QrErrorCorrectionLevel } from './qrcode'
+	import type { XqQrcodeGeneratedPayload, XqQrcodeLevel } from './types'
+
+	defineOptions({ name: 'xq-qrcode' })
+
+	interface Props {
+		/** 二维码内容（UTF-8），空串不渲染矩阵 */
+		value?: string
+		/** 画布边长（px），正方形 */
+		size?: number
+		/** 纠错级别：L / M / Q / H，级别越高容量越小、抗遮挡越强 */
+		level?: XqQrcodeLevel
+		/** 深色模块颜色：主题色名或色值 */
+		fgColor?: string
+		/** 背景色：主题色名或色值；传空串为透明背景 */
+		bgColor?: string
+		/** 静区（四周留白）宽度，单位为模块数，规范建议 4 */
+		margin?: number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		value: '',
+		size: 200,
+		level: 'M',
+		fgColor: '#000000',
+		bgColor: '#ffffff',
+		margin: 4,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		/** 二维码生成成功 */
+		(e: 'generated', payload: XqQrcodeGeneratedPayload): void
+		/** 内容超长 / 参数非法导致生成失败 */
+		(e: 'error', message: string): void
+	}>()
+
+	const slots = defineSlots<{ default?: () => unknown }>()
+	const hasDefaultSlot = computed<boolean>(() => slots.default !== undefined)
+
+	/* ------------------------------ 编码 ------------------------------ */
+
+	const matrix = ref<boolean[][] | null>(null)
+	const meta = ref<XqQrcodeGeneratedPayload | null>(null)
+
+	const normalizeLevel = (level: XqQrcodeLevel): QrErrorCorrectionLevel => {
+		return level === 'L' || level === 'Q' || level === 'H' ? level : 'M'
+	}
+
+	const build = () => {
+		const value = props.value
+		if (value === '') {
+			matrix.value = null
+			meta.value = null
+			return
+		}
+		try {
+			const result = createQrMatrix(value, normalizeLevel(props.level))
+			matrix.value = result.modules
+			meta.value = {
+				moduleCount: result.moduleCount,
+				version: result.version,
+				level: result.level,
+				maskPattern: result.maskPattern,
+			}
+			emit('generated', meta.value)
+		} catch (error) {
+			// 生成失败（内容超长等）：保留上一次矩阵并上报错误
+			const message = error instanceof Error ? error.message : String(error)
+			emit('error', message)
+		}
+	}
+
+	watch(
+		() => props.value,
+		() => build(),
+		{ immediate: true },
+	)
+	watch(
+		() => props.level,
+		() => build(),
+	)
+
+	/** 重新生成（内容不变时一般无需调用） */
+	const refresh = () => build()
+
+	defineExpose({ refresh })
+
+	/* ------------------------------ 样式 ------------------------------ */
+
+	const rootClasses = computed<string>(() => ['xq-qrcode', props.customClass].filter(Boolean).join(' '))
+
+	const rootStyle = computed<string>(() => {
+		const list: string[] = []
+		list.push(`width: ${props.size > 0 ? props.size : 200}px`)
+		list.push(`height: ${props.size > 0 ? props.size : 200}px`)
+		list.push('position: relative')
+		list.push('overflow: hidden')
+		if (props.bgColor !== '') list.push(`background-color: ${resolveThemeColor(props.bgColor)}`)
+		if (props.customStyle !== '') list.push(props.customStyle)
+		return `${list.join('; ')};`
+	})
+
+	/** 每个模块的边长 = size / (模块数 + 两侧静区) */
+	const cellSize = computed<number>(() => {
+		const count = meta.value ? meta.value.moduleCount + props.margin * 2 : 0
+		if (count <= 0 || props.size <= 0) return 0
+		return props.size / count
+	})
+
+	const matrixStyle = computed<string>(() => {
+		if (cellSize.value <= 0) return ''
+		const pad = Math.round(props.margin * cellSize.value * 100) / 100
+		return `width: 100%; height: 100%; display: flex; flex-direction: column; padding: ${pad}px;`
+	})
+
+	const rowStyle = computed<string>(() => {
+		if (cellSize.value <= 0) return ''
+		const h = Math.round(cellSize.value * 100) / 100
+		return `height: ${h}px; display: flex; flex-direction: row;`
+	})
+
+	const cellLightStyle = computed<string>(() => {
+		if (cellSize.value <= 0) return ''
+		const s = Math.round(cellSize.value * 100) / 100
+		return `width: ${s}px; height: ${s}px;`
+	})
+
+	const cellDarkStyle = computed<string>(() => {
+		if (cellSize.value <= 0) return ''
+		const s = Math.round(cellSize.value * 100) / 100
+		return `width: ${s}px; height: ${s}px; background-color: ${resolveThemeColor(props.fgColor)};`
+	})
+</script>
+
+<style lang="scss">
+	.xq-qrcode {
+		/* 尺寸与背景由内联样式控制 */
+	}
+
+	.xq-qrcode__matrix {
+		box-sizing: border-box;
+	}
+
+	.xq-qrcode__row {
+		width: 100%;
+	}
+
+	.xq-qrcode__cell {
+		flex-shrink: 0;
+	}
+
+	.xq-qrcode__overlay {
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+</style>

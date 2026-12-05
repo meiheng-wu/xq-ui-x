@@ -1,0 +1,818 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<!-- 默认触发元素 -->
+		<view
+			v-if="!isButton"
+			:class="triggerClasses"
+			@click="onTriggerClick"
+			@longpress="onTriggerLongPress"
+		>
+			<slot />
+		</view>
+
+		<!-- 按钮触发 -->
+		<view
+			v-else-if="!splitButton"
+			:class="buttonClasses"
+			:style="buttonStyle"
+			@click="onTriggerClick"
+			@longpress="onTriggerLongPress"
+		>
+			<text class="xq-dropdown__button-text" :style="buttonTextStyle"><slot /></text>
+			<text class="xq-dropdown__caret" :style="caretStyle">{{ open ? '▴' : '▾' }}</text>
+		</view>
+
+		<!-- 按钮组触发：左侧功能按钮 + 右侧展开按钮 -->
+		<view v-else :class="splitClasses" :style="splitStyle">
+			<view class="xq-dropdown__split-main" :style="splitMainStyle" @click="onSplitMainClick">
+				<text class="xq-dropdown__button-text" :style="buttonTextStyle"><slot /></text>
+			</view>
+			<view class="xq-dropdown__split-caret" :style="splitCaretStyle" @click="onTriggerClick" @longpress="onTriggerLongPress">
+				<text class="xq-dropdown__caret" :style="splitCaretTextStyle">{{ open ? '▴' : '▾' }}</text>
+			</view>
+		</view>
+
+		<!-- 点击空白区域收起 -->
+		<view v-if="open" class="xq-dropdown__mask" :style="maskStyle" @click="handleClose(false)" />
+
+		<!-- 菜单浮层 -->
+		<view v-if="open" :class="popperClasses" :style="popperStyle">
+			<view :class="panelClasses">
+				<scroll-view
+					v-if="useScroll"
+					class="xq-dropdown__scroll"
+					:style="scrollStyle"
+					direction="vertical"
+					:show-scrollbar="false"
+				>
+					<slot name="dropdown" />
+				</scroll-view>
+				<view v-else class="xq-dropdown__content" :style="contentStyle">
+					<slot name="dropdown" />
+				</view>
+			</view>
+			<!-- 尖角放在面板之后：填充压在面板描边上，尖角与气泡连成一体 -->
+			<view v-if="showArrow" :class="arrowClasses" :style="arrowStyle">
+				<view :class="arrowEdgeClasses" :style="arrowEdgeStyle" />
+				<view :class="arrowFillClasses" :style="arrowFillStyle" />
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, onUnmounted, provide, ref, watch } from 'vue'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import { getRect } from '../../libs/function/getRect'
+	import { useWindowInfo } from '../../libs/hooks/useWindowInfo'
+	import type { XqRect } from '../../types/global'
+	import type {
+		XqDropdownCommand,
+		XqDropdownEffect,
+		XqDropdownItemInfo,
+		XqDropdownPlacement,
+		XqDropdownProvide,
+		XqDropdownSize,
+		XqDropdownTrigger,
+		XqDropdownType,
+	} from './types'
+
+	defineOptions({ name: 'xq-dropdown' })
+
+	interface Props {
+		/** 菜单按钮类型，填充色取主题色板（同 Button） */
+		type?: XqDropdownType | ''
+		/** 菜单尺寸：large / default / small，同时对触发按钮生效 */
+		size?: XqDropdownSize
+		/** 触发元素呈现为按钮（单个按钮，图标在文字右侧） */
+		button?: boolean
+		/** 触发元素呈现为按钮组：左侧功能按钮 + 右侧展开按钮 */
+		splitButton?: boolean
+		/** 是否禁用 */
+		disabled?: boolean
+		/** 菜单弹出位置，bottom / top 为居中对齐，-start 左对齐，-end 右对齐 */
+		placement?: XqDropdownPlacement
+		/** 触发下拉的行为；移动端无鼠标悬停，hover 与 click 行为一致，contextmenu 映射为长按 */
+		trigger?: XqDropdownTrigger
+		/** hover 展开延时（ms，hover 与 click 同行为时仅保留配置） */
+		showTimeout?: number
+		/** hover 收起延时（ms，hover 与 click 同行为时仅保留配置） */
+		hideTimeout?: number
+		/** 点击菜单项后是否收起菜单 */
+		hideOnClick?: boolean
+		/** 菜单最大高度，数字按 px；留空时按可用空间铺满 */
+		maxHeight?: string | number
+		/** 菜单主题：light / dark */
+		effect?: XqDropdownEffect
+		/** 菜单是否显示指向触发元素的小箭头 */
+		showArrow?: boolean
+		/** 自定义浮层类名 */
+		popperClass?: string
+		/** 浮层层级（移动端遮罩需要明确的层级，扩展属性） */
+		zIndex?: number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		type: '',
+		size: 'default',
+		button: false,
+		splitButton: false,
+		disabled: false,
+		placement: 'bottom',
+		trigger: 'hover',
+		showTimeout: 150,
+		hideTimeout: 150,
+		hideOnClick: true,
+		maxHeight: '',
+		effect: 'light',
+		showArrow: true,
+		popperClass: '',
+		zIndex: 1080,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'click'): void
+		(e: 'command', command: XqDropdownCommand): void
+		(e: 'visible-change', visible: boolean): void
+	}>()
+
+	defineSlots<{
+		default?: () => unknown
+		dropdown?: () => unknown
+	}>()
+
+	const instance = getCurrentInstance()
+	const { windowHeight, windowWidth } = useWindowInfo()
+
+	/** 菜单项行高（与 xq-dropdown-item 的固定高度保持一致） */
+	const ITEM_HEIGHT = 40
+	/** xq-dropdown-menu 的上下内边距合计 */
+	const MENU_PADDING = 10
+	/** 浮层与触发元素的间距（尖角会吃掉其中一部分，视觉上几乎贴合触发元素） */
+	const GAP = 8
+	/** 浮层与窗口边缘的安全距离 */
+	const EDGE = 8
+	/** 尖角半宽（尖角底边宽 12） */
+	const ARROW_HALF = 6
+	/** 尖角伸出于面板之外的深度 */
+	const ARROW_DEPTH = 6
+	/** 无菜单项（自定义内容）时的默认高度上限 */
+	const FALLBACK_HEIGHT = 200
+	/** 浮层最小宽度 */
+	const MIN_PANEL_WIDTH = 160
+
+	// #ifdef WEB
+	/**
+	 * H5 端原生导航栏占据的视口高度（--window-top）。
+	 * getRect 返回页面内容坐标（原点在导航栏下沿），而 position: fixed 的 top 以视口顶为原点，
+	 * 页面坐标 + windowTop 才是 fixed 坐标；bottom 属性以「视口顶 + windowHeight」为原点，需减 windowTop。
+	 * App / 小程序端导航栏不占文档流，无此偏移。
+	 */
+	const windowTop = ref(0)
+	if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+		const readWindowTop = () => {
+			const raw = getComputedStyle(document.documentElement).getPropertyValue('--window-top')
+			const m = raw.match(/(-?\d+(?:\.\d+)?)px/)
+			windowTop.value = m ? parseFloat(m[1]) : 0
+		}
+		readWindowTop()
+		window.addEventListener('resize', readWindowTop)
+		onUnmounted(() => {
+			window.removeEventListener('resize', readWindowTop)
+		})
+	}
+	// #endif
+
+	const items = ref<XqDropdownItemInfo[]>([])
+	const open = ref(false)
+	const entered = ref(false)
+
+	const triggerRect = ref<XqRect | null>(null)
+	const panelLeft = ref(0)
+	const panelWidth = ref(0)
+	const panelHeight = ref(0)
+	const popperTop = ref(0)
+	const popperBottom = ref(0)
+	const panelPlace = ref<'top' | 'bottom'>('bottom')
+	/** 尖角中心相对浮层左边的距离 */
+	const arrowCenter = ref(16)
+
+	const isButton = computed<boolean>(() => props.button || props.splitButton)
+
+	const themeColor = computed<string>(() => {
+		const name = props.type === '' ? 'primary' : props.type
+		return resolveThemeColor(name)
+	})
+
+	const itemCount = computed<number>(() => items.value.length)
+
+	/** 菜单项内容总高（无菜单项时为 0，走自定义内容分支） */
+	const contentHeight = computed<number>(() => {
+		if (itemCount.value === 0) return 0
+		return itemCount.value * ITEM_HEIGHT + MENU_PADDING
+	})
+
+	/** max-height 的数值形式（支持 px 与 vh），无法解析时按 0 处理交给可用空间兜底 */
+	const maxHeightPx = computed<number>(() => {
+		const value = props.maxHeight
+		if (typeof value === 'number') return value > 0 ? value : 0
+		const text = `${value}`.trim()
+		if (text === '') return 0
+		const match = text.match(/^(-?\d+(?:\.\d+)?)(px|vh)?$/)
+		if (!match) return 0
+		const num = parseFloat(match[1])
+		if (num <= 0) return 0
+		return match[2] === 'vh' ? (windowHeight.value * num) / 100 : num
+	})
+
+	const useScroll = computed<boolean>(() => itemCount.value > 0)
+
+	const registerItem = (item: XqDropdownItemInfo) => {
+		items.value.push(item)
+	}
+
+	const unregisterItem = (item: XqDropdownItemInfo) => {
+		const index = items.value.indexOf(item)
+		if (index > -1) items.value.splice(index, 1)
+	}
+
+	const handleItemClick = (item: XqDropdownItemInfo) => {
+		if (props.disabled) return
+		emit('command', item.command)
+		if (props.hideOnClick) handleClose(true)
+	}
+
+	provide('xqDropdown', {
+		handleItemClick,
+		registerItem,
+		unregisterItem,
+		opened: computed<boolean>(() => open.value),
+		disabled: computed<boolean>(() => props.disabled),
+		effect: computed<XqDropdownEffect>(() => props.effect),
+		themeColor,
+	} satisfies XqDropdownProvide)
+
+	// ---------------- 定位 ----------------
+
+	/** 竖向定位：按可用空间决定向上 / 向下展开，并夹出滚动区高度 */
+	const updateVertical = (rect: XqRect) => {
+		const cap = maxHeightPx.value
+		const desired = contentHeight.value > 0 ? contentHeight.value : FALLBACK_HEIGHT
+		const want = cap > 0 ? Math.min(desired, cap) : desired
+
+		let place: 'top' | 'bottom' = props.placement.indexOf('top') === 0 ? 'top' : 'bottom'
+		const below = windowHeight.value - rect.bottom - EDGE
+		const above = rect.top - EDGE
+		// 空间不足时向另一侧翻转（两侧都不足时保留原方向并压缩高度）
+		if (place === 'bottom' && below < want && above > below) place = 'top'
+		else if (place === 'top' && above < want && below > above) place = 'bottom'
+		panelPlace.value = place
+
+		const space = Math.max(place === 'bottom' ? below : above, ITEM_HEIGHT)
+		panelHeight.value = Math.max(ITEM_HEIGHT, Math.min(want, space))
+
+		// H5 端 fixed 定位需补上原生导航栏占用的视口高度，App / 小程序无此偏移
+		let offsetY = 0
+		// #ifdef WEB
+		offsetY = windowTop.value
+		// #endif
+		popperTop.value = rect.bottom + GAP + offsetY
+		popperBottom.value = Math.max(0, windowHeight.value - rect.top + GAP - offsetY)
+	}
+
+	/** 横向定位：-start 左对齐、-end 右对齐、无后缀居中，并夹回窗口内 */
+	const updateHorizontal = (rect: XqRect) => {
+		// uvue 的 fixed 浮层不依赖内容自适应宽度，显式给出宽度（不窄于 MIN_PANEL_WIDTH）
+		const w = Math.min(Math.max(rect.width, MIN_PANEL_WIDTH), Math.max(MIN_PANEL_WIDTH, windowWidth.value - EDGE * 2))
+		panelWidth.value = w
+		let left = rect.left
+		if (props.placement.indexOf('-end') > -1) {
+			left = rect.right - w
+		} else if (props.placement === 'bottom' || props.placement === 'top') {
+			left = rect.left + (rect.width - w) / 2
+		}
+		const maxLeft = Math.max(EDGE, windowWidth.value - EDGE - w)
+		left = Math.min(Math.max(left, EDGE), maxLeft)
+		panelLeft.value = left
+
+		const center = rect.left + rect.width / 2
+		// 尖角中心跟随触发元素中心，同时保证尖角完整落在面板内（两侧各留 10px 圆弧）
+		const minCenter = 10 + ARROW_HALF
+		const maxCenter = Math.max(minCenter, w - 10 - ARROW_HALF)
+		arrowCenter.value = Math.min(Math.max(center - left, minCenter), maxCenter)
+	}
+
+	const measure = () => {
+		getRect('.xq-dropdown__trigger', instance)
+			.then((rect) => {
+				if (!rect || Array.isArray(rect)) {
+					entered.value = true
+					return
+				}
+				triggerRect.value = rect
+				updateVertical(rect)
+				updateHorizontal(rect)
+				// 下一帧再置 entered，让过渡从隐藏位进入
+				setTimeout(() => {
+					entered.value = true
+				}, 16)
+			})
+			.catch(() => {
+				entered.value = true
+			})
+	}
+
+	// ---------------- 展开 / 收起 ----------------
+
+	const handleOpen = () => {
+		if (props.disabled || open.value) return
+		open.value = true
+		entered.value = false
+		emit('visible-change', true)
+		// #ifdef WEB
+		bindScroll()
+		// #endif
+		measure()
+	}
+
+	const handleClose = (_byItem: boolean = false) => {
+		if (!open.value) return
+		open.value = false
+		entered.value = false
+		emit('visible-change', false)
+		// #ifdef WEB
+		unbindScroll()
+		// #endif
+	}
+
+	// #ifdef WEB
+	/** 滚动重测的节流句柄 */
+	let scrollTimer: ReturnType<typeof setTimeout> | null = null
+
+	/**
+	 * 页面 / 内部滚动容器滚动后重新贴回触发元素。
+	 * getRect 返回的坐标已跟随滚动变化，重新量一次即可让浮层「跟手」；
+	 * 触发元素完全滚出视口时直接收起，避免菜单悬停在无关内容上。
+	 */
+	const reanchor = () => {
+		if (!open.value) return
+		getRect('.xq-dropdown__trigger', instance)
+			.then((rect) => {
+				if (!open.value) return
+				if (!rect || Array.isArray(rect)) {
+					handleClose(false)
+					return
+				}
+				const top = rect.top + windowTop.value
+				const bottom = rect.bottom + windowTop.value
+				if (bottom < 0 || top > windowHeight.value) {
+					handleClose(false)
+					return
+				}
+				triggerRect.value = rect
+				updateVertical(rect)
+				updateHorizontal(rect)
+			})
+			.catch(() => {})
+	}
+
+	const onPageScroll = () => {
+		if (!open.value) return
+		if (scrollTimer !== null) clearTimeout(scrollTimer)
+		scrollTimer = setTimeout(() => {
+			scrollTimer = null
+			reanchor()
+		}, 32)
+	}
+
+	const bindScroll = () => {
+		if (typeof document === 'undefined') return
+		// scroll 不冒泡，只能在捕获阶段监听，才能收到任意滚动容器的滚动
+		document.addEventListener('scroll', onPageScroll, true)
+	}
+
+	const unbindScroll = () => {
+		if (typeof document !== 'undefined') {
+			document.removeEventListener('scroll', onPageScroll, true)
+		}
+		if (scrollTimer !== null) {
+			clearTimeout(scrollTimer)
+			scrollTimer = null
+		}
+	}
+
+	onUnmounted(unbindScroll)
+	// #endif
+
+	const onTriggerClick = () => {
+		// contextmenu 模式由长按触发，点击不响应
+		if (props.trigger === 'contextmenu') return
+		if (open.value) {
+			handleClose(false)
+			return
+		}
+		handleOpen()
+	}
+
+	const onTriggerLongPress = () => {
+		if (props.trigger !== 'contextmenu') return
+		if (props.disabled) return
+		if (open.value) {
+			handleClose(false)
+			return
+		}
+		handleOpen()
+	}
+
+	/** split-button 左侧功能按钮 */
+	const onSplitMainClick = () => {
+		if (props.disabled) return
+		emit('click')
+	}
+
+	watch(
+		() => props.disabled,
+		(value) => {
+			if (value) handleClose(false)
+		},
+	)
+
+	/** 菜单项增删后重算可用高度 */
+	watch(itemCount, () => {
+		const rect = triggerRect.value
+		if (open.value && rect) updateVertical(rect)
+	})
+
+	defineExpose({ handleOpen, handleClose })
+
+	// ---------------- 样式 ----------------
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-dropdown', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const triggerClasses = computed<string>(() => {
+		return [
+			'xq-dropdown__trigger',
+			props.disabled ? 'xq-dropdown__trigger--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const buttonClasses = computed<string>(() => {
+		return [
+			'xq-dropdown__trigger',
+			'xq-dropdown__button',
+			props.type === '' ? 'xq-dropdown__button--plain' : 'xq-dropdown__button--filled',
+			props.disabled ? 'xq-dropdown__button--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const splitClasses = computed<string>(() => {
+		return [
+			'xq-dropdown__trigger',
+			'xq-dropdown__split',
+			props.type === '' ? 'xq-dropdown__split--plain' : 'xq-dropdown__split--filled',
+			props.disabled ? 'xq-dropdown__split--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const buttonHeight = computed<number>(() => {
+		if (props.size === 'large') return 40
+		if (props.size === 'small') return 24
+		return 32
+	})
+
+	const buttonPadding = computed<number>(() => {
+		if (props.size === 'large') return 18
+		if (props.size === 'small') return 10
+		return 14
+	})
+
+	const buttonFontSize = computed<number>(() => (props.size === 'small' ? 12 : 14))
+
+	const buttonTextStyle = computed<string>(() => {
+		const color = props.type === '' ? 'var(--xq-text-color-regular, #606266)' : '#ffffff'
+		return `font-size: ${buttonFontSize.value}px; color: ${color};`
+	})
+
+	const buttonStyle = computed<string>(() => {
+		const parts: string[] = [
+			`height: ${buttonHeight.value}px;`,
+			`padding-left: ${buttonPadding.value}px;`,
+			`padding-right: ${buttonPadding.value}px;`,
+		]
+		if (props.type === '') {
+			parts.push('background-color: var(--xq-bg-color-white, #ffffff);')
+			parts.push('border-width: 1px; border-style: solid; border-color: var(--xq-border-color, #dcdfe6);')
+		} else {
+			parts.push(`background-color: ${themeColor.value};`)
+			parts.push(`border-width: 1px; border-style: solid; border-color: ${themeColor.value};`)
+		}
+		if (props.disabled) parts.push('opacity: 0.6;')
+		return parts.join(' ')
+	})
+
+	const splitStyle = computed<string>(() => {
+		const parts: string[] = [
+			`height: ${buttonHeight.value}px;`,
+			`padding-left: ${buttonPadding.value}px;`,
+		]
+		if (props.type === '') {
+			parts.push('background-color: var(--xq-bg-color-white, #ffffff);')
+			parts.push('border-width: 1px; border-style: solid; border-color: var(--xq-border-color, #dcdfe6);')
+		} else {
+			parts.push(`background-color: ${themeColor.value};`)
+			parts.push(`border-width: 1px; border-style: solid; border-color: ${themeColor.value};`)
+		}
+		if (props.disabled) parts.push('opacity: 0.6;')
+		return parts.join(' ')
+	})
+
+	const splitCaretStyle = computed<string>(() => {
+		const divider = props.type === '' ? 'var(--xq-border-color, #dcdfe6)' : 'rgba(255, 255, 255, 0.5)'
+		// 展开区做成正方形：宽 = 按钮内容区高度（外框 1px 边框已由 box-sizing 扣掉）
+		const side = Math.max(0, buttonHeight.value - 2)
+		return `width: ${side}px; border-left-width: 1px; border-left-style: solid; border-left-color: ${divider};`
+	})
+
+	/** 左侧文字与右侧竖线之间留出间距，避免文字贴着分隔线 */
+	const splitMainStyle = computed<string>(() => `padding-right: ${buttonPadding.value - 4}px;`)
+
+	const caretStyle = computed<string>(() => {
+		const color = props.type === '' ? 'var(--xq-text-color-tips, #909399)' : '#ffffff'
+		return `font-size: 10px; color: ${color};`
+	})
+
+	/** 按钮组展开区里的箭头由 flex 居中，不能带上单按钮模式的 6px 左边距，否则会偏右 */
+	const splitCaretTextStyle = computed<string>(() => `${caretStyle.value} margin-left: 0px;`)
+
+	const maskStyle = computed<string>(() => `z-index: ${props.zIndex - 1};`)
+
+	const popperClasses = computed<string>(() => {
+		return [
+			'xq-dropdown__popper',
+			panelPlace.value === 'top' ? 'xq-dropdown__popper--top' : 'xq-dropdown__popper--bottom',
+			entered.value ? 'xq-dropdown__popper--active' : '',
+			props.popperClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const popperStyle = computed<string>(() => {
+		const parts: string[] = [`z-index: ${props.zIndex};`, `left: ${panelLeft.value}px;`, `width: ${panelWidth.value}px;`]
+		if (panelPlace.value === 'bottom') parts.push(`top: ${popperTop.value}px;`)
+		else parts.push(`bottom: ${popperBottom.value}px;`)
+		return parts.join(' ')
+	})
+
+	const panelClasses = computed<string>(() => {
+		return [
+			'xq-dropdown__panel',
+			props.effect === 'dark' ? 'xq-dropdown__panel--dark' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	/** 尖角是否朝上（面板在触发元素下方时，尖角贴面板顶部朝上） */
+	const arrowPointsUp = computed<boolean>(() => panelPlace.value === 'bottom')
+
+	const arrowClasses = computed<string>(() => {
+		return ['xq-dropdown__arrow', arrowPointsUp.value ? 'xq-dropdown__arrow--up' : 'xq-dropdown__arrow--down'].join(' ')
+	})
+
+	const arrowStyle = computed<string>(() => `left: ${arrowCenter.value - ARROW_HALF}px;`)
+
+	const arrowEdgeColor = computed<string>(() => {
+		return props.effect === 'dark' ? '#4c4d4f' : 'var(--xq-border-color-light, #ebeef5)'
+	})
+
+	const arrowFillColor = computed<string>(() => {
+		return props.effect === 'dark' ? '#303133' : 'var(--xq-bg-color-white, #ffffff)'
+	})
+
+	/**
+	 * 尖角用 border 拼实心三角：外层是描边色、内层是面板底色。
+	 * 内层底边比外层多探进面板 1px，正好盖住面板描边，看起来与气泡连成一体。
+	 * 宽高写成与 border 之和相等 —— uvue 全局 border-box，尺寸小于 border 之和时 H5 会把 border 按比例压缩，三角会变形。
+	 */
+	const arrowEdgeStyle = computed<string>(() => {
+		const parts: string[] = [
+			'left: 0px;',
+			'top: 0px;',
+			`width: ${ARROW_HALF * 2}px;`,
+			`height: ${ARROW_DEPTH + 1}px;`,
+			`border-left-width: ${ARROW_HALF}px;`,
+			`border-right-width: ${ARROW_HALF}px;`,
+			'border-left-style: solid;',
+			'border-right-style: solid;',
+			'border-left-color: transparent;',
+			'border-right-color: transparent;',
+		]
+		if (arrowPointsUp.value) {
+			parts.push(`border-bottom-width: ${ARROW_DEPTH + 1}px;`)
+			parts.push('border-bottom-style: solid;')
+			parts.push(`border-bottom-color: ${arrowEdgeColor.value};`)
+		} else {
+			parts.push(`border-top-width: ${ARROW_DEPTH + 1}px;`)
+			parts.push('border-top-style: solid;')
+			parts.push(`border-top-color: ${arrowEdgeColor.value};`)
+		}
+		return parts.join(' ')
+	})
+
+	const arrowFillStyle = computed<string>(() => {
+		const parts: string[] = [
+			'left: 1px;',
+			arrowPointsUp.value ? 'top: 1px;' : 'top: 0px;',
+			`width: ${(ARROW_HALF - 1) * 2}px;`,
+			`height: ${ARROW_DEPTH}px;`,
+			`border-left-width: ${ARROW_HALF - 1}px;`,
+			`border-right-width: ${ARROW_HALF - 1}px;`,
+			'border-left-style: solid;',
+			'border-right-style: solid;',
+			'border-left-color: transparent;',
+			'border-right-color: transparent;',
+		]
+		if (arrowPointsUp.value) {
+			parts.push(`border-bottom-width: ${ARROW_DEPTH}px;`)
+			parts.push('border-bottom-style: solid;')
+			parts.push(`border-bottom-color: ${arrowFillColor.value};`)
+		} else {
+			parts.push(`border-top-width: ${ARROW_DEPTH}px;`)
+			parts.push('border-top-style: solid;')
+			parts.push(`border-top-color: ${arrowFillColor.value};`)
+		}
+		return parts.join(' ')
+	})
+
+	const arrowEdgeClasses = 'xq-dropdown__arrow-edge'
+	const arrowFillClasses = 'xq-dropdown__arrow-fill'
+
+	const scrollStyle = computed<string>(() => `height: ${panelHeight.value}px;`)
+
+	const contentStyle = computed<string>(() => {
+		const cap = maxHeightPx.value > 0 ? maxHeightPx.value : FALLBACK_HEIGHT
+		return `max-height: ${cap}px;`
+	})
+</script>
+
+<style lang="scss">
+	.xq-dropdown {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		position: relative;
+	}
+
+	.xq-dropdown__trigger {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-dropdown__trigger--disabled {
+		opacity: 0.5;
+	}
+
+	.xq-dropdown__button {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		border-radius: var(--xq-border-radius-base, 6px);
+	}
+
+	.xq-dropdown__button-text {
+		line-height: 1;
+	}
+
+	.xq-dropdown__caret {
+		margin-left: 6px;
+		line-height: 1;
+	}
+
+	.xq-dropdown__split {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		border-radius: var(--xq-border-radius-base, 6px);
+		overflow: hidden;
+	}
+
+	.xq-dropdown__split-main {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+	}
+
+	.xq-dropdown__split-caret {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		align-self: stretch;
+	}
+
+	.xq-dropdown__mask {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+	}
+
+	.xq-dropdown__popper {
+		display: flex;
+		flex-direction: column;
+		position: fixed;
+		overflow: visible;
+		opacity: 0;
+		transition-property: opacity, transform;
+		transition-duration: 160ms;
+		transition-timing-function: ease-out;
+		transform: translateY(4px);
+	}
+
+	.xq-dropdown__popper--top {
+		transform: translateY(-4px);
+	}
+
+	.xq-dropdown__popper--active {
+		opacity: 1;
+		transform: translateY(0);
+	}
+
+	.xq-dropdown__panel {
+		display: flex;
+		flex-direction: column;
+		min-width: 120px;
+		box-sizing: border-box;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color-light, #ebeef5);
+		border-radius: var(--xq-border-radius-lg, 10px);
+		background-color: var(--xq-bg-color-white, #ffffff);
+		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+		overflow: hidden;
+	}
+
+	.xq-dropdown__panel--dark {
+		background-color: #303133;
+		border-color: #4c4d4f;
+	}
+
+	.xq-dropdown__scroll {
+		// 高度由行内 style 给出：若加 flex: 1（flex-basis: 0 + min-height: auto）会撑成内容高度，忽略 max-height
+		flex-grow: 0;
+		flex-shrink: 0;
+	}
+
+	.xq-dropdown__content {
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+
+	/* 尖角：12×7 的容器，内部用「0 尺寸 + border」拼出外层描边三角与内层底色三角 */
+	.xq-dropdown__arrow {
+		position: absolute;
+		width: 12px;
+		height: 7px;
+	}
+
+	.xq-dropdown__arrow--up {
+		top: -6px;
+	}
+
+	.xq-dropdown__arrow--down {
+		bottom: -6px;
+	}
+
+	/* 三角的宽高与 border 之和相等，避免 border-box 下被压缩变形；尺寸随方向变化，由行内样式给出 */
+	.xq-dropdown__arrow-edge {
+		position: absolute;
+		box-sizing: border-box;
+	}
+
+	.xq-dropdown__arrow-fill {
+		position: absolute;
+		box-sizing: border-box;
+	}
+</style>

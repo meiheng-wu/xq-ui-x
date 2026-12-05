@@ -1,0 +1,777 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<view :class="triggerClasses" @click="onToggle">
+			<view class="xq-select__content" :style="contentStyle">
+				<slot v-if="$slots.selected !== undefined && hasSelection" name="selected" :selected-items="selectedItems"></slot>
+				<view v-else-if="multiple && selectedItems.length > 0 && collapseTags" class="xq-select__tags">
+					<view v-for="(item, idx) in collapsedTags" :key="'t' + idx" class="xq-select__tag">
+						<text :class="tagTextClasses">{{ item.label }}</text>
+						<view class="xq-select__tag-close" @click.stop="onRemoveTag(item)">
+							<xq-icon name="close" :size="10" color="currentColor" />
+						</view>
+					</view>
+					<text v-if="hiddenTagCount > 0" class="xq-select__tag-more">+{{ hiddenTagCount }}</text>
+				</view>
+				<view v-else-if="multiple && selectedItems.length > 0 && wrap" class="xq-select__tags xq-select__tags--wrap">
+					<view v-for="(item, idx) in selectedItems" :key="'w' + idx" class="xq-select__tag">
+						<text :class="tagTextClasses">{{ item.label }}</text>
+						<view class="xq-select__tag-close" @click.stop="onRemoveTag(item)">
+							<xq-icon name="close" :size="10" color="currentColor" />
+						</view>
+					</view>
+				</view>
+				<text v-else-if="hasSelection" :class="labelClasses">{{ singleLabel }}</text>
+			<text v-else :class="placeholderClasses">{{ placeholderText }}</text>
+		</view>
+			<view v-if="showClear" class="xq-select__suffix" @click.stop="onClear">
+				<xq-icon name="close-circle" :size="14" color="#c0c4cc" />
+			</view>
+			<view v-else-if="!hideSuffix" class="xq-select__suffix">
+				<xq-icon :name="open ? 'expand-less' : 'expand-more'" :size="14" :color="open ? primaryColor : '#909399'" />
+			</view>
+		</view>
+
+		<view v-if="open" class="xq-select__mask" :style="`z-index: ${zIndex - 1};`" @click="onMaskClick"></view>
+		<view
+			v-if="open && panelReady"
+			:class="panelClasses"
+			:style="panelStyle"
+		>
+			<view v-if="filterable" class="xq-select__search">
+				<xq-icon name="search" :size="14" color="#909399" />
+				<input
+					class="xq-select__search-input"
+					:style="filterInputStyle"
+					:value="filterText"
+					:focus="true"
+					:placeholder="filterPlaceholder"
+					placeholder-class="xq-select__search-placeholder"
+					@click.stop
+					@input="onFilterInput"
+				/>
+				<view v-if="filterText !== ''" class="xq-select__search-clear" @click.stop="onClearFilter">
+					<xq-icon name="close-circle" :size="14" color="#c0c4cc" />
+				</view>
+			</view>
+			<scroll-view class="xq-select__list" scroll-y :style="`height: ${listHeight}px;`">
+				<view v-if="visibleOptions.length === 0" class="xq-select__empty">
+					<slot name="empty"><text class="xq-select__empty-text">{{ emptyTextLabel }}</text></slot>
+				</view>
+				<view
+					v-for="(option, index) in visibleOptions"
+					:key="'o' + index"
+					:class="optionClasses(option)"
+					@click.stop="onSelect(option)"
+				>
+					<slot name="option" :item="option" :selected="isSelected(option.value)">
+						<text :class="optionLabelClasses(option)">{{ option.label }}</text>
+						<xq-icon v-if="isSelected(option.value)" name="check" :size="14" :color="primaryColor" />
+					</slot>
+				</view>
+			</scroll-view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, ref } from 'vue'
+	// #ifdef WEB
+	import { onUnmounted } from 'vue'
+	// #endif
+	import { getRect } from '../../libs/function/getRect'
+	import { useFormInject } from '../../libs/hooks/useFormInject'
+	import { useWindowInfo } from '../../libs/hooks/useWindowInfo'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import { useToast } from '../../libs/hooks/useToast'
+	import type { XqSelectModelValue, XqSelectOption, XqSelectPlacement, XqSelectSize } from './types'
+
+	defineOptions({ name: 'xq-select' })
+
+	interface Props {
+		/** 当前值：单选 string | number，multiple 时为 (string | number)[] */
+		modelValue?: XqSelectModelValue
+		/** 选项列表 */
+		options?: XqSelectOption[]
+		/** 多选 */
+		multiple?: boolean
+		/** 禁用 */
+		disabled?: boolean
+		/** 显示清空按钮（有选中值时） */
+		clearable?: boolean
+		/** 可搜索：面板顶部显示搜索框，按 label 过滤 */
+		filterable?: boolean
+		/** 搜索框占位文字；空串取内置文案 */
+		filterPlaceholder?: string
+		/** 占位文字 */
+		placeholder?: string
+		/** 无数据 / 过滤无结果时的文字 */
+		emptyText?: string
+		/** 弹出方向：bottom-下方，top-上方，auto-按空间自动适配 */
+		placement?: XqSelectPlacement
+		/** 面板最大高度（px） */
+		maxHeight?: number
+		/** 尺寸 */
+		size?: XqSelectSize
+		/** 边框样式 */
+		mode?: 'default' | 'underline' | 'none'
+		/** 选中文字对齐 */
+		align?: 'left' | 'center' | 'right'
+		/** 多选：允许换行展示全部标签 */
+		wrap?: boolean
+		/** 多选：折叠标签，超出部分显示 +N */
+		collapseTags?: boolean
+		/** 折叠时展示的标签数量 */
+		maxCollapseTags?: number
+		/** 多选：最多可选数量，0 不限制 */
+		multipleLimit?: number
+		/** 多选达上限再点选时的 toast 提示文案；空串取内置文案，传 null 关闭提示（仍派发 limitExceed 事件） */
+		limitToast?: string | null
+		/** 隐藏右侧箭头 */
+		hideSuffix?: boolean
+		/** 弹层 z-index */
+		zIndex?: number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: '',
+		options: () => [],
+		multiple: false,
+		disabled: false,
+		clearable: false,
+		filterable: false,
+		filterPlaceholder: '',
+		placeholder: '',
+		emptyText: '',
+		placement: 'bottom',
+		maxHeight: 320,
+		size: 'normal',
+		mode: 'default',
+		align: 'left',
+		wrap: false,
+		collapseTags: false,
+		maxCollapseTags: 1,
+		multipleLimit: 0,
+		limitToast: '',
+		hideSuffix: false,
+		zIndex: 1091,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: XqSelectModelValue): void
+		(e: 'change', value: XqSelectModelValue, items: XqSelectOption[]): void
+		(e: 'open'): void
+		(e: 'close'): void
+		(e: 'clear'): void
+		(e: 'removeTag', value: string | number): void
+		(e: 'limitExceed', limit: number): void
+	}>()
+
+	/** 表单上下文：错误态 / size、disabled 继承 / change 触发校验（不在 form-item 内时无影响） */
+	const { error: formError, size: formSize, disabled: formDisabled, notifyChange } = useFormInject()
+
+	/** 生效禁用态：自身 prop 或继承自 form */
+	const isDisabled = computed<boolean>(() => props.disabled || formDisabled.value === true)
+
+	/** 生效尺寸：自身 prop 优先（显式设置非 normal 时），其次继承 form-item / form */
+	const activeSize = computed<XqSelectSize>(() => {
+		if (props.size !== 'normal' || formSize.value === undefined) return props.size
+		return formSize.value === '' ? props.size : (formSize.value as XqSelectSize)
+	})
+
+	defineSlots<{
+		selected?: (props: { selectedItems: XqSelectOption[] }) => unknown
+		option?: (props: { item: XqSelectOption; selected: boolean }) => unknown
+		empty?: () => unknown
+	}>()
+
+	const instance = getCurrentInstance()
+	const { windowHeight } = useWindowInfo()
+	const { t } = useLocale('xqSelect')
+	const toast = useToast()
+
+	// #ifdef WEB
+	/**
+	 * H5 端原生导航栏占据的视口高度（--window-top，自定义导航栏场景为 44px）。
+	 * getRect 返回页面内容坐标（原点在导航栏下沿），而面板 position: fixed 的 top 以视口顶为原点，
+	 * 页面坐标 + windowTop 才是 fixed 坐标；bottom 属性以「视口顶 + windowHeight」为原点，需减 windowTop。
+	 * App / 小程序端导航栏不占文档流，无此偏移。
+	 */
+	const windowTop = ref(0)
+	if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+		const readWindowTop = () => {
+			// --window-top 的值形如 calc(44px + 0px)，parseFloat 无法直接解析，用正则提取第一个 px 数值
+			const raw = getComputedStyle(document.documentElement).getPropertyValue('--window-top')
+			const m = raw.match(/(-?\d+(?:\.\d+)?)px/)
+			windowTop.value = m ? parseFloat(m[1]) : 0
+		}
+		readWindowTop()
+		window.addEventListener('resize', readWindowTop)
+		onUnmounted(() => {
+			window.removeEventListener('resize', readWindowTop)
+		})
+	}
+	// #endif
+
+	const open = ref(false)
+	/** 面板定位完成，允许渲染（避免首帧闪现在左上角） */
+	const panelReady = ref(false)
+	/** 过渡动画状态：false 处于进入前 / 离开后的隐藏位 */
+	const entered = ref(false)
+	/** 正在执行收起过渡 */
+	const closing = ref(false)
+	const filterText = ref('')
+	const panelMaxHeight = ref(props.maxHeight)
+	const menuLeft = ref(0)
+	const menuTop = ref(0)
+	const menuBottom = ref(0)
+	const menuWidth = ref(0)
+	const panelPlace = ref<'bottom' | 'top'>('bottom')
+
+	const primaryColor = 'var(--xq-color-primary, #4080ff)'
+
+	/** 选项行高估算值（用于 auto 方向的空间判定） */
+	const OPTION_HEIGHT = 38
+
+	// ---------- 选中态 ----------
+	const selectedItems = computed<XqSelectOption[]>(() => {
+		if (props.multiple) {
+			const arr = Array.isArray(props.modelValue) ? props.modelValue : []
+			return props.options.filter((o) => arr.indexOf(o.value) !== -1)
+		}
+		const v = Array.isArray(props.modelValue) ? (props.modelValue.length > 0 ? props.modelValue[0] : '') : props.modelValue
+		return props.options.filter((o) => o.value === v)
+	})
+
+	const hasSelection = computed<boolean>(() => selectedItems.value.length > 0)
+
+	const singleLabel = computed<string>(() => {
+		const first = selectedItems.value.length > 0 ? selectedItems.value[0] : null
+		return first ? first.label : ''
+	})
+
+	const isSelected = (value: string | number): boolean => {
+		if (props.multiple) {
+			const arr = Array.isArray(props.modelValue) ? props.modelValue : []
+			return arr.indexOf(value) !== -1
+		}
+		const v = Array.isArray(props.modelValue) ? (props.modelValue.length > 0 ? props.modelValue[0] : '') : props.modelValue
+		return v === value
+	}
+
+	const collapsedTags = computed<XqSelectOption[]>(() => selectedItems.value.slice(0, Math.max(props.maxCollapseTags, 0)))
+
+	const hiddenTagCount = computed<number>(() => Math.max(selectedItems.value.length - collapsedTags.value.length, 0))
+
+	const multipleValues = computed<(string | number)[]>(() => (Array.isArray(props.modelValue) ? props.modelValue : []))
+
+	/** 多选是否已达可选上限（multipleLimit > 0 且已选数量 >= 上限） */
+	const isLimitExceeded = computed<boolean>(() => {
+		return props.multiple && props.multipleLimit > 0 && multipleValues.value.length >= props.multipleLimit
+	})
+
+	const showClear = computed<boolean>(() => props.clearable && !props.disabled && hasSelection.value && !open.value)
+
+	// ---------- 过滤 ----------
+	const visibleOptions = computed<XqSelectOption[]>(() => {
+		const kw = filterText.value.trim().toLowerCase()
+		if (kw === '') return props.options
+		return props.options.filter((o) => o.label.toLowerCase().indexOf(kw) !== -1)
+	})
+
+	const onFilterInput = (event: UniInputEvent) => {
+		filterText.value = event.detail.value
+	}
+
+	const onClearFilter = () => {
+		filterText.value = ''
+	}
+
+	/** 搜索框占位文字：自定义优先，否则取内置文案 */
+	const filterPlaceholder = computed<string>(() => (props.filterPlaceholder !== '' ? props.filterPlaceholder : t('filterPlaceholder')))
+	const placeholderText = computed<string>(() => (props.placeholder !== '' ? props.placeholder : t('placeholder')))
+	const emptyTextLabel = computed<string>(() => (props.emptyText !== '' ? props.emptyText : t('emptyText')))
+
+	// ---------- 弹开与定位 ----------
+	const measure = () => {
+		const finish = () => {
+			panelReady.value = true
+			// 下一帧再置 entered，让 transition 从隐藏位过渡到正常位
+			setTimeout(() => {
+				entered.value = true
+			}, 16)
+		}
+		getRect('.xq-select__trigger', instance)
+			.then((rect) => {
+				if (!rect || Array.isArray(rect)) {
+					finish()
+					return
+				}
+			// H5 端 getRect 返回页面坐标（原点在导航栏下方），fixed 定位以视口（导航栏下沿）为原点，需补上导航栏高度
+			let offsetX = 0
+			// #ifdef WEB
+			offsetX = windowTop.value
+			// #endif
+				menuLeft.value = rect.left
+				menuWidth.value = rect.width
+				const below = windowHeight.value - rect.bottom
+				const above = rect.top
+				const needed = Math.min(props.maxHeight, visibleOptions.value.length * OPTION_HEIGHT + 8) + 8
+				if (props.placement === 'auto') {
+					panelPlace.value = below >= needed || below >= above ? 'bottom' : 'top'
+				} else {
+					panelPlace.value = props.placement
+				}
+				const space = panelPlace.value === 'bottom' ? below - 8 : above - 8
+				panelMaxHeight.value = Math.max(120, Math.min(props.maxHeight, space))
+				// 触发框下方 4px 弹出（top 方向为上方 4px），不遮挡触发框。
+				// H5 端 fixed 参照盒顶部为 0、高度为 windowHeight：top 以盒顶为原点需加 windowTop，
+				// bottom 以盒底（windowHeight 处）为原点需减 windowTop
+				menuTop.value = rect.bottom + 4 + offsetX
+				menuBottom.value = Math.max(0, windowHeight.value - rect.top + 4 - offsetX)
+				finish()
+			})
+			.catch(() => {
+				finish()
+			})
+	}
+
+	/** 列表实际高度：内容不足时取内容高，超出时取面板最大高（显式高度，避免滚动区高度塌陷导致渲染错位） */
+	const listHeight = computed<number>(() => {
+		const searchHeight = props.filterable && open.value ? 46 : 0
+		const count = visibleOptions.value.length
+		if (count === 0) return Math.min(72, Math.max(40, panelMaxHeight.value - searchHeight))
+		return Math.min(count * OPTION_HEIGHT + 8, Math.max(120, panelMaxHeight.value - searchHeight))
+	})
+
+	const panelStyle = computed<string>(() => {
+		// 面板必须高于遮罩（z-index: zIndex - 1），否则透明遮罩会拦截选项点击
+		const z = `z-index: ${props.zIndex};`
+		if (panelPlace.value === 'top') {
+			return `${z} left: ${menuLeft.value}px; bottom: ${menuBottom.value}px; width: ${menuWidth.value}px;`
+		}
+		return `${z} left: ${menuLeft.value}px; top: ${menuTop.value}px; width: ${menuWidth.value}px;`
+	})
+
+	const close = () => {
+		if (!open.value || closing.value) return
+		closing.value = true
+		entered.value = false
+		filterText.value = ''
+		emit('close')
+		// 等收起过渡结束后再移除面板
+		setTimeout(() => {
+			open.value = false
+			closing.value = false
+			panelReady.value = false
+		}, 180)
+	}
+
+	const onToggle = () => {
+		if (isDisabled.value) return
+		if (open.value) {
+			close()
+			return
+		}
+		if (closing.value) return
+		filterText.value = ''
+		panelReady.value = false
+		entered.value = false
+		open.value = true
+		emit('open')
+		measure()
+	}
+
+	const onMaskClick = () => {
+		close()
+	}
+
+	// ---------- 选择 ----------
+	const emitValue = (value: XqSelectModelValue) => {
+		emit('update:modelValue', value)
+		const items =
+			props.multiple
+				? props.options.filter((o) => Array.isArray(value) && value.indexOf(o.value) !== -1)
+				: props.options.filter((o) => o.value === value)
+		emit('change', value, items)
+		notifyChange()
+	}
+
+	const onSelect = (option: XqSelectOption) => {
+		if (option.disabled === true || isDisabled.value) return
+		if (props.multiple) {
+			const arr = multipleValues.value.slice()
+			const idx = arr.indexOf(option.value)
+			if (idx === -1) {
+				// 已达上限：未选中项不可再选，派发 limitExceed 并按配置提示
+				if (props.multipleLimit > 0 && arr.length >= props.multipleLimit) {
+					emit('limitExceed', props.multipleLimit)
+					if (props.limitToast !== null) {
+						toast.warning(props.limitToast !== '' ? props.limitToast : t('limitToastText', [props.multipleLimit]))
+					}
+					return
+				}
+				arr.push(option.value)
+			} else {
+				arr.splice(idx, 1)
+			}
+			emitValue(arr)
+		} else {
+			emitValue(option.value)
+			close()
+		}
+	}
+
+	const onRemoveTag = (item: XqSelectOption) => {
+		if (isDisabled.value) return
+		const arr = multipleValues.value.slice()
+		const idx = arr.indexOf(item.value)
+		if (idx === -1) return
+		arr.splice(idx, 1)
+		emit('removeTag', item.value)
+		emitValue(arr)
+	}
+
+	const onClear = () => {
+		if (isDisabled.value) return
+		emitValue(props.multiple ? [] : '')
+		emit('clear')
+	}
+
+	// ---------- 样式 ----------
+	const rootClasses = computed<string>(() => {
+		return ['xq-select', isDisabled.value ? 'xq-select--disabled' : '', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const triggerClasses = computed<string>(() => {
+		return [
+			'xq-select__trigger',
+			`xq-select__trigger--${activeSize.value}`,
+			`xq-select__trigger--${props.mode}`,
+			open.value ? 'xq-select__trigger--active' : '',
+			formError.value ? 'xq-select__trigger--error' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const justifyValue = computed<string>(() => {
+		if (props.align === 'center') return 'center'
+		if (props.align === 'right') return 'flex-end'
+		return 'flex-start'
+	})
+
+	const contentStyle = computed<string>(() => `justify-content: ${justifyValue.value};`)
+
+	const sizeFont = computed<number>(() => (activeSize.value === 'small' ? 12 : activeSize.value === 'large' ? 15 : 14))
+
+	const filterInputStyle = computed<string>(() => `font-size: ${sizeFont.value}px;`)
+
+	const labelClasses = computed<string>(() => {
+		return ['xq-select__label', `xq-select__label--${activeSize.value}`].join(' ')
+	})
+
+	const placeholderClasses = computed<string>(() => {
+		return ['xq-select__placeholder', `xq-select__placeholder--${activeSize.value}`].join(' ')
+	})
+
+	const tagTextClasses = computed<string>(() => 'xq-select__tag-text')
+
+	const panelClasses = computed<string>(() => {
+		return [
+			'xq-select__panel',
+			panelPlace.value === 'top' ? 'xq-select__panel--top' : '',
+			entered.value ? '' : panelPlace.value === 'top' ? 'xq-select__panel--enter-top' : 'xq-select__panel--enter',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const optionClasses = (option: XqSelectOption): string => {
+		return [
+			'xq-select__option',
+			option.disabled === true ? 'xq-select__option--disabled' : '',
+			isLimitExceeded.value && !isSelected(option.value) ? 'xq-select__option--limited' : '',
+			isSelected(option.value) ? 'xq-select__option--selected' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const optionLabelClasses = (option: XqSelectOption): string => {
+		return [
+			'xq-select__option-label',
+			option.disabled === true ? 'xq-select__option-label--disabled' : '',
+			isLimitExceeded.value && !isSelected(option.value) ? 'xq-select__option-label--limited' : '',
+			isSelected(option.value) ? 'xq-select__option-label--selected' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	defineExpose({ open: () => onToggle(), close })
+</script>
+
+<style lang="scss">
+	.xq-select {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.xq-select--disabled {
+		opacity: 0.55;
+	}
+
+	.xq-select__trigger {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		width: 100%;
+		padding: 0 12px;
+		border-radius: 6px;
+	}
+
+	.xq-select__trigger--normal {
+		min-height: 40px;
+	}
+
+	.xq-select__trigger--small {
+		min-height: 32px;
+		padding: 0 10px;
+	}
+
+	.xq-select__trigger--large {
+		min-height: 44px;
+		padding: 0 14px;
+	}
+
+	.xq-select__trigger--default {
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-select__trigger--underline {
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color, #dcdfe6);
+		border-radius: 0;
+	}
+
+	.xq-select__trigger--active {
+		border-color: var(--xq-color-primary, #4080ff);
+	}
+
+	/* 表单错误态：边框变红（由 xq-form-item 校验状态驱动；放在 active 之后，错误优先） */
+	.xq-select__trigger--error {
+		border-color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-select__content {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+		overflow: hidden;
+	}
+
+	.xq-select__label {
+		font-size: 14px;
+		color: var(--xq-text-color, #303133);
+		text-overflow: ellipsis;
+		overflow: hidden;
+	}
+
+	.xq-select__placeholder {
+		font-size: 14px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-select__label--small,
+	.xq-select__placeholder--small {
+		font-size: 12px;
+	}
+
+	.xq-select__label--large,
+	.xq-select__placeholder--large {
+		font-size: 15px;
+	}
+
+	.xq-select__tags {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-select__tags--wrap {
+		flex-wrap: wrap;
+	}
+
+	.xq-select__tag {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		height: 20px;
+		margin: 2px 6px 2px 0;
+		padding: 0 6px;
+		border-radius: 4px;
+		background-color: var(--xq-color-primary-light, #ecf3ff);
+	}
+
+	.xq-select__tag-text {
+		font-size: 11px;
+		line-height: 1;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-select__tag-close {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 14px;
+		height: 14px;
+		margin-left: 2px;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-select__tag-more {
+		font-size: 12px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-select__search {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin: 2px 8px 6px 8px;
+		padding: 0 8px;
+		height: 32px;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.xq-select__search-input {
+		flex: 1;
+		height: 100%;
+		margin-left: 6px;
+		font-size: 13px;
+		background-color: transparent;
+	}
+
+	.xq-select__search-placeholder {
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-select__search-clear {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 20px;
+		height: 20px;
+	}
+
+	.xq-select__suffix {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		margin-left: 4px;
+	}
+
+	.xq-select__mask {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+	}
+
+	.xq-select__panel {
+		display: flex;
+		flex-direction: column;
+		position: fixed;
+		box-sizing: border-box;
+		padding: 6px 0;
+		border-radius: 8px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		box-shadow: 0 8px 16px rgba(0, 0, 0, 0.12);
+		transition-property: opacity, transform;
+		transition-duration: 160ms;
+		transition-timing-function: ease-out;
+		opacity: 1;
+	}
+
+	/* 进入前 / 离开后的隐藏位：bottom 从触发框下方淡入，top 从上方淡入 */
+	.xq-select__panel--enter {
+		opacity: 0;
+		transform: translateY(-8px);
+	}
+
+	.xq-select__panel--enter-top {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+
+	.xq-select__list {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.xq-select__option {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: 10px 16px;
+	}
+
+	.xq-select__option--disabled {
+		opacity: 0.4;
+	}
+
+	/* 多选达上限后，未选中项置灰不可选 */
+	.xq-select__option--limited {
+		opacity: 0.45;
+	}
+
+	.xq-select__option-label {
+		font-size: 14px;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-select__option-label--disabled {
+		color: var(--xq-text-color-disabled, #c0c4cc);
+	}
+
+	.xq-select__option-label--limited {
+		color: var(--xq-text-color-disabled, #c0c4cc);
+	}
+
+	.xq-select__option-label--selected {
+		color: var(--xq-color-primary, #4080ff);
+		font-weight: bold;
+	}
+
+	.xq-select__empty {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		padding: 24px 16px;
+	}
+
+	.xq-select__empty-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+</style>

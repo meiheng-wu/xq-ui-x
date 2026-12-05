@@ -1,0 +1,83 @@
+<template>
+	<view :class="tdClasses" :style="tdStyle" @click="onClick">
+		<slot></slot>
+	</view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { XqTableAlign } from '../xq-table/types'
+
+defineOptions({ name: 'xq-td' })
+
+interface Props {
+	/** 列宽（px）；未设置时跟随 flex 布局 */
+	width?: number
+	/** 最小列宽（px） */
+	minWidth?: number
+	/** 对齐方式 */
+	align?: XqTableAlign
+	/** 文本最多显示行数，超出省略；0 表示不限制 */
+	lines?: number
+	/** 追加到根节点的类名 */
+	customClass?: string
+	/** 追加到根节点的内联样式 */
+	customStyle?: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+	width: 0,
+	minWidth: 0,
+	align: 'left',
+	lines: 0,
+	customClass: '',
+	customStyle: '',
+})
+
+const emit = defineEmits<{
+	(e: 'click', event: Event): void
+}>()
+
+const tdClasses = computed<string>(() => {
+	const list = ['xq-table__td', `xq-table__td--${props.align}`]
+	if (props.customClass !== '') list.push(props.customClass)
+	return list.join(' ')
+})
+
+const tdStyle = computed<string>(() => {
+	const styles: string[] = []
+	if (props.width > 0) styles.push(`width: ${props.width}px; flex-shrink: 0;`)
+	if (props.minWidth > 0) styles.push(`min-width: ${props.minWidth}px;`)
+	if (props.lines > 0) styles.push(`lines: ${props.lines}; overflow: hidden;`)
+	if (props.lines === 1) styles.push('white-space: nowrap; text-overflow: ellipsis;')
+	if (props.customStyle !== '') styles.push(props.customStyle)
+	return styles.join(' ')
+})
+
+const onClick = (event: Event): void => {
+	emit('click', event)
+}
+</script>
+
+<style lang="scss">
+.xq-table__td {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	box-sizing: border-box;
+	padding: 10px 8px;
+	overflow: hidden;
+}
+
+.xq-table__td--left {
+	justify-content: flex-start;
+}
+
+.xq-table__td--center {
+	justify-content: center;
+}
+
+.xq-table__td--right {
+	justify-content: flex-end;
+}
+</style>

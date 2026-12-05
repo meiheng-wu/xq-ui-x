@@ -1,0 +1,298 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<slot></slot>
+		<view v-if="visible" :class="badgeClasses" :style="badgePositionStyle">
+			<slot v-if="$slots.content" name="content" />
+			<text v-else-if="!isDotMode" :class="textClasses" :style="textStyle">{{ displayValue }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, useSlots } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { getUnit, resolveThemeColor } from '../../libs/function/color'
+	import type { XqBadgePosition, XqBadgeSize, XqBadgeType } from './types'
+
+	defineOptions({ name: 'xq-badge' })
+
+	interface Props {
+		/** 显示的数字或文字，超过 max 显示为 max+ */
+		value?: string | number
+		/** 最大值，超出显示 `max+` */
+		max?: number
+		/** 是否显示为小圆点（不显示内容） */
+		dot?: boolean
+		/** 圆点别名，与 dot 任一生效 */
+		isDot?: boolean
+		/** 是否隐藏（优先于 show） */
+		hidden?: boolean
+		/** 是否显示 */
+		show?: boolean
+		/** 值为 0 时是否显示（默认 true） */
+		showZero?: boolean
+		/** 是否贴在内容角上；无默认插槽时自动按独立徽标展示 */
+		absolute?: boolean
+		/** 贴附的角：top-right / top-left / bottom-right / bottom-left */
+		position?: XqBadgePosition
+		/** 位置偏移 `[top, right]`（px 数字）；未传项用内置基准（凸出角上一半） */
+		offset?: number[]
+		/** 徽标中心点与所贴角点重合，生效时 offset 失效 */
+		isCenter?: boolean
+		/** 颜色类型 */
+		type?: XqBadgeType
+		/** 尺寸，mini 为整体缩小 */
+		size?: XqBadgeSize
+		/** 自定义字号，数字按全局单位补全 */
+		fontSize?: string | number
+		/** 自定义背景色，优先于 type */
+		bgColor?: string
+		/** 自定义文字颜色 */
+		textColor?: string
+		/** 追加到徽标节点的类名 */
+		badgeClass?: string
+		/** 追加到徽标节点的内联样式 */
+		badgeStyle?: string
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		value: '',
+		max: 99,
+		dot: false,
+		isDot: false,
+		hidden: false,
+		show: true,
+		showZero: true,
+		absolute: true,
+		position: 'top-right',
+		offset: () => [],
+		isCenter: false,
+		type: 'error',
+		size: 'normal',
+		fontSize: '',
+		bgColor: '',
+		textColor: '',
+		badgeClass: '',
+		badgeStyle: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const slots = useSlots()
+
+	const isDotMode = computed<boolean>(() => props.dot || props.isDot)
+
+	const visible = computed<boolean>(() => {
+		if (props.hidden) return false
+		if (!props.show) return false
+		if (isDotMode.value) return true
+		const raw = props.value
+		if (raw === '' || raw === null || raw === undefined) return false
+		if (typeof raw === 'number') {
+			return raw !== 0 || props.showZero
+		}
+		const num = Number(raw)
+		if (!Number.isNaN(num)) {
+			return num !== 0 || props.showZero
+		}
+		return true
+	})
+
+	/** 是否作为独立徽标展示（没有包裹内容） */
+	const standalone = computed<boolean>(() => {
+		return !slots.default
+	})
+
+	const displayValue = computed<string>(() => {
+		const raw = props.value
+		if (typeof raw === 'number') {
+			return raw > props.max ? `${props.max}+` : String(raw)
+		}
+		const num = Number(raw)
+		if (raw !== '' && !Number.isNaN(num) && num > props.max) {
+			return `${props.max}+`
+		}
+		return String(raw)
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-badge', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const badgeClasses = computed<string>(() => {
+		return [
+			'xq-badge__count',
+			`xq-badge__count--${props.type}`,
+			`xq-badge__count--${props.size}`,
+			isDotMode.value ? 'xq-badge__count--dot' : '',
+			standalone.value ? 'xq-badge__count--standalone' : '',
+			props.badgeClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	/**
+	 * 徽标定位内联样式：
+	 * - 贴附模式（absolute 且有插槽内容）：按 position 定角，offset 为 [top, right] 基准值；
+	 *   isCenter 时徽标中心与角点重合（translate 半个自身尺寸），忽略 offset。
+	 * - 独立 / 行内模式：不定位。
+	 */
+	const unit = getUnit()
+
+	const badgePositionStyle = computed<string>(() => {
+		const list: string[] = []
+		const attached = props.absolute && !standalone.value
+		if (attached) {
+			const [ot, or] = props.offset
+			const t = ot === undefined ? -8 : ot
+			const r = or === undefined ? -10 : or
+			if (props.isCenter) {
+				// 徽标中心与所贴角点重合：贴到角上，再向角外平移半个自身尺寸
+				let tx = ''
+				let ty = ''
+				if (props.position === 'top-right') {
+					list.push('position: absolute', 'top: 0', 'right: 0')
+					tx = '50%'
+					ty = '-50%'
+				} else if (props.position === 'top-left') {
+					list.push('position: absolute', 'top: 0', 'left: 0')
+					tx = '-50%'
+					ty = '-50%'
+				} else if (props.position === 'bottom-right') {
+					list.push('position: absolute', 'bottom: 0', 'right: 0')
+					tx = '50%'
+					ty = '50%'
+				} else {
+					list.push('position: absolute', 'bottom: 0', 'left: 0')
+					tx = '-50%'
+					ty = '50%'
+				}
+				list.push(`transform: translate(${tx}, ${ty})`)
+			} else {
+				if (props.position === 'top-right' || props.position === 'top-left') {
+					list.push(`top: ${addUnit(t, unit)}`)
+				} else {
+					list.push(`bottom: ${addUnit(t, unit)}`)
+				}
+				if (props.position === 'top-right' || props.position === 'bottom-right') {
+					list.push(`right: ${addUnit(r, unit)}`)
+				} else {
+					list.push(`left: ${addUnit(r, unit)}`)
+				}
+			}
+			list.push('position: absolute')
+		}
+		if (props.bgColor !== '') {
+			list.push(`background-color: ${resolveThemeColor(props.bgColor)}`)
+		}
+		if (props.badgeStyle !== '') {
+			list.push(props.badgeStyle)
+		}
+		return list.join('; ')
+	})
+
+	const textClasses = computed<string>(() => {
+		return ['xq-badge__text', `xq-badge__text--${props.size}`].join(' ')
+	})
+
+	const textStyle = computed<string>(() => {
+		const list: string[] = []
+		if (props.fontSize !== '') {
+			list.push(`font-size: ${addUnit(props.fontSize, unit)}`)
+		}
+		if (props.textColor !== '') {
+			list.push(`color: ${resolveThemeColor(props.textColor)}`)
+		}
+		return list.join('; ')
+	})
+</script>
+
+<style lang="scss">
+	/* overflow 必须可见：贴附徽标凸出宿主角上，uni-app x 的 view 默认裁切溢出内容 */
+	.xq-badge {
+		display: flex;
+		flex-direction: row;
+		align-items: flex-start;
+		position: relative;
+		overflow: visible;
+	}
+
+	.xq-badge__count {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		height: 18px;
+		min-width: 18px;
+		padding: 0 5px;
+		border-radius: 9px;
+		background-color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-badge__count--standalone {
+		position: relative;
+	}
+
+	.xq-badge__count--small {
+		height: 14px;
+		min-width: 14px;
+		padding: 0 4px;
+		border-radius: 7px;
+	}
+
+	.xq-badge__count--mini {
+		transform: scale(0.8);
+	}
+
+	.xq-badge__count--dot {
+		width: 8px;
+		min-width: 8px;
+		height: 8px;
+		padding: 0;
+		border-radius: 4px;
+	}
+
+	.xq-badge__count--primary {
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-badge__count--success {
+		background-color: var(--xq-color-success, #18b668);
+	}
+
+	.xq-badge__count--warning {
+		background-color: var(--xq-color-warning, #ff9f1a);
+	}
+
+	.xq-badge__count--error {
+		background-color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-badge__count--info {
+		background-color: var(--xq-color-info, #909399);
+	}
+
+	.xq-badge__count--default {
+		background-color: var(--xq-bg-color-gray-dark, #e5e5e5);
+	}
+
+	.xq-badge__text {
+		font-size: var(--xq-font-size-xs, 10px);
+		line-height: 1;
+		color: #ffffff;
+	}
+
+	.xq-badge__text--small {
+		font-size: 10px;
+	}
+
+	.xq-badge__text--default {
+		color: var(--xq-text-color, #303133);
+	}
+</style>

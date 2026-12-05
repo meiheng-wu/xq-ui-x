@@ -1,0 +1,594 @@
+<template>
+	<view :id="nodeId" :class="rootClasses" :style="customStyle">
+		<view :class="contentRowClasses">
+			<!-- 标签区：星号 + label 插槽 / 文本 + 后缀 -->
+			<view v-if="hasLabel" :class="labelClasses" :style="labelStyleStr" @click="onLabelClick">
+				<view :class="labelInnerClasses">
+					<text v-if="showAsterisk && asteriskLeft" :class="starClasses">*</text>
+					<slot name="label">
+						<text :class="labelTextClasses">{{ label }}{{ labelSuffixText }}</text>
+					</slot>
+					<text v-if="showAsterisk && !asteriskLeft" :class="starClasses">*</text>
+				</view>
+			</view>
+
+			<!-- 内容区：控件 + 校验反馈 -->
+			<view :class="contentClasses">
+				<view :class="slotWrapperClasses">
+					<slot></slot>
+					<view v-if="showStatusIcon" :class="statusIconClasses">
+						<xq-icon :name="statusIconName" :size="14" :color="statusIconColor" />
+					</view>
+				</view>
+
+				<!-- 错误信息 -->
+				<view v-if="shouldShowMessage" :class="messageClasses">
+					<slot name="error" :error="validateMessage">
+						<text :class="messageTextClasses">{{ validateMessage }}</text>
+					</slot>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+import { computed, inject, onBeforeUnmount, onMounted, provide, ref, useSlots, watch } from 'vue'
+import type { Ref } from 'vue'
+import type {
+	XqFormFieldContext,
+	XqFormItemProvide,
+	XqFormItemRule,
+	XqFormItemRules,
+	XqFormLabelPosition,
+	XqFormSize,
+	XqFormValidateCallback,
+	XqFormValidateError,
+	XqFormValidateState,
+} from './types'
+import type { XqFormValue } from '../xq-form/types'
+import { normalizePropPath, getValueByPath, setValueByPath } from '../../libs/function/getPropByPath'
+import type { XqPathContainer } from '../../libs/function/getPropByPath'
+import { normalizeRules, filterRulesByTrigger, runRules } from '../xq-form/validator'
+import { addUnit } from '../../libs/function/addUnit'
+
+defineOptions({ name: 'xq-form-item' })
+
+interface FormContext {
+	addField: (field: XqFormFieldContext) => void
+	removeField: (field: XqFormFieldContext) => void
+	model: Ref<XqPathContainer>
+	rules: Ref<Record<string, XqFormItemRules>>
+	labelPosition: Ref<XqFormLabelPosition>
+	labelWidth: Ref<string | number>
+	labelSuffix: Ref<string>
+	hideRequiredAsterisk: Ref<boolean>
+	requireAsteriskPosition: Ref<'left' | 'right'>
+	showMessage: Ref<boolean>
+	inlineMessage: Ref<boolean>
+	statusIcon: Ref<boolean>
+	size: Ref<XqFormSize>
+	disabled: Ref<boolean>
+	inline: Ref<boolean>
+	fieldNodeId: (prop: string) => string
+	getInitialValue: (prop: string) => XqFormValue
+	takeSnapshot: (prop: string, value: XqFormValue) => void
+	emitValidate: (prop: string, isValid: boolean, message: string) => void
+}
+
+interface Props {
+	/** model 的键名，支持路径 a.b.0 或 ['a','b','0']；使用 validate / resetFields 时必填 */
+	prop?: string | string[]
+	/** 标签文本 */
+	label?: string
+	/** 标签位置，'' 时继承 form */
+	labelPosition?: XqFormLabelPosition | ''
+	/** 标签宽度，数字按 px；支持 'auto'；'' 时继承 form */
+	labelWidth?: string | number
+	/** 是否必填；不设则按规则推导 */
+	required?: boolean
+	/** 表单校验规则 */
+	rules?: XqFormItemRules
+	/** 错误信息；设置后状态变为 error 并显示 */
+	error?: string
+	/** 是否显示校验错误信息 */
+	showMessage?: boolean
+	/** 是否行内显示校验信息 */
+	inlineMessage?: boolean
+	/** 表单域下组件的默认尺寸 */
+	size?: XqFormSize
+	/** 原生 label 的 for 能力：点击标签时让指定 id 的控件聚焦 */
+	for?: string
+	/** 手动设置校验状态 */
+	validateStatus?: XqFormValidateState
+	/** 是否随输入事件触发校验（放在 item 上统一控制） */
+	validateEvent?: boolean
+	/** 追加到根节点的类名 */
+	customClass?: string
+	/** 追加到根节点的内联样式 */
+	customStyle?: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+	prop: '',
+	label: '',
+	labelPosition: '',
+	labelWidth: '',
+	required: undefined,
+	rules: () => [],
+	error: '',
+	showMessage: true,
+	inlineMessage: false,
+	size: '',
+	for: '',
+	validateStatus: '',
+	validateEvent: true,
+	customClass: '',
+	customStyle: '',
+})
+
+const emit = defineEmits<{
+	/** 点击标签 */
+	(e: 'click'): void
+}>()
+
+const form = inject<FormContext | null>('xqForm', null)
+
+const validateState = ref<XqFormValidateState>('')
+const validateMessage = ref<string>('')
+
+/** 字段路径（已归一为字符串） */
+const propPath = computed<string>(() => normalizePropPath(props.prop))
+
+/** 初始值：resetField 写回的依据 */
+let initialValue: XqFormValue = undefined
+let initialValueTaken = false
+
+/** 当前值：优先从 form.model 按 prop 取，退化到 null */
+const fieldValue = computed<XqFormValue>(() => {
+	if (form === null || propPath.value === '') return undefined
+	return getValueByPath(form.model.value, propPath.value)
+})
+
+const isRequired = computed<boolean>(() => {
+	if (props.required !== undefined) return props.required
+	const list = normalizeRules(props.rules)
+	if (list.some((r) => r.required === true)) return true
+	if (form === null || propPath.value === '') return false
+	const formRule = form.rules.value[propPath.value]
+	return normalizeRules(formRule).some((r) => r.required === true)
+})
+
+/** 合并规则：item 自身 + form.rules[prop] */
+const mergedRules = computed<XqFormItemRule[]>(() => {
+	const own = normalizeRules(props.rules)
+	if (form === null || propPath.value === '') return own as XqFormItemRule[]
+	const fromForm = normalizeRules(form.rules.value[propPath.value])
+	return own.concat(fromForm) as XqFormItemRule[]
+})
+
+// ---- 布局计算 ----
+
+const position = computed<XqFormLabelPosition>(() => {
+	if (props.labelPosition !== '') return props.labelPosition
+	return form === null ? 'right' : form.labelPosition.value
+})
+
+const isTop = computed<boolean>(() => position.value === 'top')
+
+const resolvedLabelWidth = computed<string | number>(() => {
+	if (props.labelWidth !== '') return props.labelWidth
+	return form === null ? '' : form.labelWidth.value
+})
+
+const slots = useSlots()
+
+const hasLabel = computed<boolean>(() => props.label !== '' || props.labelSuffix !== '' || hasLabelSlot())
+
+const labelSuffixText = computed<string>(() => {
+	if (form === null) return ''
+	return form.labelSuffix.value
+})
+
+const showAsterisk = computed<boolean>(() => {
+	if (!isRequired.value) return false
+	if (form !== null && form.hideRequiredAsterisk.value) return false
+	return true
+})
+
+const asteriskLeft = computed<boolean>(() => {
+	if (form === null) return true
+	return form.requireAsteriskPosition.value === 'left'
+})
+
+const resolvedSize = computed<XqFormSize>(() => {
+	if (props.size !== '') return props.size
+	return form === null ? '' : form.size.value
+})
+
+const resolvedDisabled = computed<boolean | undefined>(() => {
+	if (form === null) return undefined
+	return form.disabled.value
+})
+
+const resolvedInline = computed<boolean>(() => (form === null ? false : form.inline.value))
+
+const shouldShowMessage = computed<boolean>(() => {
+	if (validateState.value !== 'error' || validateMessage.value === '') return false
+	if (!props.showMessage) return false
+	if (form !== null && !form.showMessage.value) return false
+	return true
+})
+
+const isInlineMessage = computed<boolean>(() => {
+	if (props.inlineMessage) return true
+	return form !== null && form.inlineMessage.value
+})
+
+const showStatusIcon = computed<boolean>(() => {
+	if (validateState.value !== 'error' && validateState.value !== 'success') return false
+	return form !== null && form.statusIcon.value
+})
+
+const statusIconName = computed<string>(() => (validateState.value === 'error' ? 'close-circle' : 'check-circle'))
+
+const statusIconColor = computed<string>(() => (validateState.value === 'error' ? 'error' : 'success'))
+
+const nodeId = computed<string>(() => {
+	if (form === null || propPath.value === '') return ''
+	return form.fieldNodeId(propPath.value)
+})
+
+/** 标签宽度：'auto' 时不设固定宽，由内容撑开 */
+const labelStyleStr = computed<string>(() => {
+	if (isTop.value) return ''
+	const w = resolvedLabelWidth.value
+	if (w === '' || w === 'auto') return ''
+	return `width: ${addUnit(w)}; flex: 0 0 ${addUnit(w)};`
+})
+
+const rootClasses = computed<string>(() => {
+	return [
+		'xq-form-item',
+		`xq-form-item--${position.value}`,
+		resolvedInline.value ? 'xq-form-item--inline' : '',
+		props.customClass,
+	]
+		.filter(Boolean)
+		.join(' ')
+})
+
+const contentRowClasses = computed<string>(() => {
+	return [
+		'xq-form-item__row',
+		isTop.value ? 'xq-form-item__row--top' : '',
+		// 非 label-top 布局：标签与控件垂直居中；插槽内容含 textarea 时保持顶部对齐
+		// （App 端不支持后代选择器，修饰类直接挂节点）。
+		!isTop.value && !hasTextareaChild.value ? 'xq-form-item__row--center' : '',
+	]
+		.filter(Boolean)
+		.join(' ')
+})
+
+/** 默认插槽是否渲染了 textarea（多行控件保持顶部对齐，不做垂直居中） */
+const hasTextareaChild = computed<boolean>(() => {
+	const vnodes = slots.default?.() ?? []
+	return vnodes.some((vn) => {
+		const t = vn.type
+		const name = typeof t === 'object' && t !== null ? (t as { name?: string }).name : ''
+		return name === 'xq-textarea'
+	})
+})
+
+const labelClasses = computed<string>(() => {
+	return ['xq-form-item__label', `xq-form-item__label--${position.value}`, isTop.value ? 'xq-form-item__label--top' : '']
+		.filter(Boolean)
+		.join(' ')
+})
+
+const labelInnerClasses = computed<string>(() => {
+	const align = position.value === 'top' ? 'left' : position.value
+	return ['xq-form-item__label-inner', `xq-form-item__label-inner--${align}`].join(' ')
+})
+
+const labelTextClasses = computed<string>(() => 'xq-form-item__label-text')
+
+const starClasses = computed<string>(() => 'xq-form-item__star')
+
+const contentClasses = computed<string>(() => {
+	return ['xq-form-item__content', isInlineMessage.value ? 'xq-form-item__content--inline-message' : '']
+		.filter(Boolean)
+		.join(' ')
+})
+
+const slotWrapperClasses = computed<string>(() => 'xq-form-item__slot')
+
+const statusIconClasses = computed<string>(() => 'xq-form-item__status-icon')
+
+const messageClasses = computed<string>(() => {
+	return ['xq-form-item__message', isInlineMessage.value ? 'xq-form-item__message--inline' : ''].filter(Boolean).join(' ')
+})
+
+const messageTextClasses = computed<string>(() => 'xq-form-item__message-text')
+
+/** 是否用了 label 插槽 */
+function hasLabelSlot(): boolean {
+	return typeof slots.label === 'function'
+}
+
+// ---- 校验 ----
+
+const setValidateState = (state: XqFormValidateState, message: string) => {
+	validateState.value = state
+	validateMessage.value = message
+	if (form !== null && propPath.value !== '') form.emitValidate(propPath.value, state !== 'error', message)
+}
+
+/**
+ * 校验本字段。
+ * @param trigger 触发方式：'' 全量 / 'blur' / 'change'
+ * @param callback 回调 (isValid, errors)
+ */
+const validate = (trigger: string, callback?: XqFormValidateCallback): Promise<boolean> => {
+	return new Promise<boolean>((resolve) => {
+		const rules = filterRulesByTrigger(mergedRules.value, trigger)
+		const label = props.label !== '' ? props.label : propPath.value
+		if (rules.length === 0) {
+			setValidateState('', '')
+			resolve(true)
+			if (typeof callback === 'function') callback(true, [])
+			return
+		}
+		validateState.value = 'validating'
+		const model = form === null ? undefined : form.model.value
+		runRules(rules, fieldValue.value, label, model, true, (message) => {
+			const isValid = message === ''
+			const errors: XqFormValidateError[] = isValid
+				? []
+				: ([{ prop: propPath.value, message }] as XqFormValidateError[])
+			setValidateState(isValid ? 'success' : 'error', message)
+			resolve(isValid)
+			if (typeof callback === 'function') callback(isValid, errors)
+		})
+	})
+}
+
+const onFieldBlur = () => {
+	if (!props.validateEvent) return
+	validate('blur')
+}
+
+const onFieldChange = () => {
+	if (!props.validateEvent) return
+	validate('change')
+}
+
+const clearValidate = () => {
+	setValidateState('', '')
+}
+
+/** 写回初始值：有 model 时写回；没有 model（或路径不可达）时无法写回，仅清错 */
+const resetField = () => {
+	if (form !== null && propPath.value !== '') {
+		const initial = form.getInitialValue(propPath.value)
+		setValueByPath(form.model.value, propPath.value, initial, false)
+	}
+	clearValidate()
+}
+
+const setInitialValue = (value: XqFormValue) => {
+	initialValue = value
+	initialValueTaken = true
+	if (form !== null && propPath.value !== '') form.takeSnapshot(propPath.value, value)
+}
+
+/** 取初始值快照：优先 form 级 setInitialValues 设置过的，否则取当前值 */
+const takeInitialSnapshot = () => {
+	if (propPath.value === '' || form === null) return
+	if (initialValueTaken) {
+		form.takeSnapshot(propPath.value, initialValue)
+		return
+	}
+	form.takeSnapshot(propPath.value, fieldValue.value)
+}
+
+provide('xqFormItem', {
+	validateState,
+	validateMessage,
+	statusIcon: computed<boolean>(() => form !== null && form.statusIcon.value),
+	size: resolvedSize,
+	disabled: resolvedDisabled,
+	validateEvent: computed<boolean>(() => props.validateEvent),
+	onFieldChange,
+	onFieldBlur,
+} satisfies XqFormItemProvide)
+
+/** 字段上下文：状态用 getter，保证 form 拿到的是实时值 */
+const context: XqFormFieldContext = {
+	get prop(): string {
+		return propPath.value
+	},
+	validate,
+	resetField,
+	clearValidate,
+	setInitialValue,
+	get validateState(): XqFormValidateState {
+		return validateState.value
+	},
+	get validateMessage(): string {
+		return validateMessage.value
+	},
+	get fieldValue(): XqFormValue {
+		return fieldValue.value
+	},
+}
+
+onMounted(() => {
+	if (form === null || propPath.value === '') return
+	takeInitialSnapshot()
+	form.addField(context)
+})
+
+onBeforeUnmount(() => {
+	if (form !== null) form.removeField(context)
+})
+
+// error prop：直接置为错误态
+watch(
+	() => props.error,
+	(err) => {
+		if (err !== '') setValidateState('error', err)
+		else if (validateState.value === 'error') clearValidate()
+	},
+	{ immediate: true },
+)
+
+// validateStatus：手动控制状态
+watch(
+	() => props.validateStatus,
+	(status) => {
+		if (status !== '') validateState.value = status
+	},
+	{ immediate: true },
+)
+
+/** label 点击：触发原生 label for 的聚焦 */
+const onLabelClick = () => {
+	emit('click')
+	if (props.for === '') return
+	// #ifdef WEB
+	const target = document.getElementById(props.for)
+	if (target !== null) (target as HTMLElement).focus()
+	// #endif
+}
+
+defineExpose({
+	size: resolvedSize,
+	validateMessage,
+	validateState,
+	validate,
+	resetField,
+	clearValidate,
+	setInitialValue,
+})
+</script>
+
+<style lang="scss">
+	.xq-form-item {
+		display: flex;
+		flex-direction: column;
+		margin-bottom: 18px;
+	}
+
+	.xq-form-item--inline {
+		flex-direction: row;
+		align-items: center;
+		margin-right: 32px;
+		margin-bottom: 0;
+	}
+
+	.xq-form-item__row {
+		display: flex;
+		flex-direction: row;
+		align-items: flex-start;
+		width: 100%;
+	}
+
+	/* 行内表单：单行高度内标签与控件垂直居中 */
+	.xq-form-item__row--center {
+		align-items: center;
+	}
+
+	.xq-form-item__row--top {
+		flex-direction: column;
+	}
+
+	/* 标签 */
+	.xq-form-item__label {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		padding-right: 12px;
+		padding: 0 12px 0 0;
+		flex: 0 0 auto;
+	}
+
+	.xq-form-item__label--top {
+		width: 100%;
+		padding-bottom: 8px;
+	}
+
+	.xq-form-item__label-inner {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		width: 100%;
+	}
+
+	.xq-form-item__label-inner--left {
+		justify-content: flex-start;
+	}
+
+	.xq-form-item__label-inner--right {
+		justify-content: flex-end;
+	}
+
+	.xq-form-item__label-text {
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 22px;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-form-item__star {
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 22px;
+		margin-right: 4px;
+		color: var(--xq-color-error, #fa5151);
+	}
+
+	/* 内容 */
+	.xq-form-item__content {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+		position: relative;
+	}
+
+	.xq-form-item__slot {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		width: 100%;
+	}
+
+	.xq-form-item__status-icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-left: 6px;
+	}
+
+	.xq-form-item__message {
+		margin-top: 4px;
+	}
+
+	.xq-form-item__message--inline {
+		position: absolute;
+		top: 100%;
+		left: 0;
+		margin-top: 2px;
+	}
+
+	.xq-form-item__message-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.4;
+		color: var(--xq-color-error, #fa5151);
+	}
+
+	/* 行内信息：内容区给信息留出高度，避免被遮挡 */
+	.xq-form-item__content--inline-message {
+		padding-bottom: 18px;
+	}
+</style>

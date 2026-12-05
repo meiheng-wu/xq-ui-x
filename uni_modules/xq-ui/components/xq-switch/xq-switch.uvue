@@ -1,0 +1,169 @@
+<template>
+	<view :class="rootClasses" :style="customStyle" @click="onClick">
+		<view :class="trackClasses" :style="trackStyle">
+			<view :class="thumbClasses"></view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import { useFormInject } from '../../libs/hooks/useFormInject'
+	import type { XqSwitchSize } from './types'
+
+	defineOptions({ name: 'xq-switch' })
+
+	interface Props {
+		/** 是否开启 */
+		modelValue?: boolean
+		/** 是否禁用 */
+		disabled?: boolean
+		/** 是否加载中（阻止点击） */
+		loading?: boolean
+		/** 尺寸 */
+		size?: XqSwitchSize
+		/** 开启时的背景色，默认取主题色 */
+		activeColor?: string
+		/** 关闭时的背景色 */
+		inactiveColor?: string
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: false,
+		disabled: false,
+		loading: false,
+		size: 'normal',
+		activeColor: '',
+		inactiveColor: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: boolean): void
+		(e: 'change', value: boolean): void
+	}>()
+
+	/** 表单上下文：size、disabled 继承 / change 触发校验（不在 form-item 内时无影响） */
+	const { size: formSize, disabled: formDisabled, notifyChange } = useFormInject()
+
+	/** 生效禁用态：自身 prop 或继承自 form */
+	const isDisabled = computed<boolean>(() => props.disabled || formDisabled.value === true)
+
+	/** 生效尺寸：自身 prop 优先，其次继承 form-item / form */
+	const activeSize = computed<XqSwitchSize>(() => {
+		if (props.size !== 'normal' || formSize.value === undefined) return props.size
+		return formSize.value === '' ? props.size : (formSize.value as XqSwitchSize)
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-switch', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const trackClasses = computed<string>(() => {
+		return [
+			'xq-switch__track',
+			`xq-switch__track--${activeSize.value}`,
+			props.modelValue ? 'xq-switch__track--on' : 'xq-switch__track--off',
+			isDisabled.value ? 'xq-switch__track--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const thumbClasses = computed<string>(() => {
+		return [
+			'xq-switch__thumb',
+			`xq-switch__thumb--${activeSize.value}`,
+			props.modelValue ? 'xq-switch__thumb--on' : 'xq-switch__thumb--off',
+		].join(' ')
+	})
+
+	const trackStyle = computed<string>(() => {
+		const styles: string[] = []
+		if (props.modelValue && props.activeColor !== '') {
+			styles.push(`background-color: ${props.activeColor};`)
+		}
+		if (!props.modelValue && props.inactiveColor !== '') {
+			styles.push(`background-color: ${props.inactiveColor};`)
+		}
+		return styles.join(' ')
+	})
+
+	const onClick = () => {
+		if (isDisabled.value || props.loading) return
+		const next = !props.modelValue
+		emit('update:modelValue', next)
+		emit('change', next)
+		notifyChange()
+	}
+
+	/** 外部可通过 ref 调用：toggle（等价于点击，受 disabled / loading 限制） */
+	defineExpose({
+		toggle: onClick,
+	})
+
+</script>
+
+<style lang="scss">
+	.xq-switch {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-switch__track {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		border-radius: 16px;
+		transition-property: background-color;
+		transition-duration: 0.2s;
+	}
+
+	.xq-switch__track--normal {
+		width: 52px;
+		height: 32px;
+		padding: 2px;
+	}
+
+	.xq-switch__track--small {
+		width: 40px;
+		height: 24px;
+		padding: 2px;
+	}
+
+	.xq-switch__track--on {
+		background-color: var(--xq-color-primary, #4080ff);
+		justify-content: flex-end;
+	}
+
+	.xq-switch__track--off {
+		background-color: var(--xq-border-color, #dcdfe6);
+		justify-content: flex-start;
+	}
+
+	.xq-switch__track--disabled {
+		opacity: 0.5;
+	}
+
+	.xq-switch__thumb {
+		border-radius: 999px;
+		background-color: #ffffff;
+	}
+
+	.xq-switch__thumb--normal {
+		width: 28px;
+		height: 28px;
+	}
+
+	.xq-switch__thumb--small {
+		width: 20px;
+		height: 20px;
+	}
+</style>

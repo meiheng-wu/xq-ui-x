@@ -1,0 +1,472 @@
+<template>
+	<view v-if="show" :class="rootClasses" :style="rootStyle" @touchmove.stop="onTouchMove">
+		<view
+			class="xq-tabbar__content"
+			:class="{ 'xq-tabbar__content--border': borderTop }"
+			:style="contentStyle"
+		>
+			<view
+				v-for="(item, index) in list"
+				:key="index"
+				class="xq-tabbar__item"
+				:class="{ 'xq-tabbar__item--disabled': item.disabled === true }"
+				:style="itemStyle(item)"
+				@click.stop="onItemClick(index)"
+			>
+			<view
+				class="xq-tabbar__container"
+				:class="{ 'xq-tabbar__container--mid': isMid(item) }"
+				:style="containerStyle(item)"
+			>
+				<view
+					v-if="hasIcon(item)"
+					class="xq-tabbar__icon"
+					:class="{ 'xq-tabbar__icon--mid': isMid(item) && !isInset, 'xq-tabbar__icon--mid-inset': isMid(item) && isInset, 'xq-tabbar__icon--mid-float': isMid(item) && isFloat }"
+					:style="isMid(item) ? midIconStyle : ''"
+				>
+					<view
+						v-if="isMid(item) && borderTop && !isInset && !isFloat"
+						class="xq-tabbar__mid-border"
+						:style="midBorderStyle"
+					></view>
+					<xq-icon
+						:name="iconName(item, index)"
+						:size="iconSizeOf(item)"
+						:color="iconColorOf(item, index)"
+					/>
+					<xq-badge
+						v-if="(item.count ?? 0) > 0 || item.isDot === true"
+						:value="item.count ?? 0"
+						:max="99"
+						:dot="item.isDot === true"
+						:absolute="true"
+						position="top-right"
+						:offset="badgeOffset(item)"
+					/>
+				</view>
+				<text
+					v-if="item.text && !hasIcon(item)"
+					class="xq-tabbar__text xq-tabbar__text--center"
+					:style="textStyle(item, index)"
+				>{{ item.text }}</text>
+				<text
+					v-else-if="item.text && !(isMid(item) && isInset)"
+					class="xq-tabbar__text"
+					:style="textStyle(item, index)"
+				>{{ item.text }}</text>
+			</view>
+			</view>
+		</view>
+		<view v-if="fixed" class="xq-tabbar__placeholder" :style="placeholderStyle"></view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, onMounted, ref } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import { useSafeArea } from '../../libs/hooks/useWindowInfo'
+	import { zIndexFor } from '../../libs/config/zIndex'
+	import type { XqTabbarBeforeSwitch, XqTabBarItem } from './types'
+
+	defineOptions({ name: 'xq-tabbar' })
+
+	interface Props {
+		/** 是否显示标签栏 */
+		show?: boolean
+		/** 是否固定在底部（false 时内联渲染，适合示例/局部预览） */
+		fixed?: boolean
+		/** 当前选中索引（v-model） */
+		modelValue?: number
+		/** 标签栏背景颜色，主题色名或色值 */
+		bgColor?: string
+		/** 标签栏整体高度 */
+		height?: string | number
+		/** 图标大小 */
+		iconSize?: string | number
+		/** 凸起按钮图标大小 */
+		midButtonSize?: string | number
+		/** 激活颜色，主题色名或色值 */
+		activeColor?: string
+		/** 未激活颜色，主题色名或色值 */
+		inactiveColor?: string
+		/** 是否显示中间凸起按钮（需 list 中对应项 midButton: true）；mode=inset 时为凹入圆形按钮 */
+		midButton?: boolean
+		/** 形态：solid 常规贴底；float 悬浮胶囊（圆角、四周留边、投影）；inset 中间凹入 */
+		mode?: 'solid' | 'float' | 'inset'
+		/** 标签项列表 */
+		list?: XqTabBarItem[]
+		/** 切换前回调，返回 false（或 Promise resolve false / reject）阻止切换 */
+		beforeSwitch?: XqTabbarBeforeSwitch | null
+		/** 是否显示顶部边框 */
+		borderTop?: boolean
+		/** 是否隐藏原生 tabBar */
+		hideTabBar?: boolean
+		/** 层级；空串时用内置 tabbar 层级 */
+		zIndex?: string | number
+		/** 图标和文字间距（App 端不生效，用固定间距） */
+		gap?: string | number
+		/** 文字大小 */
+		textSize?: string | number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		show: true,
+		fixed: true,
+		modelValue: 0,
+		bgColor: '',
+		height: '50px',
+		iconSize: 20,
+		midButtonSize: 50,
+		activeColor: '',
+		inactiveColor: '',
+		midButton: false,
+		mode: 'solid',
+		list: () => [],
+		beforeSwitch: null,
+		borderTop: true,
+		hideTabBar: false,
+		zIndex: '',
+		gap: '3px',
+		textSize: 10,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: number): void
+		(e: 'change', index: number): void
+	}>()
+
+	const { bottom: safeBottom } = useSafeArea()
+
+	/** 当前页面路由（无前导斜杠），用于 pagePath 模式的激活态判定 */
+	const pageUrl = ref('')
+
+	onMounted(() => {
+		if (props.hideTabBar) {
+			try {
+				uni.hideTabBar()
+			} catch (e) {
+				// 非 tabBar 页面调用会 fail（hideTabBar:fail not TabBar page），忽略
+			}
+		}
+		const pages = getCurrentPages()
+		const current = pages[pages.length - 1]
+		if (current) {
+			pageUrl.value = current.route as string
+		}
+	})
+
+	/** 主题色解析：空值回退内置主题变量 */
+	const resolveColor = (name: string, fallbackVar: string): string => {
+		if (name === '') return fallbackVar
+		return resolveThemeColor(name)
+	}
+
+	const activeColorValue = computed(() =>
+		resolveColor(props.activeColor, 'var(--xq-color-primary, #4080ff)'),
+	)
+	const inactiveColorValue = computed(() =>
+		resolveColor(props.inactiveColor, 'var(--xq-text-color-tips, #909399)'),
+	)
+	const bgColorValue = computed(() =>
+		props.bgColor === '' ? 'var(--xq-bg-color-white, #ffffff)' : resolveThemeColor(props.bgColor),
+	)
+
+	const zIndexValue = computed<number | string>(() => {
+		if (props.zIndex === '' || props.zIndex === null || props.zIndex === undefined) {
+			return zIndexFor('tabbar')
+		}
+		return props.zIndex
+	})
+
+	const rootClasses = computed<string>(() =>
+		[
+			'xq-tabbar',
+			props.fixed ? 'xq-tabbar--fixed' : '',
+			isFloat.value ? 'xq-tabbar--float' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' '),
+	)
+
+	const rootStyle = computed<string>(() => {
+		const styles: string[] = []
+		if (safeBottom.value > 0 && !isFloat.value) styles.push(`padding-bottom: ${safeBottom.value}px;`)
+		if (props.customStyle !== '') styles.push(props.customStyle)
+		return styles.join(' ')
+	})
+
+	const isMid = (item: XqTabBarItem): boolean => props.midButton && item.midButton === true
+	const isInset = computed<boolean>(() => props.mode === 'inset')
+	const isFloat = computed<boolean>(() => props.mode === 'float')
+	const hasIcon = (item: XqTabBarItem): boolean =>
+		item.icon !== undefined || item.iconPath !== undefined || item.selectedIconPath !== undefined
+
+	/** pagePath 模式：按当前页面路由判定激活；普通模式：按 v-model 索引判定 */
+	const isActive = (index: number): boolean => {
+		const pagePath = props.list[index]?.pagePath
+		if (pagePath) {
+			return pagePath === pageUrl.value || pagePath === `/${pageUrl.value}`
+		}
+		return index === props.modelValue
+	}
+
+	const iconName = (item: XqTabBarItem, index: number): string => {
+		if (item.iconPath) {
+			return isActive(index) && item.selectedIconPath ? item.selectedIconPath : item.iconPath
+		}
+		return item.icon ?? ''
+	}
+
+	/** 凹入中间按钮图标反白 */
+	const iconColorOf = (item: XqTabBarItem, index: number): string => {
+		if (isMid(item) && isInset.value) return '#ffffff'
+		return itemColor(index)
+	}
+
+	const iconSizeOf = (item: XqTabBarItem): string | number => {
+		if (isMid(item) && isInset.value) return 24
+		return isMid(item) ? props.midButtonSize : (item.iconSize ?? props.iconSize)
+	}
+
+	const textSizeOf = (item: XqTabBarItem): string | number => item.textSize ?? props.textSize
+
+	const gapOf = (item: XqTabBarItem): string => addUnit(item.gap ?? props.gap)
+
+	const itemColor = (index: number): string =>
+		isActive(index) ? activeColorValue.value : inactiveColorValue.value
+
+	/** 任意一项配置 width 后，其余项不再自动平分 */
+	const hasCustomWidth = computed(() => props.list.some((it) => it.width !== undefined && it.width !== ''))
+
+	const itemStyle = (item: XqTabBarItem): string => {
+		const styles: string[] = [`background-color: ${bgColorValue.value};`]
+		if (item.width !== undefined && item.width !== '') {
+			styles.push(`flex: 0 0 ${addUnit(item.width)};`, `width: ${addUnit(item.width)};`)
+		} else if (hasCustomWidth.value) {
+			styles.push('flex: 1 1 auto;', 'width: auto;')
+		} else {
+			const count = props.list.length
+			const width = count > 0 ? `${100 / count}%` : 'auto'
+			styles.push(`flex: 0 0 ${width};`, `width: ${width};`)
+		}
+		return styles.join(' ')
+	}
+
+	const contentStyle = computed<string>(() => {
+		const styles: string[] = [
+			`height: ${addUnit(props.height)};`,
+			`background-color: ${bgColorValue.value};`,
+			`z-index: ${zIndexValue.value};`,
+		]
+		if (props.customStyle !== '') styles.push(props.customStyle)
+		return styles.join(' ')
+	})
+
+	const containerStyle = (item: XqTabBarItem): string => {
+		const styles: string[] = [`gap: ${gapOf(item)};`]
+		if (isMid(item) && !isInset.value) {
+			// 凸起按钮图标绝对定位上移后，给文字留出图标下半段的空间
+			const numeric = parseFloat(String(props.midButtonSize)) || 50
+			styles.push(`padding-top: ${addUnit(numeric / 2 + 8)};`)
+		}
+		return styles.join(' ')
+	}
+
+	const textStyle = (item: XqTabBarItem, index: number): string =>
+		`font-size: ${addUnit(textSizeOf(item))}; color: ${itemColor(index)};`
+
+	const midBorderStyle = computed<string>(() => `background-color: ${bgColorValue.value};`)
+
+	const midIconStyle = computed<string>(() => {
+		// 凹入模式圆形按钮底色固定主题色，图标反白；凸起模式沿用栏背景色挖孔观感
+		if (isInset.value) return 'background-color: var(--xq-color-primary, #4080ff);'
+		return `background-color: ${bgColorValue.value};`
+	})
+
+	const placeholderStyle = computed<string>(() => {
+		// 有凸起按钮时加高占位，补上按钮凸出内容区的高度；悬浮模式自带下边距，占位补足悬浮边距
+		const extra = props.midButton && !isInset.value ? '28px' : isFloat.value ? '12px' : '1px'
+		return `height: calc(${addUnit(props.height)} + ${extra});`
+	})
+
+	const badgeOffset = (item: XqTabBarItem): number[] => {
+		if (item.isDot === true) return [-3, -6]
+		return (item.count ?? 0) > 9 ? [-3, -12] : [-3, -8]
+	}
+
+	const onItemClick = async (index: number): Promise<void> => {
+		const item = props.list[index]
+		if (!item || item.disabled === true) return
+		if (typeof props.beforeSwitch === 'function') {
+			const result = props.beforeSwitch(index)
+			const isPromise =
+				typeof result === 'object' &&
+				result !== null &&
+				typeof (result as Promise<boolean>).then === 'function'
+			const allowed = isPromise ? await (result as Promise<boolean>).catch(() => false) : result
+			if (allowed !== true) return
+		}
+		emit('change', index)
+		if (item.pagePath) {
+			// pagePath 模式：激活态由当前页面路由决定，不更新 v-model
+			uni.switchTab({ url: item.pagePath })
+		} else {
+			emit('update:modelValue', index)
+		}
+	}
+
+	const onTouchMove = (): void => {}
+</script>
+
+<style lang="scss">
+	.xq-tabbar {
+		display: flex;
+		flex-direction: column;
+		/* H5 端 view 默认 overflow:hidden，凸起按钮伸出根节点上方时不能被裁剪 */
+		overflow: visible;
+	}
+
+	.xq-tabbar--fixed .xq-tabbar__content {
+		position: fixed;
+		right: 0;
+		bottom: 0;
+		left: 0;
+	}
+
+	/* 悬浮胶囊：四周留边、整体圆角、投影；不裁剪溢出（凸起按钮要伸出栏外） */
+	.xq-tabbar--float .xq-tabbar__content {
+		right: 12px;
+		bottom: 12px;
+		left: 12px;
+		border-radius: 28px;
+		box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+		border-top-width: 0;
+	}
+
+	.xq-tabbar__content {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		position: relative;
+		box-sizing: content-box;
+		/* 凸起按钮伸出栏顶，不裁剪（圆角由子项背景贴合实现） */
+		overflow: visible;
+	}
+
+	.xq-tabbar__content--border {
+		border-top-width: 1px;
+		border-top-style: solid;
+		border-top-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.xq-tabbar__item {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		position: relative;
+		height: 100%;
+		padding-top: 6px;
+		padding-bottom: 6px;
+		box-sizing: border-box;
+		/* H5 端 view 默认 overflow:hidden 会裁掉凸出按钮，显式放开 */
+		overflow: visible;
+	}
+
+	.xq-tabbar__item--disabled {
+		opacity: 0.4;
+	}
+
+	.xq-tabbar__container {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		position: relative;
+		width: 100%;
+		height: 100%;
+		/* 同上：凸起按钮绝对定位伸出栏顶，不能被容器裁剪 */
+		overflow: visible;
+	}
+
+	.xq-tabbar__icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		position: relative;
+	}
+
+	.xq-tabbar__icon--mid {
+		width: 50px;
+		height: 50px;
+		border-radius: 25px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		position: absolute;
+		top: -28px;
+		left: 50%;
+		transform: translateX(-50%);
+		z-index: 6;
+	}
+
+	/* 悬浮胶囊模式的凸起按钮：加投影与主题色描边，浅色内容上也能看清轮廓 */
+	.xq-tabbar__icon--mid-float {
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+		border-width: 3px;
+		border-style: solid;
+		border-color: var(--xq-color-primary, #4080ff);
+		box-sizing: border-box;
+	}
+
+	/* 凹入模式：中间按钮嵌在栏内，圆形 + 内阴影营造凹陷观感，不做绝对定位上凸 */
+	.xq-tabbar__icon--mid-inset {
+		position: relative;
+		width: 38px;
+		height: 38px;
+		border-radius: 19px;
+		box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.2);
+	}
+
+	.xq-tabbar__mid-border {
+		position: absolute;
+		top: -13px;
+		left: 50%;
+		transform: translateX(-50%);
+		width: 65px;
+		border-top-width: 1px;
+		border-top-style: solid;
+		border-top-color: var(--xq-border-color-light, #ebeef5);
+		z-index: 0;
+	}
+
+	/* 凹入模式：中间项文字放在圆形按钮下方时使用更小字号间距，由 containerStyle 控制；这里仅微调容器 */
+	.xq-tabbar__container--mid-inset {
+		padding-top: 0;
+	}
+
+	.xq-tabbar__text {
+		color: var(--xq-text-color-tips, #909399);
+		line-height: 14px;
+		text-align: center;
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		lines: 1;
+	}
+
+	.xq-tabbar__text--center {
+		width: 100%;
+	}
+
+	.xq-tabbar__placeholder {
+		box-sizing: content-box;
+	}
+</style>

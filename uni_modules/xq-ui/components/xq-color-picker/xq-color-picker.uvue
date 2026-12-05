@@ -1,0 +1,420 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<!-- 触发色块：无值时显示占位图标 -->
+		<view :class="triggerClasses" @click="onToggle">
+			<view v-if="hasValue" class="xq-color-picker__color" :style="triggerColorStyle"></view>
+			<view v-else class="xq-color-picker__empty">
+				<view class="xq-color-picker__empty-icon-line1"></view>
+				<view class="xq-color-picker__empty-icon-line2"></view>
+			</view>
+			<view v-if="showClear" class="xq-color-picker__suffix" @click.stop="onClear">
+				<xq-icon name="close-circle" :size="14" color="#c0c4cc" />
+			</view>
+		</view>
+
+		<!-- 透明遮罩：点击面板外关闭 -->
+		<view v-if="open" class="xq-color-picker__mask" :style="`z-index: ${zIndex - 1};`" @click="onMaskClick"></view>
+
+		<!-- 下拉面板：复用 xq-color-picker-panel -->
+		<view v-if="open && panelReady" :class="panelClasses" :style="panelStyle" @click.stop>
+			<xq-color-picker-panel
+				:model-value="panelColor"
+				:show-alpha="showAlpha"
+				:color-format="colorFormat"
+				:predefine="predefine"
+				:disabled="disabled"
+				:border="false"
+				:custom-style="panelInnerStyle"
+				@active-change="onPanelActiveChange"
+				@change="onPanelChange"
+			/>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, ref } from 'vue'
+	// #ifdef WEB
+	import { onUnmounted } from 'vue'
+	// #endif
+	import { getRect } from '../../libs/function/getRect'
+	import { useWindowInfo } from '../../libs/hooks/useWindowInfo'
+	import { hsvToRgb, parseColor } from '../../libs/function/colorPicker'
+	import type { XqColorPickerSize } from './types'
+
+	defineOptions({ name: 'xq-color-picker' })
+
+	interface Props {
+		/** 绑定值（v-model）：颜色字符串，'' 表示未选 */
+		modelValue?: string
+		/** 是否禁用 */
+		disabled?: boolean
+		/** 显示清空按钮（有值时） */
+		clearable?: boolean
+		/** 尺寸 */
+		size?: XqColorPickerSize
+		/** 是否支持透明度选择（面板显示 alpha 滑块） */
+		showAlpha?: boolean
+		/** 写入 v-model 的颜色格式：hex | hexa | rgb | rgba | hsl | hsla | hsv | hsva；留空按绑定值原始形态回写 */
+		colorFormat?: string
+		/** 下拉面板追加的类名 */
+		popperClass?: string
+		/** 下拉面板自定义样式 */
+		popperStyle?: string
+		/** 预定义颜色（颜色字符串数组） */
+		predefine?: string[]
+		/** 弹层 z-index */
+		zIndex?: number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: '',
+		disabled: false,
+		clearable: true,
+		size: 'normal',
+		showAlpha: false,
+		colorFormat: '',
+		popperClass: '',
+		popperStyle: '',
+		predefine: () => [],
+		zIndex: 1091,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: string): void
+		/** 绑定值变化（面板拖动结束 / 点选预定义色 / 清空） */
+		(e: 'change', value: string): void
+		/** 面板中当前显示颜色变化（拖动过程中实时派发） */
+		(e: 'active-change', value: string): void
+		(e: 'open'): void
+		(e: 'close'): void
+		/** 点击清空按钮 */
+		(e: 'clear'): void
+	}>()
+
+	const instance = getCurrentInstance()
+	const { windowHeight, windowWidth } = useWindowInfo()
+
+	// ---------- 值状态 ----------
+	const hasValue = computed<boolean>(() => parseColor(`${props.modelValue ?? ''}`) !== null)
+
+	/** 触发块显示色：统一转 rgba（带 alpha 时透出棋盘格） */
+	const triggerColorStyle = computed<string>(() => {
+		const parsed = parseColor(`${props.modelValue ?? ''}`)
+		if (!parsed) return ''
+		const rgb = hsvToRgb(parsed.h, parsed.s, parsed.v)
+		return `background-color: rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${parsed.a});`
+	})
+
+	const showClear = computed<boolean>(() => props.clearable && !props.disabled && hasValue.value && !open.value)
+
+	// ---------- 弹层状态 ----------
+	const open = ref(false)
+	/** 面板定位完成，允许渲染（避免首帧闪现在左上角） */
+	const panelReady = ref(false)
+	/** 过渡动画状态 */
+	const entered = ref(false)
+	/** 正在执行收起过渡 */
+	const closing = ref(false)
+	const panelLeft = ref(0)
+	const panelTop = ref(0)
+	const panelBottom = ref(0)
+	const panelPlace = ref<'bottom' | 'top'>('bottom')
+
+	/** 面板宽度（panel 组件内定宽） */
+	const PANEL_W = 320
+	/** 面板高度估算：SV 140 + 色相 30 + 内边距 16 ≈ 186；带 alpha 或预定义色再 +30 */
+	const PANEL_H_BASE = 186
+	const PANEL_H_ALPHA = 216
+
+	const panelColor = computed<string>(() => (hasValue.value ? `${props.modelValue}` : '#ffffff'))
+
+	const panelInnerStyle = computed<string>(() => `width: ${PANEL_W}px;`)
+
+	// ---------- WEB 端导航栏偏移（同 xq-select 的处理） ----------
+	// #ifdef WEB
+	const windowTop = ref(0)
+	if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+		const readWindowTop = () => {
+			const raw = getComputedStyle(document.documentElement).getPropertyValue('--window-top')
+			const m = raw.match(/(-?\d+(?:\.\d+)?)px/)
+			windowTop.value = m ? parseFloat(m[1]) : 0
+		}
+		readWindowTop()
+		window.addEventListener('resize', readWindowTop)
+		onUnmounted(() => {
+			window.removeEventListener('resize', readWindowTop)
+		})
+	}
+	// #endif
+
+	// ---------- 打开与定位 ----------
+	const measure = () => {
+		const finish = () => {
+			panelReady.value = true
+			// 下一帧再置 entered，让 transition 从隐藏位过渡到正常位
+			setTimeout(() => {
+				entered.value = true
+			}, 16)
+		}
+		getRect('.xq-color-picker__trigger', instance)
+			.then((rect) => {
+				if (!rect || Array.isArray(rect)) {
+					finish()
+					return
+				}
+				// #ifdef WEB
+				const offsetY = windowTop.value
+				// #endif
+				// #ifndef WEB
+				const offsetY = 0
+				// #endif
+				const needed = props.showAlpha || props.predefine.length > 0 ? PANEL_H_ALPHA : PANEL_H_BASE
+				const below = windowHeight.value - rect.bottom
+				const above = rect.top
+				panelPlace.value = below >= needed + 8 || below >= above ? 'bottom' : 'top'
+				// 面板右缘超窗时改为右对齐触发块
+				if (rect.left + PANEL_W > windowWidth.value) {
+					panelLeft.value = Math.max(8, rect.left + rect.width - PANEL_W)
+				} else {
+					panelLeft.value = rect.left
+				}
+				if (panelPlace.value === 'bottom') {
+					panelTop.value = rect.bottom + 4 + offsetY
+				} else {
+					panelBottom.value = Math.max(0, windowHeight.value - rect.top + 4 - offsetY)
+				}
+				finish()
+			})
+			.catch(() => {
+				finish()
+			})
+	}
+
+	const close = () => {
+		if (!open.value || closing.value) return
+		closing.value = true
+		entered.value = false
+		emit('close')
+		// 等收起过渡结束后再移除面板
+		setTimeout(() => {
+			open.value = false
+			closing.value = false
+			panelReady.value = false
+		}, 180)
+	}
+
+	const onToggle = () => {
+		if (props.disabled) return
+		if (open.value) {
+			close()
+			return
+		}
+		if (closing.value) return
+		panelReady.value = false
+		entered.value = false
+		open.value = true
+		emit('open')
+		measure()
+	}
+
+	const onMaskClick = () => {
+		close()
+	}
+
+	// ---------- 面板事件桥接 ----------
+	/** 拖动中的实时色：不写 v-model，只转发 active-change */
+	const onPanelActiveChange = (value: string) => {
+		emit('active-change', value)
+	}
+
+	/** 面板提交（拖动结束 / 点选预定义色）：写 v-model + change */
+	const onPanelChange = (value: string) => {
+		emit('update:modelValue', value)
+		emit('change', value)
+	}
+
+	const onClear = () => {
+		if (props.disabled) return
+		emit('update:modelValue', '')
+		emit('change', '')
+		emit('clear')
+	}
+
+	// ---------- 样式 ----------
+	const rootClasses = computed<string>(() => {
+		return ['xq-color-picker', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const triggerClasses = computed<string>(() => {
+		return [
+			'xq-color-picker__trigger',
+			`xq-color-picker__trigger--${props.size}`,
+			props.disabled ? 'xq-color-picker__trigger--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const panelClasses = computed<string>(() => {
+		return [
+			'xq-color-picker__panel',
+			props.popperClass,
+			panelPlace.value === 'top' ? 'xq-color-picker__panel--top' : '',
+			entered.value ? '' : panelPlace.value === 'top' ? 'xq-color-picker__panel--enter-top' : 'xq-color-picker__panel--enter',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const panelStyle = computed<string>(() => {
+		const z = `z-index: ${props.zIndex};`
+		if (panelPlace.value === 'top') {
+			return `${z} left: ${panelLeft.value}px; bottom: ${panelBottom.value}px; ${props.popperStyle}`
+		}
+		return `${z} left: ${panelLeft.value}px; top: ${panelTop.value}px; ${props.popperStyle}`
+	})
+
+	defineExpose({
+		/** 手动打开面板 */
+		show: () => onToggle(),
+		/** 手动关闭面板 */
+		hide: () => close(),
+	})
+</script>
+
+<style lang="scss">
+	.xq-color-picker {
+		display: flex;
+		flex-direction: row;
+	}
+
+	.xq-color-picker__trigger {
+		position: relative;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		padding: 2px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: 6px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-color-picker__trigger--normal {
+		width: 40px;
+		height: 32px;
+	}
+
+	.xq-color-picker__trigger--small {
+		width: 30px;
+		height: 24px;
+		padding: 1px;
+	}
+
+	.xq-color-picker__trigger--large {
+		width: 48px;
+		height: 40px;
+	}
+
+	.xq-color-picker__trigger--disabled {
+		opacity: 0.55;
+	}
+
+	.xq-color-picker__color {
+		width: 100%;
+		height: 100%;
+		border-radius: 4px;
+	}
+
+	.xq-color-picker__empty {
+		position: relative;
+		width: 100%;
+		height: 100%;
+		border-radius: 4px;
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	/* 无值占位图标：斜杠交叉 */
+	.xq-color-picker__empty-icon-line1 {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 60%;
+		height: 2px;
+		margin-left: -30%;
+		margin-top: -1px;
+		border-radius: 999px;
+		background-color: var(--xq-text-color-tips, #909399);
+		transform: rotate(-45deg);
+	}
+
+	.xq-color-picker__empty-icon-line2 {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 60%;
+		height: 2px;
+		margin-left: -30%;
+		margin-top: -1px;
+		border-radius: 999px;
+		background-color: var(--xq-text-color-tips, #909399);
+		transform: rotate(45deg);
+	}
+
+	.xq-color-picker__suffix {
+		position: absolute;
+		top: -6px;
+		right: -6px;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 16px;
+		height: 16px;
+		border-radius: 999px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-color-picker__mask {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+	}
+
+	.xq-color-picker__panel {
+		position: fixed;
+		display: flex;
+		flex-direction: row;
+		box-sizing: border-box;
+		border-radius: 8px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		box-shadow: 0 8px 16px rgba(0, 0, 0, 0.12);
+		transition-property: opacity, transform;
+		transition-duration: 160ms;
+		transition-timing-function: ease-out;
+		opacity: 1;
+	}
+
+	/* 进入前 / 离开后的隐藏位 */
+	.xq-color-picker__panel--enter {
+		opacity: 0;
+		transform: translateY(-8px);
+	}
+
+	.xq-color-picker__panel--enter-top {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+</style>

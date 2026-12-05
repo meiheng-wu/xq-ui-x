@@ -1,0 +1,1049 @@
+<template>
+	<!-- inline 模式：不进浮层，直接嵌入页面流（无触发框，v-model 即为选中值） -->
+	<view v-if="inline" :class="rootClasses" :style="customStyle">
+		<view class="xq-time-picker__panel-inline">
+			<view class="xq-time-picker__toolbar">
+				<text class="xq-time-picker__btn xq-time-picker__btn--cancel" @click="onCancel">{{ cancelText_ }}</text>
+				<view class="xq-time-picker__title-box">
+					<text v-if="title !== ''" class="xq-time-picker__title">{{ title }}</text>
+				</view>
+				<text class="xq-time-picker__btn xq-time-picker__btn--confirm" @click="onConfirm">{{ confirmText_ }}</text>
+			</view>
+			<view class="xq-time-picker__wheel" :style="wheelStyle">
+				<picker-view
+					class="xq-time-picker__picker-view"
+					:value="pickerValue"
+					:indicator-style="indicatorStyle"
+					indicator-class="xq-time-picker__indicator"
+					mask-class="xq-time-picker__mask"
+					@change="onPickerChange"
+				>
+					<picker-view-column v-for="(column, cIdx) in columns" :key="cIdx">
+						<view v-for="cell in column" :key="cell.value" class="xq-time-picker__cell" :style="cellStyle">
+							<text class="xq-time-picker__cell-text" :class="cell.disabled ? 'xq-time-picker__cell-text--disabled' : ''">{{ cell.label }}</text>
+						</view>
+					</picker-view-column>
+				</picker-view>
+			</view>
+		</view>
+	</view>
+
+	<!-- 弹层模式：触发框 + 浮层滚轮面板 -->
+	<view v-else :class="rootClasses" :style="customStyle">
+		<view :class="triggerClasses" @click="onToggle">
+			<view class="xq-time-picker__content" :style="contentStyle">
+				<!-- 范围模式：两段文本 + 分隔符 -->
+				<template v-if="isRange">
+					<text v-if="displayStart !== ''" :class="labelClasses">{{ displayStart }}</text>
+					<text v-else :class="placeholderClasses">{{ startPlaceholder_ }}</text>
+					<view v-if="separatorSlot || separatorText !== ''" class="xq-time-picker__range-sep">
+						<slot v-if="separatorSlot" name="separator"></slot>
+						<text v-else class="xq-time-picker__range-sep-text">{{ separatorText }}</text>
+					</view>
+					<text v-if="displayEnd !== ''" :class="labelClasses">{{ displayEnd }}</text>
+					<text v-else :class="placeholderClasses">{{ endPlaceholder_ }}</text>
+				</template>
+				<!-- 单值模式 -->
+				<template v-else>
+					<text v-if="displayStart !== ''" :class="labelClasses">{{ displayStart }}</text>
+					<text v-else :class="placeholderClasses">{{ placeholder_ }}</text>
+				</template>
+			</view>
+			<view v-if="showClear" class="xq-time-picker__suffix" @click.stop="onClear">
+				<xq-icon name="close-circle" :size="14" color="#c0c4cc" />
+			</view>
+			<view v-else class="xq-time-picker__suffix">
+				<xq-icon name="clock" :size="14" :color="open ? 'var(--xq-color-primary, #4080ff)' : '#909399'" />
+			</view>
+		</view>
+
+		<view v-if="open" class="xq-time-picker__mask" :style="`z-index: ${zIndex - 1};`" @click="onMaskClick"></view>
+		<view v-if="open && panelReady" :class="panelClasses" :style="panelStyle">
+			<view class="xq-time-picker__toolbar">
+				<text class="xq-time-picker__btn xq-time-picker__btn--cancel" @click="onCancel">{{ cancelText_ }}</text>
+				<view class="xq-time-picker__title-box">
+					<text v-if="title !== ''" class="xq-time-picker__title">{{ title }}</text>
+					<!-- 范围模式：开始 / 结束 分段切换 -->
+					<view v-else-if="isRange" class="xq-time-picker__range-tabs">
+						<text
+							:class="['xq-time-picker__range-tab', activePoint === 0 ? 'xq-time-picker__range-tab--active' : '']"
+							@click="onSwitchPoint(0)"
+						>{{ startText_ }}</text>
+						<text
+							:class="['xq-time-picker__range-tab', activePoint === 1 ? 'xq-time-picker__range-tab--active' : '']"
+							@click="onSwitchPoint(1)"
+						>{{ endText_ }}</text>
+					</view>
+				</view>
+				<text class="xq-time-picker__btn xq-time-picker__btn--confirm" @click="onConfirm">{{ confirmText_ }}</text>
+			</view>
+			<view class="xq-time-picker__wheel" :style="wheelStyle">
+				<picker-view
+					class="xq-time-picker__picker-view"
+					:value="pickerValue"
+					:indicator-style="indicatorStyle"
+					indicator-class="xq-time-picker__indicator"
+					mask-class="xq-time-picker__mask"
+					@change="onPickerChange"
+				>
+					<picker-view-column v-for="(column, cIdx) in columns" :key="cIdx">
+						<view v-for="cell in column" :key="cell.value" class="xq-time-picker__cell" :style="cellStyle">
+							<text class="xq-time-picker__cell-text" :class="cell.disabled ? 'xq-time-picker__cell-text--disabled' : ''">{{ cell.label }}</text>
+						</view>
+					</picker-view-column>
+				</picker-view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, onMounted, ref, useSlots, watch } from 'vue'
+	// #ifdef WEB
+	import { onUnmounted } from 'vue'
+	// #endif
+	import { getRect } from '../../libs/function/getRect'
+	import { useWindowInfo } from '../../libs/hooks/useWindowInfo'
+	import { useFormInject } from '../../libs/hooks/useFormInject'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import type { XqTimeCell, XqTimeParsed, XqTimePickerAlign, XqTimePickerMode, XqTimePickerPlacement, XqTimePickerSize, XqTimePickerValue } from './types'
+
+	defineOptions({ name: 'xq-time-picker' })
+
+	interface Props {
+		/** 当前值：'HH:mm:ss' 字符串；is-range 时为 [开始, 结束] 数组，元素可为空串 */
+		modelValue?: XqTimePickerValue
+		/** 范围选择：v-model 传 [开始, 结束] */
+		isRange?: boolean
+		/** 直接嵌入页面流（inline 模式）：不渲染触发框与浮层，无弹层交互 */
+		inline?: boolean
+		/** 禁用 */
+		disabled?: boolean
+		/** 只读：触发框不可点开面板，仍有值回显 */
+		readonly?: boolean
+		/** 有选中值时显示清空按钮 */
+		clearable?: boolean
+		/** 占位文字（单值模式） */
+		placeholder?: string
+		/** 范围开始占位文字 */
+		startPlaceholder?: string
+		/** 范围结束占位文字 */
+		endPlaceholder?: string
+		/** 分隔符文本（范围模式），separator 插槽优先 */
+		separator?: string
+		/** 弹出方向：bottom-下方，top-上方，auto-按空间自动适配 */
+		placement?: XqTimePickerPlacement
+		/** 时间格式，决定滚轮列：HH-时，mm-分，ss-秒，按串中出现的顺序组合 */
+		format?: string
+		/** 最小时间，'HH:mm' / 'HH:mm:ss'，早于该值的时间禁用 */
+		minTime?: string
+		/** 最大时间，'HH:mm' / 'HH:mm:ss'，晚于该值的时间禁用 */
+		maxTime?: string
+		/** 禁用的时列表（0-23） */
+		disabledHours?: number[]
+		/** 禁用的分列表（0-59） */
+		disabledMinutes?: number[]
+		/** 禁用的秒列表（0-59） */
+		disabledSeconds?: number[]
+		/** 打开面板 / inline 模式挂载时未选中值的默认时间，'HH:mm' / 'HH:mm:ss' */
+		defaultValue?: string
+		/** 面板顶部标题；范围模式默认显示开始 / 结束分段切换，设置后覆盖分段 */
+		title?: string
+		/** 确认按钮文字，为空取内置文案 */
+		confirmText?: string
+		/** 取消按钮文字，为空取内置文案 */
+		cancelText?: string
+		/** 尺寸 */
+		size?: XqTimePickerSize
+		/** 边框样式：default-四周，underline-下边框，none-无边框 */
+		mode?: XqTimePickerMode
+		/** 选中文字对齐 */
+		align?: XqTimePickerAlign
+		/** 每行（滚轮选项）高度，数字按 px */
+		itemHeight?: number
+		/** 弹层 z-index */
+		zIndex?: number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: '',
+		isRange: false,
+		inline: false,
+		disabled: false,
+		readonly: false,
+		clearable: false,
+		placeholder: '',
+		startPlaceholder: '',
+		endPlaceholder: '',
+		separator: '',
+		placement: 'bottom',
+		format: 'HH:mm:ss',
+		minTime: '',
+		maxTime: '',
+		disabledHours: () => [] as number[],
+		disabledMinutes: () => [] as number[],
+		disabledSeconds: () => [] as number[],
+		defaultValue: '',
+		title: '',
+		confirmText: '',
+		cancelText: '',
+		size: 'normal',
+		mode: 'default',
+		align: 'left',
+		itemHeight: 40,
+		zIndex: 1091,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: XqTimePickerValue): void
+		/** 确认（弹层模式点确认 / inline 模式点确认按钮） */
+		(e: 'confirm', value: XqTimePickerValue): void
+		(e: 'change', value: XqTimePickerValue): void
+		(e: 'open'): void
+		(e: 'close'): void
+		(e: 'cancel'): void
+		(e: 'clear'): void
+	}>()
+
+	/** 表单上下文：错误态 / size、disabled 继承 / change 触发校验（不在 form-item 内时无影响） */
+	const { error: formError, size: formSize, disabled: formDisabled, notifyChange } = useFormInject()
+
+	/** 生效禁用态：自身 prop 或继承自 form */
+	const isDisabled = computed<boolean>(() => props.disabled || formDisabled.value === true)
+
+	/** 生效禁用 / 只读态 */
+	const isInactive = computed<boolean>(() => isDisabled.value || props.readonly)
+
+	/** 生效尺寸：自身 prop 优先，其次继承 form-item / form */
+	const activeSize = computed<XqTimePickerSize>(() => {
+		if (props.size !== 'normal' || formSize.value === undefined) return props.size
+		return formSize.value === '' ? props.size : (formSize.value as XqTimePickerSize)
+	})
+
+	defineSlots<{
+		/** 范围模式分隔符自定义内容 */
+		separator?: () => unknown
+	}>()
+
+	const instance = getCurrentInstance()
+	const slots = useSlots()
+	const separatorSlot = computed<boolean>(() => slots.separator !== undefined)
+	const { windowHeight } = useWindowInfo()
+	const { t } = useLocale('xqTimePicker')
+
+	/**
+	 * H5 端原生导航栏占据的视口高度（--window-top）。getRect 返回页面内容坐标，
+	 * 面板 position: fixed 以视口为原点，页面坐标 + windowTop 才是 fixed 坐标。
+	 * 非 WEB 平台无 window / document，恒为 0；不用条件编译以兼容单测环境。
+	 */
+	const windowTop = ref(0)
+	const isWebEnv = typeof window !== 'undefined' && typeof document !== 'undefined'
+	if (isWebEnv) {
+		const readWindowTop = () => {
+			const raw = getComputedStyle(document.documentElement).getPropertyValue('--window-top')
+			const m = raw.match(/(-?\d+(?:\.\d+)?)px/)
+			windowTop.value = m ? parseFloat(m[1]) : 0
+		}
+		readWindowTop()
+		window.addEventListener('resize', readWindowTop)
+		onUnmounted(() => {
+			window.removeEventListener('resize', readWindowTop)
+		})
+	}
+
+	// ---------------- 内置文案 ----------------
+
+	const confirmText_ = computed<string>(() => (props.confirmText !== '' ? props.confirmText : t('confirmText')))
+	const cancelText_ = computed<string>(() => (props.cancelText !== '' ? props.cancelText : t('cancelText')))
+	const placeholder_ = computed<string>(() => (props.placeholder !== '' ? props.placeholder : t('placeholder')))
+	const startPlaceholder_ = computed<string>(() => (props.startPlaceholder !== '' ? props.startPlaceholder : t('startPlaceholder')))
+	const endPlaceholder_ = computed<string>(() => (props.endPlaceholder !== '' ? props.endPlaceholder : t('endPlaceholder')))
+	const startText_ = computed<string>(() => t('startText'))
+	const endText_ = computed<string>(() => t('endText'))
+	const separatorText = computed<string>(() => props.separator)
+
+	// ---------------- 解析工具 ----------------
+
+	const pad = (n: number): string => (n < 10 ? `0${n}` : `${n}`)
+
+	/** 'HH:mm[:ss]' → { h, m, s }；非法输入返回 null */
+	const parseTime = (text: string): XqTimeParsed | null => {
+		if (text === '' || text === null || text === undefined) return null
+		const parts = text.split(':')
+		if (parts.length < 2 || parts.length > 3) return null
+		const h = parseInt(parts[0], 10)
+		const m = parseInt(parts[1], 10)
+		const s = parts.length === 3 ? parseInt(parts[2], 10) : 0
+		if (isNaN(h) || isNaN(m) || isNaN(s)) return null
+		if (h < 0 || h > 23 || m < 0 || m > 59 || s < 0 || s > 59) return null
+		return { h, m, s }
+	}
+
+	/** 序号 → 时间文本（按 format 输出，回显与 change 事件统一用它） */
+	const formatTime = (h: number, m: number, s: number): string => {
+		const f = props.format
+		let out = ''
+		let i = 0
+		while (i < f.length) {
+			if (f.slice(i, i + 2) === 'HH') {
+				out += pad(h)
+				i += 2
+			} else if (f.slice(i, i + 2) === 'mm') {
+				out += pad(m)
+				i += 2
+			} else if (f.slice(i, i + 2) === 'ss') {
+				out += pad(s)
+				i += 2
+			} else {
+				out += f.charAt(i)
+				i += 1
+			}
+		}
+		return out
+	}
+
+	// ---------------- format 解析为列定义 ----------------
+
+	type ColType = 'h' | 'm' | 's'
+
+	interface ColDef {
+		/** 列类型：h-时，m-分，s-秒；空串表示分隔符列 */
+		type: ColType | ''
+		/** 分隔符列内容（type 为空时生效） */
+		sep: string
+	}
+
+	/** 解析 format 串：'HH 时 mm 分' → [h, sep(' 时 '), m]；时间 token 每种最多出现一次 */
+	const colDefs = computed<ColDef[]>(() => {
+		const f = props.format !== '' ? props.format : 'HH:mm:ss'
+		const defs: ColDef[] = []
+		let i = 0
+		while (i < f.length) {
+			const two = f.slice(i, i + 2)
+			if ((two === 'HH' || two === 'mm' || two === 'ss') && !defs.some((d) => d.type === two)) {
+				// HH → h，mm → m，ss → s
+				defs.push({ type: two === 'HH' ? 'h' : two === 'mm' ? 'm' : 's', sep: '' })
+				i += 2
+			} else if ((two === 'HH' || two === 'mm' || two === 'ss') && defs.some((d) => d.type === two)) {
+				// 重复 token 按普通字符消费，避免死循环
+				const last = defs[defs.length - 1]
+				if (last !== undefined && last.type === '') {
+					last.sep += two
+				} else {
+					defs.push({ type: '', sep: two })
+				}
+				i += 2
+			} else {
+				// 其余字符并入相邻分隔符列，避免出现空分隔列
+				const last = defs.length > 0 ? defs[defs.length - 1] : null
+				if (last !== null && last.type === '') {
+					last.sep += f.charAt(i)
+				} else {
+					defs.push({ type: '', sep: f.charAt(i) })
+				}
+				i += 1
+			}
+		}
+		return defs
+	})
+
+	const isSepCol = (def: ColDef): boolean => def.type === ''
+
+	// ---------------- 禁用规则 ----------------
+
+	const minParsed = computed<XqTimeParsed | null>(() => parseTime(props.minTime))
+	const maxParsed = computed<XqTimeParsed | null>(() => parseTime(props.maxTime))
+
+	/**
+	 * 范围另一端的解析值（编辑开始端 → 参照结束值；编辑结束端 → 参照开始值）。
+	 * 非范围模式或参照端为空 / 非法时返回 null，不加范围约束。
+	 */
+	const rangePeerParsed = computed<XqTimeParsed | null>(() => {
+		if (!isRange.value) return null
+		const text = activePoint.value === 0 ? displayEnd.value : displayStart.value
+		return parseTime(text)
+	})
+
+	/** 时列单元格禁用：disabledHours、minTime / maxTime 夹住，以及范围联动（开始端 ≤ 结束、结束端 ≥ 开始） */
+	const isHourDisabled = (h: number): boolean => {
+		if (props.disabledHours.indexOf(h) !== -1) return true
+		const min = minParsed.value
+		const max = maxParsed.value
+		if (min !== null && h < min.h) return true
+		if (max !== null && h > max.h) return true
+		const peer = rangePeerParsed.value
+		if (peer !== null) {
+			if (activePoint.value === 0 && h > peer.h) return true
+			if (activePoint.value === 1 && h < peer.h) return true
+		}
+		return false
+	}
+
+	/** 分列单元格禁用：disabledMinutes、minTime / maxTime 夹住，以及范围联动 */
+	const isMinuteDisabled = (m: number, h: number): boolean => {
+		if (props.disabledMinutes.indexOf(m) !== -1) return true
+		const min = minParsed.value
+		const max = maxParsed.value
+		if (min !== null && h === min.h && m < min.m) return true
+		if (max !== null && h === max.h && m > max.m) return true
+		const peer = rangePeerParsed.value
+		if (peer !== null) {
+			if (activePoint.value === 0 && h === peer.h && m > peer.m) return true
+			if (activePoint.value === 1 && h === peer.h && m < peer.m) return true
+		}
+		return false
+	}
+
+	/** 秒列单元格禁用：disabledSeconds、minTime / maxTime 夹住，以及范围联动 */
+	const isSecondDisabled = (s: number, h: number, m: number): boolean => {
+		if (props.disabledSeconds.indexOf(s) !== -1) return true
+		const min = minParsed.value
+		const max = maxParsed.value
+		if (min !== null && h === min.h && m === min.m && s < min.s) return true
+		if (max !== null && h === max.h && m === max.m && s > max.s) return true
+		const peer = rangePeerParsed.value
+		if (peer !== null) {
+			if (activePoint.value === 0 && h === peer.h && m === peer.m && s > peer.s) return true
+			if (activePoint.value === 1 && h === peer.h && m === peer.m && s < peer.s) return true
+		}
+		return false
+	}
+
+	// ---------------- 滚轮数据源 ----------------
+
+	/** 当前活动编辑的时间点：单值模式恒 0；范围模式 0-开始 1-结束 */
+	const activePoint = ref<number>(0)
+
+	/** 三个时间列的选中值（h / m / s），列缺失时恒 0 */
+	const hour = ref<number>(0)
+	const minute = ref<number>(0)
+	const second = ref<number>(0)
+
+	/** 生成的滚轮列：时间列按禁用规则置灰，分隔符列原样输出 */
+	const columns = computed<XqTimeCell[][]>(() => {
+		const h = hour.value
+		const m = minute.value
+		const s = second.value
+		return colDefs.value.map((def) => {
+			if (isSepCol(def)) {
+				const cells: XqTimeCell[] = []
+				cells.push({ label: def.sep, value: 0 })
+				return cells
+			}
+			const cells: XqTimeCell[] = []
+			if (def.type === 'h') {
+				for (let i = 0; i < 24; i++) {
+					cells.push({ label: pad(i), value: i, disabled: isHourDisabled(i) })
+				}
+			} else if (def.type === 'm') {
+				for (let i = 0; i < 60; i++) {
+					cells.push({ label: pad(i), value: i, disabled: isMinuteDisabled(i, h) })
+				}
+			} else {
+				for (let i = 0; i < 60; i++) {
+					cells.push({ label: pad(i), value: i, disabled: isSecondDisabled(i, h, m) })
+				}
+			}
+			return cells
+		})
+	})
+
+	/** picker-view 的选中下标：与 colDefs 一一对应，分隔符列恒 0 */
+	const pickerValue = computed<number[]>(() => {
+		return colDefs.value.map((def) => {
+			if (isSepCol(def)) return 0
+			if (def.type === 'h') return hour.value
+			if (def.type === 'm') return minute.value
+			return second.value
+		})
+	})
+
+	// ---------------- 值双向同步 ----------------
+
+	const isRange = computed<boolean>(() => props.isRange)
+
+	/**
+	 * 内部镜像：emit 后立即生效（父组件 v-model 回写 props 是异步的，直接读 props 会拿到旧值），
+	 * 外部赋值 / 清空时同步进来。显示与序列化统一消费这份数据。
+	 */
+	const selfValue = ref<XqTimePickerValue>(props.modelValue)
+
+	const sameValue = (a: XqTimePickerValue, b: XqTimePickerValue): boolean => {
+		if (Array.isArray(a) && Array.isArray(b)) {
+			return a.length === b.length && a.every((x, i) => x === b[i])
+		}
+		return !Array.isArray(a) && !Array.isArray(b) && a === b
+	}
+
+	/** 回写绑定值：先同步内部镜像再 emit，保证同帧内后续读取拿到新值 */
+	const emitValue = (val: XqTimePickerValue) => {
+		selfValue.value = val
+		emit('update:modelValue', val)
+	}
+
+	/** 当前绑定值里的数组形态（单值模式包装成单元素数组消费） */
+	const valueList = computed<string[]>(() => {
+		if (isRange.value) return Array.isArray(selfValue.value) ? selfValue.value : ['', '']
+		return [typeof selfValue.value === 'string' ? selfValue.value : '']
+	})
+
+	const displayStart = computed<string>(() => valueList.value[0] ?? '')
+	const displayEnd = computed<string>(() => (isRange.value ? valueList.value[1] ?? '' : ''))
+
+	const hasValue = computed<boolean>(() => {
+		if (isRange.value) return displayStart.value !== '' || displayEnd.value !== ''
+		return displayStart.value !== ''
+	})
+
+	const showClear = computed<boolean>(() => props.clearable && !props.disabled && hasValue.value && !open.value)
+
+	/** 把一个时间点写入内部滚轮状态；范围联动下落点被禁用时自动弹到最近可用值 */
+	const applyPoint = (point: number) => {
+		const text = point === 0 ? displayStart.value : displayEnd.value
+		let parsed = parseTime(text)
+		if (parsed === null) {
+			// 无值回退：defaultValue 优先，其次 00:00:00
+			const dv = parseTime(props.defaultValue)
+			parsed = dv !== null ? dv : { h: 0, m: 0, s: 0 }
+		}
+		hour.value = isHourDisabled(parsed.h) ? nearestAvailable(parsed.h, 24, (n) => !isHourDisabled(n)) : parsed.h
+		minute.value = isMinuteDisabled(parsed.m, hour.value)
+			? nearestAvailable(parsed.m, 60, (n) => !isMinuteDisabled(n, hour.value))
+			: parsed.m
+		second.value = isSecondDisabled(parsed.s, hour.value, minute.value)
+			? nearestAvailable(parsed.s, 60, (n) => !isSecondDisabled(n, hour.value, minute.value))
+			: parsed.s
+	}
+
+	/** 把滚轮状态序列化为绑定值（isRange 时两端都取当前滚轮状态，并做范围收敛） */
+	const buildValue = (): XqTimePickerValue => {
+		const text = formatTime(hour.value, minute.value, second.value)
+		if (isRange.value) {
+			const start = activePoint.value === 0 ? text : displayStart.value !== '' ? displayStart.value : text
+			const end = activePoint.value === 1 ? text : displayEnd.value !== '' ? displayEnd.value : text
+			return normalizeRange(start, end, activePoint.value)
+		}
+		return text
+	}
+
+	// ---------------- 范围收敛 ----------------
+
+	/** 时间比较：a < b → -1，a = b → 0，a > b → 1（按当日秒数比较） */
+	const compareParsed = (a: XqTimeParsed, b: XqTimeParsed): number => {
+		const sa = a.h * 3600 + a.m * 60 + a.s
+		const sb = b.h * 3600 + b.m * 60 + b.s
+		if (sa < sb) return -1
+		if (sa > sb) return 1
+		return 0
+	}
+
+	/**
+	 * 范围收敛：start > end 时把「未在编辑的一端」对齐到刚编辑的值，保证开始 ≤ 结束。
+	 * editedPoint-0 刚编辑开始 → 结束对齐开始；1 刚编辑结束 → 开始对齐结束。
+	 * 任一端为空（无法解析）时不收敛，交由 buildValue 的空值回退兜底。
+	 */
+	const normalizeRange = (start: string, end: string, editedPoint: number): string[] => {
+		const s = parseTime(start)
+		const e = parseTime(end)
+		if (s === null || e === null) return [start, end]
+		if (compareParsed(s, e) > 0) {
+			return editedPoint === 0 ? [start, start] : [end, end]
+		}
+		return [start, end]
+	}
+
+	// ---------------- 弹层状态 ----------------
+
+	const open = ref(false)
+	const panelReady = ref(false)
+	const entered = ref(false)
+	const closing = ref(false)
+	const menuLeft = ref(0)
+	const menuTop = ref(0)
+	const menuBottom = ref(0)
+	const menuWidth = ref(0)
+	const panelPlace = ref<'bottom' | 'top'>('bottom')
+
+	/** 面板高度：工具栏 + 滚轮（5 行） */
+	const PANEL_TOOLBAR_HEIGHT = 44
+	const wheelHeight = computed<number>(() => props.itemHeight * 5)
+	const panelHeight = computed<number>(() => PANEL_TOOLBAR_HEIGHT + wheelHeight.value)
+
+	// ---------------- 样式 ----------------
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-time-picker', isInactive.value ? 'xq-time-picker--disabled' : '', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const triggerClasses = computed<string>(() => {
+		return [
+			'xq-time-picker__trigger',
+			`xq-time-picker__trigger--${activeSize.value}`,
+			`xq-time-picker__trigger--${props.mode}`,
+			open.value ? 'xq-time-picker__trigger--active' : '',
+			formError.value ? 'xq-time-picker__trigger--error' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	/** align 接到内容区 justify-content（对齐 xq-select） */
+	const justifyValue = computed<string>(() => {
+		if (props.align === 'center') return 'center'
+		if (props.align === 'right') return 'flex-end'
+		return 'flex-start'
+	})
+
+	const contentStyle = computed<string>(() => `justify-content: ${justifyValue.value};`)
+
+	const labelClasses = computed<string>(() => `xq-time-picker__label xq-time-picker__label--${activeSize.value}`)
+
+	const placeholderClasses = computed<string>(() => `xq-time-picker__placeholder xq-time-picker__placeholder--${activeSize.value}`)
+
+	const panelClasses = computed<string>(() => {
+		return [
+			'xq-time-picker__panel',
+			panelPlace.value === 'top' ? 'xq-time-picker__panel--top' : '',
+			entered.value ? '' : panelPlace.value === 'top' ? 'xq-time-picker__panel--enter-top' : 'xq-time-picker__panel--enter',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const panelStyle = computed<string>(() => {
+		// 面板必须高于遮罩（z-index: zIndex - 1），否则透明遮罩会拦截面板内点击
+		const z = `z-index: ${props.zIndex};`
+		if (panelPlace.value === 'top') {
+			return `${z} left: ${menuLeft.value}px; bottom: ${menuBottom.value}px; width: ${menuWidth.value}px;`
+		}
+		return `${z} left: ${menuLeft.value}px; top: ${menuTop.value}px; width: ${menuWidth.value}px;`
+	})
+
+	const wheelStyle = computed<string>(() => `height: ${wheelHeight.value}px;`)
+
+	const cellStyle = computed<string>(() => `height: ${props.itemHeight}px;`)
+
+	const indicatorStyle = computed<string>(() => `height: ${props.itemHeight}px;`)
+
+	/** H5 端 fixed 坐标补导航栏高度，其余平台恒 0 */
+	const getOffsetX = (): number => (isWebEnv ? windowTop.value : 0)
+
+	const measure = () => {
+		const finish = () => {
+			panelReady.value = true
+			setTimeout(() => {
+				entered.value = true
+			}, 16)
+		}
+		getRect('.xq-time-picker__trigger', instance)
+			.then((rect) => {
+				if (!rect || Array.isArray(rect)) {
+					finish()
+					return
+				}
+				const off = getOffsetX()
+				menuLeft.value = rect.left
+				menuWidth.value = rect.width
+				const below = windowHeight.value - rect.bottom
+				const above = rect.top
+				if (props.placement === 'auto') {
+					panelPlace.value = below >= panelHeight.value || below >= above ? 'bottom' : 'top'
+				} else {
+					panelPlace.value = props.placement
+				}
+				// 触发框下方 4px 弹出（top 方向为上方 4px）；H5 fixed 坐标系需补 / 减导航栏高度
+				menuTop.value = rect.bottom + 4 + off
+				menuBottom.value = Math.max(0, windowHeight.value - rect.top + 4 - off)
+				finish()
+			})
+			.catch(() => {
+				finish()
+			})
+	}
+
+	const close = () => {
+		if (!open.value || closing.value) return
+		closing.value = true
+		entered.value = false
+		emit('close')
+		setTimeout(() => {
+			open.value = false
+			closing.value = false
+			panelReady.value = false
+		}, 180)
+	}
+
+	const onToggle = () => {
+		if (isInactive.value) return
+		if (open.value) {
+			close()
+			return
+		}
+		if (closing.value) return
+		// 范围模式重定向：开始已有值且结束为空 → 直接编辑结束
+		if (isRange.value && activePoint.value === 0 && displayStart.value !== '' && displayEnd.value === '') {
+			activePoint.value = 1
+		}
+		applyPoint(activePoint.value)
+		panelReady.value = false
+		entered.value = false
+		open.value = true
+		emit('open')
+		measure()
+	}
+
+	const onMaskClick = () => {
+		close()
+	}
+
+	// ---------------- 滚轮交互 ----------------
+
+	/** 滚轮滚动：若落点列值禁用则回弹到最近可用值 */
+	const onPickerChange = (event: UniPickerViewChangeEvent) => {
+		const values = event.detail.value
+		for (let i = 0; i < colDefs.value.length; i++) {
+			const def = colDefs.value[i]
+			if (isSepCol(def)) continue
+			const v = values[i] ?? 0
+			if (def.type === 'h') {
+				let hv = v
+				if (isHourDisabled(hv)) {
+					hv = nearestAvailable(hv, 24, (n) => !isHourDisabled(n))
+				}
+				hour.value = hv
+			} else if (def.type === 'm') {
+				let mv = v
+				if (isMinuteDisabled(mv, hour.value)) {
+					mv = nearestAvailable(mv, 60, (n) => !isMinuteDisabled(n, hour.value))
+				}
+				minute.value = mv
+			} else {
+				let sv = v
+				if (isSecondDisabled(sv, hour.value, minute.value)) {
+					sv = nearestAvailable(sv, 60, (n) => !isSecondDisabled(n, hour.value, minute.value))
+				}
+				second.value = sv
+			}
+		}
+	}
+
+	/** 从 from 出发找最近可用值（环形双向扩散） */
+	const nearestAvailable = (from: number, total: number, check: (n: number) => boolean): number => {
+		if (check(from)) return from
+		for (let d = 1; d < total; d++) {
+			const down = ((from - d) % total + total) % total
+			if (check(down)) return down
+			const up = (from + d) % total
+			if (check(up)) return up
+		}
+		return from
+	}
+
+	/** 范围模式分段切换：把当前编辑暂存回绑定值并收敛范围，切过去时另一端可见 */
+	const onSwitchPoint = (point: number) => {
+		if (point === activePoint.value) return
+		const text = formatTime(hour.value, minute.value, second.value)
+		const next =
+			activePoint.value === 0
+				? normalizeRange(text, displayEnd.value, 0)
+				: normalizeRange(displayStart.value, text, 1)
+		emitValue(next)
+		activePoint.value = point
+		applyPoint(point)
+	}
+
+	// ---------------- 确认 / 取消 / 清空 ----------------
+
+	const onConfirm = () => {
+		const val = buildValue()
+		emitValue(val)
+		emit('confirm', val)
+		emit('change', val)
+		notifyChange()
+		if (!props.inline) close()
+	}
+
+	const onCancel = () => {
+		if (!props.inline) {
+			emit('cancel')
+			close()
+		}
+	}
+
+	const onClear = () => {
+		if (isDisabled.value) return
+		const val: XqTimePickerValue = isRange.value ? ['', ''] : ''
+		emitValue(val)
+		emit('clear')
+		emit('change', val)
+		notifyChange()
+	}
+
+	watch(
+		() => props.modelValue,
+		(val) => {
+			// 外部赋值 / 清空同步进镜像；镜像与外部值一致（自身 emit 的回显）时不重复定位
+			if (!sameValue(selfValue.value, val)) {
+				selfValue.value = val
+				applyPoint(activePoint.value)
+			} else if (!open.value && !props.inline) {
+				applyPoint(activePoint.value)
+			}
+		},
+	)
+
+	// inline 模式无打开动作，挂载时即按当前值 / defaultValue 定位滚轮
+	onMounted(() => {
+		if (props.inline) applyPoint(activePoint.value)
+	})
+
+	defineExpose({
+		/** 打开面板（readonly / disabled 下无效） */
+		open: () => onToggle(),
+		close,
+	})
+</script>
+
+<style lang="scss">
+	.xq-time-picker {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.xq-time-picker--disabled {
+		opacity: 0.55;
+	}
+
+	.xq-time-picker__trigger {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		width: 100%;
+		padding: 0 12px;
+		border-radius: 6px;
+	}
+
+	.xq-time-picker__trigger--normal {
+		min-height: 40px;
+	}
+
+	.xq-time-picker__trigger--small {
+		min-height: 32px;
+		padding: 0 10px;
+	}
+
+	.xq-time-picker__trigger--large {
+		min-height: 44px;
+		padding: 0 14px;
+	}
+
+	.xq-time-picker__trigger--default {
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-time-picker__trigger--underline {
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color, #dcdfe6);
+		border-radius: 0;
+	}
+
+	.xq-time-picker__trigger--active {
+		border-color: var(--xq-color-primary, #4080ff);
+	}
+
+	/* 表单错误态：边框变红（由 xq-form-item 校验状态驱动；放在 active 之后，错误优先） */
+	.xq-time-picker__trigger--error {
+		border-color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-time-picker__label {
+		font-size: 14px;
+		color: var(--xq-text-color, #303133);
+		text-overflow: ellipsis;
+		overflow: hidden;
+	}
+
+	.xq-time-picker__placeholder {
+		font-size: 14px;
+		color: var(--xq-text-color-tips, #909399);
+		text-overflow: ellipsis;
+		overflow: hidden;
+	}
+
+	.xq-time-picker__label--small,
+	.xq-time-picker__placeholder--small {
+		font-size: 12px;
+	}
+
+	.xq-time-picker__label--large,
+	.xq-time-picker__placeholder--large {
+		font-size: 15px;
+	}
+
+	.xq-time-picker__label--center {
+		text-align: center;
+	}
+
+	.xq-time-picker__range-sep {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		margin: 0 6px;
+		flex-shrink: 0;
+	}
+
+	.xq-time-picker__range-sep-text {
+		font-size: 14px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-time-picker__suffix {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		margin-left: 4px;
+		flex-shrink: 0;
+	}
+
+	.xq-time-picker__content {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+		overflow: hidden;
+	}
+
+	.xq-time-picker__mask {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+	}
+
+	.xq-time-picker__panel {
+		display: flex;
+		flex-direction: column;
+		position: fixed;
+		box-sizing: border-box;
+		border-radius: 8px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		box-shadow: 0 8px 16px rgba(0, 0, 0, 0.12);
+		transition-property: opacity, transform;
+		transition-duration: 160ms;
+		transition-timing-function: ease-out;
+		opacity: 1;
+		overflow: hidden;
+	}
+
+	.xq-time-picker__panel--enter {
+		opacity: 0;
+		transform: translateY(-8px);
+	}
+
+	.xq-time-picker__panel--enter-top {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+
+	.xq-time-picker__toolbar {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		height: 44px;
+		padding: 0 12px;
+	}
+
+	.xq-time-picker__btn {
+		font-size: 14px;
+	}
+
+	.xq-time-picker__btn--cancel {
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-time-picker__btn--confirm {
+		color: var(--xq-color-primary, #4080ff);
+		font-weight: 500;
+	}
+
+	.xq-time-picker__title-box {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+	}
+
+	.xq-time-picker__title {
+		font-size: 14px;
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-time-picker__range-tabs {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-time-picker__range-tab {
+		font-size: 13px;
+		color: var(--xq-text-color-tips, #909399);
+		padding: 2px 8px;
+	}
+
+	.xq-time-picker__range-tab--active {
+		color: var(--xq-color-primary, #4080ff);
+		font-weight: bold;
+	}
+
+	.xq-time-picker__wheel {
+		width: 100%;
+	}
+
+	.xq-time-picker__picker-view {
+		width: 100%;
+		height: 100%;
+	}
+
+	.xq-time-picker__cell {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.xq-time-picker__cell-text {
+		font-size: 14px;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-time-picker__cell-text--disabled {
+		color: var(--xq-text-color-disabled, #c0c4cc);
+	}
+
+	.xq-time-picker__panel-inline {
+		display: flex;
+		flex-direction: column;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	/* picker-view 的 mask-class 与 indicator-class 需要全局兜底（App 端 indicator-style 缺省时） */
+	.xq-time-picker__indicator {
+		height: 40px;
+	}
+</style>

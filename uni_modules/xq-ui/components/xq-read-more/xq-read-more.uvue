@@ -1,0 +1,237 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle">
+		<view class="xq-read-more__body" :class="bodyClasses" :style="bodyStyle">
+			<view class="xq-read-more__content"><slot></slot></view>
+		</view>
+		<view v-if="showToggle" class="xq-read-more__toggle" @click.stop="onToggle">
+			<view v-if="!expanded && !noShade" class="xq-read-more__shade"></view>
+			<text class="xq-read-more__toggle-text" :style="toggleTextStyle">
+				{{ expanded ? closeTextLabel : openTextLabel }}
+			</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, nextTick, ref } from 'vue'
+	import { getRect } from '../../libs/function/getRect'
+	import { useLocale } from '../../libs/hooks/useLocale'
+
+	defineOptions({ name: 'xq-read-more' })
+
+	const { t } = useLocale('xqReadMore')
+
+	interface Props {
+		/** 收起状态下的内容高度，数字按 px */
+		maxHeight?: number
+		/** 展开收起是否带高度过渡动画（H5 生效，App 端直接切换） */
+		animation?: boolean
+		/** 过渡时长，毫秒 */
+		duration?: number
+		/** 收起时的按钮文字 */
+		openText?: string
+		/** 展开时的按钮文字 */
+		closeText?: string
+		/** 按钮文字颜色，主题色名或色值 */
+		color?: string
+		/** 是否隐藏渐变遮罩 */
+		noShade?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		maxHeight: 60,
+		animation: true,
+		duration: 300,
+		openText: '',
+		closeText: '',
+		color: '',
+		noShade: false,
+		customClass: '',
+	})
+
+	const emit = defineEmits<{
+		/** 展开/收起切换 */
+		(e: 'change', expanded: boolean): void
+		/** 展开 */
+		(e: 'open'): void
+		/** 收起 */
+		(e: 'close'): void
+	}>()
+
+	/** 展开 / 收起文案：props 非空优先，否则取内置文案 */
+	const openTextLabel = computed<string>(() => (props.openText !== '' ? props.openText : t('openText')))
+	const closeTextLabel = computed<string>(() => (props.closeText !== '' ? props.closeText : t('closeText')))
+
+	const expanded = ref(false)
+
+	/** 动画期间冻结的高度值（px），空串表示不做动画（跟随 auto / maxHeight） */
+	const animatingHeight = ref('')
+
+	/** 是否处于高度动画中（锁定交互，避免连点打断） */
+	const animating = ref(false)
+
+	/** 展开态最后记录的内容自然高度（收起动画的起点；展开动画结束时写入） */
+	const lastExpandedHeight = ref(0)
+
+	const instance = getCurrentInstance()
+
+	const colorValue = computed<string>(() => {
+		if (props.color === '') return 'var(--xq-color-primary, #4080ff)'
+		return props.color
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-read-more', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const bodyClasses = computed<string>(() => {
+		return [animatingHeight.value !== '' ? 'xq-read-more__body--animated' : ''].filter(Boolean).join(' ')
+	})
+
+	const rootStyle = computed<string>(() => '')
+
+	/** 收起且未隐藏遮罩时按钮行绝对定位悬浮在内容底部；展开后按钮恢复常规流 */
+	const showToggle = computed<boolean>(() => true)
+
+	const bodyStyle = computed<string>(() => {
+		if (animatingHeight.value !== '') {
+			return `height: ${animatingHeight.value}px; overflow: hidden; transition: height ${props.duration}ms ease;`
+		}
+		return expanded.value ? '' : `height: ${props.maxHeight}px; overflow: hidden;`
+	})
+
+	const toggleTextStyle = computed<string>(() => {
+		return `color: ${colorValue.value};`
+	})
+
+	/** 测量内容自然高度：量 body 内层 content 包装器（body 被钳制时它仍是自然高度） */
+	const measureContentHeight = async (): Promise<number> => {
+		const rect = await getRect('.xq-read-more__content', instance)
+		if (!rect || Array.isArray(rect)) return props.maxHeight
+		return rect.height
+	}
+
+	/**
+	 * 收起动画的起点高度：expanded 切 false 后 body 立即被钳到 maxHeight，
+	 * DOM 测量拿不到自然高度，改用「展开态记录的最后高度」——展开动画结束时记录一次。
+	 */
+	const measureExpandedHeightBeforeCollapse = async (): Promise<number> => {
+		if (lastExpandedHeight.value > 0) return lastExpandedHeight.value
+		return await measureContentHeight()
+	}
+
+	/** 切换展开 / 收起：H5 端走高度过渡，动画结束后落地到目标态 */
+	const onToggle = (): void => {
+		if (animating.value) return
+		const target = !expanded.value
+		expanded.value = target
+		emit('change', target)
+		if (target) emit('open')
+		else emit('close')
+		animate()
+	}
+
+	/** 执行高度过渡：起点 = 切换前冻结高度，终点 = 目标态高度 */
+	const animate = (): void => {
+		if (!props.animation) return
+		animating.value = true
+		if (expanded.value) {
+			// 展开：从 maxHeight 平滑过渡到内容自然高度，结束后放开 auto
+			animatingHeight.value = String(props.maxHeight)
+			nextTick(async () => {
+				const natural = await measureContentHeight()
+				lastExpandedHeight.value = natural
+				requestAnimationFrame(() => {
+					animatingHeight.value = String(natural)
+					setTimeout(() => {
+						animatingHeight.value = ''
+						animating.value = false
+					}, props.duration)
+				})
+			})
+		}
+		else {
+			// 收起：expanded 已切 false，body 立即被钳到 maxHeight，此时测量拿不到自然高度，
+			// 改用展开动画结束时记录的 lastExpandedHeight 作为过渡起点
+			nextTick(async () => {
+				const natural = await measureExpandedHeightBeforeCollapse()
+				animatingHeight.value = String(natural)
+				requestAnimationFrame(() => {
+					animatingHeight.value = String(props.maxHeight)
+					setTimeout(() => {
+						animatingHeight.value = ''
+						animating.value = false
+					}, props.duration)
+				})
+			})
+		}
+	}
+
+	defineExpose({
+		/** 展开 */
+		open: (): void => {
+			if (expanded.value) return
+			expanded.value = true
+			emit('change', true)
+			emit('open')
+			animate()
+		},
+		/** 收起 */
+		close: (): void => {
+			if (!expanded.value) return
+			expanded.value = false
+			emit('change', false)
+			emit('close')
+			animate()
+		},
+	})
+</script>
+
+<style lang="scss">
+	.xq-read-more {
+		position: relative;
+	}
+
+	.xq-read-more__body {
+		position: relative;
+	}
+
+	/* 内容包装器：测量自然高度的取样板，自身不受 body 高度钳制影响 */
+	.xq-read-more__content {
+		position: relative;
+	}
+
+	/* 动画期间的中间态：高度受控 + overflow hidden，由内联 transition 驱动 */
+	.xq-read-more__body--animated {
+		will-change: height;
+	}
+
+	.xq-read-more__toggle {
+		position: relative;
+		display: flex;
+		flex-direction: row;
+		justify-content: flex-end;
+		align-items: center;
+	}
+
+	.xq-read-more__shade {
+		position: absolute;
+		top: -24px;
+		left: 0;
+		right: 0;
+		height: 24px;
+		background-color: rgba(255, 255, 255, 0.6);
+		transition: opacity 200ms ease;
+	}
+
+	.xq-read-more__shade--hidden {
+		display: none;
+	}
+
+	.xq-read-more__toggle-text {
+		font-size: var(--xq-font-size-base, 14px);
+		background-color: rgba(255, 255, 255, 0.6);
+	}
+</style>

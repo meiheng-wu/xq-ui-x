@@ -1,0 +1,709 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<!-- 左面板：源列表 -->
+		<view :class="panelClasses" :style="panelStyle">
+			<view class="xq-transfer__panel-header">
+				<view :class="leftAllClasses" @click.stop="onToggleSourceAll">
+					<view v-if="leftAllState !== 'none'" class="xq-transfer__checkbox-inner">
+						<xq-icon v-if="leftAllState === 'all'" name="check" :size="10" color="#ffffff" />
+						<view v-else class="xq-transfer__checkbox-indeterminate" />
+					</view>
+				</view>
+				<text class="xq-transfer__panel-title">{{ sourceTitleResolved }}</text>
+				<text class="xq-transfer__panel-count">{{ leftCountText }}</text>
+			</view>
+			<view v-if="filterable" class="xq-transfer__filter">
+				<xq-icon name="search" :size="14" color="#909399" />
+				<input
+					class="xq-transfer__filter-input"
+					:value="leftFilter"
+					:placeholder="filterPlaceholderResolved"
+					placeholder-class="xq-transfer__filter-placeholder"
+					@click.stop
+					@input="onLeftFilterInput"
+				/>
+				<view v-if="leftFilter !== ''" class="xq-transfer__filter-clear" @click.stop="onClearLeftFilter">
+					<xq-icon name="close-circle" :size="14" color="#c0c4cc" />
+				</view>
+			</view>
+			<scroll-view class="xq-transfer__panel-body" :style="`height: ${listHeightValue}px;`" scroll-y>
+				<view v-if="filteredSource.length === 0" class="xq-transfer__empty">
+					<slot name="left-empty"><text class="xq-transfer__empty-text">{{ emptyTextResolved }}</text></slot>
+				</view>
+				<view
+					v-for="(item, index) in filteredSource"
+					:key="'l' + index"
+					:class="leftRowClasses(item)"
+					@click.stop="onToggleLeftItem(item)"
+				>
+					<slot name="left-option" :item="item">
+						<view :class="leftRowCheckboxClasses(item)">
+							<view v-if="leftChecked.indexOf(item.key) !== -1" class="xq-transfer__checkbox-inner">
+								<xq-icon name="check" :size="10" color="#ffffff" />
+							</view>
+						</view>
+						<text :class="leftRowTextClasses(item)">{{ item.label }}</text>
+					</slot>
+				</view>
+			</scroll-view>
+		</view>
+
+		<!-- 中间迁移按钮 -->
+		<view class="xq-transfer__actions">
+			<view :class="rightButtonClasses" @click.stop="onToRight">
+				<xq-icon name="arrow-right" :size="12" :color="canToRight ? '#ffffff' : '#c0c4cc'" />
+			</view>
+			<view :class="leftButtonClasses" @click.stop="onToLeft">
+				<xq-icon name="arrow-left" :size="12" :color="canToLeft ? '#ffffff' : '#c0c4cc'" />
+			</view>
+		</view>
+
+		<!-- 右面板：目标列表 -->
+		<view :class="panelClasses" :style="panelStyle">
+			<view class="xq-transfer__panel-header">
+				<view :class="rightAllClasses" @click.stop="onToggleTargetAll">
+					<view v-if="rightAllState !== 'none'" class="xq-transfer__checkbox-inner">
+						<xq-icon v-if="rightAllState === 'all'" name="check" :size="10" color="#ffffff" />
+						<view v-else class="xq-transfer__checkbox-indeterminate" />
+					</view>
+				</view>
+				<text class="xq-transfer__panel-title">{{ targetTitleResolved }}</text>
+				<text class="xq-transfer__panel-count">{{ rightCountText }}</text>
+			</view>
+			<view v-if="filterable" class="xq-transfer__filter">
+				<xq-icon name="search" :size="14" color="#909399" />
+				<input
+					class="xq-transfer__filter-input"
+					:value="rightFilter"
+					:placeholder="filterPlaceholderResolved"
+					placeholder-class="xq-transfer__filter-placeholder"
+					@click.stop
+					@input="onRightFilterInput"
+				/>
+				<view v-if="rightFilter !== ''" class="xq-transfer__filter-clear" @click.stop="onClearRightFilter">
+					<xq-icon name="close-circle" :size="14" color="#c0c4cc" />
+				</view>
+			</view>
+			<scroll-view class="xq-transfer__panel-body" :style="`height: ${listHeightValue}px;`" scroll-y>
+				<view v-if="filteredTarget.length === 0" class="xq-transfer__empty">
+					<slot name="right-empty"><text class="xq-transfer__empty-text">{{ emptyTextResolved }}</text></slot>
+				</view>
+				<view
+					v-for="(item, index) in filteredTarget"
+					:key="'r' + index"
+					:class="rightRowClasses(item)"
+					@click.stop="onToggleRightItem(item)"
+				>
+					<slot name="right-option" :item="item">
+						<view :class="rightRowCheckboxClasses(item)">
+							<view v-if="rightChecked.indexOf(item.key) !== -1" class="xq-transfer__checkbox-inner">
+								<xq-icon name="check" :size="10" color="#ffffff" />
+							</view>
+						</view>
+						<text :class="rightRowTextClasses(item)">{{ item.label }}</text>
+					</slot>
+				</view>
+			</scroll-view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref, watch } from 'vue'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import type { XqTransferItem, XqTransferValue } from './types'
+
+	defineOptions({ name: 'xq-transfer' })
+
+	interface Props {
+		/** 数据源：全量候选数据，按 modelValue 是否包含 key 划分左右面板 */
+		data?: XqTransferItem[]
+		/** 当前值：右侧列表的 key 集合（v-model） */
+		modelValue?: XqTransferValue
+		/** 可搜索：两个面板顶部显示搜索框，按 label 过滤 */
+		filterable?: boolean
+		/** 搜索框占位文字；空串取内置文案 */
+		filterPlaceholder?: string
+		/** 无数据 / 过滤无结果时的文字 */
+		emptyText?: string
+		/** 左面板标题；空串取内置文案「列表 1」 */
+		leftTitle?: string
+		/** 右面板标题；空串取内置文案「列表 2」 */
+		rightTitle?: string
+		/** 左右面板列表高度（px） */
+		listHeight?: number
+		/** 左右面板宽度（px）；0（默认）表示 flex:1 自适应父容器，正数为固定宽度 */
+		width?: number
+		/** 禁用整个穿梭框 */
+		disabled?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		data: () => [],
+		modelValue: () => [],
+		filterable: false,
+		filterPlaceholder: '',
+		emptyText: '',
+		leftTitle: '',
+		rightTitle: '',
+		listHeight: 240,
+		width: 0,
+		disabled: false,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: XqTransferValue): void
+		(e: 'change', value: XqTransferValue, direction: 'left' | 'right', movedItems: XqTransferItem[]): void
+		(e: 'left-check', keys: XqTransferValue, items: XqTransferItem[]): void
+		(e: 'right-check', keys: XqTransferValue, items: XqTransferItem[]): void
+	}>()
+
+	defineSlots<{
+		'left-option'?: (props: { item: XqTransferItem }) => unknown
+		'right-option'?: (props: { item: XqTransferItem }) => unknown
+		'left-empty'?: () => unknown
+		'right-empty'?: () => unknown
+	}>()
+
+	const { t } = useLocale('xqTransfer')
+
+	// ---------- 基础数据划分 ----------
+	const isInTarget = (key: string | number): boolean => {
+		return props.modelValue.indexOf(key) !== -1
+	}
+
+	/** 右侧列表：按 modelValue 顺序取对应 data 项（不存在的 key 忽略） */
+	const targetItems = computed<XqTransferItem[]>(() => {
+		const arr: XqTransferItem[] = []
+		for (let i = 0; i < props.modelValue.length; i++) {
+			const key = props.modelValue[i]
+			const found = props.data.find((item) => item.key === key)
+			if (found !== undefined) arr.push(found)
+		}
+		return arr
+	})
+
+	/** 左侧列表：data 中不在 modelValue 的项，保持 data 顺序 */
+	const sourceItems = computed<XqTransferItem[]>(() => {
+		return props.data.filter((item) => !isInTarget(item.key))
+	})
+
+	// ---------- 勾选状态 ----------
+	const leftChecked = ref<XqTransferValue>([])
+	const rightChecked = ref<XqTransferValue>([])
+
+	/** data / modelValue 变化后清理已失效的勾选 key */
+	const pruneChecked = () => {
+		leftChecked.value = leftChecked.value.filter((key) => sourceItems.value.some((item) => item.key === key))
+		rightChecked.value = rightChecked.value.filter((key) => targetItems.value.some((item) => item.key === key))
+	}
+
+	watch(() => props.data, pruneChecked)
+	watch(() => props.modelValue, pruneChecked)
+
+	// ---------- 过滤 ----------
+	const leftFilter = ref('')
+	const rightFilter = ref('')
+
+	const filteredSource = computed<XqTransferItem[]>(() => {
+		const kw = leftFilter.value.trim().toLowerCase()
+		if (kw === '') return sourceItems.value
+		return sourceItems.value.filter((item) => item.label.toLowerCase().indexOf(kw) !== -1)
+	})
+
+	const filteredTarget = computed<XqTransferItem[]>(() => {
+		const kw = rightFilter.value.trim().toLowerCase()
+		if (kw === '') return targetItems.value
+		return targetItems.value.filter((item) => item.label.toLowerCase().indexOf(kw) !== -1)
+	})
+
+	const onLeftFilterInput = (event: UniInputEvent) => {
+		leftFilter.value = event.detail.value
+	}
+
+	const onRightFilterInput = (event: UniInputEvent) => {
+		rightFilter.value = event.detail.value
+	}
+
+	const onClearLeftFilter = () => {
+		leftFilter.value = ''
+	}
+
+	const onClearRightFilter = () => {
+		rightFilter.value = ''
+	}
+
+	/** 清空搜索词，side 可选 left / right / both，缺省 both */
+	const clearQuery = (side?: 'left' | 'right' | 'both') => {
+		if (side === 'left') leftFilter.value = ''
+		else if (side === 'right') rightFilter.value = ''
+		else {
+			leftFilter.value = ''
+			rightFilter.value = ''
+		}
+	}
+
+	/** 清空两侧勾选 */
+	const clearChecked = () => {
+		leftChecked.value = []
+		rightChecked.value = []
+	}
+
+	// ---------- 文案 ----------
+	const filterPlaceholderResolved = computed<string>(() =>
+		props.filterPlaceholder !== '' ? props.filterPlaceholder : t('filterPlaceholder')
+	)
+
+	const emptyTextResolved = computed<string>(() => (props.emptyText !== '' ? props.emptyText : t('emptyText')))
+
+	const sourceTitleResolved = computed<string>(() => (props.leftTitle !== '' ? props.leftTitle : t('sourceList')))
+
+	const targetTitleResolved = computed<string>(() => (props.rightTitle !== '' ? props.rightTitle : t('targetList')))
+
+	/** 页脚计数：勾选数 / 当前列表数 */
+	const leftCountText = computed<string>(() => `${leftChecked.value.length}/${filteredSource.value.length}`)
+	const rightCountText = computed<string>(() => `${rightChecked.value.length}/${filteredTarget.value.length}`)
+
+	// ---------- 全选状态（all 全选 / part 半选 / none 未选）----------
+	const leftAllState = computed<'all' | 'part' | 'none'>(() => {
+		const checkable = filteredSource.value.filter((item) => !item.disabled)
+		if (checkable.length === 0) return 'none'
+		const checked = checkable.filter((item) => leftChecked.value.indexOf(item.key) !== -1)
+		if (checked.length === 0) return 'none'
+		return checked.length === checkable.length ? 'all' : 'part'
+	})
+
+	const rightAllState = computed<'all' | 'part' | 'none'>(() => {
+		const checkable = filteredTarget.value.filter((item) => !item.disabled)
+		if (checkable.length === 0) return 'none'
+		const checked = checkable.filter((item) => rightChecked.value.indexOf(item.key) !== -1)
+		if (checked.length === 0) return 'none'
+		return checked.length === checkable.length ? 'all' : 'part'
+	})
+
+	const leftAllClasses = computed<string>(() => {
+		return [
+			'xq-transfer__checkbox',
+			leftAllState.value === 'none' ? 'xq-transfer__checkbox--unchecked' : '',
+			leftAllState.value === 'part' ? 'xq-transfer__checkbox--part' : '',
+			leftAllState.value === 'all' ? 'xq-transfer__checkbox--checked' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const rightAllClasses = computed<string>(() => {
+		return [
+			'xq-transfer__checkbox',
+			rightAllState.value === 'none' ? 'xq-transfer__checkbox--unchecked' : '',
+			rightAllState.value === 'part' ? 'xq-transfer__checkbox--part' : '',
+			rightAllState.value === 'all' ? 'xq-transfer__checkbox--checked' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	// ---------- 行样式 ----------
+	const leftRowClasses = (item: XqTransferItem): string => {
+		return [
+			'xq-transfer__row',
+			leftChecked.value.indexOf(item.key) !== -1 ? 'xq-transfer__row--checked' : '',
+			item.disabled === true || props.disabled ? 'xq-transfer__row--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	/** 行复选框：选中态实心，禁用项跟随整体置灰 */
+	const leftRowCheckboxClasses = (item: XqTransferItem): string => {
+		return [
+			'xq-transfer__checkbox',
+			'xq-transfer__row-checkbox',
+			leftChecked.value.indexOf(item.key) !== -1 ? 'xq-transfer__checkbox--checked' : 'xq-transfer__checkbox--unchecked',
+			item.disabled === true || props.disabled ? 'xq-transfer__row-checkbox--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const leftRowTextClasses = (item: XqTransferItem): string => {
+		return [
+			'xq-transfer__row-text',
+			item.disabled === true || props.disabled ? 'xq-transfer__row-text--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const rightRowClasses = (item: XqTransferItem): string => {
+		return [
+			'xq-transfer__row',
+			rightChecked.value.indexOf(item.key) !== -1 ? 'xq-transfer__row--checked' : '',
+			item.disabled === true || props.disabled ? 'xq-transfer__row--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const rightRowCheckboxClasses = (item: XqTransferItem): string => {
+		return [
+			'xq-transfer__checkbox',
+			'xq-transfer__row-checkbox',
+			rightChecked.value.indexOf(item.key) !== -1 ? 'xq-transfer__checkbox--checked' : 'xq-transfer__checkbox--unchecked',
+			item.disabled === true || props.disabled ? 'xq-transfer__row-checkbox--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const rightRowTextClasses = (item: XqTransferItem): string => {
+		return [
+			'xq-transfer__row-text',
+			item.disabled === true || props.disabled ? 'xq-transfer__row-text--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	// ---------- 迁移按钮可用性 ----------
+	const canToRight = computed<boolean>(() => {
+		if (props.disabled) return false
+		return sourceItems.value.some((item) => !item.disabled && leftChecked.value.indexOf(item.key) !== -1)
+	})
+
+	const canToLeft = computed<boolean>(() => {
+		if (props.disabled) return false
+		return targetItems.value.some((item) => !item.disabled && rightChecked.value.indexOf(item.key) !== -1)
+	})
+
+	const rightButtonClasses = computed<string>(() => {
+		return ['xq-transfer__action-btn', canToRight.value ? '' : 'xq-transfer__action-btn--disabled'].filter(Boolean).join(' ')
+	})
+
+	const leftButtonClasses = computed<string>(() => {
+		return ['xq-transfer__action-btn', canToLeft.value ? '' : 'xq-transfer__action-btn--disabled'].filter(Boolean).join(' ')
+	})
+
+	// ---------- 样式 ----------
+	const rootClasses = computed<string>(() => {
+		return ['xq-transfer', props.disabled ? 'xq-transfer--disabled' : '', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const panelClasses = computed<string>(() => 'xq-transfer__panel')
+
+	/**
+	 * 面板宽度：width=0（默认）时 flex:1 自适应父容器（小屏单面板可压缩到 ~127px）；
+	 * 传正数则固定 px 宽度并禁止收缩（大屏需要固定宽度时用）。
+	 */
+	const panelStyle = computed<string>(() =>
+		props.width > 0 ? `width: ${props.width}px; flex-shrink: 0;` : 'flex: 1; min-width: 0;'
+	)
+
+	const listHeightValue = computed<number>(() => props.listHeight)
+
+	// ---------- 勾选切换 ----------
+	const onToggleLeftItem = (item: XqTransferItem) => {
+		if (props.disabled || item.disabled === true) return
+		const idx = leftChecked.value.indexOf(item.key)
+		if (idx === -1) leftChecked.value = leftChecked.value.concat([item.key])
+		else leftChecked.value = leftChecked.value.filter((k) => k !== item.key)
+		const items = sourceItems.value.filter((it) => leftChecked.value.indexOf(it.key) !== -1)
+		emit('left-check', leftChecked.value.slice(), items)
+	}
+
+	const onToggleRightItem = (item: XqTransferItem) => {
+		if (props.disabled || item.disabled === true) return
+		const idx = rightChecked.value.indexOf(item.key)
+		if (idx === -1) rightChecked.value = rightChecked.value.concat([item.key])
+		else rightChecked.value = rightChecked.value.filter((k) => k !== item.key)
+		const items = targetItems.value.filter((it) => rightChecked.value.indexOf(it.key) !== -1)
+		emit('right-check', rightChecked.value.slice(), items)
+	}
+
+	/** 左侧头部勾选框：未选 / 半选 → 全选可勾项；全选 → 清空 */
+	const onToggleSourceAll = () => {
+		if (props.disabled) return
+		const checkable = filteredSource.value.filter((item) => !item.disabled)
+		const allChecked = checkable.length > 0 && checkable.every((item) => leftChecked.value.indexOf(item.key) !== -1)
+		if (allChecked) leftChecked.value = []
+		else leftChecked.value = checkable.map((item) => item.key)
+		const items = checkable.filter((item) => leftChecked.value.indexOf(item.key) !== -1)
+		emit('left-check', leftChecked.value.slice(), items)
+	}
+
+	/** 右侧头部勾选框：未选 / 半选 → 全选可勾项；全选 → 清空 */
+	const onToggleTargetAll = () => {
+		if (props.disabled) return
+		const checkable = filteredTarget.value.filter((item) => !item.disabled)
+		const allChecked = checkable.length > 0 && checkable.every((item) => rightChecked.value.indexOf(item.key) !== -1)
+		if (allChecked) rightChecked.value = []
+		else rightChecked.value = checkable.map((item) => item.key)
+		const items = checkable.filter((item) => rightChecked.value.indexOf(item.key) !== -1)
+		emit('right-check', rightChecked.value.slice(), items)
+	}
+
+	// ---------- 迁移 ----------
+	/** 左 → 右：把左侧勾选的 key 追加到 modelValue（追加保持右侧已有顺序） */
+	const onToRight = () => {
+		if (!canToRight.value) return
+		const movedItems = sourceItems.value.filter((item) => !item.disabled && leftChecked.value.indexOf(item.key) !== -1)
+		if (movedItems.length === 0) return
+		const next = props.modelValue.concat(movedItems.map((item) => item.key))
+		leftChecked.value = []
+		emit('update:modelValue', next)
+		emit('change', next, 'right', movedItems)
+	}
+
+	/** 右 → 左：从 modelValue 中移除右侧勾选的 key */
+	const onToLeft = () => {
+		if (!canToLeft.value) return
+		const movedItems = targetItems.value.filter((item) => !item.disabled && rightChecked.value.indexOf(item.key) !== -1)
+		if (movedItems.length === 0) return
+		const movedKeys = movedItems.map((item) => item.key)
+		const next = props.modelValue.filter((key) => movedKeys.indexOf(key) === -1)
+		rightChecked.value = []
+		emit('update:modelValue', next)
+		emit('change', next, 'left', movedItems)
+	}
+
+	defineExpose({ clearQuery, clearChecked })
+</script>
+
+<style lang="scss">
+	.xq-transfer {
+		display: flex;
+		flex-direction: row;
+		align-items: flex-start;
+		width: 100%;
+		box-sizing: border-box;
+	}
+
+	.xq-transfer--disabled {
+		opacity: 0.55;
+	}
+
+	/* ---------- 面板 ---------- */
+	.xq-transfer__panel {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+		box-sizing: border-box;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: 6px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		overflow: hidden;
+	}
+
+	.xq-transfer__panel-header {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		height: 40px;
+		box-sizing: border-box;
+		padding: 0 10px;
+		margin: 0;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.xq-transfer__panel-title {
+		flex: 1;
+		margin-left: 8px;
+		font-size: 14px;
+		color: var(--xq-text-color, #303133);
+		text-overflow: ellipsis;
+		overflow: hidden;
+	}
+
+	.xq-transfer__panel-count {
+		flex-shrink: 0;
+		margin-left: 6px;
+		font-size: 12px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	/* ---------- 搜索框 ---------- */
+	.xq-transfer__filter {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		height: 32px;
+		box-sizing: border-box;
+		padding: 0 8px;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.xq-transfer__filter-input {
+		flex: 1;
+		min-width: 0;
+		height: 100%;
+		margin-left: 6px;
+		font-size: 13px;
+		background-color: transparent;
+	}
+
+	.xq-transfer__filter-placeholder {
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-transfer__filter-clear {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 20px;
+		height: 20px;
+	}
+
+	/* ---------- 列表 ---------- */
+	.xq-transfer__panel-body {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.xq-transfer__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		height: 36px;
+		padding: 0 10px;
+		transition-property: background-color;
+		transition-duration: 120ms;
+	}
+
+	.xq-transfer__row--checked {
+		background-color: var(--xq-color-primary-light, #ecf3ff);
+	}
+
+	.xq-transfer__row--disabled {
+		opacity: 0.45;
+	}
+
+	/* 行内复选框：不随文本压缩 */
+	.xq-transfer__row-checkbox {
+		flex-shrink: 0;
+		margin-right: 8px;
+	}
+
+	.xq-transfer__row-checkbox--disabled {
+		border-color: var(--xq-border-color, #dcdfe6);
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	/**
+	 * 超长文本单行省略：flex:1 占满剩余宽度 + nowrap 禁止换行 + overflow hidden + ellipsis。
+	 * 三者缺一不可：没有 white-space: nowrap 时 Web 端会换行显示（ellipsis 不生效）；
+	 * lines: 1 是 App 端 text 的裁切属性（Web 端忽略），库内 xq-text / xq-td 同款约定。
+	 */
+	.xq-transfer__row-text {
+		flex: 1;
+		min-width: 0;
+		font-size: 14px;
+		color: var(--xq-text-color, #303133);
+		lines: 1;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		overflow: hidden;
+	}
+
+	.xq-transfer__row-text--disabled {
+		color: var(--xq-text-color-disabled, #c0c4cc);
+	}
+
+	.xq-transfer__empty {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		height: 100%;
+	}
+
+	.xq-transfer__empty-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	/* ---------- 中间按钮 ---------- */
+	.xq-transfer__actions {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		align-self: stretch;
+		flex-shrink: 0;
+		width: 44px;
+	}
+
+	.xq-transfer__action-btn {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 28px;
+		height: 28px;
+		box-sizing: border-box;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-color-primary, #4080ff);
+		border-radius: 14px;
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-transfer__action-btn--disabled {
+		border-color: var(--xq-border-color, #dcdfe6);
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	/* ---------- 勾选框 ---------- */
+	.xq-transfer__checkbox {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		width: 16px;
+		height: 16px;
+		box-sizing: border-box;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color-dark, #c0c4cc);
+		border-radius: 3px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-transfer__checkbox--checked,
+	.xq-transfer__checkbox--part {
+		border-color: var(--xq-color-primary, #4080ff);
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-transfer__checkbox-inner {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		height: 100%;
+	}
+
+	.xq-transfer__checkbox-indeterminate {
+		width: 8px;
+		height: 2px;
+		border-radius: 1px;
+		background-color: #ffffff;
+	}
+</style>

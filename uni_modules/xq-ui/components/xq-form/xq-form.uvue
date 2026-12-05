@@ -1,0 +1,281 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<slot></slot>
+	</view>
+</template>
+
+<script setup lang="ts">
+import { computed, nextTick, onMounted, provide, ref, watch } from 'vue'
+import type {
+	XqFormFieldContext,
+	XqFormLabelPosition,
+	XqFormRequireAsteriskPosition,
+	XqFormRules,
+	XqFormSize,
+	XqFormValidateCallback,
+	XqFormValidateError,
+	XqFormValue,
+} from './types'
+import type { XqPathContainer } from '../../libs/function/getPropByPath'
+
+defineOptions({ name: 'xq-form' })
+
+interface Props {
+	/** 表单数据对象 */
+	/** 表单模型（任意嵌套对象，见 XqPathContainer 说明） */
+	model?: XqPathContainer
+	/** 表单校验规则，key 为 form-item 的 prop */
+	rules?: XqFormRules
+	/** 行内表单模式 */
+	inline?: boolean
+	/** 标签位置：left 左对齐 / right 右对齐 / top 顶部 */
+	labelPosition?: XqFormLabelPosition
+	/** 标签宽度，数字按 px；支持 'auto' */
+	labelWidth?: string | number
+	/** 标签后缀 */
+	labelSuffix?: string
+	/** 是否隐藏必填星号 */
+	hideRequiredAsterisk?: boolean
+	/** 星号位置 */
+	requireAsteriskPosition?: XqFormRequireAsteriskPosition
+	/** 是否显示校验错误信息 */
+	showMessage?: boolean
+	/** 是否以行内形式展示校验信息 */
+	inlineMessage?: boolean
+	/** 是否在输入框中显示校验反馈图标 */
+	statusIcon?: boolean
+	/** rules 变化后是否立即校验一次 */
+	validateOnRuleChange?: boolean
+	/** 表单内组件尺寸 */
+	size?: XqFormSize
+	/** 是否禁用表单内所有组件 */
+	disabled?: boolean
+	/** 校验失败时滚动到第一个错误项 */
+	scrollToError?: boolean
+	/** 滚动到错误项的偏移配置，false 表示不滚动 */
+	scrollIntoViewOptions?: boolean | Record<string, unknown>
+	/** 追加到根节点的类名 */
+	customClass?: string
+	/** 追加到根节点的内联样式 */
+	customStyle?: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+	model: () => ({}),
+	rules: () => ({}),
+	inline: false,
+	labelPosition: 'right',
+	labelWidth: '',
+	labelSuffix: '',
+	hideRequiredAsterisk: false,
+	requireAsteriskPosition: 'left',
+	showMessage: true,
+	inlineMessage: false,
+	statusIcon: false,
+	validateOnRuleChange: true,
+	size: '',
+	disabled: false,
+	scrollToError: false,
+	scrollIntoViewOptions: true,
+	customClass: '',
+	customStyle: '',
+})
+
+const emit = defineEmits<{
+	/** 任一表单项被校验后触发：prop、是否通过、错误文案 */
+	(e: 'validate', prop: string, isValid: boolean, message: string): void
+}>()
+
+const formId = `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+
+const rootClasses = computed<string>(() => {
+	return ['xq-form', props.inline ? 'xq-form--inline' : '', props.customClass].filter(Boolean).join(' ')
+})
+
+/**
+ * 字段注册表：普通数组 + 版本号驱动响应式。
+ * 蒸汽模式下不让上下文对象被 reactive 代理，避免函数引用与内部状态失真。
+ */
+let fields: XqFormFieldContext[] = []
+const fieldsVersion = ref<number>(0)
+
+/** 初始值快照：resetFields 写回的依据（prop → 挂载时的值） */
+const initialSnapshot: Record<string, XqFormValue> = {}
+
+const deepCloneValue = (value: XqFormValue): XqFormValue => {
+	if (Array.isArray(value)) return value.slice()
+	if (value !== null && typeof value === 'object') return { ...(value as object) }
+	return value
+}
+
+const addField = (field: XqFormFieldContext) => {
+	if (fields.some((f) => f.prop === field.prop)) return
+	fields.push(field)
+	fieldsVersion.value += 1
+}
+
+const removeField = (field: XqFormFieldContext) => {
+	fields = fields.filter((f) => f !== field)
+	fieldsVersion.value += 1
+}
+
+const getField = (prop: string): XqFormFieldContext | null => {
+	return fields.find((f) => f.prop === prop) ?? null
+}
+
+/** 所有字段上下文 */
+const fieldsRef = computed<XqFormFieldContext[]>(() => {
+	void fieldsVersion.value
+	return fields.slice()
+})
+
+const runFields = (
+	list: XqFormFieldContext[],
+	done: (valid: boolean, errors: XqFormValidateError[]) => void,
+) => {
+	const errors: XqFormValidateError[] = []
+	if (list.length === 0) {
+		done(true, errors)
+		return
+	}
+	let count = 0
+	list.forEach((field) => {
+		field.validate('', (isValid, invalid) => {
+			if (!isValid && invalid !== undefined && invalid.length > 0) errors.push(invalid[0])
+			count += 1
+			if (count === list.length) done(errors.length === 0, errors)
+		})
+	})
+}
+
+/** 校验整个表单：返回 Promise<boolean>，同时支持回调 */
+const validate = (callback?: XqFormValidateCallback): Promise<boolean> => {
+	return new Promise<boolean>((resolve) => {
+		runFields(fields.slice(), (valid, errors) => {
+			if (!valid && props.scrollToError) scrollToField(errors[0].prop)
+			resolve(valid)
+			if (typeof callback === 'function') callback(valid, errors)
+		})
+	})
+}
+
+/** 校验指定字段（string 或 string[]） */
+const validateField = (prop: string | string[], callback?: XqFormValidateCallback): Promise<boolean> => {
+	const keys = Array.isArray(prop) ? prop : [prop]
+	return new Promise<boolean>((resolve) => {
+		runFields(
+			fields.filter((f) => keys.indexOf(f.prop) > -1),
+			(valid, errors) => {
+				resolve(valid)
+				if (typeof callback === 'function') callback(valid, errors)
+			},
+		)
+	})
+}
+
+/** 重置所有字段：值写回初始快照并清除校验结果 */
+const resetFields = () => {
+	fields.forEach((field) => field.resetField())
+}
+
+/** 清除校验结果；不传则清全部 */
+const clearValidate = (prop?: string | string[]) => {
+	const keys = prop === undefined ? [] : Array.isArray(prop) ? prop : [prop]
+	fields.forEach((field) => {
+		if (keys.length === 0 || keys.indexOf(field.prop) > -1) field.clearValidate()
+	})
+}
+
+/** 设置字段初始值；未注册的 prop 先存快照，item 挂载时读取 */
+const setInitialValues = (values: Record<string, XqFormValue>) => {
+	if (values === null || values === undefined) return
+	Object.keys(values).forEach((key) => {
+		initialSnapshot[key] = deepCloneValue(values[key])
+		const field = getField(key)
+		if (field !== null) field.setInitialValue(values[key])
+	})
+}
+
+const fieldNodeId = (prop: string): string => `xq-form-field-${formId}-${prop.replace(/\./g, '-')}`
+
+/** 滚动到指定字段（函数声明，避免在 validate 中前向引用的 TDZ 问题） */
+function scrollToField(prop: string): void {
+	const field = getField(prop)
+	if (field === null) return
+	// #ifdef WEB
+	const el = document.getElementById(fieldNodeId(prop))
+	if (el !== null) {
+		el.scrollIntoView({ block: 'start', behavior: 'smooth' })
+		return
+	}
+	// #endif
+	uni.pageScrollTo({
+		scrollTop: -1,
+		duration: 300,
+		selector: `#${fieldNodeId(prop)}`,
+	})
+}
+
+provide('xqForm', {
+	addField,
+	removeField,
+	model: computed(() => props.model),
+	rules: computed(() => props.rules),
+	labelPosition: computed<XqFormLabelPosition>(() => props.labelPosition),
+	labelWidth: computed<string | number>(() => props.labelWidth),
+	labelSuffix: computed<string>(() => props.labelSuffix),
+	hideRequiredAsterisk: computed<boolean>(() => props.hideRequiredAsterisk),
+	requireAsteriskPosition: computed<XqFormRequireAsteriskPosition>(() => props.requireAsteriskPosition),
+	showMessage: computed<boolean>(() => props.showMessage),
+	inlineMessage: computed<boolean>(() => props.inlineMessage),
+	statusIcon: computed<boolean>(() => props.statusIcon),
+	size: computed<XqFormSize>(() => props.size),
+	disabled: computed<boolean>(() => props.disabled),
+	inline: computed<boolean>(() => props.inline),
+	fieldNodeId,
+	getInitialValue: (prop: string): XqFormValue => initialSnapshot[prop],
+	takeSnapshot: (prop: string, value: XqFormValue) => {
+		initialSnapshot[prop] = deepCloneValue(value)
+	},
+	emitValidate: (prop: string, isValid: boolean, message: string) => {
+		emit('validate', prop, isValid, message)
+	},
+})
+
+watch(
+	() => props.rules,
+	() => {
+		if (props.validateOnRuleChange) {
+			nextTick(() => {
+				validate()
+			})
+		}
+	},
+	{ deep: true },
+)
+
+defineExpose({
+	validate,
+	validateField,
+	resetFields,
+	scrollToField,
+	clearValidate,
+	fields: fieldsRef,
+	getField,
+	setInitialValues,
+})
+</script>
+
+<style lang="scss">
+	.xq-form {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+
+	.xq-form--inline {
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: flex-start;
+	}
+</style>

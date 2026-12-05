@@ -1,0 +1,430 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<view
+			v-if="controls"
+			:class="minusClasses"
+			:style="btnStyle"
+			@click="onMinusClick"
+			@touchstart="onMinusTouchStart"
+			@touchend="onPressEnd"
+			@touchcancel="onPressEnd"
+		>
+			<text :class="btnTextClasses">−</text>
+		</view>
+		<input
+			:class="inputClasses"
+			:style="inputStyle"
+			:value="displayText"
+			:type="integer ? 'number' : 'digit'"
+			:disabled="inputDisabled"
+			:placeholder="placeholder"
+			:cursor-spacing="cursorSpacing"
+			@input="onInput"
+			@focus="onFocus"
+			@blur="onBlur"
+		/>
+		<view
+			v-if="controls"
+			:class="plusClasses"
+			:style="btnStyle"
+			@click="onPlusClick"
+			@touchstart="onPlusTouchStart"
+			@touchend="onPressEnd"
+			@touchcancel="onPressEnd"
+		>
+			<text :class="btnTextClasses">+</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref } from 'vue'
+	import { useFormInject } from '../../libs/hooks/useFormInject'
+	import type { XqNumberBoxSize } from './types'
+
+	defineOptions({ name: 'xq-number-box' })
+
+	interface Props {
+		/** 当前数值 */
+		modelValue?: number
+		/** 最小值 */
+		min?: number
+		/** 最大值 */
+		max?: number
+		/** 步长 */
+		step?: number
+		/** 只能输入 step 的倍数 */
+		stepStrictly?: boolean
+		/** 数值精度（小数位）；-1 表示不限制，取 step 小数位；integer 时强制 0 */
+		precision?: number
+		/** 只允许整数，输入过程中拦截小数点与负号 */
+		integer?: boolean
+		/** 是否禁用（按钮与输入框整体禁用） */
+		disabled?: boolean
+		/** 只禁止输入框手动输入，加减按钮仍可用 */
+		disabledInput?: boolean
+		/** 是否显示加减按钮 */
+		controls?: boolean
+		/** 长按连续加减；依赖触摸事件，桌面浏览器不生效，每次点击加减一步 */
+		longPress?: boolean
+		/** 长按连续加减的触发间隔（ms） */
+		pressTime?: number
+		/** 尺寸 */
+		size?: XqNumberBoxSize
+		/** 中间数值区宽度，单位 px */
+		valueWidth?: number
+		/** 输入框占位文字 */
+		placeholder?: string
+		/** 输入文字对齐方式 */
+		align?: 'left' | 'center' | 'right'
+		/** 按钮与输入框背景颜色 */
+		bgColor?: string
+		/** 文字颜色 */
+		color?: string
+		/** 清空输入后失焦恢复的值；小于 min 时恢复为修改前的值 */
+		valueOnClear?: number
+		/** 光标与键盘的距离 */
+		cursorSpacing?: number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: 1,
+		min: 1,
+		max: 99999,
+		step: 1,
+		stepStrictly: false,
+		precision: -1,
+		integer: false,
+		disabled: false,
+		disabledInput: false,
+		controls: true,
+		longPress: true,
+		pressTime: 250,
+		size: 'normal',
+		valueWidth: 44,
+		placeholder: '',
+		align: 'center',
+		bgColor: '',
+		color: '',
+		valueOnClear: -1,
+		cursorSpacing: 100,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: number): void
+		(e: 'change', value: number): void
+		(e: 'blur', value: number): void
+		(e: 'focus'): void
+		(e: 'minus'): void
+		(e: 'plus'): void
+		(e: 'overlimit', type: 'minus' | 'plus'): void
+	}>()
+
+	/** 表单上下文：错误态 / size、disabled 继承 / blur、change 触发校验（不在 form-item 内时无影响） */
+	const { error: formError, size: formSize, disabled: formDisabled, notifyChange, notifyBlur } = useFormInject()
+
+	/** 生效禁用态：自身 prop 或继承自 form */
+	const isDisabled = computed<boolean>(() => props.disabled || formDisabled.value === true)
+
+	/** 生效尺寸：自身 prop 优先，其次继承 form-item / form */
+	const activeSize = computed<XqNumberBoxSize>(() => {
+		if (props.size !== 'normal' || formSize.value === undefined) return props.size
+		return formSize.value === '' ? props.size : (formSize.value as XqNumberBoxSize)
+	})
+
+	const clampNum = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
+
+	const stepValue = computed<number>(() => (props.step > 0 ? props.step : 1))
+
+	const stepDecimals = computed<number>(() => {
+		const s = `${stepValue.value}`
+		const i = s.indexOf('.')
+		return i === -1 ? 0 : s.length - i - 1
+	})
+
+	const precisionDigits = computed<number>(() => {
+		if (props.integer) return 0
+		if (props.precision >= 0) return props.precision
+		return stepDecimals.value
+	})
+
+	/** 按精度 / 严格步进整理数值，并夹取到 [min, max] */
+	const formatNumber = (v: number): number => {
+		let out = v
+		if (props.stepStrictly) {
+			out = props.min + Math.round((out - props.min) / stepValue.value) * stepValue.value
+		}
+		out = Number(out.toFixed(precisionDigits.value))
+		return clampNum(out, props.min, props.max)
+	}
+
+	// ---------- 编辑态 ----------
+	const inputText = ref('')
+	const focused = ref(false)
+
+	const displayText = computed<string>(() => {
+		if (focused.value) return inputText.value
+		if (precisionDigits.value >= 0 && !Number.isNaN(props.modelValue)) return props.modelValue.toFixed(precisionDigits.value)
+		return `${props.modelValue}`
+	})
+
+	const inputDisabled = computed<boolean>(() => isDisabled.value || props.disabledInput)
+
+	const onInput = (event: UniInputEvent): string | void => {
+		if (inputDisabled.value) return
+		let value = event.detail.value
+		// integer 模式实时拦截小数点与负号
+		if (props.integer) {
+			const cleaned = value.replace(/[^\d]/g, '')
+			if (cleaned !== value) {
+				inputText.value = cleaned
+				return cleaned
+			}
+		}
+		inputText.value = value
+	}
+
+	const onFocus = () => {
+		if (inputDisabled.value) return
+		focused.value = true
+		inputText.value = `${props.modelValue}`
+		emit('focus')
+	}
+
+	const onBlur = () => {
+		focused.value = false
+		let next = props.modelValue
+		const raw = parseFloat(inputText.value)
+		if (!Number.isNaN(raw)) {
+			next = formatNumber(raw)
+		} else if (props.valueOnClear >= props.min && props.valueOnClear <= props.max) {
+			// 清空输入：恢复 valueOnClear（默认 -1 恢复修改前的值）
+			next = props.valueOnClear
+		}
+		if (next !== props.modelValue) emitValue(next)
+		emit('blur', next)
+		inputText.value = ''
+		notifyBlur()
+	}
+
+	// ---------- 按钮 ----------
+	const canMinus = computed<boolean>(() => !isDisabled.value && props.modelValue > props.min)
+	const canPlus = computed<boolean>(() => !isDisabled.value && props.modelValue < props.max)
+
+	const emitValue = (value: number) => {
+		emit('update:modelValue', value)
+		emit('change', value)
+		notifyChange()
+	}
+
+	/** 单步增减；越界不更新并触发 overlimit */
+	const stepTo = (dir: 1 | -1) => {
+		if (isDisabled.value) return
+		const base = props.modelValue
+		if (dir < 0 ? base <= props.min : base >= props.max) {
+			emit('overlimit', dir < 0 ? 'minus' : 'plus')
+			return
+		}
+		emitValue(formatNumber(base + dir * stepValue.value))
+		emit(dir < 0 ? 'minus' : 'plus')
+	}
+
+	// 长按连续加减（依赖触摸事件；桌面端无 touch，click 兜底单步）
+	const LONG_PRESS_DELAY = 500
+	let pressTimer: number | null = null
+	let pressInterval: number | null = null
+	let longPressFired = false
+
+	const startPress = (dir: 1 | -1) => {
+		if (isDisabled.value || !props.longPress) return
+		longPressFired = false
+		pressTimer = setTimeout(() => {
+			longPressFired = true
+			pressInterval = setInterval(() => {
+				stepTo(dir)
+			}, Math.max(props.pressTime, 30))
+		}, LONG_PRESS_DELAY)
+	}
+
+	const onPressEnd = () => {
+		if (pressTimer !== null) {
+			clearTimeout(pressTimer)
+			pressTimer = null
+		}
+		if (pressInterval !== null) {
+			clearInterval(pressInterval)
+			pressInterval = null
+		}
+	}
+
+	const onMinusClick = () => {
+		if (longPressFired) {
+			longPressFired = false
+			return
+		}
+		stepTo(-1)
+	}
+
+	const onPlusClick = () => {
+		if (longPressFired) {
+			longPressFired = false
+			return
+		}
+		stepTo(1)
+	}
+
+	const onMinusTouchStart = () => startPress(-1)
+	const onPlusTouchStart = () => startPress(1)
+
+	// ---------- 样式 ----------
+	const rootClasses = computed<string>(() => {
+		return [
+			'xq-number-box',
+			`xq-number-box--${activeSize.value}`,
+			isDisabled.value ? 'xq-number-box--disabled' : '',
+			formError.value ? 'xq-number-box--error' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const minusClasses = computed<string>(() => {
+		return [
+			'xq-number-box__btn',
+			`xq-number-box__btn--${activeSize.value}`,
+			canMinus.value ? '' : 'xq-number-box__btn--disabled',
+			formError.value ? 'xq-number-box__btn--error' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const plusClasses = computed<string>(() => {
+		return [
+			'xq-number-box__btn',
+			`xq-number-box__btn--${activeSize.value}`,
+			canPlus.value ? '' : 'xq-number-box__btn--disabled',
+			formError.value ? 'xq-number-box__btn--error' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const inputClasses = computed<string>(() => {
+		return [
+			'xq-number-box__input',
+			`xq-number-box__input--${activeSize.value}`,
+			inputDisabled.value ? 'xq-number-box__input--disabled' : '',
+			formError.value ? 'xq-number-box__input--error' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const btnTextClasses = computed<string>(() => {
+		return ['xq-number-box__btn-text', `xq-number-box__btn-text--${activeSize.value}`].join(' ')
+	})
+
+	const btnStyle = computed<string>(() => {
+		return props.bgColor === '' ? '' : `background-color: ${props.bgColor};`
+	})
+
+	const inputStyle = computed<string>(() => {
+		const styles: string[] = [`width: ${props.valueWidth}px;`, `text-align: ${props.align};`]
+		if (props.color !== '') styles.push(`color: ${props.color};`)
+		if (props.bgColor !== '') styles.push(`background-color: ${props.bgColor};`)
+		return styles.join(' ')
+	})
+</script>
+
+<style lang="scss">
+	.xq-number-box {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-number-box--disabled {
+		opacity: 0.55;
+	}
+
+	.xq-number-box__btn {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		width: 28px;
+		height: 28px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: 4px;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.xq-number-box__btn--disabled {
+		opacity: 0.4;
+	}
+
+	/* 表单错误态：按钮与输入框边框变红（由 xq-form-item 校验状态驱动） */
+	.xq-number-box__btn--error {
+		border-color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-number-box__btn-text {
+		font-size: 14px;
+		line-height: 1;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-number-box__input {
+		box-sizing: border-box;
+		height: 28px;
+		margin: 0 4px;
+		padding: 0 4px;
+		border-top-width: 1px;
+		border-bottom-width: 1px;
+		border-left-width: 1px;
+		border-right-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: 4px;
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-number-box__input--disabled {
+		color: var(--xq-text-color-secondary, #909399);
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.xq-number-box__input--error {
+		border-color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-number-box__btn--small {
+		width: 24px;
+		height: 24px;
+	}
+
+	.xq-number-box__input--small {
+		height: 24px;
+	}
+
+	.xq-number-box__btn-text--small {
+		font-size: 12px;
+	}
+
+	.xq-number-box__input--small {
+		font-size: 12px;
+	}
+</style>

@@ -1,0 +1,179 @@
+<template>
+	<view :class="classes" :style="customStyle">
+		<slot></slot>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, provide, ref, watch } from 'vue'
+	import type { XqCheckboxDirection, XqCheckboxName } from './types'
+	import type { XqCheckboxShape, XqCheckboxSize } from '../xq-checkbox/types'
+	import { useToast } from '../../libs/hooks/useToast'
+	import { useFormInject } from '../../libs/hooks/useFormInject'
+	import { useLocale } from '../../libs/hooks/useLocale'
+
+	defineOptions({ name: 'xq-checkbox-group' })
+
+	const { t } = useLocale('xqCheckboxGroup')
+
+	interface Props {
+		/** 选中的值集合 */
+		modelValue?: XqCheckboxName[]
+		/** 是否整体禁用 */
+		disabled?: boolean
+		/** 最少可选数量，0 表示不限制 */
+		min?: number
+		/** 最多可选数量，0 表示不限制 */
+		max?: number
+		/** 排列方向 */
+		direction?: XqCheckboxDirection
+		/** 形状，空串时由子项决定 */
+		shape?: XqCheckboxShape | ''
+		/** 尺寸（预设档位或数值 px），空串时由子项决定 */
+		size?: XqCheckboxSize | ''
+		/** 选中颜色，子项可覆盖 */
+		activeColor?: string
+		/** 勾选框尺寸（px），子项可覆盖 */
+		iconSize?: string | number
+		/** 文字字号（px），子项可覆盖 */
+		labelSize?: string | number
+		/** 禁止点击文字切换，子项可覆盖 */
+		labelDisabled?: boolean
+		/** 每项宽度，子项可覆盖 */
+		width?: string | number
+		/** 横向排列时是否换行 */
+		wrap?: boolean
+		/** 超出 min / max 时是否 toast 提示 */
+		tip?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: () => [],
+		disabled: false,
+		min: 0,
+		max: 0,
+		direction: 'vertical',
+		shape: '',
+		size: '',
+		activeColor: '',
+		iconSize: '',
+		labelSize: '',
+		labelDisabled: false,
+		width: '',
+		wrap: false,
+		tip: true,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: XqCheckboxName[]): void
+		(e: 'change', value: XqCheckboxName[]): void
+	}>()
+
+	const { show } = useToast()
+
+	/** 表单上下文：size、disabled 继承 / change 触发校验（不在 form-item 内时无影响） */
+	const { size: formSize, disabled: formDisabled, notifyChange } = useFormInject()
+
+	/** 生效禁用态：自身 prop 或继承自 form */
+	const isDisabled = computed<boolean>(() => props.disabled || formDisabled.value === true)
+
+	/** 生效尺寸：自身 prop 非空时优先，其次继承 form-item / form，都空则 ''（子项走默认） */
+	const activeSize = computed<XqCheckboxSize | ''>(() => {
+		if (props.size !== '') return props.size
+		return formSize.value === undefined ? '' : formSize.value
+	})
+
+	const innerValue = ref<XqCheckboxName[]>([...props.modelValue])
+
+	watch(
+		() => props.modelValue,
+		(value) => {
+			innerValue.value = [...value]
+		},
+	)
+
+	const classes = computed<string>(() => {
+		return [
+			'xq-checkbox-group',
+			`xq-checkbox-group--${props.direction}`,
+			props.wrap ? 'xq-checkbox-group--wrap' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const emitValue = (value: XqCheckboxName[]) => {
+		innerValue.value = value
+		emit('update:modelValue', value)
+		emit('change', value)
+		notifyChange()
+	}
+
+	const tipMessage = (title: string) => {
+		if (!props.tip) return
+		show({ title, position: 'center', type: 'none' })
+	}
+
+	/** 勾选 / 取消勾选；返回是否真正发生变化（被 min/max 拦截时为 false） */
+	const toggle = (value: XqCheckboxName): boolean => {
+		if (isDisabled.value) return false
+		const list = [...innerValue.value]
+		const index = list.indexOf(value)
+		if (index > -1) {
+			if (props.min > 0 && list.length - 1 < props.min) {
+				tipMessage(t('minTip', [props.min]))
+				return false
+			}
+			list.splice(index, 1)
+			emitValue(list)
+			return true
+		}
+		if (props.max > 0 && list.length >= props.max) {
+			tipMessage(t('maxTip', [props.max]))
+			return false
+		}
+		list.push(value)
+		emitValue(list)
+		return true
+	}
+
+	provide('xqCheckboxGroup', {
+		value: computed(() => innerValue.value),
+		disabled: isDisabled,
+		shape: computed(() => props.shape),
+		size: activeSize,
+		activeColor: computed(() => props.activeColor),
+		iconSize: computed(() => props.iconSize),
+		labelSize: computed(() => props.labelSize),
+		labelDisabled: computed(() => props.labelDisabled),
+		width: computed(() => props.width),
+		toggle,
+	})
+</script>
+
+<style lang="scss">
+	.xq-checkbox-group {
+		display: flex;
+	}
+
+	.xq-checkbox-group--horizontal {
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+	}
+
+	.xq-checkbox-group--vertical {
+		flex-direction: column;
+	}
+
+	.xq-checkbox-group--wrap {
+		flex-wrap: wrap;
+	}
+</style>

@@ -1,0 +1,62 @@
+/*
+ * 组件库内部使用的 mixin。
+ * 组件里 @import '../../libs/css/style.components.scss'; 后可用。
+ */
+
+/* 经典 flex 行布局（居中） */
+@mixin xq-flex {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+}
+
+/* 纵向 flex */
+@mixin xq-flex-col {
+	display: flex;
+	flex-direction: column;
+}
+
+/* 两端对齐 */
+@mixin xq-flex-between {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+}
+
+/* 单行省略 */
+@mixin xq-ellipsis {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+/* 多行省略（仅 Web / 小程序；App 端用 text 组件的 text-overflow 属性） */
+@mixin xq-ellipsis-multi($lines: 2) {
+	/* #ifndef APP */
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: $lines;
+	overflow: hidden;
+	/* #endif */
+}
+
+/* 1px 边框（App 端不支持伪元素，直接用 border） */
+@mixin xq-border($color: var(--xq-border-color, #dcdfe6), $width: 1px) {
+	border-width: $width;
+	border-style: solid;
+	border-color: $color;
+}
+
+/* 安全区底部内边距（Web / 小程序用 env()，App 端由 xq-safe-bottom 组件处理） */
+@mixin xq-safe-bottom {
+	/* #ifndef APP */
+	padding-bottom: constant(safe-area-inset-bottom);
+	padding-bottom: env(safe-area-inset-bottom);
+	/* #endif */
+}
+
+/* 禁用态 */
+@mixin xq-disabled {
+	opacity: 0.5;
+}

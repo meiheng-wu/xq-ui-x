@@ -1,0 +1,438 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle">
+		<scroll-view
+			class="xq-tabs__scroll"
+			:direction="isScroll ? 'horizontal' : 'none'"
+			:scroll-left="scrollLeft"
+			:show-scrollbar="false"
+			scroll-with-animation
+		>
+			<view :class="boxClasses">
+				<view
+					v-for="(item, index) in items"
+					:key="index"
+					:id="'xq-tabs-item-' + index"
+					:class="tabClasses(item)"
+					:style="tabStyle(index)"
+					@click="onTab(item, index)"
+				>
+					<text class="xq-tabs__label" :style="labelStyle(index)">{{ item.label }}</text>
+					<view
+						v-if="badgeCount(item) > 0"
+						class="xq-tabs__badge"
+						:class="{ 'xq-tabs__badge--dot': isDot }"
+						:style="badgeStyle"
+					>
+						<text v-if="!isDot" class="xq-tabs__badge-text">{{ badgeCount(item) > 99 ? '99+' : badgeCount(item) }}</text>
+					</view>
+				</view>
+				<view v-if="showBar && type === 'line'" class="xq-tabs__bar" :style="barStyle"></view>
+			</view>
+		</scroll-view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, nextTick, onMounted, ref, watch } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import { getRect } from '../../libs/function/getRect'
+	import { toStyle } from '../../libs/function/styleUtils'
+	import type { XqRect } from '../../types/global'
+	import type { XqTabsItem, XqTabsStyleObject } from './types'
+
+	defineOptions({ name: 'xq-tabs' })
+
+	interface Props {
+		/** 当前选中索引（v-model） */
+		modelValue?: number
+		/** 标签列表 */
+		items?: XqTabsItem[]
+		/** line 下划线滑块；card 卡片 / button 按钮组为扩展形态 */
+		type?: 'line' | 'card' | 'button'
+		/** tabs 是否可以左右拖动；false 时标签均分宽度（is-scroll） */
+		isScroll?: boolean
+		/** 导航栏高度，单位 px */
+		height?: string | number
+		/** 字体大小，单位 px */
+		fontSize?: string | number
+		/** 滑块过渡动画时长，单位秒 */
+		duration?: string | number
+		/** 选中项的主题颜色（主题色名或色值） */
+		activeColor?: string
+		/** 未选中项的颜色（主题色名或色值） */
+		inactiveColor?: string
+		/** 底部滑块宽度，单位 px */
+		barWidth?: string | number
+		/** 底部滑块高度，单位 px */
+		barHeight?: string | number
+		/** 单个 tab 的左右内边距之和，单位 px（仅 line 滚动模式生效） */
+		gutter?: string | number
+		/** 导航栏背景颜色 */
+		bgColor?: string
+		/** 活动 tab 字体是否加粗 */
+		bold?: boolean
+		/** 当前活动 tab item 的自定义样式对象 */
+		activeItemStyle?: XqTabsStyleObject
+		/** 是否显示底部滑块（type=line 时生效） */
+		showBar?: boolean
+		/** 底部滑块的自定义样式对象 */
+		barStyle?: XqTabsStyleObject
+		/** 标签的宽度，数字按 px 解析，'auto' 自适应 */
+		itemWidth?: string | number
+		/** 徽标是否显示为圆点 */
+		isDot?: boolean
+		/** 徽标位置偏移 [top, right]，单位 px */
+		offset?: number[]
+		/** 是否平均分布（扩展） */
+		equal?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: 0,
+		items: () => [],
+		type: 'line',
+		isScroll: true,
+		height: 40,
+		fontSize: 15,
+		duration: 0.5,
+		activeColor: '',
+		inactiveColor: '',
+		barWidth: 20,
+		barHeight: 3,
+		gutter: 20,
+		bgColor: '',
+		bold: true,
+		activeItemStyle: () => ({}),
+		showBar: true,
+		barStyle: () => ({}),
+		itemWidth: 'auto',
+		isDot: false,
+		offset: () => [],
+		equal: true,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', index: number): void
+		(e: 'change', index: number, item: XqTabsItem): void
+	}>()
+
+	const instance = getCurrentInstance()
+
+	/** 数值解析：数字 / 纯数字字符串直接转，带单位字符串取浮点部分 */
+	const toNum = (value: string | number): number => {
+		const n = Number(value)
+		if (Number.isFinite(n)) return n
+		const f = parseFloat(String(value))
+		return Number.isFinite(f) ? f : 0
+	}
+
+	const currentIndex = computed<number>(() => {
+		const idx = Math.floor(Number(props.modelValue) || 0)
+		return idx < 0 ? 0 : idx
+	})
+
+	const activeColorValue = computed<string>(() => {
+		if (props.activeColor === '') return 'var(--xq-color-primary, #4080ff)'
+		return resolveThemeColor(props.activeColor)
+	})
+
+	const inactiveColorValue = computed<string>(() => {
+		if (props.inactiveColor === '') return ''
+		return resolveThemeColor(props.inactiveColor)
+	})
+
+	const durationValue = computed<number>(() => {
+		const n = Number(props.duration)
+		return Number.isFinite(n) && n >= 0 ? n : 0
+	})
+
+	// ---- 测量布局（激活项滚动居中 + 滑块位移） ----
+	const scrollLeft = ref<number>(0)
+	const barLeft = ref<number>(0)
+	const barFirstMove = ref<boolean>(true)
+	const parentLeft = ref<number>(0)
+	const componentWidth = ref<number>(0)
+	const tabQueryInfo = ref<Array<{ left: number; width: number } | null>>([])
+
+	const rootClasses = computed<string>(() => {
+		return [
+			'xq-tabs',
+			`xq-tabs--${props.type}`,
+			props.isScroll ? 'xq-tabs--scroll' : 'xq-tabs--flex',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		return toStyle(
+			{ 'background-color': props.bgColor === '' ? null : resolveThemeColor(props.bgColor) },
+			props.customStyle,
+		)
+	})
+
+	const boxClasses = computed<string>(() => {
+		return ['xq-tabs__box', props.isScroll ? 'xq-tabs__box--scroll' : 'xq-tabs__box--flex'].join(' ')
+	})
+
+	const tabClasses = (item: XqTabsItem): string => {
+		return [
+			'xq-tabs__tab',
+			`xq-tabs__tab--${props.type}`,
+			item.disabled === true ? 'xq-tabs__tab--disabled' : '',
+			item.hidden === true ? 'xq-tabs__tab--hidden' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const tabStyle = (index: number): string => {
+		const isActive = index === currentIndex.value
+		const styles: Record<string, unknown> = {
+			height: addUnit(props.height),
+			'transition-duration': `${durationValue.value}s`,
+		}
+		// line 形态：滚动模式按内容宽 + gutter 内边距；均分模式 flex:1
+		if (props.type === 'line' && props.isScroll) {
+			styles['padding-left'] = `${toNum(props.gutter) / 2}px`
+			styles['padding-right'] = `${toNum(props.gutter) / 2}px`
+			if (props.itemWidth !== 'auto') styles.width = addUnit(props.itemWidth)
+		} else if (props.equal) {
+			styles.flex = '1'
+		}
+		if (isActive) {
+			if (props.type === 'button') {
+				styles['background-color'] = activeColorValue.value
+			} else if (props.type === 'card') {
+				styles['background-color'] = 'var(--xq-bg-color-white, #ffffff)'
+			}
+			Object.assign(styles, props.activeItemStyle)
+		}
+		return toStyle(styles)
+	}
+
+	const labelStyle = (index: number): string => {
+		const isActive = index === currentIndex.value
+		const styles: Record<string, unknown> = {
+			'font-size': addUnit(props.fontSize),
+			'transition-duration': `${durationValue.value}s`,
+		}
+		if (isActive) {
+			styles.color = props.type === 'button' ? 'var(--xq-bg-color-white, #ffffff)' : activeColorValue.value
+			if (props.bold && props.type === 'line') styles['font-weight'] = 'bold'
+		} else if (props.type === 'line' && inactiveColorValue.value !== '') {
+			styles.color = inactiveColorValue.value
+		}
+		return toStyle(styles)
+	}
+
+	const badgeCount = (item: XqTabsItem): number => {
+		const n = Number(item.badge)
+		return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
+	}
+
+	const badgeStyle = computed<string>(() => {
+		const styles: Record<string, unknown> = {}
+		if (Array.isArray(props.offset) && props.offset.length === 2) {
+			styles.top = `${toNum(props.offset[0])}px`
+			styles.right = `${toNum(props.offset[1])}px`
+		}
+		return toStyle(styles)
+	})
+
+	const barStyle = computed<string>(() => {
+		const styles: Record<string, unknown> = {
+			width: addUnit(props.barWidth),
+			height: addUnit(props.barHeight),
+			'background-color': activeColorValue.value,
+			transform: `translateX(${barLeft.value}px)`,
+			'transition-duration': `${barFirstMove.value ? 0 : durationValue.value}s`,
+			opacity: barFirstMove.value ? 0 : 1,
+			'border-radius': `${toNum(props.barHeight) / 2}px`,
+		}
+		return toStyle(styles, props.barStyle)
+	})
+
+	// ---- 事件 ----
+	const onTab = (item: XqTabsItem, index: number) => {
+		if (item.disabled === true) return
+		if (index === currentIndex.value) return
+		emit('update:modelValue', index)
+		emit('change', index, item)
+	}
+
+	// ---- 测量与滚动定位 ----
+	const measure = async (): Promise<void> => {
+		if (props.items.length === 0) return
+		// 基准 = 内容盒 .xq-tabs__box（宽度恒等于内容总宽，不受 scroll-view 当前滚动位置影响）
+		const boxRect = (await getRect('.xq-tabs__box', instance)) as XqRect | null
+		if (!boxRect) return
+		parentLeft.value = boxRect.left
+		componentWidth.value = boxRect.width
+
+		const itemRects = (await getRect('.xq-tabs__tab', instance, true)) as XqRect | XqRect[] | null
+		const rects: XqRect[] = Array.isArray(itemRects) ? itemRects : itemRects ? [itemRects] : []
+		if (rects.length === 0) return
+		tabQueryInfo.value = rects.map((r) => ({ left: r.left, width: r.width }))
+		scrollToIndex(currentIndex.value)
+	}
+
+	const scrollToIndex = (index: number): void => {
+		const tabInfo = tabQueryInfo.value[index]
+		if (!tabInfo) return
+		const offsetLeft = tabInfo.left - parentLeft.value
+		// 激活 tab 居中：滚动距离 = tab 左缘（相对容器） - (容器宽 - tab 宽)/2
+		const target = offsetLeft - (componentWidth.value - tabInfo.width) / 2
+		scrollLeft.value = target < 0 ? 0 : target
+		// 滑块位移：激活 tab 中点 - 滑块宽/2
+		const center = tabInfo.left + tabInfo.width / 2 - parentLeft.value
+		barLeft.value = center - toNum(props.barWidth) / 2
+		if (barFirstMove.value) {
+			setTimeout(() => {
+				barFirstMove.value = false
+			}, 100)
+		}
+	}
+
+	watch(
+		() => props.modelValue,
+		() => {
+			nextTick(() => scrollToIndex(currentIndex.value))
+		},
+	)
+
+	watch(
+		() => props.items,
+		() => {
+			nextTick(() => measure())
+		},
+		{ deep: true },
+	)
+
+	onMounted(() => {
+		setTimeout(() => {
+			measure()
+		}, 500)
+	})
+
+	defineExpose({ measure, scrollToIndex })
+</script>
+
+<style lang="scss">
+	.xq-tabs {
+		display: flex;
+		flex-direction: row;
+		box-sizing: border-box;
+		width: 100%;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-tabs--line {
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.xq-tabs--card {
+		padding: 4px;
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.xq-tabs--button {
+		padding: 6px;
+		background-color: rgba(0, 0, 0, 0);
+	}
+
+	.xq-tabs__scroll {
+		display: flex;
+		flex-direction: row;
+		width: 100%;
+	}
+
+	.xq-tabs__box {
+		position: relative;
+		display: flex;
+		flex-direction: row;
+		box-sizing: border-box;
+	}
+
+	.xq-tabs__box--flex {
+		width: 100%;
+	}
+
+	.xq-tabs__tab {
+		position: relative;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		flex-shrink: 0;
+		transition-property: background-color;
+	}
+
+	.xq-tabs__tab--button {
+		margin-right: 8px;
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.xq-tabs__tab--disabled {
+		opacity: 0.4;
+	}
+
+	.xq-tabs__tab--hidden {
+		display: none;
+	}
+
+	.xq-tabs__label {
+		font-size: 15px;
+		color: var(--xq-text-color, #303133);
+		transition-property: color;
+	}
+
+	.xq-tabs__badge {
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		min-width: 16px;
+		height: 16px;
+		padding-left: 4px;
+		padding-right: 4px;
+		border-radius: var(--xq-border-radius-round, 999px);
+		background-color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-tabs__badge--dot {
+		min-width: 8px;
+		height: 8px;
+		padding-left: 0;
+		padding-right: 0;
+	}
+
+	.xq-tabs__badge-text {
+		font-size: 10px;
+		line-height: 1;
+		color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-tabs__bar {
+		position: absolute;
+		bottom: 0;
+		left: 0;
+		transition-property: transform, opacity;
+	}
+</style>

@@ -1,0 +1,669 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<!-- 复合型：前置内容 -->
+		<view v-if="$slots.prepend" :class="prependClasses">
+			<slot name="prepend" />
+		</view>
+
+		<!-- 输入主体：前缀 / 输入框 / 字数 / 清空 / 密码 / 后缀 -->
+		<view :class="wrapperClasses">
+			<view v-if="$slots.prefix || prefix !== '' || prefixIcon !== ''" :class="affixClasses">
+				<slot name="prefix">
+					<xq-icon v-if="prefixIcon !== ''" :name="prefixIcon" :size="iconSize" :color="iconColor" />
+					<text v-else :class="sideClasses">{{ prefix }}</text>
+				</slot>
+			</view>
+
+			<input
+				:id="inputId"
+				:class="inputClasses"
+				:style="inputStyleStr"
+				:value="displayValue"
+				:type="nativeType"
+				:password="passwordVisible"
+				:placeholder="placeholder"
+				:placeholder-class="placeholderClass"
+				:placeholder-style="placeholderStyle"
+				:disabled="nativeDisabled"
+				:maxlength="nativeMaxlength"
+				:focus="focused"
+				:cursor-spacing="cursorSpacing"
+				:confirm-type="confirmType"
+				:confirm-hold="confirmHold"
+				:adjust-position="adjustPosition"
+				:hold-keyboard="holdKeyboard"
+				:cursor-color="cursorColor"
+				@input="onInput"
+				@focus="onFocus"
+				@blur="onBlur"
+				@confirm="onConfirm"
+				@keyboardheightchange="onKeyboardHeightChange"
+			/>
+
+			<text v-if="showWordLimit && wordLimitPosition === 'inside'" :class="countClasses">{{ counterText }}</text>
+
+			<view v-if="showClear" :class="iconBtnClasses" @click.stop="onClear">
+				<slot name="clearIcon">
+					<xq-icon :name="clearIcon" :size="iconSize" :color="iconColor" />
+				</slot>
+			</view>
+
+			<view v-if="showPasswordToggle" :class="iconBtnClasses" @click.stop="onTogglePassword">
+				<slot name="passwordIcon" :visible="passwordVisible">
+					<xq-icon :name="passwordVisible ? 'eye-off' : 'eye'" :size="iconSize" :color="iconColor" />
+				</slot>
+			</view>
+
+			<view v-if="$slots.suffix || suffix !== '' || suffixIcon !== ''" :class="suffixClasses">
+				<slot name="suffix">
+					<xq-icon v-if="suffixIcon !== ''" :name="suffixIcon" :size="iconSize" :color="iconColor" />
+					<text v-else :class="sideClasses">{{ suffix }}</text>
+				</slot>
+			</view>
+		</view>
+
+		<!-- 框外字数统计（word-limit-position="outside"） -->
+		<text v-if="showWordLimit && wordLimitPosition === 'outside'" :class="countClasses">{{ counterText }}</text>
+
+		<!-- 复合型：后置内容 -->
+		<view v-if="$slots.append" :class="appendClasses">
+			<slot name="append" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, useSlots, watch } from 'vue'
+import { addUnit } from '../../libs/function/addUnit'
+import { getUnit } from '../../libs/function/color'
+import { useFormInject } from '../../libs/hooks/useFormInject'
+import type {
+	XqInputAlign,
+	XqInputClearIcon,
+	XqInputConfirmType,
+	XqInputBorder,
+	XqInputFormatter,
+	XqInputParser,
+	XqInputSize,
+	XqInputType,
+	XqInputWordLimitPosition,
+} from './types'
+
+defineOptions({ name: 'xq-input' })
+
+interface Props {
+	/** 输入内容 */
+	modelValue?: string
+	/** 键盘类型 */
+	type?: XqInputType
+	/** 是否为密码框 */
+	password?: boolean
+	/** 密码框显示切换明文 / 密文的图标 */
+	showPassword?: boolean
+	/** 占位文字 */
+	placeholder?: string
+	/** 占位文字类名，用于自定义占位样式 */
+	placeholderClass?: string
+	/** 占位文字内联样式（透传原生） */
+	placeholderStyle?: string
+	/** 是否禁用 */
+	disabled?: boolean
+	/**
+	 * 是否只读。uni-app x 的原生 input 没有 readonly，这里用「禁用 + 只读样式」降级实现：
+	 * 不可编辑、不弹键盘，但文字与背景保持正常颜色（与 disabled 的灰底区分）。
+	 */
+	readonly?: boolean
+	/** 最大长度，-1 不限制 */
+	maxlength?: number
+	/** 是否自动聚焦 */
+	focus?: boolean
+	/** 键盘右下角按钮文字 */
+	confirmType?: XqInputConfirmType
+	/** 点击键盘右下角按钮时键盘是否不收起 */
+	confirmHold?: boolean
+	/** 光标与键盘的距离 */
+	cursorSpacing?: number
+	/** 键盘弹起时是否自动上推页面 */
+	adjustPosition?: boolean
+	/** focus 时点击页面不收起键盘 */
+	holdKeyboard?: boolean
+	/** 光标颜色 */
+	cursorColor?: string
+	/** 是否可一键清空 */
+	clearable?: boolean
+	/** 自定义清除图标：内置图标名或图片地址 */
+	clearIcon?: XqInputClearIcon
+	/** 显示字数统计，需同时设置 maxlength > 0 */
+	showWordLimit?: boolean
+	/** 字数统计位置：inside 框内右侧 / outside 框外右侧 */
+	wordLimitPosition?: XqInputWordLimitPosition
+	/** 指定输入值的格式化，返回展示用文本；仅 type 为 text 时生效 */
+	formatter?: XqInputFormatter | null
+	/** 从格式化文本中提取真实值；需与 formatter 成对使用 */
+	parser?: XqInputParser | null
+	/** 左侧文字 */
+	prefix?: string
+	/** 右侧文字 */
+	suffix?: string
+	/** 左侧图标：内置图标名或图片地址 */
+	prefixIcon?: string
+	/** 右侧图标：内置图标名或图片地址 */
+	suffixIcon?: string
+	/** 输入框尺寸 */
+	size?: XqInputSize
+	/** 边框样式 */
+	border?: XqInputBorder
+	/** 文字对齐方式 */
+	align?: XqInputAlign
+	/** 输入框高度，传数字按全局单位补全 */
+	height?: string | number
+	/** 图标与前后缀文字颜色，可传主题色名或色值；不传用次要文字色 */
+	iconColor?: string
+	/** 输入框内联样式 */
+	inputStyle?: string
+	/** 输入框 id，供原生 label / 自动填充关联 */
+	inputId?: string
+	/** 追加到根节点的类名 */
+	customClass?: string
+	/** 追加到根节点的内联样式 */
+	customStyle?: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+	modelValue: '',
+	type: 'text',
+	password: false,
+	showPassword: false,
+	placeholder: '',
+	placeholderClass: 'xq-input__placeholder',
+	placeholderStyle: '',
+	disabled: false,
+	readonly: false,
+	maxlength: -1,
+	focus: false,
+	confirmType: 'done',
+	confirmHold: false,
+	adjustPosition: true,
+	holdKeyboard: false,
+	cursorColor: '',
+	clearable: false,
+	clearIcon: 'close-circle',
+	showWordLimit: false,
+	wordLimitPosition: 'inside',
+	formatter: null,
+	parser: null,
+	prefix: '',
+	suffix: '',
+	prefixIcon: '',
+	suffixIcon: '',
+	size: 'normal',
+	border: 'surround',
+	align: 'left',
+	height: '',
+	iconColor: '',
+	inputStyle: '',
+	inputId: '',
+	customClass: '',
+	customStyle: '',
+})
+
+const emit = defineEmits<{
+	(e: 'update:modelValue', value: string): void
+	(e: 'input', value: string): void
+	(e: 'change', value: string): void
+	(e: 'focus', event: UniInputFocusEvent): void
+	(e: 'blur', event: UniInputBlurEvent): void
+	(e: 'confirm', event: UniInputConfirmEvent): void
+	(e: 'clear'): void
+	(e: 'keyboardheightchange', event: UniInputKeyboardHeightChangeEvent): void
+}>()
+
+/** 表单上下文：错误态 / size、disabled 继承 / blur、change 触发校验（不在 form-item 内时无影响） */
+const { error: formError, size: formSize, disabled: formDisabled, notifyChange, notifyBlur } = useFormInject()
+
+/** 生效尺寸：自身 prop 优先，其次继承 form-item / form，最后 normal */
+const activeSize = computed<XqInputSize>(() => {
+	if (props.size !== 'normal' || formSize.value === undefined) return props.size
+	return formSize.value === '' ? props.size : (formSize.value as XqInputSize)
+})
+
+/** 尺寸预设：高度 / 图标字号 / 前后缀字号（px，1x 设计稿数值） */
+const PRESET: Record<XqInputSize, { height: number; icon: number; side: number }> = {
+	small: { height: 32, icon: 14, side: 12 },
+	normal: { height: 40, icon: 16, side: 14 },
+	large: { height: 48, icon: 18, side: 16 },
+}
+
+/** showPassword 模式下当前是否显示明文 */
+const visible = ref<boolean>(false)
+
+/** 上一次触发 change 时的值；blur / 回车时与当前值不同才再次触发 */
+const lastChangeValue = ref<string>(props.modelValue)
+
+/** 受控的聚焦状态：expose 的 focus()/blur() 通过它驱动原生 focus 属性 */
+const focused = ref<boolean>(props.focus)
+
+/** 本次 v-model 回写是否由用户输入引起（非响应式标志，仅在同步 emit 周期内有效） */
+let fromUserInput = false
+
+const slots = useSlots()
+
+const passwordVisible = computed<boolean>(() => {
+	if (props.showPassword) return !visible.value
+	return props.password
+})
+
+/** showPassword 时强制走 text 键盘 */
+const nativeType = computed<XqInputType>(() => (props.showPassword ? 'text' : props.type))
+
+/** readonly 用原生 disabled 降级实现；form 的 disabled 透传 */
+const nativeDisabled = computed<boolean>(() => props.disabled || props.readonly || formDisabled.value === true)
+
+const showPasswordToggle = computed<boolean>(() => props.showPassword && !nativeDisabled.value)
+
+const showClear = computed<boolean>(() => {
+	return props.clearable && !nativeDisabled.value && props.modelValue !== ''
+})
+
+/** formatter 只在 text 类型生效 */
+const canFormat = computed<boolean>(() => props.type === 'text' && props.formatter !== null)
+
+const nativeMaxlength = computed<number>(() => (props.maxlength > 0 ? props.maxlength : -1))
+
+/** 展示值：有 formatter 时派生，真实值不被动 */
+const displayValue = computed<string>(() => {
+	if (!canFormat.value) return props.modelValue
+	return props.formatter!(props.modelValue)
+})
+
+const counterText = computed<string>(() => {
+	const length = props.modelValue.length
+	if (props.maxlength > 0) return `${length}/${props.maxlength}`
+	return String(length)
+})
+
+const unit = getUnit()
+
+const rootClasses = computed<string>(() => {
+	return ['xq-input', `xq-input--${activeSize.value}`, props.customClass].filter(Boolean).join(' ')
+})
+
+/**
+ * 主体容器类：边框 / 禁用 / 只读 / 错误 / 复合型贴合 全部挂在这一节点上。
+ * App 端（蒸汽模式）不支持后代选择器，状态修饰类必须直接放在被修饰的节点上。
+ */
+const wrapperClasses = computed<string>(() => {
+	return [
+		'xq-input__wrapper',
+		`xq-input__wrapper--border-${props.border}`,
+		props.disabled || formDisabled.value === true ? 'xq-input__wrapper--disabled' : '',
+		props.readonly ? 'xq-input__wrapper--readonly' : '',
+		formError.value ? 'xq-input__wrapper--error' : '',
+		slots.prepend ? 'xq-input__wrapper--has-prepend' : '',
+		slots.append ? 'xq-input__wrapper--has-append' : '',
+	]
+		.filter(Boolean)
+		.join(' ')
+})
+
+const inputClasses = computed<string>(() => {
+	return [
+		'xq-input__inner',
+		`xq-input__inner--${props.align}`,
+		nativeDisabled.value ? 'xq-input__inner--disabled' : '',
+	]
+		.filter(Boolean)
+		.join(' ')
+})
+
+const affixClasses = computed<string>(() => {
+	return ['xq-input__affix', `xq-input__affix--${activeSize.value}`].join(' ')
+})
+
+/** 后缀容器：间距方向与前缀相反（margin-left），不拼前缀的 size 间距类 */
+const suffixClasses = computed<string>(() => {
+	return ['xq-input__affix', `xq-input__affix--suffix-${activeSize.value}`].join(' ')
+})
+
+const sideClasses = computed<string>(() => {
+	return ['xq-input__side', `xq-input__side--${activeSize.value}`].join(' ')
+})
+
+const countClasses = computed<string>(() => {
+	return ['xq-input__count', props.wordLimitPosition === 'outside' ? 'xq-input__count--outside' : ''].filter(Boolean).join(' ')
+})
+
+const iconBtnClasses = computed<string>(() => 'xq-input__icon-btn')
+
+/** 复合型前置块 */
+const prependClasses = computed<string>(() => 'xq-input__appendage xq-input__appendage--prepend')
+
+/** 复合型后置块 */
+const appendClasses = computed<string>(() => 'xq-input__appendage xq-input__appendage--append')
+
+/** 图标字号按 size 档位 */
+const iconSize = computed<number>(() => PRESET[activeSize.value].icon)
+
+/** 图标颜色：显式 iconColor > 色板键 tipsColor（xq-icon 内部解析成 --xq-text-color-tips） */
+const iconColor = computed<string>(() => props.iconColor || 'tipsColor')
+
+/** 输入框内联样式：高度 + 字号 + inputStyle */
+const inputStyleStr = computed<string>(() => {
+	const list: string[] = []
+	const preset = PRESET[activeSize.value]
+	if (props.height !== '') {
+		list.push(`height: ${addUnit(props.height, unit)}`)
+	} else if (props.border === 'surround') {
+		list.push(`height: ${preset.height - 2}px`)
+	}
+	list.push(`font-size: ${preset.side}px`)
+	if (props.inputStyle) {
+		list.push(props.inputStyle)
+	}
+	return list.join('; ')
+})
+
+const onFocus = (event: UniInputFocusEvent) => {
+	focused.value = true
+	emit('focus', event)
+}
+
+const onBlur = (event: UniInputBlurEvent) => {
+	focused.value = false
+	emitChangeIfChanged()
+	emit('blur', event)
+	notifyBlur()
+}
+
+const onConfirm = (event: UniInputConfirmEvent) => {
+	emitChangeIfChanged()
+	emit('confirm', event)
+}
+
+const onKeyboardHeightChange = (event: UniInputKeyboardHeightChangeEvent) => {
+	emit('keyboardheightchange', event)
+}
+
+const onInput = (event: UniInputEvent): string | void => {
+	const raw = event.detail.value
+	let next = raw
+	// parser 从展示文本里提取真实值（parser 的入参是 formatter 输出）
+	if (canFormat.value && props.parser !== null) {
+		next = props.parser(raw)
+	}
+	// 标记这次 v-model 回写来自用户输入，change 基准值不随之同步
+	fromUserInput = true
+	if (next !== props.modelValue) {
+		emit('update:modelValue', next)
+	} else {
+		fromUserInput = false
+	}
+	emit('input', next)
+	if (canFormat.value) {
+		// 返回格式化文本替换输入框显示（uni-app x 原生 input 的 @input 返回字符串即替换）
+		return props.formatter!(next)
+	}
+	return
+}
+
+/** blur / Enter 时值与上次不同才触发 change */
+const emitChangeIfChanged = () => {
+	if (props.modelValue !== lastChangeValue.value) {
+		lastChangeValue.value = props.modelValue
+		emit('change', props.modelValue)
+		notifyChange()
+	}
+}
+
+const onTogglePassword = () => {
+	visible.value = !visible.value
+}
+
+const onClear = () => {
+	emit('update:modelValue', '')
+	emit('input', '')
+	emit('clear')
+	// 清空后把焦点留在输入框
+	focused.value = true
+}
+
+watch(
+	() => props.modelValue,
+	(value) => {
+		// 用户输入触发的回写不同步基准值，留到 blur / Enter 时触发 change；
+		// 程序赋值则同步基准值，避免误触发 change
+		if (fromUserInput) {
+			fromUserInput = false
+			return
+		}
+		lastChangeValue.value = value
+	}
+)
+
+/** 外部 focus 属性变化时同步内部聚焦状态 */
+watch(
+	() => props.focus,
+	(value) => {
+		focused.value = value
+	}
+)
+
+defineExpose({
+	/** 使输入框获取焦点 */
+	focus: () => {
+		focused.value = true
+	},
+	/** 使输入框失去焦点 */
+	blur: () => {
+		focused.value = false
+	},
+	/** 清空输入值并触发 clear 事件 */
+	clear: onClear,
+	/** 当前是否处于聚焦状态 */
+	isFocused: computed<boolean>(() => focused.value),
+})
+</script>
+
+<style lang="scss">
+	.xq-input {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		width: 100%;
+	}
+
+	/* 尺寸 */
+	.xq-input--small {
+		height: 32px;
+	}
+
+	.xq-input--normal {
+		height: 40px;
+	}
+
+	.xq-input--large {
+		height: 48px;
+	}
+
+	/* 边框与背景画在 wrapper 上，前后置块自行描边 */
+	.xq-input__wrapper {
+		flex: 1;
+		min-width: 0;
+		height: 100%;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		padding-left: 12px;
+		padding-right: 12px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	/* 边框：修饰类直接挂在 wrapper 节点上（App 端不支持后代选择器） */
+	.xq-input__wrapper--border-surround {
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: var(--xq-border-radius-base, 6px);
+	}
+
+	.xq-input__wrapper--border-bottom {
+		border-width: 0;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color, #dcdfe6);
+		padding-left: 0;
+		padding-right: 0;
+	}
+
+	.xq-input__wrapper--border-none {
+		border-width: 0;
+		background-color: rgba(0, 0, 0, 0);
+	}
+
+	/* 表单错误态：边框 / 下划线变红（由 xq-form-item 校验状态驱动） */
+	.xq-input__wrapper--error {
+		border-color: var(--xq-color-error, #fa5151);
+	}
+
+	/* 禁用 / 只读：readonly 保持白底，仅 disabled 灰底 */
+	.xq-input__wrapper--disabled {
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	/* 复合型：主体与前后置块贴合，去掉相邻侧圆角 */
+	.xq-input__wrapper--has-prepend {
+		border-top-left-radius: 0;
+		border-bottom-left-radius: 0;
+	}
+
+	.xq-input__wrapper--has-append {
+		border-top-right-radius: 0;
+		border-bottom-right-radius: 0;
+	}
+
+	/* 复合型前后置块 */
+	.xq-input__appendage {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		height: 100%;
+		padding: 0 12px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.xq-input__appendage--prepend {
+		border-top-left-radius: var(--xq-border-radius-base, 6px);
+		border-bottom-left-radius: var(--xq-border-radius-base, 6px);
+		border-top-right-radius: 0;
+		border-bottom-right-radius: 0;
+	}
+
+	.xq-input__appendage--append {
+		border-top-left-radius: 0;
+		border-bottom-left-radius: 0;
+		border-top-right-radius: var(--xq-border-radius-base, 6px);
+		border-bottom-right-radius: var(--xq-border-radius-base, 6px);
+	}
+
+	/* 输入框 */
+	.xq-input__inner {
+		flex: 1;
+		min-width: 0;
+		height: 100%;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-input__inner--left {
+		text-align: left;
+	}
+
+	.xq-input__inner--center {
+		text-align: center;
+	}
+
+	.xq-input__inner--right {
+		text-align: right;
+	}
+
+	.xq-input__placeholder {
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	/* 前缀 / 后缀容器 */
+	.xq-input__affix {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-input__affix--small {
+		margin-right: 6px;
+	}
+
+	.xq-input__affix--normal {
+		margin-right: 8px;
+	}
+
+	.xq-input__affix--large {
+		margin-right: 10px;
+	}
+
+	/* 后缀：间距改为左侧（前缀用 margin-right，后缀用 margin-left） */
+	.xq-input__affix--suffix-small {
+		margin-left: 6px;
+	}
+
+	.xq-input__affix--suffix-normal {
+		margin-left: 8px;
+	}
+
+	.xq-input__affix--suffix-large {
+		margin-left: 10px;
+	}
+
+	/* 前后缀文字 */
+	.xq-input__side {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.xq-input__side--small {
+		font-size: var(--xq-font-size-sm, 12px);
+	}
+
+	.xq-input__side--large {
+		font-size: var(--xq-font-size-lg, 16px);
+	}
+
+	/* 字数统计 */
+	.xq-input__count {
+		margin-left: 8px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	/* 框外计数：与输入框留出间距 */
+	.xq-input__count--outside {
+		margin-left: 6px;
+		white-space: nowrap;
+	}
+
+	/* 禁用：文字变淡；只读走原生 disabled 但保持正常文字色（不加淡化类） */
+	.xq-input__inner--disabled {
+		opacity: 0.6;
+	}
+
+	/* 清空 / 密码按钮 */
+	.xq-input__icon-btn {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-left: 8px;
+	}
+</style>

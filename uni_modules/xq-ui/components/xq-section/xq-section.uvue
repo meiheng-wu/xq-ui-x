@@ -1,0 +1,186 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<view :class="headerClasses" @click="onHeaderClick">
+			<view :class="titleWrapClasses">
+				<view v-if="showBar" class="xq-section__bar" :style="barStyle"></view>
+				<text :class="titleClasses" :style="titleStyle">{{ title }}</text>
+				<text v-if="subtitle !== ''" class="xq-section__subtitle">{{ subtitle }}</text>
+			</view>
+			<view v-if="moreText !== ''" class="xq-section__more" @click.stop="onMoreClick">
+				<text class="xq-section__more-text">{{ moreText }}</text>
+				<text class="xq-section__more-arrow">›</text>
+			</view>
+		</view>
+		<view class="xq-section__body">
+			<slot></slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import type { XqSectionAlign } from './types'
+
+	defineOptions({ name: 'xq-section' })
+
+	interface Props {
+		/** 标题 */
+		title?: string
+		/** 副标题，显示在标题右侧 */
+		subtitle?: string
+		/** 右侧"更多"文字，为空不显示 */
+		moreText?: string
+		/** 是否显示标题左侧竖条 */
+		showBar?: boolean
+		/** 竖条与标题颜色，主题色名或色值 */
+		color?: string
+		/** 标题对齐 */
+		align?: XqSectionAlign
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		title: '',
+		subtitle: '',
+		moreText: '',
+		showBar: true,
+		color: '',
+		align: 'left',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'clickMore'): void
+		(e: 'clickTitle'): void
+	}>()
+
+	const colorValue = computed<string>(() => {
+		if (props.color === '') return 'var(--xq-color-primary, #4080ff)'
+		return resolveThemeColor(props.color)
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-section', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const headerClasses = computed<string>(() => {
+		return [
+			'xq-section__header',
+			`xq-section__header--${props.align}`,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const titleWrapClasses = computed<string>(() => {
+		return [
+			'xq-section__title-wrap',
+			props.align === 'center' ? 'xq-section__title-wrap--center' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const barStyle = computed<string>(() => {
+		return `background-color: ${colorValue.value};`
+	})
+
+	const titleClasses = computed<string>(() => {
+		return ['xq-section__title'].join(' ')
+	})
+
+	const titleStyle = computed<string>(() => {
+		return props.color === '' ? '' : `color: ${colorValue.value};`
+	})
+
+	const onMoreClick = () => {
+		emit('clickMore')
+	}
+
+	const onHeaderClick = () => {
+		emit('clickTitle')
+	}
+</script>
+
+<style lang="scss">
+	.xq-section {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+
+	.xq-section__header {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 10px;
+	}
+
+	.xq-section__header--left {
+		flex-direction: row;
+	}
+
+	.xq-section__header--center {
+		flex-direction: column;
+	}
+
+	.xq-section__title-wrap {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		min-width: 0;
+	}
+
+	.xq-section__title-wrap--center {
+		flex-direction: column;
+		align-items: center;
+	}
+
+	.xq-section__bar {
+		width: 3px;
+		height: 14px;
+		margin-right: 6px;
+		border-radius: var(--xq-border-radius-round, 999px);
+	}
+
+	.xq-section__title {
+		font-size: var(--xq-font-size-lg, 16px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-section__subtitle {
+		margin-left: 8px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-section__more {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-section__more-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-section__more-arrow {
+		margin-left: 2px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-section__body {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+</style>

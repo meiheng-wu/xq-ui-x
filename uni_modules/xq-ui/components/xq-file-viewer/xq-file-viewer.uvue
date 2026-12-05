@@ -1,0 +1,1280 @@
+<template>
+	<view v-if="visible" class="xq-file-viewer" :style="rootStyle" @touchmove.stop.prevent="noop">
+		<!-- 顶栏 -->
+		<view class="xq-file-viewer__top" :style="topStyle">
+			<view class="xq-file-viewer__top-left">
+				<text class="xq-file-viewer__title">{{ title }}</text>
+				<text v-if="sizeText !== ''" class="xq-file-viewer__size">{{ sizeText }}</text>
+			</view>
+			<!-- 顶栏动作：图片画廊显示缩放按钮；Web PDF 显示新窗口打开（内置工具栏窄屏会收起按钮） -->
+			<view class="xq-file-viewer__actions">
+				<slot name="viewer-top" />
+				<template v-if="branch === 'image' && gallery.length > 0">
+					<view class="xq-file-viewer__btn" @click="zoomOut">
+						<xq-icon name="minus" :size="20" color="#ffffff" />
+					</view>
+					<view class="xq-file-viewer__btn" @click="zoomIn">
+						<xq-icon name="plus" :size="20" color="#ffffff" />
+					</view>
+					<view class="xq-file-viewer__btn" @click="resetZoom" v-if="scaleValue > 1">
+						<xq-icon name="refresh" :size="20" color="#ffffff" />
+					</view>
+				</template>
+				<view class="xq-file-viewer__btn" @click="openInNewTab" v-if="isWeb && branch === 'document' && fileExt === 'pdf'">
+					<xq-icon name="fullscreen" :size="20" color="#ffffff" />
+				</view>
+				<view class="xq-file-viewer__btn" @click="onDownload" v-if="showDownload">
+					<xq-icon name="download" :size="22" color="#ffffff" />
+				</view>
+				<view class="xq-file-viewer__btn" @click="close">
+					<xq-icon name="close" :size="22" color="#ffffff" />
+				</view>
+			</view>
+		</view>
+
+		<!-- 内容区 -->
+		<scroll-view class="xq-file-viewer__body" scroll-y :show-scrollbar="false">
+			<!-- 加载中 -->
+			<view v-if="status === 'loading'" class="xq-file-viewer__center">
+				<xq-loading type="ring" :size="28" color="#ffffff" />
+				<text class="xq-file-viewer__hint">{{ t('loading') }}</text>
+			</view>
+
+			<!-- 失败态 -->
+			<view v-else-if="status === 'error'" class="xq-file-viewer__center">
+				<xq-icon name="warning" :size="48" color="rgba(255,255,255,0.6)" />
+				<text class="xq-file-viewer__error">{{ errorMsg }}</text>
+				<view class="xq-file-viewer__error-actions">
+					<view v-if="retryable" class="xq-file-viewer__pill" @click="load">
+						<xq-icon name="refresh" :size="16" color="#ffffff" />
+						<text class="xq-file-viewer__pill-text">{{ t('retry') }}</text>
+					</view>
+					<view v-if="showDownload" class="xq-file-viewer__pill" @click="onDownload">
+						<xq-icon name="download" :size="16" color="#ffffff" />
+						<text class="xq-file-viewer__pill-text">{{ t('download') }}</text>
+					</view>
+				</view>
+			</view>
+
+			<!-- 图片画廊：swiper 多图切换 + 张数 + 指示器 + 双指/按钮缩放 -->
+			<view v-else-if="branch === 'image'" class="xq-file-viewer__gallery">
+				<swiper
+					v-if="gallery.length > 1"
+					class="xq-file-viewer__swiper"
+					:current="galleryIndex"
+					:circular="true"
+					:duration="240"
+					@change="onSwiperChange"
+				>
+					<swiper-item v-for="(g, gi) in galleryPaths" :key="`g${gi}`">
+						<view class="xq-file-viewer__image-wrap">
+							<image class="xq-file-viewer__image" :src="g" :style="imageStyleFor(gi)" mode="aspectFit" @load="onImageLoad($event, gi)" @error="onImageError" />
+						</view>
+					</swiper-item>
+				</swiper>
+				<view v-else class="xq-file-viewer__image-wrap">
+					<image class="xq-file-viewer__image" :src="resolvedPath" :style="imageStyleFor(0)" mode="aspectFit" @load="onImageLoad($event, 0)" @error="onImageError" />
+				</view>
+
+				<!-- 张数（多图时） -->
+				<view v-if="gallery.length > 1" class="xq-file-viewer__counter">
+					<text class="xq-file-viewer__counter-text">{{ galleryIndex + 1 }} / {{ gallery.length }}</text>
+				</view>
+
+				<!-- 圆点指示器（多图时） -->
+				<view v-if="gallery.length > 1" class="xq-file-viewer__dots">
+					<view v-for="(g, di) in gallery" :key="`d${di}`" class="xq-file-viewer__dot" :class="{ 'xq-file-viewer__dot--active': di === galleryIndex }" />
+				</view>
+			</view>
+
+			<!-- 文本 / 代码 -->
+			<scroll-view v-else-if="branch === 'text'" class="xq-file-viewer__text" scroll-x>
+				<text class="xq-file-viewer__text-content" :style="textStyle" user-select>{{ textContent }}</text>
+			</scroll-view>
+
+			<!-- Markdown -->
+			<view v-else-if="branch === 'markdown'" class="xq-file-viewer__md">
+				<template v-for="(block, bi) in mdBlocks" :key="`b${bi}`">
+					<!-- 标题 -->
+					<view v-if="block.type === 'heading'" class="xq-file-viewer__md-heading" :style="headingStyle(block.level)">
+						<xq-md-inline dark :nodes="block.inline ?? []" @link="onLink" @image="onMdImage" />
+					</view>
+					<!-- 段落 -->
+					<view v-else-if="block.type === 'paragraph'" class="xq-file-viewer__md-p">
+						<xq-md-inline dark :nodes="block.inline ?? []" @link="onLink" @image="onMdImage" />
+					</view>
+					<!-- 代码块 -->
+					<view v-else-if="block.type === 'code'" class="xq-file-viewer__md-code">
+						<text v-if="(block.lang ?? '') !== ''" class="xq-file-viewer__md-lang">{{ block.lang }}</text>
+						<scroll-view scroll-x class="xq-file-viewer__md-code-scroll">
+							<text class="xq-file-viewer__md-code-text" user-select>{{ block.body }}</text>
+						</scroll-view>
+					</view>
+					<!-- 引用 -->
+					<view v-else-if="block.type === 'quote'" class="xq-file-viewer__md-quote">
+						<view v-for="(q, qi) in block.children ?? []" :key="`q${qi}`" class="xq-file-viewer__md-p">
+							<xq-md-inline dark :nodes="q.inline ?? []" @link="onLink" @image="onMdImage" />
+						</view>
+					</view>
+					<!-- 分隔线 -->
+					<view v-else-if="block.type === 'hr'" class="xq-file-viewer__md-hr" />
+					<!-- 表格 -->
+					<scroll-view v-else-if="block.type === 'table'" scroll-x class="xq-file-viewer__md-table-scroll">
+						<view class="xq-file-viewer__md-table">
+							<view class="xq-file-viewer__md-tr xq-file-viewer__md-tr--head">
+								<view v-for="(cell, ci) in block.head ?? []" :key="`h${ci}`" class="xq-file-viewer__md-td" :style="cellStyle((block.aligns ?? [])[ci] ?? '')">
+									<xq-md-inline dark :nodes="cell" @link="onLink" @image="onMdImage" />
+								</view>
+							</view>
+							<view v-for="(row, ri) in block.rows ?? []" :key="`r${ri}`" class="xq-file-viewer__md-tr">
+								<view v-for="(cell, ci) in row" :key="`c${ci}`" class="xq-file-viewer__md-td" :style="cellStyle((block.aligns ?? [])[ci] ?? '')">
+									<xq-md-inline dark :nodes="cell" @link="onLink" @image="onMdImage" />
+								</view>
+							</view>
+						</view>
+					</scroll-view>
+					<!-- 列表（支持一层嵌套） -->
+					<view v-else-if="block.type === 'list'" class="xq-file-viewer__md-list" :class="{ 'xq-file-viewer__md-list--ordered': block.ordered === true }">
+						<view v-for="(item, li) in block.children ?? []" :key="`l${li}`" class="xq-file-viewer__md-li">
+							<view v-if="item.task === true" class="xq-file-viewer__md-check" @click="toggleTask(block, li)">
+								<xq-icon :name="item.checked === true ? 'check-circle' : 'remove-circle'" :size="18" :color="item.checked === true ? 'success' : 'rgba(255,255,255,0.4)'" />
+							</view>
+							<text v-else-if="block.ordered === true" class="xq-file-viewer__md-marker">{{ (block.start ?? 1) + li }}.</text>
+							<text v-else class="xq-file-viewer__md-marker">•</text>
+							<view class="xq-file-viewer__md-li-body">
+								<view class="xq-file-viewer__md-li-text">
+									<xq-md-inline dark :nodes="item.inline ?? []" @link="onLink" @image="onMdImage" />
+								</view>
+								<!-- 嵌套列表 -->
+								<view v-for="(sub, si) in item.children ?? []" :key="`s${si}`" class="xq-file-viewer__md-list xq-file-viewer__md-list--sub" :class="{ 'xq-file-viewer__md-list--ordered': sub.ordered === true }">
+									<view v-for="(subItem, sii) in sub.children ?? []" :key="`si${sii}`" class="xq-file-viewer__md-li">
+										<text v-if="sub.ordered === true" class="xq-file-viewer__md-marker">{{ (sub.start ?? 1) + sii }}.</text>
+										<text v-else class="xq-file-viewer__md-marker">•</text>
+										<view class="xq-file-viewer__md-li-body">
+											<xq-md-inline dark :nodes="subItem.inline ?? []" @link="onLink" @image="onMdImage" />
+										</view>
+									</view>
+								</view>
+							</view>
+						</view>
+					</view>
+				</template>
+				<view class="xq-file-viewer__md-bottom" />
+			</view>
+
+			<!-- CSV 表格 -->
+			<scroll-view v-else-if="branch === 'csv'" scroll-x class="xq-file-viewer__csv">
+				<view class="xq-file-viewer__csv-table">
+					<view class="xq-file-viewer__csv-tr xq-file-viewer__csv-tr--head">
+						<text v-for="(cell, ci) in csvHead" :key="`ch${ci}`" class="xq-file-viewer__csv-td">{{ cell }}</text>
+					</view>
+					<view v-for="(row, ri) in csvRows" :key="`cr${ri}`" class="xq-file-viewer__csv-tr">
+						<text v-for="(cell, ci) in row" :key="`cc${ci}`" class="xq-file-viewer__csv-td">{{ cell }}</text>
+					</view>
+				</view>
+			</scroll-view>
+
+			<!-- xlsx 工作表（Web 端解析渲染） -->
+			<view v-else-if="branch === 'sheet'" class="xq-file-viewer__sheet">
+				<scroll-view v-if="sheetNames.length > 1" scroll-x class="xq-file-viewer__sheet-tabs" :show-scrollbar="false">
+					<view
+						v-for="(sn, si) in sheetNames"
+						:key="`st${si}`"
+						class="xq-file-viewer__sheet-tab"
+						:class="{ 'xq-file-viewer__sheet-tab--active': si === sheetIndex }"
+						@click="onSheetTabClick(si)"
+					>
+						<text class="xq-file-viewer__sheet-tab-text">{{ sn }}</text>
+					</view>
+				</scroll-view>
+				<scroll-view v-if="sheetHead.length > 0 || sheetRows.length > 0" scroll-x class="xq-file-viewer__csv">
+					<view class="xq-file-viewer__csv-table">
+						<view class="xq-file-viewer__csv-tr xq-file-viewer__csv-tr--head">
+							<text v-for="(cell, ci) in sheetHead" :key="`sh${ci}`" class="xq-file-viewer__csv-td">{{ cell }}</text>
+						</view>
+						<view v-for="(row, ri) in sheetRows" :key="`sr${ri}`" class="xq-file-viewer__csv-tr">
+							<text v-for="(cell, ci) in row" :key="`sc${ci}`" class="xq-file-viewer__csv-td">{{ cell }}</text>
+						</view>
+					</view>
+				</scroll-view>
+				<view v-else class="xq-file-viewer__center">
+					<text class="xq-file-viewer__hint">{{ t('emptySheet') }}</text>
+				</view>
+			</view>
+
+			<!-- PDF 内嵌（Web 端挂浏览器内置查看器；非 Web 端不渲染此节点） -->
+			<view v-else-if="branch === 'document'" ref="pdfWrapRef" class="xq-file-viewer__pdf-wrap" />
+
+			<!-- 不支持 / 降级 -->
+			<view v-else class="xq-file-viewer__center">
+				<xq-icon :name="fallbackIcon" :size="56" :color="fallbackColor" />
+				<text class="xq-file-viewer__fallback-ext">{{ extLabel }}</text>
+				<text class="xq-file-viewer__hint">{{ fallbackMsg }}</text>
+				<view class="xq-file-viewer__error-actions">
+					<view v-if="canOpenNative" class="xq-file-viewer__pill xq-file-viewer__pill--primary" @click="openNative">
+						<xq-icon name="eye" :size="16" color="#ffffff" />
+						<text class="xq-file-viewer__pill-text">{{ t('preview') }}</text>
+					</view>
+					<view v-if="showDownload" class="xq-file-viewer__pill" @click="onDownload">
+						<xq-icon name="download" :size="16" color="#ffffff" />
+						<text class="xq-file-viewer__pill-text">{{ t('download') }}</text>
+					</view>
+				</view>
+			</view>
+		</scroll-view>
+	</view>
+</template>
+
+<script setup lang="ts">
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useLocale } from '../../libs/hooks/useLocale'
+import { zIndexFor } from '../../libs/config/zIndex'
+import { formatFileSize } from '../../libs/function/format'
+import getRect from '../../libs/function/getRect'
+import { getFileInfo, getFileDocColor } from '../../libs/function/file-type'
+import { resolveFileSource, guessFileExt, releaseTempPath, XqFileResolveError, hasDom } from '../../libs/function/file-source'
+import { parseMarkdown, type MdNode } from '../../libs/function/markdown'
+import { parseCsv } from '../../libs/function/csv'
+import { parseXlsx, type XlsxSheet } from '../../libs/function/xlsx'
+import toast from '../../libs/function/toast'
+import { setClipboardData } from '../../libs/function/clipboard'
+import type { XqRect } from '../../types/global'
+import type { XqFileItem, XqFileErrorPayload, XqFileViewerBranch, XqFileViewerStatus } from './types'
+
+defineOptions({ name: 'xq-file-viewer' })
+
+interface Props {
+	/** 是否显示 */
+	visible?: boolean
+	/** 待预览的文件项 */
+	file?: XqFileItem | null
+	/** 图片画廊：当前文件为图片时，同列表内全部图片项（左右滑切换）；空数组表示单图 */
+	gallery?: XqFileItem[]
+	/** 当前文件在画廊中的下标 */
+	galleryIndex?: number
+	/** 失败 / 不支持态是否展示下载入口 */
+	downloadable?: boolean
+	/** 文本是否自动换行（关闭则横向滚动，适合代码） */
+	wrap?: boolean
+	/** 层级；0 表示取全局配置 */
+	zIndex?: number
+	/** 追加到根节点的类名 */
+	customClass?: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+	visible: false,
+	file: null,
+	gallery: () => [],
+	galleryIndex: -1,
+	downloadable: true,
+	wrap: true,
+	zIndex: 0,
+	customClass: '',
+})
+
+const emit = defineEmits<{
+	/** 关闭 */
+	(e: 'close'): void
+	/** 更新 visible */
+	(e: 'update:visible', value: boolean): void
+	/** 失败 */
+	(e: 'error', payload: XqFileErrorPayload): void
+	/** 下载按钮被点击（H5 自动触发浏览器下载；其他端交由业务处理） */
+	(e: 'download', file: XqFileItem): void
+	/** 画廊切换到第 index 张图片（入口组件据此更新 current） */
+	(e: 'galleryChange', index: number): void
+}>()
+
+const { t } = useLocale('xqFilePreview')
+
+/* ------------------------------ 状态 ------------------------------ */
+
+const status = ref<XqFileViewerStatus>('loading')
+const errorMsg = ref('')
+const errorStage = ref<'resolve' | 'download' | 'parse' | 'open'>('resolve')
+const branch = ref<XqFileViewerBranch>('fallback')
+const resolvedPath = ref('')
+const textContent = ref('')
+const mdBlocks = ref<MdNode[]>([])
+const csvHead = ref<string[]>([])
+const csvRows = ref<string[][]>([])
+/** xlsx 解析结果：全部工作表 + 当前下标 */
+const xlsxSheets = ref<XlsxSheet[]>([])
+const sheetIndex = ref(0)
+const sheetNames = computed<string[]>(() => xlsxSheets.value.map((s) => s.name))
+const sheetHead = computed<string[]>(() => xlsxSheets.value[sheetIndex.value]?.head ?? [])
+const sheetRows = computed<string[][]>(() => xlsxSheets.value[sheetIndex.value]?.rows ?? [])
+const fileSize = ref(-1)
+const fileExt = ref('')
+const fileKindName = ref('')
+/** 本次归一化产生的临时资源路径（Blob URL / 临时文件），仅 isTemp 时有值；重新加载与卸载时释放 */
+const tempPath = ref('')
+/** 加载序号：用于丢弃被新一轮加载抢占的过期结果 */
+let loadSeq = 0
+
+const title = computed<string>(() => {
+	if (props.file?.name) return props.file.name
+	// 无 name（字符串 url 项）：从路径推断文件名展示
+	const url = props.file?.url ?? ''
+	if (url !== '') {
+		const noQuery = url.split('#')[0].split('?')[0]
+		const base = noQuery.substring(Math.max(noQuery.lastIndexOf('/'), noQuery.lastIndexOf('\\')) + 1)
+		if (base !== '') return base
+	}
+	return ''
+})
+const sizeText = computed<string>(() => (fileSize.value >= 0 ? formatFileSize(fileSize.value) : ''))
+const textStyle = computed<string>(() => (props.wrap ? 'white-space: pre-wrap; word-break: break-all;' : 'white-space: pre;'))
+
+const rootStyle = computed<string>(() => {
+	const z = props.zIndex > 0 ? props.zIndex : zIndexFor('fileViewer')
+	return `z-index: ${z};`
+})
+
+const topStyle = computed<string>(() => 'padding-top: var(--xq-status-bar-height, 0px);')
+
+/** 是否 Web 端：文档类不支持 openDocument */
+const isWeb = computed<boolean>(() => hasDom())
+/** 是否能用系统/内置查看器打开（非 Web 且有本地路径） */
+const canOpenNative = computed<boolean>(() => !isWeb.value && resolvedPath.value !== '')
+
+const showDownload = computed<boolean>(() => props.downloadable && props.file !== null)
+
+const retryable = computed<boolean>(() => errorStage.value !== 'parse' || true)
+
+const extLabel = computed<string>(() => (fileExt.value !== '' ? fileExt.value.toUpperCase() : 'FILE'))
+const fallbackIcon = computed<string>(() => (fileKindName.value === 'document' ? 'file' : 'file'))
+const fallbackColor = computed<string>(() => (fileKindName.value === 'document' ? getFileDocColor(getFileInfo(fileExt.value).doc) : 'rgba(255,255,255,0.6)'))
+
+/** 降级文案：Web 文档类 → 不支持；未知格式 → 无法识别 */
+const fallbackMsg = computed<string>(() => {
+	if (fileKindName.value === 'unknown') return t('unknownType')
+	if (isWeb.value && fileKindName.value === 'document') return t('unsupported')
+	return t('unsupported')
+})
+
+/* ------------------------------ 加载 ------------------------------ */
+
+const setBranchByKind = (kind: string): void => {
+	fileKindName.value = kind
+	if (kind === 'image') branch.value = 'image'
+	else if (kind === 'text') branch.value = 'text'
+	else if (kind === 'markdown') branch.value = 'markdown'
+	else if (kind === 'csv') branch.value = 'csv'
+	else if (kind === 'document') branch.value = 'document'
+	else branch.value = 'fallback'
+}
+
+const fail = (stage: 'resolve' | 'download' | 'parse' | 'open', message: string): void => {
+	status.value = 'error'
+	errorStage.value = stage
+	errorMsg.value = message
+	if (props.file !== null) emit('error', { file: props.file, stage, message })
+}
+
+/**
+ * 把归一化错误转成面向用户的文案。
+ * XqFileResolveError 带稳定错误码（code 对应语言包同名键），这里按当前语言取文案；
+ * 非归一化错误（解析器抛出的原生 Error）原样展示 message。
+ */
+const failWithError = (e: unknown): void => {
+	if (e instanceof XqFileResolveError) {
+		const text = t(e.code)
+		fail(e.stage, text !== '' && text !== e.code ? text : e.message)
+		return
+	}
+	fail('resolve', e instanceof Error ? e.message : String(e))
+}
+
+const load = async (): Promise<void> => {
+	const item = props.file
+	if (item === null || item === undefined) return
+	const seq = ++loadSeq
+	status.value = 'loading'
+	errorMsg.value = ''
+	mdBlocks.value = []
+	csvHead.value = []
+	csvRows.value = []
+	xlsxSheets.value = []
+	sheetIndex.value = 0
+	detachPdfFrame()
+	textContent.value = ''
+	// 重置图片居中与缩放状态，避免切换文件时沿用上一批的宽高比、容器尺寸与倍率
+	imageRatios.value = []
+	bodySize.value = null
+	scaleValue.value = 1
+	// 重新加载前先释放上一次归一化产生的临时资源（只释放自己持有的那个）
+	releaseTempPath(tempPath.value)
+	tempPath.value = ''
+	resolvedPath.value = ''
+	try {
+		// 类型按 name / url / type 解析扩展名（data / base64 来源依赖 name）
+		const ext = guessFileExt(item)
+		const info = getFileInfo(ext)
+		const needText = info.isText
+		const resolved = await resolveFileSource(item, needText)
+		// 加载被新一轮抢占：立即释放本次刚产生的临时资源，避免泄漏
+		if (seq !== loadSeq) {
+			releaseTempPath(resolved.isTemp ? resolved.path : '')
+			return
+		}
+		resolvedPath.value = resolved.path
+		if (resolved.isTemp) tempPath.value = resolved.path
+		fileSize.value = resolved.size
+		fileExt.value = resolved.ext
+		setBranchByKind(resolved.kind)
+		// 文档类：App / 小程序交系统查看器；Web 端 pdf 内嵌、xlsx 解析渲染、其余降级
+		if (resolved.kind === 'document') {
+			status.value = 'ready'
+			if (isWeb.value) {
+				// pdf：Blob URL 喂给浏览器内置查看器（等容器节点渲染完成再挂 iframe）
+				if (resolved.ext === 'pdf') {
+					branch.value = 'document'
+					await nextTick()
+					if (seq !== loadSeq) return
+					mountPdfFrame(resolved.path)
+					return
+				}
+				// xlsx / xls：解析为工作表渲染；解析失败回退下载引导
+				if (resolved.ext === 'xlsx' || resolved.ext === 'xls') {
+					branch.value = 'sheet'
+					try {
+						const bytes = await fetchResolvedBytes(resolved.path)
+						const result = await parseXlsx(bytes)
+						if (seq !== loadSeq) return
+						if (result.sheets.length === 0) throw new Error(t('emptySheet'))
+						xlsxSheets.value = result.sheets
+						sheetIndex.value = 0
+						status.value = 'ready'
+					} catch (e) {
+						if (seq !== loadSeq) return
+						branch.value = 'fallback'
+					}
+					return
+				}
+				// doc / docx / ppt / pptx 等其余文档：下载引导
+				branch.value = 'fallback'
+				return
+			}
+			await openDocumentAtPath(resolved.path, resolved.ext)
+			return
+		}
+		// 未知格式：尝试 openDocument（原则上任意类型）；失败走降级
+		if (resolved.kind === 'unknown') {
+			branch.value = 'fallback'
+			status.value = 'ready'
+			return
+		}
+		// 文本类
+		if (resolved.kind === 'text') {
+			textContent.value = formatText(resolved.text ?? '', resolved.ext)
+			status.value = 'ready'
+			return
+		}
+		if (resolved.kind === 'markdown') {
+			mdBlocks.value = parseMarkdown(resolved.text ?? '')
+			status.value = 'ready'
+			return
+		}
+		if (resolved.kind === 'csv') {
+			const table = parseCsv(resolved.text ?? '')
+			csvHead.value = table.head
+			csvRows.value = table.rows
+			status.value = 'ready'
+			return
+		}
+		status.value = 'ready'
+	} catch (e) {
+		if (seq !== loadSeq) return
+		failWithError(e)
+	}
+}
+
+/** 文本格式化：json 尝试缩进 */
+const formatText = (text: string, ext: string): string => {
+	if (ext === 'json' && text.trim() !== '') {
+		try {
+			const obj = JSON.parse(text)
+			return JSON.stringify(obj, null, 2)
+		} catch (e) {
+			return text
+		}
+	}
+	return text
+}
+
+/** 打开文档（App / 小程序 / 鸿蒙） */
+const openDocumentAtPath = async (path: string, ext: string): Promise<void> => {
+	const fileType = docFileType(ext)
+	await new Promise<void>((resolve) => {
+		uni.openDocument({
+			filePath: path,
+			fileType,
+			showMenu: true,
+			success: () => resolve(),
+			fail: (err) => {
+				fail('open', err.errMsg?.indexOf('no app') >= 0 || err.errMsg?.indexOf('not found') >= 0 ? t('noApp') : `${t('openFail')}: ${err.errMsg ?? ''}`)
+				resolve()
+			},
+		} as unknown as UniApp.OpenDocumentOptions)
+	})
+}
+
+/** openDocument fileType：小程序仅支持 doc/xls/ppt/pdf/docx/xlsx/pptx；其他传空交系统判断 */
+const docFileType = (ext: string): string => {
+	const allowed = ['doc', 'xls', 'ppt', 'pdf', 'docx', 'xlsx', 'pptx']
+	return allowed.indexOf(ext) >= 0 ? ext : ''
+}
+
+/**
+ * Web 端文档类增强：PDF iframe 内嵌 / xlsx 取字节。
+ * 平台差异用「声明一次 + 条件编译赋值」模式（避免两分支同名 const 声明，
+ * vitest 无 uni 预处理器，重名声明会直接语法错误）。
+ */
+let pdfFrame: HTMLIFrameElement | null = null
+
+const mountPdfFrame = (path: string): void => {
+	// #ifdef WEB
+	const wrap = pdfWrapRef.value
+	if (wrap === null) return
+	detachPdfFrame()
+	const frame = document.createElement('iframe')
+	// navpanes=0：左侧缩略图栏默认收起，工具栏保留（左起第一个图标可随时开/关缩略图侧栏）。
+	// Chromium PDF 插件官方 fragment 参数；blob: URL 拼接 hash 同样生效。
+	frame.src = `${path}#navpanes=0`
+	frame.setAttribute('style', 'width:100%;height:100%;border:0;background:#525659;')
+	frame.setAttribute('frameborder', '0')
+	wrap.appendChild(frame)
+	pdfFrame = frame
+	// #endif
+}
+
+const detachPdfFrame = (): void => {
+	// #ifdef WEB
+	if (pdfFrame !== null) {
+		pdfFrame.remove()
+		pdfFrame = null
+	}
+	// #endif
+}
+
+const fetchResolvedBytes = async (path: string): Promise<Uint8Array> => {
+	// #ifdef WEB
+	const res = await fetch(path)
+	if (!res.ok) throw new Error(`HTTP ${res.status}`)
+	const buf = await res.arrayBuffer()
+	return new Uint8Array(buf)
+	// #endif
+	// #ifndef WEB
+	void path
+	throw new Error(t('webOnly'))
+	// #endif
+}
+
+/** xlsx sheet 页切换 */
+const onSheetTabClick = (index: number): void => {
+	sheetIndex.value = index
+}
+
+/* ------------------------------ 交互 ------------------------------ */
+
+const close = (): void => {
+	emit('update:visible', false)
+	emit('close')
+}
+
+const noop = (): void => {}
+
+/** 标题字号 / 颜色 */
+const headingStyle = (level?: number): string => {
+	const sizes: Record<number, number> = { 1: 24, 2: 20, 3: 17, 4: 15, 5: 14, 6: 13 }
+	const size = sizes[level ?? 6] ?? 13
+	return `font-size: ${size}px;`
+}
+
+/** 表格单元格对齐 */
+const cellStyle = (align: string): string => {
+	if (align === 'center') return 'text-align: center; justify-content: center;'
+	if (align === 'right') return 'text-align: right; justify-content: flex-end;'
+	return ''
+}
+
+/** 每个画廊项的真实宽高比（下标对应 galleryPaths，单图为 [0]）；0 表示未知 */
+const imageRatios = ref<number[]>([])
+/** 内容区尺寸（getRect 实测，避免手算顶栏高度）；null 表示未测量 */
+const bodySize = ref<{ width: number; height: number } | null>(null)
+
+/**
+ * 按项计算图片样式：真实宽高比已知时等比缩放到容器内（flex 居中），
+ * 未知时退化为 100% × 60% 占位。画廊里每项独立计算——滑动过程中相邻项
+ * 的图片就已按自身比例摆好，swiper 平移时画面完整，不出现空位。
+ * 缩放始终走 transform（合成层动画，不触发重排）。
+ */
+const imageStyleFor = (index: number): string => {
+	const scaleSuffix = scaleValue.value > 1 ? `transform: scale(${scaleValue.value});` : ''
+	const ratio = imageRatios.value[index] ?? 0
+	if (ratio <= 0 || bodySize.value === null) return `width: 100%; height: 60%;${scaleSuffix}`
+	// 两侧 / 上下各留 16px 内边距；兜底值防止极小容器下出现负尺寸
+	const maxW = Math.max(bodySize.value.width - 32, 1)
+	const maxH = Math.max(bodySize.value.height - 32, 1)
+	let w = maxW
+	let h = w / ratio
+	if (h > maxH) {
+		h = maxH
+		w = h * ratio
+	}
+	return `width: ${Math.round(w)}px; height: ${Math.round(h)}px;${scaleSuffix}`
+}
+
+/** 当前组件实例：必须在 setup 同步阶段捕获，事件回调里 getCurrentInstance() 返回 null */
+const instance = getCurrentInstance()
+
+/** PDF 内嵌容器节点（Web 端 iframe 挂载点） */
+const pdfWrapRef = ref<UniElement | null>(null)
+
+/* ------------------------------ 图片画廊 ------------------------------ */
+
+/** 画廊路径列表：每个图片项解析为可显示路径（URL / Data URL 直接用；base64/data 来源剥前缀） */
+const galleryPaths = computed<string[]>(() => {
+	return props.gallery.map((g) => {
+		const url = g.url ?? ''
+		if (url !== '') return url
+		if (g.base64 !== undefined && g.base64 !== '') {
+			const raw = g.base64
+			const comma = raw.indexOf(',')
+			return raw.indexOf('base64,') >= 0 || comma === -1 ? `data:image/png;base64,${comma >= 0 ? raw.slice(comma + 1) : raw}` : raw
+		}
+		return ''
+	})
+})
+
+/** swiper 滑动切换：复位缩放，并通知入口组件更新 current（触发 :file 变更同步标题等） */
+const onSwiperChange = (e: unknown): void => {
+	const src = (e as { detail?: { current?: number } }).detail?.current
+	if (typeof src !== 'number') return
+	if (scaleValue.value !== 1) scaleValue.value = 1
+	emit('galleryChange', src)
+}
+
+/** 项是否属于当前画廊（引用相同或来源字段相同；open/preview 会 normalize 出新对象） */
+const inGallery = (item: XqFileItem | null): boolean => {
+	if (item === null) return false
+	return props.gallery.some(
+		(g) => g === item || (g.url ?? '') === (item.url ?? '') && (g.base64 ?? '') === (item.base64 ?? '') && (g.name ?? '') === (item.name ?? '') && (g.data ?? null) === (item.data ?? null)
+	)
+}
+
+/**
+ * 同画廊滑动切换判定：前后都是当前画廊的图片时，相邻 swiper-item 已渲染好，
+ * 跳过全量 load（否则 status='loading' 会销毁 swiper，掐断滑动动画造成卡顿）。
+ */
+const isSameGallerySwipe = (prev: XqFileItem | null, next: XqFileItem | null): boolean => {
+	if (prev === null || next === null) return false
+	if (branch.value !== 'image' || props.gallery.length <= 1) return false
+	return inGallery(prev) && inGallery(next)
+}
+
+/* ------------------------------ 图片缩放 ------------------------------ */
+
+/** 当前缩放倍率；1 = 原始尺寸 */
+const scaleValue = ref(1)
+const MIN_SCALE = 1
+const MAX_SCALE = 4
+const ZOOM_STEP = 0.5
+
+const clampScale = (v: number): number => Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.round(v * 10) / 10))
+
+const zoomIn = (): void => {
+	scaleValue.value = clampScale(scaleValue.value + ZOOM_STEP)
+}
+const zoomOut = (): void => {
+	scaleValue.value = clampScale(scaleValue.value - ZOOM_STEP)
+}
+const resetZoom = (): void => {
+	scaleValue.value = 1
+}
+
+/** 切换图片 / 重新加载时复位缩放 */
+
+/** 实测内容区尺寸（图片加载后调用，此时容器已撑满） */
+const measureBody = async (): Promise<void> => {
+	const rect = (await getRect('.xq-file-viewer__body', instance)) as XqRect | null
+	if (rect !== null && rect.width > 0 && rect.height > 0) {
+		bodySize.value = { width: rect.width, height: rect.height }
+	}
+}
+
+/** 用图片真实宽高更新对应索引的比率 */
+const applyImageSize = (index: number, width: number, height: number): void => {
+	if (width > 0 && height > 0) {
+		const ratios = imageRatios.value.slice()
+		ratios[index] = width / height
+		imageRatios.value = ratios
+	}
+}
+
+/**
+ * 图片加载完成：按索引记录真实宽高比并实测容器，触发 slotStyleFor 重算。
+ * 优先用事件 payload 的 width/height；缺失时回退 uni.getImageInfo（Web 端 image 内部用 background 渲染，payload 不带尺寸）。
+ * 回退不依赖 complete 回调：success / fail 任一触发即继续，避免平台未回调时卡住。
+ */
+const onImageLoad = async (e: Record<string, unknown>, index: number): Promise<void> => {
+	const w = Number(e?.width ?? 0)
+	const h = Number(e?.height ?? 0)
+	if (w > 0 && h > 0) {
+		applyImageSize(index, w, h)
+	} else {
+		await new Promise<void>((resolve) => {
+			let settled = false
+			const done = (): void => {
+				if (settled) return
+				settled = true
+				resolve()
+			}
+			try {
+				uni.getImageInfo({
+					src: index === 0 ? resolvedPath.value : (props.gallery[index]?.url ?? resolvedPath.value),
+					success: (res) => {
+						applyImageSize(index, res.width, res.height)
+						done()
+					},
+					fail: () => done(),
+					complete: () => done(),
+				})
+			} catch (err) {
+				done()
+			}
+		})
+	}
+	await measureBody()
+}
+
+const onImageError = (): void => {
+	fail('open', t('openFail'))
+}
+
+const onLink = (url: string): void => {
+	if (isWeb.value) {
+		window.open(url, '_blank')
+		return
+	}
+	// 关闭库内默认 toast，由组件用 i18n 文案统一提示，避免双重提示
+	setClipboardData(url, false)
+	toast(t('linkCopied'))
+}
+
+const onMdImage = (url: string): void => {
+	if (url === '') return
+	uni.previewImage({ urls: [url] })
+}
+
+const toggleTask = (block: MdNode, index: number): void => {
+	const item = block.children?.[index]
+	if (item !== undefined && item.type === 'listItem') {
+		item.checked = item.checked !== true
+	}
+}
+
+/** 下载：H5 触发浏览器下载；其他端抛出事件交业务处理 */
+const onDownload = (): void => {
+	if (props.file === null) return
+	emit('download', props.file)
+	if (isWeb.value) {
+		const src = resolvedPath.value !== '' ? resolvedPath.value : (props.file.url ?? '')
+		if (src === '') return
+		const a = document.createElement('a')
+		a.href = src
+		a.download = props.file.name ?? 'file'
+		document.body.appendChild(a)
+		a.click()
+		document.body.removeChild(a)
+	}
+}
+
+/** 用系统 / 内置查看器打开（降级态手动触发） */
+const openNative = (): void => {
+	if (resolvedPath.value === '') return
+	openDocumentAtPath(resolvedPath.value, fileExt.value)
+}
+
+/**
+ * Web 端 PDF 新窗口打开：浏览器内置 PDF 工具栏在 iframe 宽度不足时会自动收起
+ * 部分按钮（页面无法控制该行为），新标签页全宽打开可还原全部工具。
+ */
+const openInNewTab = (): void => {
+	if (!isWeb.value) return
+	const src = resolvedPath.value !== '' ? resolvedPath.value : (props.file?.url ?? '')
+	if (src === '') return
+	window.open(src, '_blank')
+}
+
+/* ------------------------------ 生命周期 ------------------------------ */
+
+watch(
+	() => [props.visible, props.file],
+	(next, prev) => {
+		const nextVisible = next?.[0] ?? false
+		const prevFile = (prev?.[1] ?? null) as XqFileItem | null
+		if (nextVisible && props.file !== null) {
+			// 同画廊滑动切换：swiper 节点保持不动（全量 load 会销毁它、掐断滑动动画），只同步标题
+			if (isSameGallerySwipe(prevFile, props.file)) return
+			load()
+		} else if (!nextVisible) {
+			loadSeq++
+			// 受控关闭（组件未卸载）时立即释放临时资源，不必等到下次加载或卸载
+			releaseTempPath(tempPath.value)
+			tempPath.value = ''
+		}
+	},
+	{ immediate: true },
+)
+
+// 卸载时释放本次持有的临时资源（Blob URL / 临时文件）；非登记路径会被忽略
+onBeforeUnmount(() => {
+	loadSeq++
+	detachPdfFrame()
+	releaseTempPath(tempPath.value)
+	tempPath.value = ''
+})
+
+defineExpose({
+	/** 重新加载 */
+	reload: load,
+	/** 当前渲染分支 */
+	getBranch: (): XqFileViewerBranch => branch.value,
+})
+</script>
+
+<style lang="scss">
+.xq-file-viewer {
+	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	display: flex;
+	flex-direction: column;
+	background-color: #111111;
+}
+
+.xq-file-viewer__top {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	padding-left: 16px;
+	padding-right: 8px;
+	padding-bottom: 8px;
+	background-color: rgba(0, 0, 0, 0.35);
+}
+
+.xq-file-viewer__top-left {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	margin-right: 8px;
+}
+
+.xq-file-viewer__title {
+	font-size: 15px;
+	font-weight: 500;
+	color: #ffffff;
+	lines: 1;
+	text-overflow: ellipsis;
+	overflow: hidden;
+}
+
+.xq-file-viewer__size {
+	margin-top: 2px;
+	font-size: 11px;
+	color: rgba(255, 255, 255, 0.55);
+}
+
+.xq-file-viewer__actions {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	/* 窄屏时动作区不被标题挤压，按钮保持完整可点 */
+	flex-shrink: 0;
+}
+
+.xq-file-viewer__btn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	flex-shrink: 0;
+}
+
+.xq-file-viewer__body {
+	flex: 1;
+}
+
+.xq-file-viewer__center {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 48px 32px;
+	min-height: 360px;
+}
+
+.xq-file-viewer__hint {
+	margin-top: 16px;
+	font-size: 13px;
+	color: rgba(255, 255, 255, 0.6);
+	text-align: center;
+}
+
+.xq-file-viewer__error {
+	margin-top: 16px;
+	font-size: 14px;
+	color: #ffffff;
+	text-align: center;
+}
+
+.xq-file-viewer__fallback-ext {
+	margin-top: 12px;
+	font-size: 18px;
+	font-weight: 600;
+	letter-spacing: 2px;
+	color: #ffffff;
+}
+
+.xq-file-viewer__error-actions {
+	display: flex;
+	flex-direction: row;
+	margin-top: 24px;
+}
+
+.xq-file-viewer__pill {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	padding: 8px 16px;
+	margin-left: 8px;
+	margin-right: 8px;
+	border-radius: 18px;
+	background-color: rgba(255, 255, 255, 0.14);
+}
+
+.xq-file-viewer__pill--primary {
+	background-color: var(--xq-color-primary, #4080ff);
+}
+
+.xq-file-viewer__pill-text {
+	margin-left: 6px;
+	font-size: 13px;
+	color: #ffffff;
+}
+
+/*
+ * 图片容器：撑满 scroll-view 内层高度，使图片在整个可视区水平 + 垂直居中。
+ * scroll-view 的直接子节点在 Web 端会被包进一个撑满的内层容器，min-height: 100% 可继承其高度；
+ * min-height 兜底值保证内容区过矮时仍有可点击区域。
+ */
+.xq-file-viewer__image-wrap {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	min-height: 100%;
+	width: 100%;
+	box-sizing: border-box;
+	padding: 16px;
+}
+
+/* 图片尺寸由 imageStyleFor 按真实宽高比逐项计算后内联下发，保证任意比例、任意屏幕都精确居中 */
+.xq-file-viewer__image {
+	background-color: transparent;
+}
+
+/* 画廊容器：撑满内容区，swiper / 张数 / 指示器 absolute 定位其上 */
+.xq-file-viewer__gallery {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	height: 100%;
+	min-height: 480px;
+}
+
+.xq-file-viewer__swiper {
+	width: 100%;
+	height: 100%;
+}
+
+/* 张数徽标：顶部居中悬浮 */
+.xq-file-viewer__counter {
+	position: absolute;
+	top: 12px;
+	left: 0;
+	right: 0;
+	display: flex;
+	justify-content: center;
+	pointer-events: none;
+}
+
+.xq-file-viewer__counter-text {
+	padding: 4px 12px;
+	border-radius: 12px;
+	font-size: 12px;
+	color: #ffffff;
+	background-color: rgba(0, 0, 0, 0.45);
+}
+
+/* 圆点指示器：底部居中悬浮 */
+.xq-file-viewer__dots {
+	position: absolute;
+	bottom: 20px;
+	left: 0;
+	right: 0;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	pointer-events: none;
+}
+
+.xq-file-viewer__dot {
+	width: 6px;
+	height: 6px;
+	margin: 0 4px;
+	border-radius: 3px;
+	background-color: rgba(255, 255, 255, 0.35);
+}
+
+.xq-file-viewer__dot--active {
+	width: 16px;
+	background-color: #ffffff;
+}
+
+.xq-file-viewer__text {
+	width: 100%;
+	height: 100%;
+}
+
+.xq-file-viewer__text-content {
+	display: block;
+	padding: 16px;
+	font-size: 13px;
+	line-height: 1.7;
+	color: #e6e6e6;
+	font-family: Menlo, Consolas, monospace;
+}
+
+.xq-file-viewer__md {
+	padding: 16px;
+}
+
+.xq-file-viewer__md-bottom {
+	height: 40px;
+}
+
+.xq-file-viewer__md-heading {
+	margin-top: 20px;
+	margin-bottom: 10px;
+}
+
+.xq-file-viewer__md-p {
+	margin-bottom: 12px;
+}
+
+.xq-file-viewer__md-code {
+	position: relative;
+	padding: 12px;
+	margin-bottom: 12px;
+	border-radius: 8px;
+	background-color: #1e1e1e;
+}
+
+.xq-file-viewer__md-lang {
+	position: absolute;
+	top: 6px;
+	right: 10px;
+	font-size: 10px;
+	color: rgba(255, 255, 255, 0.4);
+}
+
+.xq-file-viewer__md-code-scroll {
+	width: 100%;
+}
+
+.xq-file-viewer__md-code-text {
+	font-size: 12px;
+	line-height: 1.6;
+	color: #d4d4d4;
+	font-family: Menlo, Consolas, monospace;
+	white-space: pre;
+}
+
+.xq-file-viewer__md-quote {
+	padding: 8px 12px;
+	margin-bottom: 12px;
+	border-left-width: 3px;
+	border-left-style: solid;
+	border-left-color: var(--xq-color-primary, #4080ff);
+	background-color: rgba(64, 128, 255, 0.08);
+}
+
+.xq-file-viewer__md-hr {
+	height: 1px;
+	margin: 16px 0;
+	background-color: rgba(255, 255, 255, 0.15);
+}
+
+.xq-file-viewer__md-table-scroll {
+	width: 100%;
+	margin-bottom: 12px;
+}
+
+.xq-file-viewer__md-table {
+	display: flex;
+	flex-direction: column;
+	border-width: 1px;
+	border-style: solid;
+	border-color: rgba(255, 255, 255, 0.15);
+	border-radius: 6px;
+	overflow: hidden;
+}
+
+.xq-file-viewer__md-tr {
+	display: flex;
+	flex-direction: row;
+	border-bottom-width: 1px;
+	border-bottom-style: solid;
+	border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+.xq-file-viewer__md-tr--head {
+	background-color: rgba(255, 255, 255, 0.08);
+}
+
+.xq-file-viewer__md-td {
+	flex: 1;
+	padding: 8px 10px;
+	min-width: 80px;
+}
+
+.xq-file-viewer__md-list {
+	margin-bottom: 12px;
+}
+
+.xq-file-viewer__md-list--sub {
+	margin-top: 6px;
+}
+
+.xq-file-viewer__md-li {
+	display: flex;
+	flex-direction: row;
+	align-items: flex-start;
+	margin-bottom: 6px;
+}
+
+.xq-file-viewer__md-check {
+	width: 22px;
+	margin-right: 4px;
+	margin-top: 1px;
+}
+
+.xq-file-viewer__md-marker {
+	width: 22px;
+	font-size: 14px;
+	line-height: 22px;
+	color: rgba(255, 255, 255, 0.6);
+}
+
+.xq-file-viewer__md-li-body {
+	flex: 1;
+}
+
+.xq-file-viewer__md-li-text {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+}
+
+.xq-file-viewer__csv {
+	width: 100%;
+	padding: 16px;
+}
+
+.xq-file-viewer__csv-table {
+	display: flex;
+	flex-direction: column;
+	border-width: 1px;
+	border-style: solid;
+	border-color: rgba(255, 255, 255, 0.15);
+	border-radius: 6px;
+	overflow: hidden;
+}
+
+.xq-file-viewer__csv-tr {
+	display: flex;
+	flex-direction: row;
+	border-bottom-width: 1px;
+	border-bottom-style: solid;
+	border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+.xq-file-viewer__csv-tr--head {
+	background-color: rgba(255, 255, 255, 0.08);
+}
+
+.xq-file-viewer__csv-td {
+	flex: 1;
+	padding: 8px 12px;
+	min-width: 100px;
+	font-size: 13px;
+	color: #e6e6e6;
+	white-space: nowrap;
+}
+
+/* xlsx：sheet 页签 + 表格（表格复用 csv 样式） */
+.xq-file-viewer__sheet {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	padding-top: 12px;
+}
+
+.xq-file-viewer__sheet-tabs {
+	display: flex;
+	flex-direction: row;
+	width: 100%;
+	padding: 0 16px 12px;
+}
+
+.xq-file-viewer__sheet-tab {
+	flex-shrink: 0;
+	padding: 6px 14px;
+	margin-right: 8px;
+	border-radius: 14px;
+	background-color: rgba(255, 255, 255, 0.1);
+}
+
+.xq-file-viewer__sheet-tab--active {
+	background-color: var(--xq-color-primary, #4080ff);
+}
+
+.xq-file-viewer__sheet-tab-text {
+	font-size: 12px;
+	color: rgba(255, 255, 255, 0.7);
+}
+
+.xq-file-viewer__sheet-tab--active .xq-file-viewer__sheet-tab-text {
+	color: #ffffff;
+}
+
+/* PDF 内嵌容器：撑满内容区，iframe 100% 填充 */
+.xq-file-viewer__pdf-wrap {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	width: 100%;
+	min-height: 480px;
+}
+</style>

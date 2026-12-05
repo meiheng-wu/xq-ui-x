@@ -1,0 +1,339 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle">
+		<!-- button 模式：滑动块（首个选项的实测宽度，切换时平移） -->
+		<view v-if="isButton" class="xq-subsection__bar" :style="barStyle"></view>
+		<view
+			v-for="(item, index) in items"
+			:key="index"
+			:class="itemClasses(item, index)"
+			:style="itemStyle(index)"
+			@click="onSelect(item, index)"
+		>
+			<text class="xq-subsection__text" :style="textStyle(index)">{{ item.name }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, nextTick, onMounted, ref, watch } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import { getRect } from '../../libs/function/getRect'
+	import { toStyle } from '../../libs/function/styleUtils'
+	import type { XqRect } from '../../types/global'
+	import type { XqSubsectionItem, XqSubsectionMode, XqSubsectionStyleObject } from './types'
+
+	defineOptions({ name: 'xq-subsection' })
+
+	interface Props {
+		/** 分段项数组，每项 { name, disabled?, width? }；也兼容纯字符串数组 */
+		list?: Array<XqSubsectionItem | string>
+		/** 当前选中项下标（v-model） */
+		modelValue?: string | number
+		/** 选中主色：button 模式为选中文字色，subsection 模式为选中底色，主题色名或色值 */
+		activeColor?: string
+		/** 未选中文字颜色（button 模式） */
+		inactiveColor?: string
+		/** 外观模式：button 滑块按钮式 | subsection 边框分段式 */
+		mode?: XqSubsectionMode
+		/** 文字大小，单位 px */
+		fontSize?: string | number
+		/** 组件高度，单位 px */
+		height?: string | number
+		/** 滑块移动是否带过渡动画 */
+		animation?: boolean
+		/** 选中项文字是否加粗 */
+		bold?: boolean
+		/** button 模式的容器背景色 */
+		bgColor?: string
+		/** button 模式的滑动块背景色 */
+		buttonColor?: string
+		/** 切换时是否触发轻微振动 */
+		vibrateShort?: boolean
+		/** 是否禁用整个分段器 */
+		disabled?: boolean
+		/** 选中项的自定义样式对象 */
+		activeItemStyle?: XqSubsectionStyleObject
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		list: () => [],
+		modelValue: 0,
+		activeColor: '',
+		inactiveColor: '',
+		mode: 'button',
+		fontSize: 14,
+		height: 35,
+		animation: true,
+		bold: true,
+		bgColor: '',
+		buttonColor: '',
+		vibrateShort: false,
+		disabled: false,
+		activeItemStyle: () => ({}),
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', index: number): void
+		(e: 'change', index: number): void
+	}>()
+
+	const instance = getCurrentInstance()
+
+	/** 字符串项归一化为 { name } */
+	const items = computed<XqSubsectionItem[]>(() => {
+		return props.list.map((item) => {
+			if (typeof item === 'string') return { name: item }
+			return item
+		})
+	})
+
+	const currentIndex = computed<number>(() => {
+		const idx = Math.floor(Number(props.modelValue) || 0)
+		return idx < 0 ? 0 : idx
+	})
+
+	const isButton = computed<boolean>(() => props.mode === 'button')
+
+	const activeColorValue = computed<string>(() => {
+		if (props.activeColor === '') return 'var(--xq-text-color, #303133)'
+		return resolveThemeColor(props.activeColor)
+	})
+
+	const inactiveColorValue = computed<string>(() => {
+		if (props.inactiveColor === '') return 'var(--xq-text-color-content, #606266)'
+		return resolveThemeColor(props.inactiveColor)
+	})
+
+	const bgColorValue = computed<string>(() => {
+		if (props.bgColor === '') return 'var(--xq-border-color, #dcdfe6)'
+		return resolveThemeColor(props.bgColor)
+	})
+
+	const buttonColorValue = computed<string>(() => {
+		if (props.buttonColor === '') return 'var(--xq-bg-color-white, #ffffff)'
+		return resolveThemeColor(props.buttonColor)
+	})
+
+	const rootClasses = computed<string>(() => {
+		return [
+			'xq-subsection',
+			`xq-subsection--${props.mode}`,
+			props.disabled ? 'xq-subsection--disabled' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		return toStyle(
+			{
+				height: addUnit(props.height),
+				'background-color': isButton.value ? bgColorValue.value : null,
+			},
+			props.customStyle,
+		)
+	})
+
+	// ---- 滑块几何（button 模式）：宽度取首个选项实测宽度，未测量前隐藏 ----
+	const barWidth = ref<number>(0)
+	const barLeft = ref<number>(0)
+
+	const barStyle = computed<string>(() => {
+		const styles: Record<string, unknown> = {
+			width: `${barWidth.value}px`,
+			'transform': `translateX(${barLeft.value}px)`,
+			'transition-property': 'transform',
+			'transition-duration': props.animation ? '0.3s' : '0s',
+			opacity: barWidth.value > 0 ? 1 : 0,
+			'background-color': buttonColorValue.value,
+		}
+		return toStyle(styles)
+	})
+
+	const itemClasses = (item: XqSubsectionItem, index: number): string => {
+		const isActive = index === currentIndex.value
+		return [
+			'xq-subsection__item',
+			isButton.value ? 'xq-subsection__item--button' : 'xq-subsection__item--subsection',
+			isActive ? 'xq-subsection__item--active' : '',
+			item.disabled === true ? 'xq-subsection__item--item-disabled' : '',
+			props.disabled ? 'xq-subsection__item--all-disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const itemStyle = (index: number): string => {
+		const isActive = index === currentIndex.value
+		const item = items.value[index]
+		const styles: Record<string, unknown> = {
+			'transition-duration': props.animation ? '0.3s' : '0s',
+		}
+		// 单项自定义宽度：数字按 px，字符串原样
+		if (item && item.width !== undefined) {
+			const w = item.width
+			styles.width = typeof w === 'number' ? `${w}px` : String(w)
+			styles.flex = 'none'
+		}
+		// subsection 模式：非末项右侧分隔边框
+		if (!isButton.value && index < items.value.length - 1) {
+			styles['border-right-width'] = '1px'
+			styles['border-right-style'] = 'solid'
+			styles['border-right-color'] = 'rgba(255, 255, 255, 0.4)'
+		}
+		if (isActive) {
+			if (!isButton.value) {
+				// subsection 模式：选中项实心填充主色
+				styles['background-color'] = activeColorValue.value
+			}
+			Object.assign(styles, props.activeItemStyle)
+		}
+		return toStyle(styles)
+	}
+
+	const textStyle = (index: number): string => {
+		const isActive = index === currentIndex.value
+		const item = items.value[index]
+		const styles: Record<string, unknown> = {
+			'font-size': addUnit(props.fontSize),
+			'transition-duration': props.animation ? '0.3s' : '0s',
+		}
+		if (item && item.disabled === true) styles.opacity = 0.4
+		if (isActive) {
+			// button：选中文字用主色；subsection：选中文字固定白色
+			styles.color = isButton.value ? activeColorValue.value : 'var(--xq-bg-color-white, #ffffff)'
+			if (props.bold) styles['font-weight'] = 'bold'
+		} else if (isButton.value) {
+			styles.color = inactiveColorValue.value
+		} else {
+			// subsection：未选中文字色跟随主色（activeColor 兼作未选中文字色）
+			styles.color = activeColorValue.value
+		}
+		return toStyle(styles)
+	}
+
+	// ---- 事件 ----
+	let vibrateGuard = false
+	const onSelect = (item: XqSubsectionItem, index: number) => {
+		if (props.disabled || item.disabled === true) return
+		if (index === currentIndex.value) return
+		// vibrateShort 首次切换不震动（内部守卫），此后每次切换触发
+		if (props.vibrateShort) {
+			if (vibrateGuard) {
+				uni.vibrateShort({ fail: () => {} })
+			} else {
+				vibrateGuard = true
+			}
+		}
+		emit('update:modelValue', index)
+		emit('change', index)
+	}
+
+	// ---- 测量滑块（button 模式：宽度取首个选项的实测宽度） ----
+	const measure = async (): Promise<void> => {
+		if (!isButton.value || items.value.length === 0) return
+		const rects = (await getRect('.xq-subsection__item', instance, true)) as XqRect | XqRect[] | null
+		const list: XqRect[] = Array.isArray(rects) ? rects : rects ? [rects] : []
+		if (list.length === 0) return
+		const firstLeft = list[0].left
+		barWidth.value = list[0].width
+		const target = list[currentIndex.value]
+		if (target) barLeft.value = target.left - firstLeft
+	}
+
+	watch(
+		() => props.modelValue,
+		() => {
+			nextTick(() => measure())
+		},
+	)
+
+	watch(
+		() => props.list,
+		() => {
+			nextTick(() => measure())
+		},
+		{ deep: true },
+	)
+
+	watch(
+		() => props.mode,
+		() => {
+			nextTick(() => measure())
+		},
+	)
+
+	onMounted(() => {
+		setTimeout(() => {
+			measure()
+		}, 300)
+	})
+
+	defineExpose({ measure })
+</script>
+
+<style lang="scss">
+	.xq-subsection {
+		position: relative;
+		display: flex;
+		flex-direction: row;
+		box-sizing: border-box;
+		width: 100%;
+		overflow: hidden;
+	}
+
+	.xq-subsection--button {
+		padding: 3px;
+		border-radius: var(--xq-border-radius-sm, 4px);
+	}
+
+	.xq-subsection--subsection {
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: var(--xq-border-radius-sm, 4px);
+	}
+
+	.xq-subsection--disabled {
+		opacity: 0.6;
+	}
+
+	.xq-subsection__bar {
+		position: absolute;
+		top: 3px;
+		bottom: 3px;
+		/* 与容器 3px 内边距对齐：绝对定位以 padding box 为基准，left:0 会贴死外缘 */
+		left: 3px;
+		border-radius: var(--xq-border-radius-sm, 4px);
+	}
+
+	.xq-subsection__item {
+		position: relative;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		flex: 1;
+		min-width: 0;
+		height: 100%;
+	}
+
+	.xq-subsection__item--item-disabled {
+		opacity: 0.4;
+	}
+
+	.xq-subsection__text {
+		font-size: 14px;
+		line-height: 1;
+		color: var(--xq-text-color-content, #606266);
+	}
+</style>

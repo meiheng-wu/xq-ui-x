@@ -1,0 +1,153 @@
+<template>
+	<view
+		:class="itemClasses"
+		:style="customStyle"
+		:hover-class="pressedClass"
+		@click="onClick"
+	>
+		<view v-if="icon !== '' || $slots.icon" class="xq-dropdown-item__icon">
+			<slot v-if="$slots.icon" name="icon" />
+			<xq-icon v-else :name="icon" :size="16" :color="iconColorValue" />
+		</view>
+		<text class="xq-dropdown-item__label" :style="labelStyle"><slot /></text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, inject, onMounted, onUnmounted } from 'vue'
+	import type { XqDropdownItemInfo, XqDropdownProvide } from '../xq-dropdown/types'
+
+	defineOptions({ name: 'xq-dropdown-item' })
+
+	interface Props {
+		/** 派发到 command 回调的指令参数 */
+		command?: string | number | Record<string, unknown>
+		/** 是否禁用 */
+		disabled?: boolean
+		/** 是否显示分隔线 */
+		divided?: boolean
+		/** 左侧图标名称（内置图标集，见 xq-icon） */
+		icon?: string
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		command: '',
+		disabled: false,
+		divided: false,
+		icon: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	defineSlots<{
+		default?: () => unknown
+		icon?: () => unknown
+	}>()
+
+	const dropdown = inject<XqDropdownProvide | null>('xqDropdown', null)
+	/** 注册到容器的占位信息（容器据此统计菜单项数量），点击时再取当前 props 组装 */
+	const info: XqDropdownItemInfo = {
+		command: props.command,
+		disabled: props.disabled,
+		divided: props.divided,
+	}
+
+	onMounted(() => {
+		dropdown?.registerItem(info)
+	})
+
+	onUnmounted(() => {
+		dropdown?.unregisterItem(info)
+	})
+
+	const isDisabled = computed<boolean>(() => props.disabled || (dropdown?.disabled.value ?? false))
+
+	const isDark = computed<boolean>(() => dropdown?.effect.value === 'dark')
+
+	const itemClasses = computed<string>(() => {
+		return [
+			'xq-dropdown-item',
+			props.divided ? 'xq-dropdown-item--divided' : '',
+			isDisabled.value ? 'xq-dropdown-item--disabled' : '',
+			isDark.value ? 'xq-dropdown-item--dark' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const pressedClass = computed<string>(() => (isDisabled.value ? 'none' : 'xq-dropdown-item--pressed'))
+
+	const labelColor = computed<string>(() => {
+		if (isDisabled.value) {
+			return isDark.value ? 'rgba(255, 255, 255, 0.4)' : 'var(--xq-text-color-disabled, #c0c4cc)'
+		}
+		return isDark.value ? '#ffffff' : 'var(--xq-text-color-regular, #606266)'
+	})
+
+	const labelStyle = computed<string>(() => `color: ${labelColor.value};`)
+
+	const iconColorValue = computed<string>(() => labelColor.value)
+
+	const onClick = () => {
+		if (isDisabled.value) return
+		dropdown?.handleItemClick({
+			command: props.command,
+			disabled: props.disabled,
+			divided: props.divided,
+		})
+	}
+</script>
+
+<style lang="scss">
+	.xq-dropdown-item {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		height: 40px;
+		padding-left: 16px;
+		padding-right: 16px;
+	}
+
+	.xq-dropdown-item--divided {
+		border-top-width: 1px;
+		border-top-style: solid;
+		border-top-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.xq-dropdown-item--dark.xq-dropdown-item--divided {
+		border-top-color: rgba(255, 255, 255, 0.12);
+	}
+
+	.xq-dropdown-item--pressed {
+		background-color: #f5f7fa;
+	}
+
+	.xq-dropdown-item--dark.xq-dropdown-item--pressed {
+		background-color: rgba(255, 255, 255, 0.08);
+	}
+
+	.xq-dropdown-item__icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 16px;
+		height: 16px;
+		margin-right: 6px;
+	}
+
+	.xq-dropdown-item__label {
+		flex: 1;
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 1.4;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		overflow: hidden;
+	}
+</style>

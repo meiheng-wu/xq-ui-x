@@ -1,0 +1,152 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<slot name="default" v-if="$slots.default"></slot>
+		<template v-for="(part, idx) in parts" :key="idx">
+			<view v-if="part.box" class="xq-count-down__box">
+				<text class="xq-count-down__num" :style="numStyle">{{ part.text }}</text>
+			</view>
+			<text v-else class="xq-count-down__sep" :style="numStyle">{{ part.text }}</text>
+		</template>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, onMounted, onUnmounted, ref } from 'vue'
+	import { useLocale } from '../../libs/hooks/useLocale'
+
+	defineOptions({ name: 'xq-count-down' })
+
+	const { t } = useLocale('xqCountDown')
+
+	interface Props {
+		/** 剩余毫秒数 */
+		time?: number
+		/** 是否自动开始 */
+		autoplay?: boolean
+		/** 时间制式：hms 显示时分秒，ms 只显示分秒，dhms 带天数 */
+		mode?: 'hms' | 'ms' | 'dhms'
+		/** 是否使用盒子样式包裹数字 */
+		box?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		time: 0,
+		autoplay: true,
+		mode: 'hms',
+		box: true,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'finish'): void
+		(e: 'change', remaining: number): void
+	}>()
+
+	const remaining = ref(props.time)
+	let timer: number | null = null
+
+	const pad = (n: number): string => (n < 10 ? `0${n}` : `${n}`)
+
+	const days = computed<number>(() => Math.floor(remaining.value / 86400000))
+	const hours = computed<number>(() => Math.floor((remaining.value % 86400000) / 3600000))
+	const minutes = computed<number>(() => Math.floor((remaining.value % 3600000) / 60000))
+	const seconds = computed<number>(() => Math.floor((remaining.value % 60000) / 1000))
+
+	interface Part {
+		text: string
+		box: boolean
+	}
+
+	const parts = computed<Part[]>(() => {
+		const list: Part[] = []
+		if (props.mode === 'dhms') {
+			list.push({ text: `${days.value}`, box: props.box })
+			list.push({ text: t('day'), box: false })
+		}
+		if (props.mode === 'hms' || props.mode === 'dhms') {
+			list.push({ text: pad(hours.value), box: props.box })
+			list.push({ text: ':', box: false })
+		}
+		list.push({ text: pad(minutes.value), box: props.box })
+		list.push({ text: ':', box: false })
+		list.push({ text: pad(seconds.value), box: props.box })
+		return list
+	})
+
+	const stop = () => {
+		if (timer !== null) {
+			clearInterval(timer)
+			timer = null
+		}
+	}
+
+	const start = () => {
+		if (timer !== null) return
+		timer = setInterval(() => {
+			if (remaining.value <= 1000) {
+				remaining.value = 0
+				stop()
+				emit('finish')
+				return
+			}
+			remaining.value -= 1000
+			emit('change', remaining.value)
+		}, 1000)
+	}
+
+	const reset = (time: number) => {
+		stop()
+		remaining.value = time
+	}
+
+	onMounted(() => {
+		if (props.autoplay && props.time > 0) start()
+	})
+
+	onUnmounted(stop)
+
+	defineExpose({ start, stop, reset })
+
+	const numStyle = computed<string>(() => '')
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-count-down', props.customClass].filter(Boolean).join(' ')
+	})
+</script>
+
+<style lang="scss">
+	.xq-count-down {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-count-down__box {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		min-width: 22px;
+		padding: 2px 4px;
+		border-radius: var(--xq-border-radius-sm, 4px);
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.xq-count-down__num {
+		font-size: var(--xq-font-size-base, 14px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-count-down__sep {
+		margin: 0 4px;
+		font-size: var(--xq-font-size-base, 14px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+</style>

@@ -1,0 +1,175 @@
+<template>
+	<view :class="rowClasses" :style="customStyle" @click="onRowClick">
+		<!-- 多选列（xq-table type=selection 时自动渲染，置于行首） -->
+		<view v-if="isSelection" class="xq-table__td xq-table__td--center" :style="checkCellStyle" @click.stop="onCheckClick">
+			<view :class="checkClasses" :style="checkStyle">
+				<view v-if="isHead && headIndeterminate" class="xq-table__check-bar" :style="barStyle"></view>
+				<xq-icon v-else-if="isHead ? headChecked : checked" name="check" :size="checkIconSize" color="#ffffff" />
+			</view>
+		</view>
+		<slot></slot>
+	</view>
+</template>
+
+<script setup lang="ts">
+import { computed, inject, onMounted, onUnmounted, ref } from 'vue'
+import type { XqTableProvide, XqTrProvide } from '../xq-table/types'
+
+defineOptions({ name: 'xq-tr' })
+
+interface Props {
+	/** 表头行：不注册进行列表、不参与斑马纹与行匹配，复选框显示全选三态 */
+	head?: boolean
+	/** 行键值：多选时必传（对应 data[rowKey] 的值），未传按行下标匹配 */
+	keyValue?: string
+	/** 行禁用：复选框禁用且不参与全选 */
+	disabled?: boolean
+	/** 斑马纹（仅 body 行生效） */
+	stripe?: boolean
+	/** 追加到根节点的类名 */
+	customClass?: string
+	/** 追加到根节点的内联样式 */
+	customStyle?: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+	head: false,
+	keyValue: '',
+	disabled: false,
+	stripe: true,
+	customClass: '',
+	customStyle: '',
+})
+
+const emit = defineEmits<{
+	(e: 'click', event: Event): void
+}>()
+
+const table = inject<XqTableProvide | null>('xqTable', null)
+
+/** 本行暴露给 xq-table 的上下文（checked / row / rowIndex 由根维护） */
+const trContext = ref<XqTrProvide>({
+	keyValue: props.keyValue,
+	disabled: props.disabled,
+	checked: false,
+	row: null,
+	rowIndex: -1,
+})
+
+onMounted(() => {
+	if (!props.head) table?.registerTr(trContext.value)
+})
+
+onUnmounted(() => {
+	if (!props.head) table?.unregisterTr(trContext.value)
+})
+
+const isHead = computed<boolean>(() => props.head)
+
+const isSelection = computed<boolean>(() => table !== null && table.type === 'selection')
+
+const checked = computed<boolean>(() => trContext.value.checked)
+
+/** 复选框禁用：行 disabled 或根的 selectable 判断为 false（tr.row 为 null 视为不可选，避免误判） */
+const checkDisabled = computed<boolean>(() => table?.rowCheckDisabled(trContext.value) ?? props.disabled)
+
+/** 表头复选框三态（来自 xq-table provide，getter 响应式） */
+const headChecked = computed<boolean>(() => table?.headState.checked ?? false)
+const headIndeterminate = computed<boolean>(() => table?.headState.indeterminate ?? false)
+
+const rowClasses = computed<string>(() => {
+	const list = ['xq-table__row']
+	if (!isHead.value && props.stripe !== false && trContext.value.rowIndex % 2 === 1) list.push('xq-table__row--stripe')
+	if (!isHead.value && checked.value) list.push('xq-table__row--checked')
+	/* 禁选行（selectable 返回 false 或行 disabled）：整行淡化，与可选行区分 */
+	if (!isHead.value && checkDisabled.value) list.push('xq-table__row--disabled')
+	if (props.customClass !== '') list.push(props.customClass)
+	return list.join(' ')
+})
+
+const checkCellStyle = 'width: 48px; flex-shrink: 0;'
+const checkSize = 18
+const checkIconSize = 13
+const checkStyle = `width: ${checkSize}px; height: ${checkSize}px; border-radius: 3px;`
+const barStyle = 'width: 10px; height: 2px; border-radius: 1px;'
+
+const checkClasses = computed<string>(() => {
+	const list = ['xq-table__check']
+	if (isHead.value) {
+		// 半选只打横条类，不再加 --on（避免与全选样式混淆；底色由 --indeterminate 控制）
+		if (headIndeterminate.value) list.push('xq-table__check--on', 'xq-table__check--indeterminate')
+		else if (headChecked.value) list.push('xq-table__check--on')
+	} else {
+		if (checked.value) list.push('xq-table__check--on')
+		if (checkDisabled.value) list.push('xq-table__check--disabled')
+	}
+	return list.join(' ')
+})
+
+const onCheckClick = (): void => {
+	if (table === null) return
+	if (isHead.value) {
+		table.toggleHeadCheckbox()
+		return
+	}
+	if (checkDisabled.value) return
+	table.setRowChecked(trContext.value, !trContext.value.checked)
+}
+
+const onRowClick = (event: Event): void => {
+	emit('click', event)
+}
+</script>
+
+<style lang="scss">
+.xq-table__row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	border-top-width: 1px;
+	border-top-style: solid;
+	border-top-color: var(--xq-border-color-light, #ebeef5);
+}
+
+.xq-table__row--stripe {
+	background-color: var(--xq-bg-color, #f3f4f6);
+}
+
+.xq-table__row--checked {
+	background-color: var(--xq-color-primary-light, #ecf5ff);
+}
+
+/* 禁选行：整行降透明度，与可选行形成明显区分（复选框本身还有 0.4 透明度叠加） */
+.xq-table__row--disabled {
+	opacity: 0.55;
+}
+
+.xq-table__check {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	border-width: 1px;
+	border-style: solid;
+	border-color: var(--xq-border-color, #dcdfe6);
+	background-color: var(--xq-bg-color-white, #ffffff);
+}
+
+.xq-table__check--on {
+	border-color: var(--xq-color-primary, #4080ff);
+	background-color: var(--xq-color-primary, #4080ff);
+}
+
+.xq-table__check--indeterminate {
+	opacity: 0.85;
+}
+
+.xq-table__check--disabled {
+	opacity: 0.4;
+}
+
+.xq-table__check-bar {
+	background-color: #ffffff;
+}
+</style>

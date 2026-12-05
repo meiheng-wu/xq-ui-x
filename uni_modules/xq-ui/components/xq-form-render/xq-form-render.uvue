@@ -1,0 +1,216 @@
+<template>
+	<xq-form
+		ref="innerFormRef"
+		:model="model"
+		:rules="rules"
+		:inline="inline"
+		:label-position="labelPosition"
+		:label-width="labelWidth"
+		:label-suffix="labelSuffix"
+		:hide-required-asterisk="hideRequiredAsterisk"
+		:require-asterisk-position="requireAsteriskPosition"
+		:show-message="showMessage"
+		:inline-message="inlineMessage"
+		:status-icon="statusIcon"
+		:size="size"
+		:disabled="disabled"
+		:scroll-to-error="scrollToError"
+		:scroll-into-view-options="scrollIntoViewOptions"
+		:custom-class="customClass"
+		:custom-style="customStyle"
+		@validate="onInnerValidate"
+	>
+		<template v-for="field in fields" :key="field.prop">
+			<xq-form-item
+				:prop="field.prop"
+				:label="field.label ?? ''"
+				:label-position="field.labelPosition ?? ''"
+				:label-width="field.labelWidth ?? ''"
+				:rules="field.itemRules"
+			>
+				<!-- 控件区：type=slot 交给 #control；其余交给 xq-form-control -->
+				<slot
+					v-if="field.type === 'slot'"
+					name="control"
+					:item="field"
+					:value="getValue(field.prop)"
+					:set-value="makeSetter(field.prop)"
+				></slot>
+				<xq-form-control
+					v-else
+					:item="field"
+					:model-value="getValue(field.prop)"
+					@update:model-value="onControlUpdate(field, $event)"
+				/>
+			</xq-form-item>
+		</template>
+
+		<!-- 裸混写出口：手写的 xq-form-item 与 schema 字段共用同一个校验注册表 -->
+		<slot></slot>
+	</xq-form>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import type {
+	XqFormLabelPosition,
+	XqFormRequireAsteriskPosition,
+	XqFormRules,
+	XqFormSize,
+	XqFormValidateCallback,
+	XqFormValidateError,
+} from '../xq-form/types'
+import type { XqFormSchema, XqFormSchemaChange } from './types'
+import { normalizeSchema } from './types'
+import { getValueByPath, setValueByPath } from '../../libs/function/getPropByPath'
+
+defineOptions({ name: 'xq-form-render' })
+
+/** 内部 xq-form 的实例类型（只用到转发的方法） */
+interface XqFormInnerInstance {
+	validate: (callback?: XqFormValidateCallback) => Promise<boolean>
+	validateField: (prop: string | string[], callback?: XqFormValidateCallback) => Promise<boolean>
+	resetFields: () => void
+	clearValidate: (prop?: string | string[]) => void
+	scrollToField: (prop: string) => void
+}
+
+interface Props {
+	/** 字段配置数组，顺序即渲染顺序 */
+	schema?: XqFormSchema
+	/** 表单数据对象（就地变更，与 xq-form 语义一致） */
+	model?: Record<string, any>
+	/** 表单级校验规则，key 为字段路径；与字段的 rules 合并（字段在前） */
+	rules?: XqFormRules
+	/** 行内表单模式 */
+	inline?: boolean
+	/** 标签位置 */
+	labelPosition?: XqFormLabelPosition
+	/** 标签宽度，数字按 px；支持 'auto' */
+	labelWidth?: string | number
+	/** 标签后缀 */
+	labelSuffix?: string
+	/** 隐藏必填星号 */
+	hideRequiredAsterisk?: boolean
+	/** 星号位置 */
+	requireAsteriskPosition?: XqFormRequireAsteriskPosition
+	/** 是否显示校验错误信息 */
+	showMessage?: boolean
+	/** 行内展示校验信息 */
+	inlineMessage?: boolean
+	/** 控件旁显示校验反馈图标 */
+	statusIcon?: boolean
+	/** 表单内组件尺寸 */
+	size?: XqFormSize
+	/** 禁用表单内所有组件 */
+	disabled?: boolean
+	/** 校验失败时滚动到第一个错误项 */
+	scrollToError?: boolean
+	/** 滚动配置，false 表示不滚动 */
+	scrollIntoViewOptions?: boolean | Record<string, any>
+	/** 追加到根节点的类名 */
+	customClass?: string
+	/** 追加到根节点的内联样式 */
+	customStyle?: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+	schema: () => [],
+	model: () => ({}),
+	rules: () => ({}),
+	inline: false,
+	labelPosition: 'right',
+	labelWidth: '',
+	labelSuffix: '',
+	hideRequiredAsterisk: false,
+	requireAsteriskPosition: 'left',
+	showMessage: true,
+	inlineMessage: false,
+	statusIcon: false,
+	size: '',
+	disabled: false,
+	scrollToError: false,
+	scrollIntoViewOptions: true,
+	customClass: '',
+	customStyle: '',
+})
+
+const emit = defineEmits<{
+	/** 任一字段值变化（含 picker 确认、upload 文件列表变化、#control 插槽内调用 setValue） */
+	(e: 'change', payload: XqFormSchemaChange): void
+	/** 任一字段被校验后触发（转发 xq-form） */
+	(e: 'validate', prop: string, isValid: boolean, message: string): void
+}>()
+
+const innerFormRef = ref<XqFormInnerInstance | null>(null)
+
+/** 归一化后的字段列表（过滤 visible=false、required 语法糖转规则、标记非法 type） */
+const fields = computed(() => normalizeSchema(props.schema))
+
+const getValue = (prop: string): any => {
+	return getValueByPath(props.model, prop)
+}
+
+/** 统一写回：写 model + 派发 change；#control 插槽里调用同样走这里 */
+const setValue = (prop: string, value: any) => {
+	const prev = getValue(prop)
+	if (prev === value) return
+	setValueByPath(props.model, prop, value, true)
+	emit('change', { prop, value, item: findItem(prop) as any })
+}
+
+const findItem = (prop: string): XqFormSchema[0] | undefined => {
+	return fields.value.find((f) => f.prop === prop) as XqFormSchema[0] | undefined
+}
+
+/** 给 #control 插槽用的 setter：绑定到具体字段路径 */
+const makeSetter = (prop: string) => {
+	return (value: any) => setValue(prop, value)
+}
+
+/** xq-form-control 的 update 回调（模板里不用内联箭头函数，蒸汽模式下更稳） */
+const onControlUpdate = (field: XqFormSchema[0], value: any) => {
+	setValue(field.prop, value)
+}
+
+const onInnerValidate = (prop: string, isValid: boolean, message: string) => {
+	emit('validate', prop, isValid, message)
+}
+
+// ---------- 转发内部 xq-form 的方法 ----------
+const validate = (callback?: XqFormValidateCallback): Promise<boolean> => {
+	if (innerFormRef.value === null) return Promise.resolve(false)
+	return innerFormRef.value.validate(callback)
+}
+
+const validateField = (prop: string | string[], callback?: XqFormValidateCallback): Promise<boolean> => {
+	if (innerFormRef.value === null) return Promise.resolve(false)
+	return innerFormRef.value.validateField(prop, callback)
+}
+
+const resetFields = () => {
+	innerFormRef.value?.resetFields()
+}
+
+const clearValidate = (prop?: string | string[]) => {
+	innerFormRef.value?.clearValidate(prop)
+}
+
+const scrollToField = (prop: string) => {
+	innerFormRef.value?.scrollToField(prop)
+}
+
+defineExpose({
+	validate,
+	validateField,
+	resetFields,
+	clearValidate,
+	scrollToField,
+	/** 当前归一化后的字段列表 */
+	fields,
+	/** 取字段值（按路径） */
+	getValue,
+	/** 写字段值（按路径），同 #control 插槽的 setValue */
+	setValue,
+})
+</script>

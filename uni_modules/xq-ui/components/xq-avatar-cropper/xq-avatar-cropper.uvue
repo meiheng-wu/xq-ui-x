@@ -1,0 +1,1148 @@
+<template>
+	<view v-if="rendered" :class="rootClasses" :style="rootStyle">
+		<!-- 图片层：拖拽 / 缩放改 left/top/width/height -->
+		<image v-if="activeSrc !== '' && imgW > 0" class="xq-avatar-cropper__image" :src="activeSrc" :style="imageStyle" mode="scaleToFill" />
+		<!-- 遮罩层：单一 canvas 画遮罩挖孔 / 参考线 / 边框，避免 view 层与 canvas 不同步 -->
+		<canvas :id="mainCanvasId" class="xq-avatar-cropper__canvas"></canvas>
+		<!-- #ifndef WEB -->
+		<view
+			class="xq-avatar-cropper__gestures"
+			@touchstart="onTouchStart"
+			@touchmove.stop.prevent="onTouchMove"
+			@touchend="onTouchEnd"
+			@touchcancel="onTouchEnd"
+		></view>
+		<!-- #endif -->
+		<!-- #ifdef WEB -->
+		<view class="xq-avatar-cropper__gestures" @mousedown="onMouseDown"></view>
+		<!-- #endif -->
+		<view class="xq-avatar-cropper__header">
+			<text class="xq-avatar-cropper__title">{{ titleText }}</text>
+		</view>
+		<view class="xq-avatar-cropper__footer">
+			<view class="xq-avatar-cropper__row">
+				<view class="xq-avatar-cropper__btn" hover-class="xq-avatar-cropper__btn--hover" @click="onCancel">
+					<text class="xq-avatar-cropper__btn-text">{{ cancelLabel }}</text>
+				</view>
+				<view class="xq-avatar-cropper__zoom">
+					<view class="xq-avatar-cropper__zoom-btn" hover-class="xq-avatar-cropper__btn--hover" @click="onZoomOut">
+						<text class="xq-avatar-cropper__zoom-text">−</text>
+					</view>
+					<view class="xq-avatar-cropper__zoom-divider"></view>
+					<view class="xq-avatar-cropper__zoom-btn" hover-class="xq-avatar-cropper__btn--hover" @click="onZoomIn">
+						<text class="xq-avatar-cropper__zoom-text">＋</text>
+					</view>
+				</view>
+				<view class="xq-avatar-cropper__btn" hover-class="xq-avatar-cropper__btn--hover" @click="choose">
+					<text class="xq-avatar-cropper__btn-text">{{ rechooseLabel }}</text>
+				</view>
+			</view>
+			<view class="xq-avatar-cropper__row" :class="phase === 'crop' ? 'xq-avatar-cropper__row--center' : ''">
+				<view v-if="phase === 'confirmed'" class="xq-avatar-cropper__btn" hover-class="xq-avatar-cropper__btn--hover" @click="onBack">
+					<text class="xq-avatar-cropper__btn-text">{{ backLabel }}</text>
+				</view>
+				<view
+					class="xq-avatar-cropper__btn"
+					:class="phase === 'crop' ? 'xq-avatar-cropper__btn--primary' : ''"
+					hover-class="xq-avatar-cropper__btn--hover"
+					@click="onApply"
+				>
+					<text class="xq-avatar-cropper__btn-text" :class="phase === 'crop' ? 'xq-avatar-cropper__btn-text--primary' : ''">{{ okLabel }}</text>
+				</view>
+				<view v-if="phase === 'confirmed' && showSave" class="xq-avatar-cropper__btn" hover-class="xq-avatar-cropper__btn--hover" @click="onSave">
+					<text class="xq-avatar-cropper__btn-text">{{ saveLabel }}</text>
+				</view>
+				<view v-if="phase === 'confirmed'" class="xq-avatar-cropper__btn xq-avatar-cropper__btn--primary" hover-class="xq-avatar-cropper__btn--hover" @click="onConfirm">
+					<text class="xq-avatar-cropper__btn-text xq-avatar-cropper__btn-text--primary">{{ confirmLabel }}</text>
+				</view>
+			</view>
+		</view>
+		<!-- 导出画布：不参与显示，按 exportSize 出图 -->
+		<canvas :id="exportCanvasId" class="xq-avatar-cropper__export" :style="exportStyle"></canvas>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+	import { getRect } from '../../libs/function/getRect'
+import { saveImageToAlbum } from '../../libs/function/album-authorize'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import type { XqAvatarCropperExportFormat, XqAvatarCropperExpose, XqAvatarCropperSaveReason, XqAvatarCropperShape } from './types'
+
+	defineOptions({ name: 'xq-avatar-cropper' })
+
+	interface Props {
+		/** 是否显示裁剪层（v-model:visible） */
+		visible?: boolean
+		/** 裁剪图片地址；打开弹层时为空且 autoChoose=true 会自动拉起选图 */
+		src?: string
+		/** 打开弹层且未传 src 时是否自动拉起系统选图 */
+		autoChoose?: boolean
+		/** 裁剪框形状 */
+		shape?: XqAvatarCropperShape
+		/** 裁剪框边长，数字按 px，字符串支持百分比（相对屏幕短边）与 px */
+		cropSize?: number | string
+		/** 导出格式 */
+		exportFormat?: XqAvatarCropperExportFormat
+		/** jpeg 导出质量 0-1，仅 jpeg 生效 */
+		quality?: number
+		/** 导出图片边长（px） */
+		exportSize?: number
+		/** 导出图填充底色，空串为透明；jpeg 务必设置 */
+		exportBgColor?: string
+		/** 遮罩颜色，建议传 rgba */
+		maskColor?: string
+		/** 裁剪框边框颜色，空串为白色 */
+		borderColor?: string
+		/** 是否显示九宫格参考线 */
+		showGrid?: boolean
+		/** 标题文案，空串回退内置文案 */
+		title?: string
+		/** 取消按钮文案，空串回退内置文案 */
+		cancelText?: string
+		/** 是否显示保存按钮（确定裁剪后出现：Web 下载 / App 与小程序写入相册） */
+		showSave?: boolean
+		/** 保存按钮文案，空串回退内置文案 */
+		saveText?: string
+		/** 确定按钮（把当前取景固化为新图，可继续裁剪）文案，空串回退内置文案 */
+		okText?: string
+		/** 上一步按钮（回退到上一次确定前）文案，空串回退内置文案 */
+		backText?: string
+		/** 完成按钮（结束整个流程并回传结果）文案，空串回退内置文案 */
+		confirmText?: string
+		/** 重选按钮文案，空串回退内置文案 */
+		rechooseText?: string
+		/** 层级 */
+		zIndex?: number | string
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		visible: false,
+		src: '',
+		autoChoose: true,
+		shape: 'circle',
+		cropSize: '70%',
+		exportFormat: 'png',
+		quality: 0.9,
+		exportSize: 300,
+		exportBgColor: '',
+		maskColor: 'rgba(0, 0, 0, 0.55)',
+		borderColor: '',
+		showGrid: true,
+		showSave: true,
+		saveText: '',
+		title: '',
+		cancelText: '',
+		okText: '',
+		backText: '',
+		confirmText: '',
+		rechooseText: '',
+		zIndex: 10075,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:visible', value: boolean): void
+		/** 选图成功，回传临时文件路径 */
+		(e: 'choose', path: string): void
+		(e: 'cancel'): void
+		/** 点击完成（整个裁剪流程结束）时触发，回传最终结果 base64 dataURL */
+		(e: 'confirm', image: string): void
+		/**
+		 * 保存完成时触发。ok 为是否成功；reason 为结果类型：
+		 * saved / empty / denied（拒绝相册授权且未开启）/ cancel / unsupported / error
+		 */
+		(e: 'save', ok: boolean, reason: XqAvatarCropperSaveReason): void
+	}>()
+
+	const { t } = useLocale('xqAvatarCropper')
+
+	const instance = getCurrentInstance()
+	const proxy = instance?.proxy ?? null
+	/** canvas id 需全局唯一，避免同页多个裁剪层互相命中 */
+	const uid = `xq-avatar-cropper-${Date.now()}-${Math.floor(Math.random() * 100000)}`
+	const mainCanvasId = `${uid}-main`
+	const exportCanvasId = `${uid}-export`
+
+	const clampNum = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
+
+	/** 可见窗口：visible=false 时立即收回（重开重走测量与画布初始化） */
+	const rendered = ref(false)
+	/** 裁剪阶段：crop 调整取景中；confirmed 至少确定过一次（图已被裁剪结果替换，可继续裁 / 上一步 / 保存 / 完成） */
+	const phase = ref<'crop' | 'confirmed'>('crop')
+	const activeSrc = ref('')
+	const imgW = ref(0)
+	const imgH = ref(0)
+	const viewW = ref(0)
+	const viewH = ref(0)
+	/** 图片显示状态：scale 为屏幕缩放，ox/oy 为图片左上角在视口中的位置 */
+	const scale = ref(1)
+	const ox = ref(0)
+	const oy = ref(0)
+	/** 弹层左上角在视口中的位置，触摸坐标需减去它才是视口内坐标 */
+	const stageLeft = ref(0)
+	const stageTop = ref(0)
+
+	/**
+	 * 可绘制图片对象的最小结构（跨端）：
+	 * Web 为 HTMLImageElement，小程序 / App 为 CanvasContext.createImage() 返回的 CanvasImage；
+	 * 两者都可作为 drawImage 的第一参数。
+	 */
+	/**
+	 * CanvasContext.createImage() 返回的图片对象（小程序 / App 端）。
+	 * 它与 Web 端的 HTMLImageElement 都满足 drawImage 的第一参数类型 CanvasImageSource。
+	 */
+	type UniCanvasImage = HTMLImageElement & {
+		src: string
+		onload: ((ev?: Event) => void) | null
+		onerror: ((ev?: Event) => void) | null
+	}
+
+	/** 图片可绘制对象 */
+	/** 可绘制图片：Web 为 HTMLImageElement，小程序 / App 为 UniCanvasImage */
+	let drawable: CanvasImageSource | null = null
+	/** drawable 的就绪 Promise：每次载图 / 确定都会重设，导出前 await 它保证拿到已加载的图片对象 */
+	let drawableReady: Promise<CanvasImageSource | null> = Promise.resolve(null)
+	/** 裁剪历史栈：每次「确定」把结果 base64 压栈；上一步弹出栈顶 */
+	let appliedStack: string[] = []
+	/** 本轮流程的原始图地址（重选成功或第一次载入时记录，栈清空回退时恢复） */
+	let initialSrc = ''
+	let mainCtx: CanvasRenderingContext2D | null = null
+	let mainContext: CanvasContext | null = null
+	let mainCanvas: UniCanvasElement | null = null
+	let exportCtx: CanvasRenderingContext2D | null = null
+	let exportContext: CanvasContext | null = null
+	let exportCanvas: UniCanvasElement | null = null
+	let dpr = 1
+
+	/** 拖拽 / 双指捏合状态 */
+	let dragging = false
+	let dragLastX = 0
+	let dragLastY = 0
+	let pinchDist = 0
+	let pinchScale = 0
+	let pinchX = 0
+	let pinchY = 0
+	let pinchOx = 0
+	let pinchOy = 0
+	/** Web 鼠标拖拽与滚轮监听句柄 */
+	let mouseDragging = false
+	let mouseLastX = 0
+	let mouseLastY = 0
+	let mouseBound = false
+
+	const titleText = computed<string>(() => (props.title !== '' ? props.title : t('title')))
+	const cancelLabel = computed<string>(() => (props.cancelText !== '' ? props.cancelText : t('cancelText')))
+	const confirmLabel = computed<string>(() => (props.confirmText !== '' ? props.confirmText : t('confirmText')))
+	const okLabel = computed<string>(() => (props.okText !== '' ? props.okText : t('okText')))
+	const backLabel = computed<string>(() => (props.backText !== '' ? props.backText : t('backText')))
+	const saveLabel = computed<string>(() => (props.saveText !== '' ? props.saveText : t('saveText')))
+	const rechooseLabel = computed<string>(() => (props.rechooseText !== '' ? props.rechooseText : t('rechooseText')))
+
+	const rootClasses = computed<string>(() => ['xq-avatar-cropper', props.customClass].filter(Boolean).join(' '))
+
+	const rootStyle = computed<string>(() => `z-index: ${props.zIndex};${props.customStyle !== '' ? ` ${props.customStyle}` : ''}`)
+
+	/** 裁剪框边长（px），始终以屏幕短边为上限 */
+	const cropPx = computed<number>(() => {
+		if (viewW.value <= 0 || viewH.value <= 0) return 0
+		const minSide = Math.min(viewW.value, viewH.value)
+		const raw = props.cropSize
+		if (typeof raw === 'number') return clampNum(Math.round(raw), 40, minSide)
+		const str = String(raw).trim()
+		if (str.endsWith('%')) {
+			const pct = Number.parseFloat(str)
+			if (Number.isNaN(pct)) return Math.round(minSide * 0.7)
+			return clampNum(Math.round((minSide * pct) / 100), 40, minSide)
+		}
+		const px = Number.parseFloat(str)
+		if (Number.isNaN(px)) return Math.round(minSide * 0.7)
+		return clampNum(Math.round(px), 40, minSide)
+	})
+
+	/** 裁剪框中心固定在视口中心 */
+	const cx = computed<number>(() => viewW.value / 2)
+	const cy = computed<number>(() => viewH.value / 2)
+
+	/** 最小缩放：保证图片盖满裁剪框（不露黑边） */
+	const scaleMin = computed<number>(() => {
+		if (imgW.value <= 0 || imgH.value <= 0 || cropPx.value <= 0) return 1
+		return Math.max(cropPx.value / imgW.value, cropPx.value / imgH.value)
+	})
+
+	const scaleMax = computed<number>(() => scaleMin.value * 8)
+
+	const imageStyle = computed<string>(() => {
+		return `left: ${ox.value}px; top: ${oy.value}px; width: ${imgW.value * scale.value}px; height: ${imgH.value * scale.value}px;`
+	})
+
+	const exportStyle = computed<string>(() => {
+		const size = Math.max(1, Math.round(props.exportSize))
+		return `width: ${size}px; height: ${size}px;`
+	})
+
+	/**
+	 * H5 的 selectorQuery 返回页面内容坐标，比视口坐标恒定小 windowTop（导航栏高）；
+	 * 而 touch.clientX/Y 是视口坐标。两者相减前先把 rect 修正到视口口径。
+	 * App / 小程序端 windowTop 为 0，不做修正。
+	 */
+	const viewportOffset = (): number => {
+		try {
+			const info = uni.getWindowInfo()
+			return info.windowTop > 0 ? info.windowTop : 0
+		} catch (e) {
+			return 0
+		}
+	}
+
+	/** 测量弹层尺寸与视口口径位置；量不到时回退窗口尺寸 */
+	const measureStage = (): Promise<void> => {
+		return new Promise((resolve) => {
+			getRect('.xq-avatar-cropper', instance)
+				.then((rect) => {
+					if (rect && !Array.isArray(rect) && rect.width > 0 && rect.height > 0) {
+						const offset = viewportOffset()
+						viewW.value = rect.width
+						viewH.value = rect.height
+						stageLeft.value = rect.left
+						stageTop.value = rect.top + offset
+						resolve()
+						return
+					}
+					try {
+						const info = uni.getWindowInfo()
+						viewW.value = info.windowWidth
+						viewH.value = info.windowHeight
+					} catch (e) {
+						// 保留 0：render 会跳过
+					}
+					resolve()
+				})
+				.catch(() => resolve())
+		})
+	}
+
+	/** 取真实画布元素：2d 上下文自带 canvas（W3C 标准），兜底 CanvasContext.canvas */
+	const resolveCanvasElement = (context: CanvasContext, context2d: CanvasRenderingContext2D): UniCanvasElement | null => {
+		const fromCtx = (context2d as unknown as { canvas?: UniCanvasElement }).canvas ?? null
+		if (fromCtx !== null) return fromCtx
+		return (context as unknown as { canvas?: UniCanvasElement }).canvas ?? null
+	}
+
+	const setupCanvases = (): void => {
+		if (proxy === null || typeof uni.createCanvasContextAsync !== 'function') return
+		uni.createCanvasContextAsync({
+			id: mainCanvasId,
+			component: proxy,
+			success: (context) => {
+				const context2d = context.getContext('2d')
+				if (context2d == null) return
+				mainContext = context
+				mainCtx = context2d
+				mainCanvas = resolveCanvasElement(context, context2d)
+				dpr = clampNum(uni.getDeviceInfo().devicePixelRatio ?? 1, 1, 3)
+				if (mainCanvas !== null) {
+					mainCanvas.width = Math.round(viewW.value * dpr)
+					mainCanvas.height = Math.round(viewH.value * dpr)
+				}
+				render()
+			},
+			fail: () => {},
+		})
+		uni.createCanvasContextAsync({
+			id: exportCanvasId,
+			component: proxy,
+			success: (context) => {
+				const context2d = context.getContext('2d')
+				if (context2d == null) return
+				exportContext = context
+				exportCtx = context2d
+				exportCanvas = resolveCanvasElement(context, context2d)
+				const size = Math.max(1, Math.round(props.exportSize))
+				if (exportCanvas !== null) {
+					exportCanvas.width = size
+					exportCanvas.height = size
+				}
+			},
+			fail: () => {},
+		})
+	}
+
+	/** 全量重绘：遮罩挖孔 → 参考线 → 边框 */
+	const render = (): void => {
+		const c = mainCtx
+		if (c === null || viewW.value <= 0 || viewH.value <= 0) return
+		const pw = mainCanvas !== null ? mainCanvas.width : Math.round(viewW.value * dpr)
+		const ph = mainCanvas !== null ? mainCanvas.height : Math.round(viewH.value * dpr)
+		c.setTransform(1, 0, 0, 1, 0, 0)
+		c.clearRect(0, 0, pw, ph)
+		c.scale(dpr, dpr)
+		const m = cropPx.value
+		if (m <= 0) return
+		const left = cx.value - m / 2
+		const top = cy.value - m / 2
+		// 遮罩挖孔：圆形用「整屏矩形 + 逆向圆弧」单次填充（nonzero 环绕挖洞），方形用四块不重叠矩形
+		c.fillStyle = props.maskColor
+		if (props.shape === 'circle') {
+			c.beginPath()
+			c.rect(0, 0, viewW.value, viewH.value)
+			c.arc(cx.value, cy.value, m / 2, 0, Math.PI * 2, true)
+			c.fill()
+		} else {
+			c.fillRect(0, 0, viewW.value, top)
+			c.fillRect(0, top + m, viewW.value, viewH.value - top - m)
+			c.fillRect(0, top, left, m)
+			c.fillRect(left + m, top, viewW.value - left - m, m)
+		}
+		// 九宫格参考线
+		if (props.showGrid) {
+			c.strokeStyle = 'rgba(255, 255, 255, 0.35)'
+			c.lineWidth = 1
+			c.beginPath()
+			c.moveTo(left + m / 3, top)
+			c.lineTo(left + m / 3, top + m)
+			c.moveTo(left + (m * 2) / 3, top)
+			c.lineTo(left + (m * 2) / 3, top + m)
+			c.moveTo(left, top + m / 3)
+			c.lineTo(left + m, top + m / 3)
+			c.moveTo(left, top + (m * 2) / 3)
+			c.lineTo(left + m, top + (m * 2) / 3)
+			c.stroke()
+		}
+		// 裁剪框边框
+		c.strokeStyle = props.borderColor === '' ? '#ffffff' : props.borderColor
+		c.lineWidth = 2
+		c.beginPath()
+		if (props.shape === 'circle') {
+			c.arc(cx.value, cy.value, m / 2, 0, Math.PI * 2, false)
+		} else {
+			c.rect(left, top, m, m)
+		}
+		c.stroke()
+	}
+
+	/** 位置钳制：图片必须盖满整个裁剪框 */
+	const clampAll = (): void => {
+		const m = cropPx.value
+		if (m <= 0 || imgW.value <= 0 || imgH.value <= 0) return
+		const minX = cx.value + m / 2 - imgW.value * scale.value
+		const maxX = cx.value - m / 2
+		ox.value = Math.min(Math.max(ox.value, minX), maxX)
+		const minY = cy.value + m / 2 - imgH.value * scale.value
+		const maxY = cy.value - m / 2
+		oy.value = Math.min(Math.max(oy.value, minY), maxY)
+	}
+
+	/** 以 (anchorX, anchorY) 为锚点缩放到 s：锚点下的图像点保持不动 */
+	const applyScale = (s: number, anchorX: number, anchorY: number): void => {
+		if (imgW.value <= 0 || imgH.value <= 0) return
+		const ns = clampNum(s, scaleMin.value, scaleMax.value)
+		const ratio = ns / scale.value
+		ox.value = anchorX - (anchorX - ox.value) * ratio
+		oy.value = anchorY - (anchorY - oy.value) * ratio
+		scale.value = ns
+		clampAll()
+		render()
+	}
+
+	/** 图片加载后初始布局：最小缩放盖满裁剪框并居中 */
+	const layoutIfReady = (): void => {
+		if (viewW.value <= 0 || imgW.value <= 0 || imgH.value <= 0) return
+		scale.value = scaleMin.value
+		ox.value = cx.value - (imgW.value * scale.value) / 2
+		oy.value = cy.value - (imgH.value * scale.value) / 2
+		clampAll()
+		render()
+	}
+
+	const firstTouch = (event: TouchEvent): Touch | null => {
+		if (event.touches && event.touches.length > 0) return event.touches[0]
+		if (event.changedTouches && event.changedTouches.length > 0) return event.changedTouches[0]
+		return null
+	}
+
+	const onTouchStart = (event: TouchEvent): void => {
+		if (imgW.value <= 0 || imgH.value <= 0) return
+		const touches = event.touches
+		if (touches && touches.length >= 2) {
+			// 双指：锁定捏合基线，捏合中心锚定
+			const t1 = touches[0]
+			const t2 = touches[1]
+			if (t1 == null || t2 == null) return
+			dragging = false
+			const dx = t2.clientX - t1.clientX
+			const dy = t2.clientY - t1.clientY
+			pinchDist = Math.sqrt(dx * dx + dy * dy)
+			pinchScale = scale.value
+			pinchX = (t1.clientX + t2.clientX) / 2 - stageLeft.value
+			pinchY = (t1.clientY + t2.clientY) / 2 - stageTop.value
+			pinchOx = ox.value
+			pinchOy = oy.value
+			return
+		}
+		const touch = firstTouch(event)
+		if (touch == null) return
+		dragging = true
+		dragLastX = touch.clientX
+		dragLastY = touch.clientY
+	}
+
+	const onTouchMove = (event: TouchEvent): void => {
+		if (imgW.value <= 0 || imgH.value <= 0) return
+		const touches = event.touches
+		if (touches && touches.length >= 2 && pinchDist > 0) {
+			const t1 = touches[0]
+			const t2 = touches[1]
+			if (t1 == null || t2 == null) return
+			const dx = t2.clientX - t1.clientX
+			const dy = t2.clientY - t1.clientY
+			const dist = Math.sqrt(dx * dx + dy * dy)
+			if (dist <= 0) return
+			const s = (pinchScale * dist) / pinchDist
+			// 捏合过程中锚点固定在起始捏合中心
+			applyScale(s, pinchX, pinchY)
+			return
+		}
+		const touch = firstTouch(event)
+		if (touch == null) return
+		if (!dragging) return
+		const dx = touch.clientX - dragLastX
+		const dy = touch.clientY - dragLastY
+		dragLastX = touch.clientX
+		dragLastY = touch.clientY
+		ox.value += dx
+		oy.value += dy
+		clampAll()
+		render()
+	}
+
+	const onTouchEnd = (event: TouchEvent): void => {
+		const touches = event.touches
+		if (touches && touches.length >= 2) return
+		// 剩余单指重新作为拖拽基线，避免跳变
+		pinchDist = 0
+		const touch = firstTouch(event)
+		if (touch != null && touches && touches.length === 1) {
+			dragging = true
+			dragLastX = touch.clientX
+			dragLastY = touch.clientY
+			return
+		}
+		dragging = false
+	}
+
+	/** 系统选图：成功后重置历史并载入新图；取消且无图时收起弹层 */
+	const choose = (): void => {
+		uni.chooseImage({
+			count: 1,
+			sizeType: ['compressed'],
+			success: (res) => {
+				const paths = res.tempFilePaths
+				const path = paths && paths.length > 0 ? paths[0] : ''
+				if (path === '') return
+				initialSrc = path
+				appliedStack = []
+				phase.value = 'crop'
+				activeSrc.value = path
+				emit('choose', path)
+				loadImage(path)
+			},
+			fail: () => {
+				if (imgW.value <= 0) {
+					emit('update:visible', false)
+					emit('cancel')
+				}
+			},
+		})
+	}
+
+	/**
+	 * 非 Web 端把路径 / dataURL 升级为可 drawImage 的 Image 对象。
+	 * uni-app x 的 drawImage 只接受 CanvasContext.createImage() 创建的 Image（App-Android 4.25+），
+	 * 不接受路径字符串——直接传字符串会静默画不出图（导出空白）。
+	 */
+	const upgradeImage = (src: string): Promise<UniCanvasImage | string> => {
+		return new Promise((resolve) => {
+			const ctx = exportContext ?? mainContext
+			if (ctx === null) {
+				resolve(src)
+				return
+			}
+			try {
+				const c = ctx as unknown as { createImage?: () => UniCanvasImage }
+				if (typeof c.createImage !== 'function') {
+					resolve(src)
+					return
+				}
+				const img = c.createImage()
+				img.onload = () => resolve(img)
+				img.onerror = () => resolve(src)
+				img.src = src
+			} catch (e) {
+				resolve(src)
+			}
+		})
+	}
+
+	/** 载入图片：Web 走 DOM Image；其他端 getImageInfo 拿尺寸后再升级为 Image 对象 */
+	const loadImage = (src: string): void => {
+		// 同步换源：防止尺寸已变为原图而 <image> 仍渲染旧图（旧图被按新宽高拉伸）
+		activeSrc.value = src
+		imgW.value = 0
+		imgH.value = 0
+		drawable = null
+		// #ifdef WEB
+		drawableReady = new Promise((res) => {
+			const img = new Image()
+			img.crossOrigin = 'anonymous'
+			img.onload = () => {
+				imgW.value = img.naturalWidth > 0 ? img.naturalWidth : 1
+				imgH.value = img.naturalHeight > 0 ? img.naturalHeight : 1
+				drawable = img
+				layoutIfReady()
+				res(img)
+			}
+			img.onerror = () => {
+				drawable = null
+				res(null)
+			}
+			img.src = src
+		})
+		// #endif
+		// #ifndef WEB
+		drawableReady = new Promise((res) => {
+			uni.getImageInfo({
+				src,
+				success: (info) => {
+					imgW.value = info.width > 0 ? info.width : 1
+					imgH.value = info.height > 0 ? info.height : 1
+					layoutIfReady()
+					upgradeImage(src).then((imgObj) => {
+						// upgradeImage 失败时回退为 src 字符串，此时 drawable 置空（不能直接画字符串）
+						drawable = typeof imgObj === 'string' ? null : imgObj
+						res(drawable)
+					})
+				},
+				fail: () => {
+					drawable = null
+					res(null)
+				},
+			})
+		})
+		// #endif
+	}
+
+	/** 把一次「确定」的裁剪结果（dataURL，边长 = exportSize）作为新源图展示 */
+	const applyResult = (dataUrl: string): void => {
+		const size = Math.max(1, Math.round(props.exportSize))
+		imgW.value = size
+		imgH.value = size
+		activeSrc.value = dataUrl
+		drawable = null
+		// #ifdef WEB
+		drawableReady = new Promise((res) => {
+			const img = new Image()
+			img.onload = () => {
+				drawable = img
+				layoutIfReady()
+				res(img)
+			}
+			img.onerror = () => {
+				res(null)
+			}
+			img.src = dataUrl
+		})
+		// #endif
+		// #ifndef WEB
+		drawableReady = upgradeImage(dataUrl).then((imgObj) => {
+			// 与载图路径一致：回退为字符串时 drawable 置空
+			drawable = typeof imgObj === 'string' ? null : imgObj
+			layoutIfReady()
+			return drawable
+		})
+		// #endif
+		layoutIfReady()
+	}
+
+	/** 确定裁剪：把当前取景固化为新图（压入历史栈，可继续裁剪 / 上一步回退） */
+	const applyCrop = async (): Promise<void> => {
+		const ready = await drawableReady
+		if (ready === null) return
+		drawable = ready
+		const image = crop()
+		if (image === '') return
+		appliedStack.push(image)
+		phase.value = 'confirmed'
+		applyResult(image)
+	}
+
+	const onApply = (): void => {
+		applyCrop()
+	}
+
+	/** 上一步：弹出栈顶回到上一次确定前；栈空则回到本轮原始图 */
+	const onBack = (): void => {
+		if (appliedStack.length === 0) return
+		appliedStack.pop()
+		if (appliedStack.length > 0) {
+			phase.value = 'confirmed'
+			applyResult(appliedStack[appliedStack.length - 1])
+		} else {
+			phase.value = 'crop'
+			if (initialSrc !== '') loadImage(initialSrc)
+		}
+	}
+
+	/** 最终输出：确定过则取最后一次确定的图（当前显示图），否则按当前取景裁剪 */
+	const finalizeImage = (): string => {
+		if (phase.value === 'confirmed' && appliedStack.length > 0) {
+			return appliedStack[appliedStack.length - 1]
+		}
+		return crop()
+	}
+
+	/** 按当前裁剪框导出 base64 dataURL；无图或画布未就绪返回空串。圆形导出带透明角（png）或背景色角（jpeg） */
+	const crop = (): string => {
+		if (drawable === null || imgW.value <= 0 || imgH.value <= 0) return ''
+		const c = exportCtx
+		if (c === null) return ''
+		const m = cropPx.value
+		if (m <= 0) return ''
+		const size = Math.max(1, Math.round(props.exportSize))
+		const s = scale.value
+		const sx = (cx.value - m / 2 - ox.value) / s
+		const sy = (cy.value - m / 2 - oy.value) / s
+		const sw = m / s
+		c.setTransform(1, 0, 0, 1, 0, 0)
+		c.clearRect(0, 0, size, size)
+		// 背景整体铺：圆形时四角落在 clip 外，png 保持透明、jpeg 呈现背景色
+		if (props.exportBgColor !== '') {
+			c.fillStyle = props.exportBgColor
+			c.fillRect(0, 0, size, size)
+		}
+		c.save()
+		if (props.shape === 'circle') {
+			c.beginPath()
+			c.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2, false)
+			c.clip()
+		}
+		try {
+			c.drawImage(drawable, sx, sy, sw, sw, 0, 0, size, size)
+		} catch (e) {
+			c.restore()
+			return ''
+		}
+		c.restore()
+		const mime = props.exportFormat === 'jpeg' ? 'image/jpeg' : 'image/png'
+		const quality = props.exportFormat === 'jpeg' ? clampNum(props.quality, 0, 1) : undefined
+		try {
+			if (exportCanvas !== null) return exportCanvas.toDataURL(mime, quality)
+			if (exportContext !== null) return exportContext.toDataURL()
+		} catch (e) {
+			return ''
+		}
+		return ''
+	}
+
+	const reset = (): void => {
+		layoutIfReady()
+	}
+
+	/** 按钮缩放：以裁剪框中心为锚点 */
+	const zoomBy = (ratio: number): void => {
+		applyScale(scale.value * ratio, cx.value, cy.value)
+	}
+
+	const onCancel = (): void => {
+		emit('update:visible', false)
+		emit('cancel')
+	}
+
+	const onZoomIn = (): void => {
+		zoomBy(1.25)
+	}
+
+	const onZoomOut = (): void => {
+		zoomBy(0.8)
+	}
+
+	const onConfirm = (): void => {
+		const image = finalizeImage()
+		if (image === '') return
+		emit('confirm', image)
+		emit('update:visible', false)
+	}
+
+	const onSave = (): void => {
+		save()
+	}
+
+	/** 保存文件名：按导出格式给扩展名 */
+	const saveFileName = (): string => {
+		const ext = props.exportFormat === 'jpeg' ? 'jpg' : 'png'
+		return `xq-avatar-cropper-${Date.now()}.${ext}`
+	}
+
+	/**
+	 * 保存裁剪结果：Web 下载文件，App / 小程序写入相册。
+	 * 各端实现走条件编译分别赋值（声明一次，避免测试环境双分支重复声明）。
+	 */
+	let save: () => Promise<boolean>
+
+	// #ifdef WEB
+	/** Web：dataURL → Blob → a[download] 触发浏览器下载（iOS Safari 旧版 download 支持不全，会退化为打开图片） */
+	save = (): Promise<boolean> => {
+		return new Promise((resolve) => {
+			const finish = (ok: boolean, reason: XqAvatarCropperSaveReason): void => {
+				emit('save', ok, reason)
+				resolve(ok)
+			}
+			const image = finalizeImage()
+			if (image === '') {
+				finish(false, 'empty')
+				return
+			}
+			try {
+				const head = image.slice(0, image.indexOf(','))
+				const body = image.slice(image.indexOf(',') + 1)
+				const mime = head.slice(5).split(';')[0] || 'image/png'
+				const bin = atob(body)
+				const bytes = new Uint8Array(bin.length)
+				for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+				const blob = new Blob([bytes], { type: mime })
+				const url = URL.createObjectURL(blob)
+				const a = document.createElement('a')
+				a.href = url
+				a.download = saveFileName()
+				document.body.appendChild(a)
+				a.click()
+				document.body.removeChild(a)
+				setTimeout(() => {
+					URL.revokeObjectURL(url)
+				}, 3000)
+				finish(true, 'saved')
+			} catch (e) {
+				finish(false, 'error')
+			}
+		})
+	}
+	// #endif
+	// #ifndef WEB
+	/**
+	 * App / 小程序：base64 写入用户数据目录临时文件 → 相册。
+	 * 小程序端经 saveImageToAlbum 处理授权三态：已授权 / 未询问过直接保存（后者由接口拉起授权弹窗），
+	 * 已拒绝则引导去微信设置页开启，返回后自动续存。
+	 */
+	save = (): Promise<boolean> => {
+		return new Promise((resolve) => {
+			const finish = (ok: boolean, reason: XqAvatarCropperSaveReason): void => {
+				emit('save', ok, reason)
+				resolve(ok)
+			}
+			const image = finalizeImage()
+			if (image === '') {
+				finish(false, 'empty')
+				return
+			}
+			const uniX = uni as unknown as { env?: { USER_DATA_PATH?: string } }
+			const baseDir = uniX.env?.USER_DATA_PATH ?? ''
+			if (baseDir === '') {
+				finish(false, 'error')
+				return
+			}
+			const base64 = image.indexOf(',') >= 0 ? image.slice(image.indexOf(',') + 1) : image
+			const filePath = `${baseDir}/${saveFileName()}`
+			try {
+				const fsm = uni.getFileSystemManager()
+				fsm.writeFile({
+					filePath,
+					data: base64,
+					encoding: 'base64',
+					success: () => {
+						saveImageToAlbum({ filePath, denyText: t('albumDenied') })
+							.then((res) => {
+								if (res.ok) {
+									finish(true, 'saved')
+									return
+								}
+								// 用户拒绝授权且未去设置页开启：给出提示而不是静默失败
+								if (res.reason === 'denied' || res.reason === 'cancel') {
+									uni.showToast({ title: t('albumDenied'), icon: 'none' })
+								}
+								finish(false, res.reason)
+							})
+							.catch(() => finish(false, 'error'))
+					},
+					fail: () => finish(false, 'error'),
+				})
+			} catch (e) {
+				finish(false, 'error')
+			}
+		})
+	}
+	// #endif
+
+	/** 打开：渲染 → 测量 → 初始化画布 → 载图或自动选图（历史栈清空、阶段回到裁剪态） */
+	const open = (): void => {
+		rendered.value = true
+		phase.value = 'crop'
+		appliedStack = []
+		initialSrc = props.src
+		activeSrc.value = props.src
+		if (activeSrc.value !== '') loadImage(activeSrc.value)
+		nextTick(() => {
+			measureStage().then(() => {
+				setupCanvases()
+				layoutIfReady()
+				if (activeSrc.value === '' && props.autoChoose) choose()
+			})
+		})
+		// #ifdef WEB
+		bindWebListeners()
+		// #endif
+	}
+
+	const close = (): void => {
+		rendered.value = false
+		mainCtx = null
+		mainContext = null
+		mainCanvas = null
+		exportCtx = null
+		exportContext = null
+		exportCanvas = null
+		dragging = false
+		pinchDist = 0
+		// #ifdef WEB
+		unbindWebListeners()
+		// #endif
+	}
+
+	// #ifdef WEB
+	const onWheel = (e: WheelEvent): void => {
+		e.preventDefault()
+		zoomBy(e.deltaY > 0 ? 0.9 : 1.1)
+	}
+
+	const onMouseMove = (e: MouseEvent): void => {
+		if (!mouseDragging) return
+		const dx = e.clientX - mouseLastX
+		const dy = e.clientY - mouseLastY
+		mouseLastX = e.clientX
+		mouseLastY = e.clientY
+		ox.value += dx
+		oy.value += dy
+		clampAll()
+		render()
+	}
+
+	const onMouseUp = (): void => {
+		mouseDragging = false
+		document.removeEventListener('mousemove', onMouseMove)
+		document.removeEventListener('mouseup', onMouseUp)
+	}
+
+	const onMouseDown = (e: MouseEvent): void => {
+		if (imgW.value <= 0 || imgH.value <= 0) return
+		mouseDragging = true
+		mouseLastX = e.clientX
+		mouseLastY = e.clientY
+		document.addEventListener('mousemove', onMouseMove)
+		document.addEventListener('mouseup', onMouseUp)
+	}
+
+	const bindWebListeners = (): void => {
+		if (mouseBound) return
+		mouseBound = true
+		document.addEventListener('wheel', onWheel, { passive: false })
+	}
+
+	const unbindWebListeners = (): void => {
+		if (!mouseBound) return
+		mouseBound = false
+		document.removeEventListener('wheel', onWheel)
+		onMouseUp()
+	}
+	// #endif
+
+	watch(
+		() => props.visible,
+		(value) => {
+			if (value) open()
+			else close()
+		},
+		{ immediate: true },
+	)
+
+	watch(
+		() => props.src,
+		(value) => {
+			if (rendered.value && value !== '' && value !== activeSrc.value) {
+				initialSrc = value
+				appliedStack = []
+				phase.value = 'crop'
+				activeSrc.value = value
+				loadImage(value)
+			}
+		},
+	)
+
+	onBeforeUnmount(() => {
+		// #ifdef WEB
+		unbindWebListeners()
+		// #endif
+		mainCtx = null
+		mainContext = null
+		mainCanvas = null
+		exportCtx = null
+		exportContext = null
+		exportCanvas = null
+	})
+
+	defineExpose({ choose, reset, crop, save } as XqAvatarCropperExpose)
+</script>
+
+<style lang="scss">
+	.xq-avatar-cropper {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		overflow: hidden;
+		background-color: #000000;
+	}
+
+	.xq-avatar-cropper__image {
+		position: absolute;
+	}
+
+	.xq-avatar-cropper__canvas {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+	}
+
+	.xq-avatar-cropper__gestures {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+	}
+
+	.xq-avatar-cropper__header {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		padding-top: 14px;
+		padding-bottom: 14px;
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+		pointer-events: none;
+	}
+
+	.xq-avatar-cropper__title {
+		font-size: var(--xq-font-size-base, 14px);
+		color: #ffffff;
+	}
+
+	.xq-avatar-cropper__footer {
+		position: absolute;
+		bottom: 0;
+		left: 0;
+		width: 100%;
+		box-sizing: border-box;
+		padding: 12px 16px;
+		padding-bottom: calc(24px + env(safe-area-inset-bottom));
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+
+	.xq-avatar-cropper__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	/* 裁剪态第二行只有「确定」一个按钮，居中显示 */
+	.xq-avatar-cropper__row--center {
+		justify-content: center;
+	}
+
+	.xq-avatar-cropper__btn {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		height: 36px;
+		padding: 0 18px;
+		border-radius: 18px;
+		background-color: rgba(255, 255, 255, 0.12);
+	}
+
+	.xq-avatar-cropper__btn--hover {
+		opacity: 0.7;
+	}
+
+	.xq-avatar-cropper__btn--primary {
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-avatar-cropper__btn-text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: #ffffff;
+	}
+
+	.xq-avatar-cropper__btn-text--primary {
+		color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	/* 缩放组：胶囊分段的圆形 − / ＋，居中放置 */
+	.xq-avatar-cropper__zoom {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		height: 36px;
+		border-radius: 18px;
+		background-color: rgba(255, 255, 255, 0.12);
+	}
+
+	.xq-avatar-cropper__zoom-btn {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 44px;
+		height: 36px;
+	}
+
+	.xq-avatar-cropper__zoom-text {
+		font-size: 20px;
+		line-height: 1;
+		color: #ffffff;
+	}
+
+	.xq-avatar-cropper__zoom-divider {
+		width: 1px;
+		height: 16px;
+		background-color: rgba(255, 255, 255, 0.25);
+	}
+
+	/* 导出画布：移出屏幕，不参与显示 */
+	.xq-avatar-cropper__export {
+		position: absolute;
+		top: 0;
+		left: -9999px;
+	}
+</style>

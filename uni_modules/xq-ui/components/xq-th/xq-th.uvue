@@ -1,0 +1,224 @@
+<template>
+	<view :class="thClasses" :style="thStyle">
+		<view class="xq-table__th-content" :style="contentStyle" @click="onSortClick">
+			<slot></slot>
+			<view v-if="sortable" class="xq-table__sort">
+				<!-- 外部传入图标：升序 / 降序各一个；未排序时显示降序图标（未激活色） -->
+				<template v-if="hasCustomIcon">
+					<xq-icon v-if="order === 'asc'" :name="sortAscIcon" :size="sortIconSize" :color="sortIconColor" />
+					<xq-icon v-else :name="sortDescIcon" :size="sortIconSize" :color="sortIconColor" />
+				</template>
+				<!-- 默认：上下叠放两个实心三角，激活方向高亮 -->
+				<view v-else class="xq-table__sort-default">
+					<view :class="ascCaretClasses" :style="caretStyle"></view>
+					<view :class="descCaretClasses" :style="caretDownStyle"></view>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+import { computed, inject, onMounted, onUnmounted, ref } from 'vue'
+import type { XqTableAlign, XqTableProvide, XqTableSortOrder, XqThProvide } from '../xq-table/types'
+
+defineOptions({ name: 'xq-th' })
+
+interface Props {
+	/** 列宽（px）；未设置时跟随 flex 布局 */
+	width?: number
+	/** 最小列宽（px） */
+	minWidth?: number
+	/** 对齐方式 */
+	align?: XqTableAlign
+	/** 是否启用排序（点击循环：升序 → 降序 → 取消） */
+	sortable?: boolean
+	/** 排序字段名（sort-change 事件回传；程序化 sort(prop, order) 定位用） */
+	sortName?: string
+	/** 自定义升序图标（xq-icon 内置图标名或图片地址）；不传用默认双三角 */
+	sortAscIcon?: string
+	/** 自定义降序图标（xq-icon 内置图标名或图片地址）；不传用默认双三角 */
+	sortDescIcon?: string
+	/** 排序图标尺寸（px） */
+	sortIconSize?: number
+	/** 追加到根节点的类名 */
+	customClass?: string
+	/** 追加到根节点的内联样式 */
+	customStyle?: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+	width: 0,
+	minWidth: 0,
+	align: 'left',
+	sortable: false,
+	sortName: '',
+	sortAscIcon: '',
+	sortDescIcon: '',
+	sortIconSize: 12,
+	customClass: '',
+	customStyle: '',
+})
+
+const emit = defineEmits<{
+	(e: 'sort-change', prop: string, order: XqTableSortOrder): void
+}>()
+
+const table = inject<XqTableProvide | null>('xqTable', null)
+
+const order = ref<XqTableSortOrder>('')
+
+const setSortState = (next: XqTableSortOrder): void => {
+	order.value = next
+}
+
+const thContext = ref<XqThProvide>({
+	sortName: props.sortName,
+	setSortState,
+})
+
+onMounted(() => {
+	table?.registerTh(thContext.value)
+})
+
+onUnmounted(() => {
+	table?.unregisterTh(thContext.value)
+})
+
+const thClasses = computed<string>(() => {
+	const list = ['xq-table__th', `xq-table__th--${props.align}`]
+	if (props.customClass !== '') list.push(props.customClass)
+	return list.join(' ')
+})
+
+const thStyle = computed<string>(() => {
+	const styles: string[] = []
+	if (props.width > 0) styles.push(`width: ${props.width}px; flex-shrink: 0;`)
+	if (props.minWidth > 0) styles.push(`min-width: ${props.minWidth}px;`)
+	if (props.customStyle !== '') styles.push(props.customStyle)
+	return styles.join(' ')
+})
+
+const contentStyle = 'flex: 1; min-width: 0; overflow: hidden;'
+
+/** 外部至少传了一个图标即走自定义图标分支 */
+const hasCustomIcon = computed<boolean>(() => props.sortAscIcon !== '' || props.sortDescIcon !== '')
+
+/** 自定义图标的颜色：激活取主题色，未排序取提示色 */
+const sortIconColor = computed<string>(() => {
+	if (order.value === '') return 'var(--xq-text-color-tips, #909399)'
+	return 'var(--xq-color-primary, #4080ff)'
+})
+
+/** 三角边长（px）：按图标尺寸的 0.42 倍取整，与字号视觉对齐 */
+const caretSize = computed<number>(() => Math.max(4, Math.round(props.sortIconSize * 0.42)))
+
+const ascCaretClasses = computed<string>(() =>
+	['xq-table__caret', order.value === 'asc' ? 'xq-table__caret--on' : ''].filter(Boolean).join(' '),
+)
+
+const descCaretClasses = computed<string>(() =>
+	['xq-table__caret', 'xq-table__caret--down', order.value === 'desc' ? 'xq-table__caret--on' : ''].filter(Boolean).join(' '),
+)
+
+const caretStyle = computed<string>(() => {
+	const s = caretSize.value
+	const half = s / 2
+	return `border-left-width: ${half}px; border-right-width: ${half}px; border-bottom-width: ${s}px;`
+})
+
+const caretDownStyle = computed<string>(() => {
+	const s = caretSize.value
+	const half = s / 2
+	return `border-left-width: ${half}px; border-right-width: ${half}px; border-top-width: ${s}px;`
+})
+
+const onSortClick = (): void => {
+	if (!props.sortable) return
+	let next: XqTableSortOrder
+	if (order.value === '') next = 'asc'
+	else if (order.value === 'asc') next = 'desc'
+	else next = ''
+	setSortState(next)
+	table?.clearOtherSort(thContext.value)
+	const prop = props.sortName !== '' ? props.sortName : ''
+	table?.emitSortChange(prop, next)
+	emit('sort-change', prop, next)
+}
+</script>
+
+<style lang="scss">
+.xq-table__th {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	box-sizing: border-box;
+	padding: 10px 8px;
+}
+
+.xq-table__th--left {
+	justify-content: flex-start;
+}
+
+.xq-table__th--center {
+	justify-content: center;
+}
+
+.xq-table__th--right {
+	justify-content: flex-end;
+}
+
+.xq-table__th-content {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex: 1;
+	overflow: hidden;
+}
+
+.xq-table__sort {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	margin-left: 4px;
+}
+
+.xq-table__sort-default {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+}
+
+/* 实心三角：宽高为 0，靠 border 撑出形状 */
+.xq-table__caret {
+	width: 0;
+	height: 0;
+	border-top-width: 0;
+	border-right-width: 0;
+	border-bottom-width: 5px;
+	border-left-width: 5px;
+	border-top-style: solid;
+	border-right-style: solid;
+	border-bottom-style: solid;
+	border-left-style: solid;
+	border-top-color: transparent;
+	border-right-color: transparent;
+	border-left-color: transparent;
+	border-bottom-color: var(--xq-text-color-placeholder, #c0c4cc);
+}
+
+.xq-table__caret--down {
+	margin-top: 2px;
+	border-top-width: 5px;
+	border-bottom-width: 0;
+	border-top-color: var(--xq-text-color-placeholder, #c0c4cc);
+	border-bottom-color: transparent;
+}
+
+.xq-table__caret--on {
+	border-bottom-color: var(--xq-color-primary, #4080ff);
+	border-top-color: var(--xq-color-primary, #4080ff);
+}
+</style>

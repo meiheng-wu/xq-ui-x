@@ -1,0 +1,204 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<view v-if="type === 'ring'" :class="ringClasses" :style="colorStyle"></view>
+
+		<view v-else-if="type === 'bars'" class="xq-loading__bars">
+			<view class="xq-loading__bar xq-loading__bar--d0" :style="barStyle(0)"></view>
+			<view class="xq-loading__bar xq-loading__bar--d1" :style="barStyle(1)"></view>
+			<view class="xq-loading__bar xq-loading__bar--d2" :style="barStyle(2)"></view>
+		</view>
+
+		<view v-else class="xq-loading__dots">
+			<view class="xq-loading__dot xq-loading__dot--d0" :style="dotStyle(0)"></view>
+			<view class="xq-loading__dot xq-loading__dot--d1" :style="dotStyle(1)"></view>
+			<view class="xq-loading__dot xq-loading__dot--d2" :style="dotStyle(2)"></view>
+			<view class="xq-loading__dot xq-loading__dot--d3" :style="dotStyle(3)"></view>
+		</view>
+
+		<text v-if="text !== ''" :class="textClasses">{{ text }}</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import type { XqLoadingType } from './types'
+
+	defineOptions({ name: 'xq-loading' })
+
+	interface Props {
+		/** 图标类型 */
+		type?: XqLoadingType
+		/** 颜色，可传主题色名（primary 等）或任意色值 */
+		color?: string
+		/** 尺寸，数字按 px 处理 */
+		size?: string | number
+		/** 加载文案 */
+		text?: string
+		/** 文字排列方向 */
+		vertical?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		type: 'ring',
+		color: '',
+		size: 24,
+		text: '',
+		vertical: false,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const pxSize = computed<number>(() => (typeof props.size === 'number' ? props.size : 24))
+
+	const colorValue = computed<string>(() => {
+		if (props.color === '') return 'var(--xq-color-primary, #4080ff)'
+		return resolveThemeColor(props.color)
+	})
+
+	const colorStyle = computed<string>(() => {
+		return `width: ${pxSize.value}px; height: ${pxSize.value}px; border-color: ${colorValue.value}; border-top-color: rgba(0, 0, 0, 0);`
+	})
+
+	const barStyle = (_index: number): string => {
+		const h = Math.max(12, Math.round(pxSize.value * 0.7))
+		return `height: ${h}px; background-color: ${colorValue.value};`
+	}
+
+	const dotStyle = (_index: number): string => {
+		const s = Math.max(6, Math.round(pxSize.value / 4))
+		return `width: ${s}px; height: ${s}px; background-color: ${colorValue.value};`
+	}
+
+	const rootClasses = computed<string>(() => {
+		return [
+			'xq-loading',
+			props.vertical ? 'xq-loading--vertical' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const ringClasses = computed<string>(() => {
+		return ['xq-loading__ring'].join(' ')
+	})
+
+	const textClasses = computed<string>(() => {
+		return [
+			'xq-loading__text',
+			props.vertical ? 'xq-loading__text--vertical' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+</script>
+
+<style lang="scss">
+	.xq-loading {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-loading--vertical {
+		flex-direction: column;
+	}
+
+	.xq-loading__ring {
+		box-sizing: border-box;
+		border-width: 2px;
+		border-style: solid;
+		border-radius: var(--xq-border-radius-round, 999px);
+		animation: xq-loading-spin 0.8s linear infinite;
+	}
+
+	.xq-loading__bars {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-loading__bar {
+		width: 4px;
+		margin-right: 4px;
+		border-radius: var(--xq-border-radius-round, 999px);
+		animation: xq-loading-stretch 0.9s ease-in-out infinite;
+	}
+
+	.xq-loading__bar--d1 {
+		animation-delay: 0.15s;
+	}
+
+	.xq-loading__bar--d2 {
+		animation-delay: 0.3s;
+	}
+
+	.xq-loading__dots {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-loading__dot {
+		margin-right: 5px;
+		border-radius: var(--xq-border-radius-round, 999px);
+		animation: xq-loading-blink 1s ease-in-out infinite;
+	}
+
+	.xq-loading__dot--d1 {
+		animation-delay: 0.2s;
+	}
+
+	.xq-loading__dot--d2 {
+		animation-delay: 0.4s;
+	}
+
+	.xq-loading__dot--d3 {
+		animation-delay: 0.6s;
+	}
+
+	.xq-loading__text {
+		margin-left: 8px;
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.xq-loading__text--vertical {
+		margin-left: 0;
+		margin-top: 8px;
+	}
+
+	@keyframes xq-loading-spin {
+		from {
+			transform: rotate(0deg);
+		}
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+	@keyframes xq-loading-stretch {
+		0%,
+		100% {
+			transform: scaleY(0.5);
+		}
+		50% {
+			transform: scaleY(1);
+		}
+	}
+
+	@keyframes xq-loading-blink {
+		0%,
+		100% {
+			opacity: 0.25;
+		}
+		50% {
+			opacity: 1;
+		}
+	}
+</style>

@@ -1,0 +1,142 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle">
+		<xq-progress
+			type="circle"
+			:percentage="percentageValue"
+			:width="circleSize"
+			:stroke-width="circleStroke"
+			:color="fillColor"
+			:track-color="trackColorValue"
+			:show-text="showText && !hasDefaultSlot"
+		/>
+		<view v-if="hasDefaultSlot" class="xq-circle-progress__center">
+			<slot :percentage="percentageValue" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+
+	defineOptions({ name: 'xq-circle-progress' })
+
+	interface Props {
+		/** 圆环百分比 0-100；与 percentage 同时传时本属性优先 */
+		percent?: number
+		/** 圆环百分比 0-100（percentage 旧名，兼容保留） */
+		percentage?: number
+		/** 主题色：primary / success / warning / error / info，设置后覆盖 activeColor */
+		type?: string
+		/** 圆环激活部分颜色，主题色名或色值 */
+		activeColor?: string
+		/** 圆环激活部分颜色（color 旧名，兼容保留），activeColor 为空时生效 */
+		color?: string
+		/** 圆环底色，主题色名或色值 */
+		inactiveColor?: string
+		/** 圆环底色（trackColor 旧名，兼容保留），inactiveColor 为空时生效 */
+		trackColor?: string
+		/** 整个圆环的直径，单位 px */
+		width?: number
+		/** 圆环直径（size 旧名，兼容保留），大于 0 时优先于 width */
+		size?: number
+		/** 圆环线宽，单位 px */
+		borderWidth?: number
+		/** 圆环线宽（strokeWidth 旧名，兼容保留），大于 0 时优先于 borderWidth */
+		strokeWidth?: number
+		/** 组件背景色，默认透明 */
+		bgColor?: string
+		/** 未提供默认插槽时，是否在圆心显示百分比文字 */
+		showText?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		percent: 0,
+		percentage: 0,
+		type: '',
+		activeColor: '',
+		color: '',
+		inactiveColor: '',
+		trackColor: '',
+		width: 100,
+		size: 0,
+		borderWidth: 7,
+		strokeWidth: 0,
+		bgColor: '',
+		showText: true,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const slots = defineSlots<{ default?: (props: { percentage: number }) => unknown }>()
+	const hasDefaultSlot = computed<boolean>(() => slots.default !== undefined)
+
+	/** percent 优先，其次 percentage 旧名；统一钳制到 0-100 */
+	const percentageValue = computed<number>(() => {
+		const source = props.percent !== 0 ? props.percent : props.percentage
+		const value = Number(source)
+		if (Number.isNaN(value)) return 0
+		return Math.min(100, Math.max(0, value))
+	})
+
+	const circleSize = computed<number>(() => (props.size > 0 ? props.size : props.width > 0 ? props.width : 100))
+
+	const circleStroke = computed<number>(() => {
+		const value = props.strokeWidth > 0 ? props.strokeWidth : props.borderWidth
+		const max = circleSize.value / 2 - 1
+		const stroke = value > 0 ? value : 7
+		return Math.min(stroke, max > 1 ? max : 1)
+	})
+
+	/** type 主题优先，其次 activeColor，最后 color 旧名 */
+	const fillColor = computed<string>(() => {
+		if (props.type !== '') return props.type
+		if (props.activeColor !== '') return props.activeColor
+		if (props.color !== '') return props.color
+		return 'var(--xq-color-primary, #4080ff)'
+	})
+
+	const trackColorValue = computed<string>(() => {
+		if (props.inactiveColor !== '') return props.inactiveColor
+		if (props.trackColor !== '') return props.trackColor
+		return 'var(--xq-bg-color-gray-light, #f1f1f1)'
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-circle-progress', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		const list: string[] = [`width: ${circleSize.value}px`, `height: ${circleSize.value}px`]
+		if (props.bgColor !== '') list.push(`background-color: ${props.bgColor}`)
+		if (props.customStyle !== '') list.push(props.customStyle)
+		return `${list.join('; ')};`
+	})
+</script>
+
+<style lang="scss">
+	.xq-circle-progress {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		overflow: visible;
+	}
+
+	.xq-circle-progress__center {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+</style>

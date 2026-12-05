@@ -1,0 +1,75 @@
+<template>
+	<xq-modal
+		v-model="visible"
+		:title="titleText"
+		:content="content"
+		:show-cancel-button="true"
+		:confirm-text="confirmTextValue"
+		:z-index="zIndex"
+		:custom-class="customClass"
+		:custom-style="customStyle"
+		@cancel="onCancel"
+		@confirm="onConfirm"
+	/>
+</template>
+
+<script setup lang="ts">
+	import { computed, onMounted, ref } from 'vue'
+	import XqModal from '../xq-modal/xq-modal.uvue'
+	import { useLocale } from '../../libs/hooks/useLocale'
+
+	defineOptions({ name: 'xq-full-screen' })
+
+	interface Props {
+		/** 是否显示弹窗（仅初始化时读取；之后修改需重新挂载，如配合 v-if） */
+		show?: boolean
+		/** 弹窗标题；留空取内置 i18n 文案 */
+		title?: string
+		/** 升级内容文本；为空时只显示标题 */
+		content?: string
+		/** 层级 */
+		zIndex?: number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		show: false,
+		title: '',
+		content: '',
+		zIndex: 1100,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const { t } = useLocale('xqFullScreen')
+
+	/** 内部显示状态；初始值取 props.show，挂载后强制弹起 */
+	const visible = ref<boolean>(props.show === true)
+
+	/** 标题缺省取内置 i18n 文案 */
+	const titleText = computed<string>(() => (props.title !== '' ? props.title : t('title')))
+
+	/** 确认按钮文案取内置 i18n 文案 */
+	const confirmTextValue = computed<string>(() => t('upgrade'))
+
+	/** 取消/确认统一返回上一页 */
+	const onBack = (): void => {
+		uni.navigateBack()
+	}
+
+	const onCancel = (): void => {
+		onBack()
+	}
+
+	const onConfirm = (): void => {
+		onBack()
+	}
+
+	/** 挂载即自动显示（show 仅在初始化读取，后续修改不同步） */
+	onMounted(() => {
+		visible.value = true
+	})
+</script>

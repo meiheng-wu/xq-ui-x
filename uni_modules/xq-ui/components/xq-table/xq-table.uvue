@@ -1,0 +1,1539 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<!-- #ifndef APP -->
+		<!--
+			Web / 小程序：表头与表体始终在同一个容器内，横向天然同步（不存在两个容器、零延迟、零抖动），
+			纵向滚动时表头 position: sticky 吸顶。
+			- plain：横向滚动容器，高度随内容，随页面滚动
+			- fixed：横纵滚动容器，高度 = height，表体在容器内纵向滚动，表头吸在容器顶部
+			- sticky：自身不滚动，表头吸到外层滚动容器（stickyTop 偏移）；横向 / 纵向由外层 scroll-view 提供
+		-->
+		<scroll-view
+			v-if="mode !== 'sticky'"
+			class="xq-table__scroll"
+			:direction="scrollDirection"
+			:style="scrollStyle"
+			:show-scrollbar="false"
+		>
+			<view :class="innerClasses" :style="innerStyle">
+				<!-- 声明式表头：有 xq-table-column 子组件时替代 #thead 插槽 -->
+				<view v-if="declarativeUsed" class="xq-table__sticky-head" :style="stickyHeadStyle">
+					<xq-tr head :custom-class="showHeader ? '' : 'xq-table__row--hidden'">
+					<xq-th
+						v-for="(col, cIdx) in renderColumns"
+						:key="`dh-${cIdx}`"
+						:width="colWidths[cIdx]"
+						:align="thAlignOf(col)"
+						:sortable="isSortable(col)"
+						:sort-name="propOf(col)"
+						:sort-asc-icon="col.sortAscIcon ?? ''"
+						:sort-desc-icon="col.sortDescIcon ?? ''"
+						@click="onThClick(col, $event)"
+					>
+						<view class="xq-table__th-inner">
+							<view v-if="col.type === 'selection'" class="xq-table__check" :class="headCheckClasses" :style="headCheckStyle" @click.stop="toggleHeadCheckbox">
+								<view v-if="headIndeterminate" class="xq-table__check-bar" :style="barStyle"></view>
+								<xq-icon v-else-if="headChecked" name="check" :size="checkIconSize" color="#ffffff" />
+							</view>
+							<slot v-else-if="useThSlot(col)" name="header" :column="col" :columnIndex="cIdx"></slot>
+							<text v-else :class="thTextClasses(col)" :style="textStyleOf(col)">{{ titleOf(col) }}</text>
+							<view v-if="colFiltersOf(col) !== undefined" class="xq-table__filter" @click.stop="openFilter(col, cIdx)">
+								<xq-icon name="filter" :size="filterIconSize" :color="isFilterActive(propOf(col)) ? filterActiveColor : filterIconColor" />
+							</view>
+						</view>
+					</xq-th>
+				</xq-tr>
+			</view>
+			<view v-if="!declarativeUsed" class="xq-table__sticky-head" :style="stickyHeadStyle">
+				<slot name="thead"></slot>
+			</view>
+			<template v-if="declarativeUsed">
+				<xq-tr
+					v-for="(row, rIdx) in displayData"
+					:key="keyOf(row, rIdx)"
+					:key-value="keyOf(row, rIdx)"
+					:stripe="stripe"
+					@click="onRowClick(row, rIdx)"
+				>
+					<xq-td
+						v-for="(col, cIdx) in renderColumns"
+						:key="`dc-${cIdx}`"
+						:width="colWidths[cIdx]"
+						:align="tdAlignOf(col)"
+						@click.stop="onCellClickEx(row, col, rIdx, $event)"
+					>
+					<view v-if="col.type === 'selection'" class="xq-table__check" :class="cellCheckClasses(row)" :style="headCheckStyle" @click.stop="onCellCheckClick(row)">
+						<xq-icon v-if="isRowChecked(row)" name="check" :size="checkIconSize" color="#ffffff" />
+					</view>
+					<text v-else-if="col.type === 'index'" :class="tdTextClasses(col)" :style="textStyleOf(col)">{{ indexText(rIdx, col) }}</text>
+					<!-- #ifdef WEB || MP-WEIXIN -->
+					<!-- 动态插槽：列 slot 为字符串时按名分发（Web / 微信小程序端运行时支持动态插槽名；mp 端需页面显式引入组件） -->
+					<slot v-else-if="useNamedSlot(col)" :name="slotNameOf(col)" :row="row" :column="publicCol(col)" :row-index="rIdx"></slot>
+					<!-- #endif -->
+					<slot v-else-if="colHasSlot(col) && hasCellSlot" name="cell" :row="row" :column="publicCol(col)" :rowIndex="rIdx"></slot>
+					<xq-tooltip
+						v-else-if="col.tooltip !== undefined && col.tooltip !== false && col.tooltip !== 'false'"
+						:content="cellTooltipOf(row, col, rIdx)"
+						placement="top"
+						:show-after="120"
+						:hide-after="60"
+						trigger="hover"
+					>
+						<text :class="tdTextClasses(col)" :style="textStyleOf(col)">{{ cellText(row, col, rIdx) }}</text>
+					</xq-tooltip>
+					<text v-else :class="tdTextClasses(col)" :style="textStyleOf(col)">{{ cellText(row, col, rIdx) }}</text>
+				</xq-td>
+			</xq-tr>
+		</template>
+			<slot></slot>
+			<view v-if="noData" class="xq-table__empty">
+				<slot name="empty">
+					<xq-empty :text="emptyTextValue" />
+				</slot>
+			</view>
+		</view>
+	</scroll-view>
+	<view v-else :class="innerClasses" :style="innerStyle">
+		<!-- 声明式表头（sticky 模式）：吸到外层滚动容器 -->
+			<view v-if="declarativeUsed" class="xq-table__sticky-head" :style="stickyHeadStyle">
+				<xq-tr head :custom-class="showHeader ? '' : 'xq-table__row--hidden'">
+				<xq-th
+					v-for="(col, cIdx) in renderColumns"
+					:key="`dhs-${cIdx}`"
+					:width="colWidths[cIdx]"
+					:align="thAlignOf(col)"
+					:sortable="isSortable(col)"
+					:sort-name="propOf(col)"
+					:sort-asc-icon="col.sortAscIcon ?? ''"
+					:sort-desc-icon="col.sortDescIcon ?? ''"
+					@click="onThClick(col, $event)"
+				>
+					<view class="xq-table__th-inner">
+						<view v-if="col.type === 'selection'" class="xq-table__check" :class="headCheckClasses" :style="headCheckStyle" @click.stop="toggleHeadCheckbox">
+							<view v-if="headIndeterminate" class="xq-table__check-bar" :style="barStyle"></view>
+							<xq-icon v-else-if="headChecked" name="check" :size="checkIconSize" color="#ffffff" />
+						</view>
+						<slot v-else-if="useThSlot(col)" name="header" :column="col" :columnIndex="cIdx"></slot>
+						<text v-else :class="thTextClasses(col)" :style="textStyleOf(col)">{{ titleOf(col) }}</text>
+						<view v-if="colFiltersOf(col) !== undefined" class="xq-table__filter" @click.stop="openFilter(col, cIdx)">
+							<xq-icon name="filter" :size="filterIconSize" :color="isFilterActive(propOf(col)) ? filterActiveColor : filterIconColor" />
+						</view>
+					</view>
+				</xq-th>
+			</xq-tr>
+		</view>
+		<view v-if="!declarativeUsed" class="xq-table__sticky-head" :style="stickyHeadStyle">
+			<slot name="thead"></slot>
+		</view>
+		<template v-if="declarativeUsed">
+			<xq-tr
+				v-for="(row, rIdx) in displayData"
+				:key="keyOf(row, rIdx)"
+				:key-value="keyOf(row, rIdx)"
+				:stripe="stripe"
+				@click="onRowClick(row, rIdx)"
+			>
+				<xq-td
+					v-for="(col, cIdx) in renderColumns"
+					:key="`dcs-${cIdx}`"
+					:width="colWidths[cIdx]"
+					:align="tdAlignOf(col)"
+					@click.stop="onCellClickEx(row, col, rIdx, $event)"
+				>
+					<view v-if="col.type === 'selection'" class="xq-table__check" :class="cellCheckClasses(row)" :style="headCheckStyle" @click.stop="onCellCheckClick(row)">
+						<xq-icon v-if="isRowChecked(row)" name="check" :size="checkIconSize" color="#ffffff" />
+					</view>
+					<text v-else-if="col.type === 'index'" :class="tdTextClasses(col)" :style="textStyleOf(col)">{{ indexText(rIdx, col) }}</text>
+					<!-- #ifdef WEB || MP-WEIXIN -->
+					<!-- 动态插槽：列 slot 为字符串时按名分发（Web / 微信小程序端运行时支持动态插槽名；mp 端需页面显式引入组件） -->
+					<slot v-else-if="useNamedSlot(col)" :name="slotNameOf(col)" :row="row" :column="publicCol(col)" :row-index="rIdx"></slot>
+					<!-- #endif -->
+					<slot v-else-if="colHasSlot(col) && hasCellSlot" name="cell" :row="row" :column="publicCol(col)" :rowIndex="rIdx"></slot>
+					<xq-tooltip
+						v-else-if="col.tooltip !== undefined && col.tooltip !== false && col.tooltip !== 'false'"
+						:content="cellTooltipOf(row, col, rIdx)"
+						placement="top"
+						:show-after="120"
+						:hide-after="60"
+						trigger="hover"
+					>
+						<text :class="tdTextClasses(col)" :style="textStyleOf(col)">{{ cellText(row, col, rIdx) }}</text>
+					</xq-tooltip>
+					<text v-else :class="tdTextClasses(col)" :style="textStyleOf(col)">{{ cellText(row, col, rIdx) }}</text>
+				</xq-td>
+			</xq-tr>
+		</template>
+			<slot></slot>
+			<view v-if="noData" class="xq-table__empty">
+				<slot name="empty">
+					<xq-empty :text="emptyTextValue" />
+				</slot>
+			</view>
+		</view>
+		<!-- #endif -->
+
+		<!-- #ifdef APP -->
+		<!--
+			App 端不支持 position: sticky：
+			- plain：单个横向滚动容器，表头随内容滚动
+			- fixed：表头、表体各一个横向滚动区，scroll-left 互相同步（App 端 scroll-view 原生响应 scroll-left 变化）
+			- sticky：自身不滚动，表头用 xq-sticky 吸顶；横向 / 纵向由外层 scroll-view 提供
+		-->
+		<scroll-view v-if="mode === 'plain'" class="xq-table__scroll" direction="horizontal" :show-scrollbar="false">
+			<view :class="innerClasses" :style="innerStyle">
+				<!-- 声明式表头（App plain） -->
+				<template v-if="declarativeUsed">
+					<xq-tr head :custom-class="showHeader ? '' : 'xq-table__row--hidden'">
+					<xq-th
+						v-for="(col, cIdx) in renderColumns"
+						:key="`dha-${cIdx}`"
+						:width="colWidths[cIdx]"
+						:align="thAlignOf(col)"
+						:sortable="isSortable(col)"
+						:sort-name="propOf(col)"
+						:sort-asc-icon="col.sortAscIcon ?? ''"
+						:sort-desc-icon="col.sortDescIcon ?? ''"
+						@click="onThClick(col, $event)"
+					>
+						<view class="xq-table__th-inner">
+							<view v-if="col.type === 'selection'" class="xq-table__check" :class="headCheckClasses" :style="headCheckStyle" @click.stop="toggleHeadCheckbox">
+								<view v-if="headIndeterminate" class="xq-table__check-bar" :style="barStyle"></view>
+								<xq-icon v-else-if="headChecked" name="check" :size="checkIconSize" color="#ffffff" />
+							</view>
+							<slot v-else-if="useThSlot(col)" name="header" :column="col" :columnIndex="cIdx"></slot>
+							<text v-else :class="thTextClasses(col)" :style="textStyleOf(col)">{{ titleOf(col) }}</text>
+							<view v-if="colFiltersOf(col) !== undefined" class="xq-table__filter" @click.stop="openFilter(col, cIdx)">
+								<xq-icon name="filter" :size="filterIconSize" :color="isFilterActive(propOf(col)) ? filterActiveColor : filterIconColor" />
+							</view>
+						</view>
+					</xq-th>
+					</xq-tr>
+				</template>
+				<slot v-if="!declarativeUsed" name="thead"></slot>
+				<!-- 声明式数据行（App plain） -->
+				<template v-if="declarativeUsed">
+					<xq-tr
+						v-for="(row, rIdx) in displayData"
+						:key="keyOf(row, rIdx)"
+						:key-value="keyOf(row, rIdx)"
+						:stripe="stripe"
+						@click="onRowClick(row, rIdx)"
+					>
+					<xq-td
+							v-for="(col, cIdx) in renderColumns"
+							:key="`dca-${cIdx}`"
+							:width="colWidths[cIdx]"
+							:align="tdAlignOf(col)"
+							@click.stop="onCellClickEx(row, col, rIdx, $event)"
+						>
+							<view v-if="col.type === 'selection'" class="xq-table__check" :class="cellCheckClasses(row)" :style="headCheckStyle" @click.stop="onCellCheckClick(row)">
+								<xq-icon v-if="isRowChecked(row)" name="check" :size="checkIconSize" color="#ffffff" />
+							</view>
+							<text v-else-if="col.type === 'index'" :class="tdTextClasses(col)" :style="textStyleOf(col)">{{ indexText(rIdx, col) }}</text>
+							<slot v-else-if="colHasSlot(col) && hasCellSlot" name="cell" :row="row" :column="publicCol(col)" :rowIndex="rIdx"></slot>
+							<text v-else :class="tdTextClasses(col)" :style="textStyleOf(col)">{{ cellText(row, col, rIdx) }}</text>
+						</xq-td>
+					</xq-tr>
+				</template>
+				<slot></slot>
+				<view v-if="noData" class="xq-table__empty">
+					<slot name="empty">
+						<xq-empty :text="emptyTextValue" />
+					</slot>
+				</view>
+			</view>
+		</scroll-view>
+		<template v-else-if="mode === 'fixed'">
+			<scroll-view class="xq-table__scroll" direction="horizontal" :show-scrollbar="false" :scroll-left="headScrollLeft" @scroll="onHeadScroll">
+				<view :class="innerClasses" :style="innerStyle">
+					<!-- 声明式表头（App fixed） -->
+					<template v-if="declarativeUsed">
+						<xq-tr head :custom-class="showHeader ? '' : 'xq-table__row--hidden'">
+							<xq-th
+								v-for="(col, cIdx) in renderColumns"
+								:key="`dhf-${cIdx}`"
+								:width="colWidths[cIdx]"
+								:align="thAlignOf(col)"
+								:sortable="isSortable(col)"
+								:sort-name="propOf(col)"
+								:sort-asc-icon="col.sortAscIcon ?? ''"
+								:sort-desc-icon="col.sortDescIcon ?? ''"
+								@click="onThClick(col, $event)"
+							>
+								<view class="xq-table__th-inner">
+									<view v-if="col.type === 'selection'" class="xq-table__check" :class="headCheckClasses" :style="headCheckStyle" @click.stop="toggleHeadCheckbox">
+										<view v-if="headIndeterminate" class="xq-table__check-bar" :style="barStyle"></view>
+										<xq-icon v-else-if="headChecked" name="check" :size="checkIconSize" color="#ffffff" />
+									</view>
+									<slot v-else-if="useThSlot(col)" name="header" :column="col" :columnIndex="cIdx"></slot>
+									<text v-else :class="thTextClasses(col)" :style="textStyleOf(col)">{{ titleOf(col) }}</text>
+									<view v-if="colFiltersOf(col) !== undefined" class="xq-table__filter" @click.stop="openFilter(col, cIdx)">
+										<xq-icon name="filter" :size="filterIconSize" :color="isFilterActive(propOf(col)) ? filterActiveColor : filterIconColor" />
+									</view>
+								</view>
+							</xq-th>
+						</xq-tr>
+					</template>
+					<slot v-if="!declarativeUsed" name="thead"></slot>
+				</view>
+			</scroll-view>
+			<scroll-view class="xq-table__scroll" direction="all" :style="scrollStyle" :show-scrollbar="false" :scroll-left="bodyScrollLeft" @scroll="onBodyScroll">
+				<view :class="innerClasses" :style="innerStyle">
+					<!-- 声明式数据行（App fixed） -->
+					<template v-if="declarativeUsed">
+						<xq-tr
+							v-for="(row, rIdx) in displayData"
+							:key="keyOf(row, rIdx)"
+							:key-value="keyOf(row, rIdx)"
+							:stripe="stripe"
+							@click="onRowClick(row, rIdx)"
+						>
+							<xq-td
+								v-for="(col, cIdx) in renderColumns"
+								:key="`dcf-${cIdx}`"
+								:width="colWidths[cIdx]"
+								:align="tdAlignOf(col)"
+								@click.stop="onCellClickEx(row, col, rIdx, $event)"
+							>
+								<view v-if="col.type === 'selection'" class="xq-table__check" :class="cellCheckClasses(row)" :style="headCheckStyle" @click.stop="onCellCheckClick(row)">
+									<xq-icon v-if="isRowChecked(row)" name="check" :size="checkIconSize" color="#ffffff" />
+								</view>
+								<text v-else-if="col.type === 'index'" :class="tdTextClasses(col)" :style="textStyleOf(col)">{{ indexText(rIdx, col) }}</text>
+								<slot v-else-if="colHasSlot(col) && hasCellSlot" name="cell" :row="row" :column="publicCol(col)" :rowIndex="rIdx"></slot>
+								<text v-else :class="tdTextClasses(col)" :style="textStyleOf(col)">{{ cellText(row, col, rIdx) }}</text>
+							</xq-td>
+						</xq-tr>
+					</template>
+					<slot></slot>
+					<view v-if="noData" class="xq-table__empty">
+						<slot name="empty">
+							<xq-empty :text="emptyTextValue" />
+						</slot>
+					</view>
+				</view>
+			</scroll-view>
+		</template>
+		<view v-else :class="innerClasses" :style="innerStyle">
+			<xq-sticky :offset-top="stickyTop" :z-index="2">
+				<!-- 声明式表头（App sticky） -->
+				<template v-if="declarativeUsed">
+					<xq-tr head :custom-class="showHeader ? '' : 'xq-table__row--hidden'">
+						<xq-th
+							v-for="(col, cIdx) in renderColumns"
+							:key="`dhst-${cIdx}`"
+							:width="colWidths[cIdx]"
+							:align="thAlignOf(col)"
+							:sortable="isSortable(col)"
+							:sort-name="propOf(col)"
+							:sort-asc-icon="col.sortAscIcon ?? ''"
+							:sort-desc-icon="col.sortDescIcon ?? ''"
+							@click="onThClick(col, $event)"
+						>
+							<view class="xq-table__th-inner">
+								<view v-if="col.type === 'selection'" class="xq-table__check" :class="headCheckClasses" :style="headCheckStyle" @click.stop="toggleHeadCheckbox">
+									<view v-if="headIndeterminate" class="xq-table__check-bar" :style="barStyle"></view>
+									<xq-icon v-else-if="headChecked" name="check" :size="checkIconSize" color="#ffffff" />
+								</view>
+								<slot v-else-if="useThSlot(col)" name="header" :column="col" :columnIndex="cIdx"></slot>
+								<text v-else :class="thTextClasses(col)" :style="textStyleOf(col)">{{ titleOf(col) }}</text>
+								<view v-if="colFiltersOf(col) !== undefined" class="xq-table__filter" @click.stop="openFilter(col, cIdx)">
+									<xq-icon name="filter" :size="filterIconSize" :color="isFilterActive(propOf(col)) ? filterActiveColor : filterIconColor" />
+								</view>
+							</view>
+						</xq-th>
+					</xq-tr>
+				</template>
+				<slot v-if="!declarativeUsed" name="thead"></slot>
+			</xq-sticky>
+			<!-- 声明式数据行（App sticky） -->
+			<template v-if="declarativeUsed">
+				<xq-tr
+					v-for="(row, rIdx) in displayData"
+					:key="keyOf(row, rIdx)"
+					:key-value="keyOf(row, rIdx)"
+					:stripe="stripe"
+					@click="onRowClick(row, rIdx)"
+				>
+					<xq-td
+					v-for="(col, cIdx) in renderColumns"
+					:key="`dcst-${cIdx}`"
+					:width="colWidths[cIdx]"
+					:align="tdAlignOf(col)"
+					@click.stop="onCellClickEx(row, col, rIdx, $event)"
+				>
+						<view v-if="col.type === 'selection'" class="xq-table__check" :class="cellCheckClasses(row)" :style="headCheckStyle" @click.stop="onCellCheckClick(row)">
+							<xq-icon v-if="isRowChecked(row)" name="check" :size="checkIconSize" color="#ffffff" />
+						</view>
+						<text v-else-if="col.type === 'index'" :class="tdTextClasses(col)" :style="textStyleOf(col)">{{ indexText(rIdx, col) }}</text>
+						<slot v-else-if="colHasSlot(col) && hasCellSlot" name="cell" :row="row" :column="publicCol(col)" :rowIndex="rIdx"></slot>
+						<text v-else :class="tdTextClasses(col)" :style="textStyleOf(col)">{{ cellText(row, col, rIdx) }}</text>
+					</xq-td>
+				</xq-tr>
+			</template>
+			<slot></slot>
+			<view v-if="noData" class="xq-table__empty">
+				<slot name="empty">
+					<xq-empty :text="emptyTextValue" />
+				</slot>
+			</view>
+		</view>
+		<!-- #endif -->
+
+		<!-- 声明式筛选面板 -->
+		<template v-if="declarativeUsed">
+			<view v-if="filterVisible" class="xq-table__filter-mask" @click="closeFilter"></view>
+			<view v-if="filterVisible" class="xq-table__filter-panel" :style="panelStyle" @click.stop="onPanelClick">
+				<scroll-view scroll-y :style="panelScrollStyle">
+					<view v-for="opt in filterOptions" :key="opt.value" class="xq-table__filter-option" @click="onOptionClick(opt)">
+						<view :class="optionBoxClasses(opt)" :style="optionBoxStyle">
+							<xq-icon v-if="isOptionChecked(opt)" name="check" :size="optionCheckSize" color="#ffffff" />
+						</view>
+						<text class="xq-table__filter-text">{{ opt.text }}</text>
+					</view>
+					<view v-if="filterOptions.length === 0" class="xq-table__filter-empty">
+						<text class="xq-table__filter-empty-text">{{ noFilterOptionsText }}</text>
+					</view>
+				</scroll-view>
+				<view class="xq-table__filter-footer">
+					<text class="xq-table__filter-btn" @click="onFilterConfirm">{{ confirmTextValue }}</text>
+					<text class="xq-table__filter-btn xq-table__filter-btn--last" @click="onFilterReset">{{ resetTextValue }}</text>
+				</view>
+			</view>
+		</template>
+
+		<!-- 加载遮罩 -->
+		<view v-if="loading" class="xq-table__loading">
+			<view class="xq-table__loading-mask"></view>
+			<xq-loading :size="loadingSize" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+import { computed, getCurrentInstance, onMounted, onUnmounted, provide, ref, useSlots, watch } from 'vue'
+import { getRect } from '../../libs/function/getRect'
+import { useLocale } from '../../libs/hooks/useLocale'
+import type { XqRect } from '../../types/global'
+import type { XqTableAlign, XqTableColumnDef, XqTableColumnRegister, XqTableFilterOptionDef, XqTableProvide, XqTableSortOrder, XqTableType, XqThProvide, XqTrProvide, XqTableRow } from './types'
+import XqTooltip from '../xq-tooltip/xq-tooltip.uvue'
+
+defineOptions({ name: 'xq-table', components: { XqTooltip } })
+
+interface Props {
+	/** 是否带有纵向边框 */
+	border?: boolean
+	/** 是否显示斑马纹 */
+	stripe?: boolean
+	/** 表格类型：selection 开启多选 */
+	type?: XqTableType
+	/** 行数据（selection 时按 rowKey 匹配行对象） */
+	data?: XqTableRow[]
+	/** 行数据唯一键字段名，开启多选时必传 */
+	rowKey?: string
+	/** 行可选判断，返回 false 的行复选框禁用 */
+	selectable?: ((row: XqTableRow, rowIndex: number) => boolean) | null
+	/** 空数据时显示的文本内容 */
+	emptyText?: string
+	/** 显示加载中 */
+	loading?: boolean
+	/** 表体高度（px）；大于 0 时固定表头，表体在该高度内横向 / 纵向滚动 */
+	height?: number
+	/**
+	 * 表头随页面滚动吸顶（不设置 height 时生效）。
+	 * 表体随外层页面滚动，表头滚到顶部后固定。
+	 */
+	fixedHeader?: boolean
+	/** 吸顶表头距顶部的距离（px），用于避让导航栏 */
+	stickyTop?: number
+	/** 内部内容总宽（px）；缺省用容器宽（内容超宽时由二次封装传入列宽和，撑开横向滚动） */
+	contentWidth?: number
+	/** 是否显示表头（声明式列模式生效） */
+	showHeader?: boolean
+	/**
+	 * 动态插槽模式（默认 false，内容统一走静态 #cell 插槽，按 column.prop 分支）。
+	 * 开启后，列的 slot 传字符串（如 slot="action"）即作为插槽名：内容交给父组件的同名插槽 `#action`。
+	 * Web / 微信小程序端生效（微信端需页面显式引入组件，不能走 easycom）；
+	 * 其余端原生不支持动态插槽名，自动回落到 #cell。
+	 */
+	dynamicSlot?: boolean
+	/** 追加到根节点的类名 */
+	customClass?: string
+	/** 追加到根节点的内联样式 */
+	customStyle?: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+	border: false,
+	stripe: false,
+	type: '',
+	data: () => [],
+	rowKey: '',
+	selectable: null,
+	emptyText: '',
+	loading: false,
+	height: 0,
+	fixedHeader: false,
+	stickyTop: 0,
+	contentWidth: 0,
+	showHeader: true,
+	dynamicSlot: false,
+	customClass: '',
+	customStyle: '',
+})
+
+const emit = defineEmits<{
+	(e: 'selection-change', rows: XqTableRow[]): void
+	(e: 'select', row: XqTableRow, rowIndex: number): void
+	(e: 'select-all', rows: XqTableRow[]): void
+	(e: 'sort-change', prop: string, order: XqTableSortOrder): void
+	(e: 'filter-change', filters: Record<string, (string | number)[]>): void
+	(e: 'row-click', row: XqTableRow, index: number): void
+	(e: 'cell-click', row: XqTableRow, prop: string, index: number): void
+	(e: 'header-click', column: XqTableColumnDef, event: unknown): void
+}>()
+
+const { t } = useLocale('xqTable')
+const instance = getCurrentInstance()
+const slots = useSlots()
+
+const emptyTextValue = computed<string>(() => (props.emptyText !== '' ? props.emptyText : t('empty')))
+const confirmTextValue = computed<string>(() => t('confirm'))
+const resetTextValue = computed<string>(() => t('reset'))
+const noFilterOptionsText = computed<string>(() => t('noFilterOptions'))
+
+/* ---------------- 声明式列（xq-table-column 子组件注册） ---------------- */
+
+/** 声明式模式开关：存在 xq-table-column 子组件时启用 */
+const declarativeUsed = ref<boolean>(false)
+
+/** 注册的列快照（保持注册顺序） */
+const columnList = ref<XqTableColumnDef[]>([])
+
+/** 插槽存在性（蒸汽模式模板内 $slots 判定不可靠） */
+const hasCellSlot = computed<boolean>(() => !!slots.cell)
+const hasHeaderSlot = computed<boolean>(() => !!slots.header)
+
+const registerColumn = (col: XqTableColumnDef): void => {
+	columnList.value.push(col)
+	declarativeUsed.value = true
+}
+
+const unregisterColumn = (col: XqTableColumnDef): void => {
+	const idx = columnList.value.indexOf(col)
+	if (idx > -1) columnList.value.splice(idx, 1)
+	declarativeUsed.value = columnList.value.length > 0
+}
+
+provide('xqTableColumnRegister', {
+	registerColumn,
+	unregisterColumn,
+} satisfies XqTableColumnRegister)
+
+/** 可见列 */
+const renderColumns = computed<XqTableColumnDef[]>(() => columnList.value.filter((col) => col.visible !== false && col.visible !== 'false'))
+
+/** 列字段名 */
+const propOf = (col: XqTableColumnDef): string => col.prop ?? ''
+
+/** 列宽换算：静态属性 width="150" 传入为字符串 */
+const numOf = (v: number | string | undefined): number => {
+	if (typeof v === 'number') return v
+	if (typeof v === 'string' && v !== '') {
+		const parsed = parseFloat(v)
+		return isNaN(parsed) ? 0 : parsed
+	}
+	return 0
+}
+
+/**
+ * 布尔属性归一化：裸属性（无值）传入空串视为 true，字符串 'false' 视为 false。
+ * 其余值（true / 'true' / false / 'false'）按字面判断，未传走 fallback（withDefaults 值）。
+ */
+const boolOf = (v: boolean | string | undefined, fallback: boolean): boolean => {
+	if (v === true || v === '') return true
+	if (v === false || v === undefined) return fallback
+	return v !== 'false'
+}
+
+/**
+ * 该列内容是否走插槽：slot 为 true / 'true' / 非空字符串均视为开启。
+ * 裸属性 slot（传入空串）视为 true，兼容旧的布尔开关写法；'false' 视为关闭。
+ */
+const colHasSlot = (col: XqTableColumnDef): boolean => boolOf(col.slot as boolean | string | undefined, false)
+
+/**
+ * 动态插槽名：dynamicSlot 开启且列 slot 为字符串时，返回该字符串作为插槽名；否则返回空串（走静态 #cell）。
+ * 布尔写法（slot / slot="true"）与 'false' 不产生动态插槽名，保持旧行为。
+ */
+const slotNameOf = (col: XqTableColumnDef): string => {
+	if (!props.dynamicSlot) return ''
+	const v = col.slot
+	if (typeof v !== 'string') return ''
+	if (v === '' || v === 'true' || v === 'false') return ''
+	return v
+}
+
+/** 该列是否按动态插槽名渲染 */
+const useNamedSlot = (col: XqTableColumnDef): boolean => slotNameOf(col) !== ''
+
+const FALLBACK_COL_WIDTH = 80
+
+/** 列宽计算：显式 width 优先，未设置的均分剩余宽度（对齐 xq-table-plus 算法）；selection 列缺省 48 */
+const SELECTION_COL_WIDTH = 48
+
+const colWidths = computed<number[]>(() => {
+	const cols = renderColumns.value
+	if (cols.length === 0) return []
+	const available = (props.contentWidth > 0 ? props.contentWidth : containerWidth.value) - (props.border ? 2 : 0)
+	const widths: number[] = []
+	let fixedTotal = 0
+	let flexCount = 0
+	cols.forEach((col) => {
+		const w = col.type === 'selection' && numOf(col.width) === 0 ? SELECTION_COL_WIDTH : numOf(col.width)
+		if (w > 0) {
+			widths.push(w)
+			fixedTotal += w
+		} else {
+			widths.push(0)
+			flexCount++
+		}
+	})
+	if (flexCount > 0) {
+		const per = (available - fixedTotal) / flexCount
+		return widths.map((w, i) => {
+			if (w > 0) return w
+			const min = numOf(cols[i].minWidth)
+			return Math.max(per, min, FALLBACK_COL_WIDTH)
+		})
+	}
+	if (available > fixedTotal) {
+		const extra = (available - fixedTotal) / cols.length
+		return widths.map((w) => w + extra)
+	}
+	return widths
+})
+
+/** 表头标题：label 优先，title 兜底 */
+const titleOf = (col: XqTableColumnDef): string => col.label ?? col.title ?? ''
+
+/** 该列表头是否交给 #header 插槽：父组件提供插槽即默认全列生效（兜底兼容），thSlot=false 可逐列关闭 */
+const useThSlot = (col: XqTableColumnDef): boolean => hasHeaderSlot.value && col.thSlot !== false
+
+/** 筛选选项：filters 优先，filterData 为等价别名 */
+const colFiltersOf = (col: XqTableColumnDef): XqTableFilterOptionDef[] | 'custom' | undefined => {
+	if (col.filters !== undefined) return col.filters
+	return col.filterData
+}
+
+/** 列级事件处理器：先执行列配置的处理器，再发组件级事件（都配置时并存） */
+const runColumnHandler = (col: XqTableColumnDef, name: string, args: unknown[]): void => {
+	const handler = col.events?.[name]
+	if (typeof handler === 'function') (handler as (...a: unknown[]) => void)(...args)
+}
+
+/** 列级 header-click：点击表头时触发（含排序列） */
+const onThClick = (col: XqTableColumnDef, event: unknown): void => {
+	runColumnHandler(col, 'header-click', [col, event])
+	emit('header-click', col, event)
+}
+
+/** 列级 cell-click（模板 @click 自带事件实参；列 disabled 时静默跳过） */
+const onCellClickEx = (row: XqTableRow, col: XqTableColumnDef, rIdx: number, event: unknown): void => {
+	if (col.disabled === true) return
+	runColumnHandler(col, 'cell-click', [row, col, rIdx, event])
+	onCellClick(row, col, rIdx)
+}
+
+/** 是否开启排序 */
+const isSortable = (col: XqTableColumnDef): boolean => col.sortable === true || col.sortable === 'custom' || col.sortable === 'true' || col.sortable === ''
+
+/** 表头对齐 */
+const thAlignOf = (col: XqTableColumnDef): XqTableAlign => {
+	const h = col.headerAlign
+	if (h !== undefined && h !== '') return h as XqTableAlign
+	const a = col.align
+	return (a !== undefined && a !== '' ? (a as XqTableAlign) : 'left')
+}
+
+/** 单元格对齐 */
+const tdAlignOf = (col: XqTableColumnDef): XqTableAlign => {
+	const a = col.align
+	return (a !== undefined && a !== '' ? (a as XqTableAlign) : 'left')
+}
+
+const thTextClasses = (col: XqTableColumnDef): string =>
+	['xq-table__text', 'xq-table__text--th', (numOf(col.lines) || 1) > 1 ? 'xq-table__text--multi' : ''].filter(Boolean).join(' ')
+
+const tdTextClasses = (col: XqTableColumnDef): string =>
+	['xq-table__text', (numOf(col.lines) || 1) > 1 ? 'xq-table__text--multi' : ''].filter(Boolean).join(' ')
+
+/** 文本行数限制样式（对齐 xq-table-plus） */
+const textStyleOf = (col: XqTableColumnDef): string => {
+	const lines = numOf(col.lines) || 1
+	if (lines <= 0) return ''
+	const styles: string[] = [`lines: ${lines};`, 'overflow: hidden;', 'text-overflow: ellipsis;']
+	if (lines === 1) styles.push('white-space: nowrap;')
+	return styles.join(' ')
+}
+
+/* ---------------- 声明式排序（本地排序 / custom 只发事件） ---------------- */
+
+const sortProp = ref<string>('')
+const sortOrder = ref<XqTableSortOrder>('')
+
+/** 默认比较：数值按差值，其余按字符串；空值排最后 */
+const defaultCompare = (prop: string): ((a: XqTableRow, b: XqTableRow) => number) => {
+	return (a: XqTableRow, b: XqTableRow): number => {
+		const va = a[prop]
+		const vb = b[prop]
+		const emptyA = va === null || va === undefined || va === ''
+		const emptyB = vb === null || vb === undefined || vb === ''
+		if (emptyA && emptyB) return 0
+		if (emptyA) return 1
+		if (emptyB) return -1
+		if (typeof va === 'number' && typeof vb === 'number') return va - vb
+		const sa = String(va)
+		const sb = String(vb)
+		return sa < sb ? -1 : sa > sb ? 1 : 0
+	}
+}
+
+/** 本地排序（sortable=true 的列；custom 只发事件不排序） */
+const sortedData = computed<XqTableRow[]>(() => {
+	const prop = sortProp.value
+	if (sortOrder.value === '' || prop === '') return filteredData.value
+	const col = renderColumns.value.find((c) => propOf(c) === prop)
+	if (col === undefined) return filteredData.value
+	/* 仅本地排序：sortable 为布尔真（true / 裸属性空串）才排序，'custom' / 'false' / false 只发事件 */
+	if (col.sortable !== true && col.sortable !== '') return filteredData.value
+	const compare = col.sortMethod ?? defaultCompare(prop)
+	const direction = sortOrder.value === 'desc' ? -1 : 1
+	return filteredData.value.slice().sort((a: XqTableRow, b: XqTableRow) => compare(a, b) * direction)
+})
+
+/** 展示数据：先过滤后排序 */
+const displayData = computed<XqTableRow[]>(() => sortedData.value)
+
+/** th 点击排序经 xq-table 的 sort-change 链路回到这里落排序状态 */
+const onBaseSortChange = (prop: string, order: XqTableSortOrder): void => {
+	sortProp.value = order === '' ? '' : prop
+	sortOrder.value = order
+}
+
+/** 声明式表头筛选状态 */
+const filterState = ref<Record<string, (string | number)[]>>({})
+
+/** 先过滤后排序 */
+const filteredData = computed<XqTableRow[]>(() => {
+	const keys = Object.keys(filterState.value)
+	if (keys.length === 0) return props.data
+	return props.data.filter((row) => {
+		return keys.every((prop) => {
+			const col = renderColumns.value.find((c) => propOf(c) === prop)
+			if (col === undefined || colFiltersOf(col) === 'custom') return true
+			const values = filterState.value[prop]
+			if (values.length === 0) return true
+			if (col.filterMethod !== null && col.filterMethod !== undefined) return col.filterMethod(row, values)
+			return values.some((v) => String(row[prop]) === String(v))
+		})
+	})
+})
+
+const isFilterActive = (prop: string): boolean => (filterState.value[prop]?.length ?? 0) > 0
+
+const filterVisible = ref<boolean>(false)
+const filterCol = ref<XqTableColumnDef | null>(null)
+const filterDraft = ref<(string | number)[]>([])
+
+const filterIconSize = 14
+const filterIconColor = 'var(--xq-text-color-placeholder, #c0c4cc)'
+const filterActiveColor = 'var(--xq-color-primary, #4080ff)'
+const optionCheckSize = 11
+/** 筛选面板宽度（px），与 panelStyle / 定位夹取共用 */
+const FILTER_PANEL_WIDTH = 160
+
+const filterOptions = computed<XqTableFilterOptionDef[]>(() => {
+	const f = filterCol.value === null ? undefined : colFiltersOf(filterCol.value)
+	if (f === undefined || f === 'custom' || f === null) return []
+	return f
+})
+
+const panelTop = ref<number>(0)
+const panelLeft = ref<number>(0)
+
+const panelStyle = computed<string>(() => `top: ${panelTop.value}px; left: ${panelLeft.value}px; width: ${FILTER_PANEL_WIDTH}px;`)
+
+const panelScrollStyle = computed<string>(() => 'max-height: 240px;')
+
+const optionBoxStyle = 'width: 16px; height: 16px; border-radius: 3px;'
+
+const isOptionChecked = (opt: XqTableFilterOptionDef): boolean => filterDraft.value.indexOf(opt.value) > -1
+
+const optionBoxClasses = (opt: XqTableFilterOptionDef): string =>
+	['xq-table__filter-box', isOptionChecked(opt) ? 'xq-table__filter-box--on' : ''].filter(Boolean).join(' ')
+
+/** 打开面板时测量到的各列 th 视口矩形（与表头列顺序一致） */
+const thRects = ref<XqRect[]>([])
+
+/** 面板锚点：表头下沿、被点击列左缘。
+ * 面板渲染在根节点内，根 overflow:hidden 且内容可横向滚动：
+ * 用「被点击列 th 视口坐标 − 根节点视口坐标」得到相对根可视区的 left（天然已含横向滚动位移），
+ * 再夹取到 [0, 根宽 − 面板宽]，保证面板完整落在可视区内，不会被根裁掉导致「点击无反应」。
+ */
+const positionPanel = (cIdx: number): void => {
+	let top = 0
+	getRect('.xq-table__th', instance).then((rect) => {
+		if (rect !== null && !Array.isArray(rect)) top = (rect as XqRect).height
+		getRect('.xq-table', instance).then((rootRect) => {
+			let left = 0
+			if (rootRect !== null && !Array.isArray(rootRect)) {
+				const root = rootRect as XqRect
+				/* 同一次点击里 th 与根的视口坐标相减：差值即相对根可视区的位置 */
+				const thRect = thRects.value[cIdx]
+				if (thRect !== undefined) {
+					left = thRect.left - root.left
+					if (left + FILTER_PANEL_WIDTH > root.width) left = Math.max(0, root.width - FILTER_PANEL_WIDTH)
+					if (left < 0) left = 0
+				}
+			}
+			panelTop.value = top
+			panelLeft.value = left
+			filterVisible.value = true
+		})
+	})
+}
+
+const openFilter = (col: XqTableColumnDef, cIdx: number): void => {
+	filterCol.value = col
+	filterDraft.value = [...(filterState.value[propOf(col)] ?? [])]
+	getRect('.xq-table__th', instance, true).then((rects) => {
+		thRects.value = Array.isArray(rects) ? (rects as XqRect[]) : []
+		positionPanel(cIdx)
+	})
+}
+
+const closeFilter = (): void => {
+	filterVisible.value = false
+}
+
+const onPanelClick = (): void => {}
+
+const onOptionClick = (opt: XqTableFilterOptionDef): void => {
+	const col = filterCol.value
+	const multiple = col?.filterMultiple !== false
+	const idx = filterDraft.value.indexOf(opt.value)
+	if (multiple) {
+		if (idx > -1) filterDraft.value.splice(idx, 1)
+		else filterDraft.value.push(opt.value)
+		return
+	}
+	filterDraft.value = idx > -1 ? [] : [opt.value]
+	onFilterConfirm()
+}
+
+const applyFilter = (prop: string, values: (string | number)[]): void => {
+	// UTS 不支持 delete 操作符：清空筛选时在重建阶段直接跳过该键
+	const next: Record<string, (string | number)[]> = {}
+	const removeProp = values.length === 0
+	Object.keys(filterState.value).forEach((k) => {
+		if (removeProp && k === prop) return
+		next[k] = filterState.value[k]
+	})
+	if (!removeProp) next[prop] = values
+	filterState.value = next
+	emit('filter-change', { ...next })
+}
+
+const onFilterConfirm = (): void => {
+	const col = filterCol.value
+	if (col === null) return
+	applyFilter(propOf(col), [...filterDraft.value])
+	closeFilter()
+}
+
+const onFilterReset = (): void => {
+	const col = filterCol.value
+	if (col === null) return
+	filterDraft.value = []
+	applyFilter(propOf(col), [])
+	closeFilter()
+}
+
+/* ---------------- 声明式单元格文本与事件 ---------------- */
+
+const cellText = (row: XqTableRow, col: XqTableColumnDef, rIdx: number): string => {
+	if (col.formatter !== null && col.formatter !== undefined) return col.formatter(row, rIdx)
+	const raw = row[propOf(col)]
+	if (raw === null || raw === undefined) return ''
+	return String(raw)
+}
+
+/** 单元格 tooltip 文案：true 取单元格文本，字符串取自定义文案 */
+const cellTooltipOf = (row: XqTableRow, col: XqTableColumnDef, rIdx: number): string => {
+	if (typeof col.tooltip === 'string') return col.tooltip
+	if (col.tooltip === true || col.tooltip === 'true') return cellText(row, col, rIdx)
+	return ''
+}
+
+const indexText = (rIdx: number, col: XqTableColumnDef): string => {
+	if (col.index !== null && col.index !== undefined) return String(col.index(rIdx))
+	return String(rIdx + 1)
+}
+
+const onRowClick = (row: XqTableRow, rIdx: number): void => {
+	emit('row-click', row, rIdx)
+}
+
+const onCellClick = (row: XqTableRow, col: XqTableColumnDef, rIdx: number): void => {
+	emit('cell-click', row, propOf(col), rIdx)
+}
+
+/** 行是否选中（按 data + rowKey 匹配 tr 后读 checked） */
+const isRowChecked = (row: XqTableRow): boolean => {
+	const tr = findTrByRow(row)
+	return tr !== undefined && tr.checked
+}
+
+/** 行复选框点击（selection 列 disabled 时整列禁用） */
+const onCellCheckClick = (row: XqTableRow): void => {
+	if (selectionColDisabled.value) return
+	const tr = findTrByRow(row)
+	if (tr === undefined) return
+	setRowChecked(tr, !tr.checked)
+}
+
+/** selection 列是否配置了 disabled（整列复选框禁用） */
+const selectionColDisabled = computed<boolean>(() => renderColumns.value.some((col) => col.type === 'selection' && col.disabled === true))
+
+/** 表头复选框样式（声明式表头内渲染） */
+const checkIconSize = 13
+const headCheckStyle = 'width: 18px; height: 18px; border-radius: 3px;'
+const barStyle = 'width: 10px; height: 2px; border-radius: 1px;'
+
+const headCheckClasses = computed<string>(() => {
+	const list = ['xq-table__check']
+	if (headIndeterminate.value) list.push('xq-table__check--on', 'xq-table__check--indeterminate')
+	else if (headChecked.value) list.push('xq-table__check--on')
+	return list.join(' ')
+})
+
+const cellCheckClasses = (row: XqTableRow): string => {
+	const list = ['xq-table__check']
+	if (isRowChecked(row)) list.push('xq-table__check--on')
+	return list.join(' ')
+}
+
+/** 列定义转公开类型（#cell 插槽作用域） */
+const publicCol = (col: XqTableColumnDef): XqTableColumnDef => col
+
+/* ---------------- 行注册与多选状态 ---------------- */
+
+const trList = ref<XqTrProvide[]>([])
+const thList = ref<XqThProvide[]>([])
+
+/** 行键：优先 rowKey，未传时按行下标 */
+const keyOf = (row: XqTableRow, rIdx: number): string => {
+	if (props.rowKey !== '') {
+		const v = row[props.rowKey]
+		if (v !== null && v !== undefined) return String(v)
+	}
+	return `__idx_${rIdx}`
+}
+
+const registerTr = (tr: XqTrProvide): void => {
+	matchRow(tr)
+	trList.value.push(tr)
+}
+
+const unregisterTr = (tr: XqTrProvide): void => {
+	const idx = trList.value.indexOf(tr)
+	if (idx > -1) trList.value.splice(idx, 1)
+}
+
+const registerTh = (th: XqThProvide): void => {
+	thList.value.push(th)
+}
+
+const unregisterTh = (th: XqThProvide): void => {
+	const idx = thList.value.indexOf(th)
+	if (idx > -1) thList.value.splice(idx, 1)
+}
+
+/** 按 data + rowKey 匹配行对象与下标 */
+const matchRow = (tr: XqTrProvide): void => {
+	tr.row = null
+	tr.rowIndex = -1
+	for (let i = 0; i < props.data.length; i++) {
+		if (keyOf(props.data[i], i) === tr.keyValue) {
+			tr.row = props.data[i]
+			tr.rowIndex = i
+			break
+		}
+	}
+}
+
+/** 按 data 元素定位 tr：引用优先，rowKey 兜底（expose 边界两侧 data 元素引用可能不一致） */
+const findTrByRow = (row: XqTableRow): XqTrProvide | undefined => {
+	const byRef = trList.value.find((tr) => tr.row === row)
+	if (byRef !== undefined) return byRef
+	if (props.rowKey !== '') {
+		const v = row[props.rowKey]
+		if (v !== null && v !== undefined) {
+			const k = String(v)
+			return trList.value.find((tr) => tr.keyValue === k)
+		}
+	}
+	return undefined
+}
+
+const isRowSelectable = (tr: XqTrProvide): boolean => {
+	if (tr.disabled) return false
+	if (props.selectable !== null && tr.row !== null) return props.selectable(tr.row, tr.rowIndex)
+	return true
+}
+
+/** 行复选框是否禁用（selectable 返回 false 或行禁用） */
+const isRowCheckDisabled = (tr: XqTrProvide): boolean => !isRowSelectable(tr)
+
+/** 当前选中的行 */
+const getSelectionRows = (): XqTableRow[] => trList.value.filter((tr) => tr.checked && tr.row !== null).map((tr) => tr.row as XqTableRow)
+
+const emitSelectionChange = (): void => {
+	emit('selection-change', getSelectionRows())
+}
+
+const setRowChecked = (tr: XqTrProvide, checked: boolean): void => {
+	if (!isRowSelectable(tr)) return
+	const wasChecked = tr.checked
+	tr.checked = checked
+	if (wasChecked !== checked && tr.row !== null) emit('select', tr.row, tr.rowIndex)
+	refreshHeadState()
+	emitSelectionChange()
+}
+
+const selectionAll = (): void => {
+	const rows: XqTableRow[] = []
+	trList.value.forEach((tr) => {
+		if (!isRowSelectable(tr)) return
+		tr.checked = true
+		if (tr.row !== null) rows.push(tr.row)
+	})
+	emit('select-all', rows)
+	refreshHeadState()
+	emitSelectionChange()
+}
+
+const clearSelection = (): void => {
+	trList.value.forEach((tr) => {
+		tr.checked = false
+	})
+	refreshHeadState()
+	emitSelectionChange()
+}
+
+/** 切换某行选中状态（selected 为空时取反） */
+const toggleRowSelection = (row: XqTableRow, selected?: boolean): void => {
+	const tr = findTrByRow(row)
+	if (tr === undefined) return
+	const next = selected === undefined ? !tr.checked : selected
+	if (!isRowSelectable(tr) && next) return
+	setRowChecked(tr, next)
+}
+
+/* ---------------- 表头复选框三态 ---------------- */
+
+const headChecked = ref<boolean>(false)
+const headIndeterminate = ref<boolean>(false)
+
+const refreshHeadState = (): void => {
+	const selectableTrs = trList.value.filter((tr) => isRowSelectable(tr) && tr.row !== null)
+	if (selectableTrs.length === 0) {
+		headChecked.value = false
+		headIndeterminate.value = false
+		return
+	}
+	const checkedCount = selectableTrs.filter((tr) => tr.checked).length
+	headChecked.value = checkedCount >= selectableTrs.length
+	headIndeterminate.value = checkedCount > 0 && checkedCount < selectableTrs.length
+}
+
+/** 表头复选框点击：已全选则清空，否则全选（selection 列 disabled 时整列禁用） */
+const toggleHeadCheckbox = (): void => {
+	if (selectionColDisabled.value) return
+	if (headChecked.value) clearSelection()
+	else selectionAll()
+}
+
+/* ---------------- 排序（th 注册 + 互斥） ---------------- */
+
+const clearOtherSort = (self: XqThProvide): void => {
+	thList.value.forEach((th) => {
+		if (th !== self) th.setSortState('')
+	})
+}
+
+const emitSortChange = (prop: string, order: XqTableSortOrder): void => {
+	if (declarativeUsed.value) onBaseSortChange(prop, order)
+	emit('sort-change', prop, order)
+}
+
+/** 程序化排序：定位 sortName 匹配的 th */
+const sort = (prop: string, order: XqTableSortOrder): void => {
+	const target = thList.value.find((th) => th.sortName === prop)
+	if (target === undefined) {
+		if (declarativeUsed.value) onBaseSortChange(prop, order)
+		return
+	}
+	clearOtherSort(target)
+	target.setSortState(order)
+	emit('sort-change', order === '' ? '' : prop, order)
+}
+
+const clearSort = (): void => {
+	thList.value.forEach((th) => th.setSortState(''))
+	if (declarativeUsed.value) onBaseSortChange('', '')
+	emit('sort-change', '', '')
+}
+
+provide('xqTable', {
+	border: props.border,
+	type: props.type,
+	rowKey: props.rowKey,
+	rowSelectable: props.selectable,
+	rowCheckDisabled: isRowCheckDisabled,
+	registerTr,
+	unregisterTr,
+	registerTh,
+	unregisterTh,
+	setRowChecked,
+	headState: {
+		get checked() {
+			return headChecked.value
+		},
+		get indeterminate() {
+			return headIndeterminate.value
+		},
+	},
+	toggleHeadCheckbox,
+	clearOtherSort,
+	emitSortChange,
+} satisfies XqTableProvide)
+
+/* ---------------- 渲染模式 ---------------- */
+
+type XqTableMode = 'plain' | 'fixed' | 'sticky'
+
+/** height 优先：表体内部滚动；其次 fixedHeader：吸顶；否则普通模式 */
+const mode = computed<XqTableMode>(() => {
+	if (props.height > 0) return 'fixed'
+	if (props.fixedHeader) return 'sticky'
+	return 'plain'
+})
+
+/* ---------------- 空数据 ---------------- */
+
+/** 声明式模式下展示数据为空即空态；组合式模式按注册行数判断 */
+const noData = computed<boolean>(() => (declarativeUsed.value ? displayData.value.length === 0 : trList.value.length === 0))
+
+/** data 变化后重新匹配行对象 */
+watch(
+	() => props.data,
+	() => {
+		trList.value.forEach((tr) => matchRow(tr))
+		refreshHeadState()
+	},
+)
+
+/**
+ * 不支持动态插槽名的端（App / 微信以外的小程序）：dynamicSlot 开启且有列写了字符串 slot 时告警一次，
+ * 这些列的内容回落到静态 #cell（按 column.prop 分支），不会空白。
+ * 整段仅在编译进不支持的端：Web / 微信小程序端编译期剔除，运行时零开销、控制台无告警。
+ */
+// #ifndef WEB || MP-WEIXIN
+watch(
+	() => [props.dynamicSlot, columnList.value.map((col) => col.slot)] as const,
+	() => {
+		if (!props.dynamicSlot) return
+		const named = columnList.value.filter((col) => typeof col.slot === 'string' && slotNameOf(col) !== '')
+		if (named.length === 0) return
+		console.warn(`[xq-table] 当前端不支持动态插槽名，dynamicSlot 已回落到 #cell：${named.map((col) => propOf(col)).join(', ')}`)
+	},
+	{ immediate: true },
+)
+// #endif
+
+/* ---------------- 布局与滚动 ---------------- */
+
+const rootClasses = computed<string>(() => {
+	const list = ['xq-table']
+	if (mode.value === 'sticky') list.push('xq-table--sticky')
+	if (props.customClass !== '') list.push(props.customClass)
+	return list.join(' ')
+})
+
+const innerClasses = computed<string>(() =>
+	['xq-table__inner', props.border ? 'xq-table__inner--border' : ''].filter(Boolean).join(' '),
+)
+
+/** 声明式模式的表格总宽（列宽和；有未设 width 的列时不撑开横向滚动） */
+const tableWidth = computed<number>(() => colWidths.value.reduce((sum, w) => sum + w, 0))
+
+/** 内容宽度：声明式优先列宽和（全部列定宽时撑开横向滚动），组合式保持原逻辑 */
+const innerStyle = computed<string>(() => {
+	if (declarativeUsed.value) {
+		const cols = renderColumns.value
+		const allFixed = cols.length > 0 && cols.every((col) => numOf(col.width) > 0)
+		if (allFixed && tableWidth.value > containerWidth.value) return `width: ${tableWidth.value}px;`
+	}
+	const w = props.contentWidth > 0 ? props.contentWidth : containerWidth.value
+	return `width: ${w}px;`
+})
+
+/** 滚动容器高度：仅 fixed 模式（表体内部滚动）限定为 height */
+const scrollStyle = computed<string>(() => {
+	if (mode.value === 'fixed') return `height: ${props.height}px;`
+	return ''
+})
+
+// #ifndef APP
+/**
+ * 滚动方向（仅 plain / fixed 走自身 scroll-view）：
+ * - fixed：横纵都在本容器内（height 限高，表体内部滚动）
+ * - plain：只横向滚动，纵向随页面
+ */
+const scrollDirection = computed<string>(() => (mode.value === 'fixed' ? 'all' : 'horizontal'))
+
+/** 吸顶偏移：sticky 模式按 stickyTop 偏移（吸到外层滚动容器） */
+const stickyHeadStyle = computed<string>(() => {
+	if (mode.value === 'sticky' && props.stickyTop > 0) return `top: ${props.stickyTop}px;`
+	return ''
+})
+// #endif
+
+// #ifdef APP
+/**
+ * App 端 fixed 模式：表头、表体各一个横向滚动区，本侧滚动时把 scrollLeft 写进对侧绑定的 ref。
+ * 对侧跟随滚动触发的 scroll 回调因值相同被跳过，不会来回覆盖。
+ */
+const headScrollLeft = ref<number>(0)
+const bodyScrollLeft = ref<number>(0)
+
+const onHeadScroll = (event: UniScrollEvent): void => {
+	const left = Math.round(event.detail.scrollLeft)
+	if (Math.abs(left - bodyScrollLeft.value) < 1) return
+	bodyScrollLeft.value = left
+}
+
+const onBodyScroll = (event: UniScrollEvent): void => {
+	const left = Math.round(event.detail.scrollLeft)
+	if (Math.abs(left - headScrollLeft.value) < 1) return
+	headScrollLeft.value = left
+}
+// #endif
+
+/** 容器宽度：先按窗口宽度估算，挂载后测量修正（plus 封装列宽计算用） */
+const containerWidth = ref<number>(uni.getWindowInfo().windowWidth)
+
+const measure = (): void => {
+	getRect('.xq-table', instance).then((rect) => {
+		if (rect === null || Array.isArray(rect)) return
+		const w = (rect as XqRect).width
+		if (w > 0 && Math.abs(w - containerWidth.value) > 0.5) containerWidth.value = w
+	})
+}
+
+const loadingSize = 24
+
+const resize = measure
+
+/** 声明式模式的筛选方法（对外语义对齐 xq-table-plus） */
+const getFilters = (): Record<string, (string | number)[]> => ({ ...filterState.value })
+
+const clearFilters = (): void => {
+	filterState.value = {}
+	emit('filter-change', {})
+}
+
+defineExpose({
+	/** 切换某行选中状态（selected 为空时取反） */
+	toggleRowSelection,
+	/** 全选（跳过禁选行） */
+	selectionAll,
+	/** 清空选中 */
+	clearSelection,
+	/** 当前选中的行 */
+	getSelectionRows,
+	/** 程序化排序（定位 sortName 匹配的 th） */
+	sort,
+	/** 取消全部排序 */
+	clearSort,
+	/** 重新测量容器宽度 */
+	resize,
+	/** 容器宽度（px，供二次封装计算列宽） */
+	containerWidth,
+	/** 当前生效的筛选（声明式模式，prop → 选中值列表） */
+	getFilters,
+	/** 清空全部筛选（声明式模式） */
+	clearFilters,
+})
+
+onMounted(() => {
+	measure()
+})
+
+onUnmounted(() => {
+	trList.value = []
+	thList.value = []
+})
+</script>
+
+<style lang="scss">
+.xq-table {
+	position: relative;
+	width: 100%;
+	overflow: hidden;
+	border-radius: var(--xq-border-radius-lg, 10px);
+	background-color: var(--xq-bg-color-white, #ffffff);
+}
+
+/* #ifndef APP */
+/*
+ * 吸顶模式（表头吸到外层滚动容器）：根节点不能裁切。
+ * position: sticky 只相对「最近的 overflow 非 visible 祖先」生效，
+ * 根节点若 overflow: hidden，表头会相对这个不滚动的盒子吸顶，等于不吸顶。
+ * 蒸汽模式不支持后代选择器，用独立修饰类。
+ */
+.xq-table--sticky {
+	overflow: visible;
+}
+/* #endif */
+
+.xq-table__scroll {
+	width: 100%;
+}
+
+/* #ifndef APP */
+/* 表头吸顶：fixed 模式吸在本表格滚动容器顶部；sticky 模式吸到外层滚动容器（top 由 stickyTop 控制） */
+.xq-table__sticky-head {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	background-color: var(--xq-bg-color-white, #ffffff);
+}
+/* #endif */
+
+.xq-table__inner {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	/* #ifndef APP */
+	/* Web 端 view 默认 overflow:hidden，会截断表头 sticky 的滚动参照，必须显式放开 */
+	overflow: visible;
+	/* #endif */
+}
+
+.xq-table__inner--border {
+	border-width: 1px;
+	border-style: solid;
+	border-color: var(--xq-border-color-light, #ebeef5);
+}
+
+.xq-table__empty {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	padding: 24px 16px;
+}
+
+.xq-table__loading {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+}
+
+.xq-table__loading-mask {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	opacity: 0.7;
+	background-color: var(--xq-bg-color-white, #ffffff);
+}
+
+/* ---------- 声明式列模式 ---------- */
+
+/* 声明式列子组件本身不渲染 */
+.xq-table-column {
+	display: none;
+}
+
+.xq-table__th-inner {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	min-width: 0;
+}
+
+.xq-table__text {
+	/* App 端 display 仅支持 flex / none，max-width 不支持百分比；以下两行只给 Web / 小程序用 */
+	/* #ifndef APP */
+	display: block;
+	max-width: 100%;
+	/* #endif */
+	min-width: 0;
+	flex-shrink: 1;
+	font-size: var(--xq-font-size-sm, 12px);
+	color: var(--xq-text-color-content, #606266);
+}
+
+/* 多行省略（仅 Web / 小程序；App 端用 lines 内联属性） */
+.xq-table__text--multi {
+	/* #ifndef APP */
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	/* #endif */
+}
+
+.xq-table__text--th {
+	font-weight: bold;
+	color: var(--xq-text-color, #303133);
+}
+
+.xq-table__row--hidden {
+	display: none;
+}
+
+.xq-table__filter {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	margin-left: 4px;
+	padding: 2px;
+}
+
+/*
+ * 声明式模式复选框（渲染在本组件模板内，样式隔离 2.0 下不能依赖 xq-tr.uvue 的同名样式，需在本组件内定义）。
+ * 与 xq-tr.uvue 中的定义保持一致。
+ */
+.xq-table__check {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	border-width: 1px;
+	border-style: solid;
+	border-color: var(--xq-border-color, #dcdfe6);
+	background-color: var(--xq-bg-color-white, #ffffff);
+}
+
+.xq-table__check--on {
+	border-color: var(--xq-color-primary, #4080ff);
+	background-color: var(--xq-color-primary, #4080ff);
+}
+
+.xq-table__check--indeterminate {
+	opacity: 0.85;
+}
+
+.xq-table__check--disabled {
+	opacity: 0.4;
+}
+
+.xq-table__check-bar {
+	background-color: #ffffff;
+}
+
+/* ---------- 声明式筛选面板 ---------- */
+
+.xq-table__filter-mask {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 880;
+}
+
+.xq-table__filter-panel {
+	position: absolute;
+	z-index: 881;
+	background-color: var(--xq-bg-color-white, #ffffff);
+	border-width: 1px;
+	border-style: solid;
+	border-color: var(--xq-border-color-light, #ebeef5);
+	border-radius: 6px;
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.xq-table__filter-option {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	padding: 9px 12px;
+}
+
+.xq-table__filter-box {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	border-width: 1px;
+	border-style: solid;
+	border-color: var(--xq-border-color, #dcdfe6);
+	background-color: var(--xq-bg-color-white, #ffffff);
+}
+
+.xq-table__filter-box--on {
+	border-color: var(--xq-color-primary, #4080ff);
+	background-color: var(--xq-color-primary, #4080ff);
+}
+
+.xq-table__filter-text {
+	margin-left: 8px;
+	font-size: var(--xq-font-size-sm, 12px);
+	color: var(--xq-text-color, #303133);
+}
+
+.xq-table__filter-empty {
+	display: flex;
+	flex-direction: row;
+	justify-content: center;
+	padding: 16px;
+}
+
+.xq-table__filter-empty-text {
+	font-size: var(--xq-font-size-sm, 12px);
+	color: var(--xq-text-color-tips, #909399);
+}
+
+.xq-table__filter-footer {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	padding: 8px 12px;
+	border-top-width: 1px;
+	border-top-style: solid;
+	border-top-color: var(--xq-border-color-light, #ebeef5);
+}
+
+.xq-table__filter-btn {
+	font-size: var(--xq-font-size-sm, 12px);
+	color: var(--xq-color-primary, #4080ff);
+	margin-right: 16px;
+}
+
+.xq-table__filter-btn--last {
+	margin-right: 0;
+}
+</style>

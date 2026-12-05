@@ -1,0 +1,207 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<!-- list 自动渲染（无子组件时） -->
+		<template v-if="!hasDefaultSlot">
+			<xq-step
+				v-for="(item, index) in list"
+				:key="index"
+				:title="itemName(item)"
+				:description="itemDesc(item)"
+				:icon="itemIcon(item)"
+				:status="itemStatus(item)"
+			/>
+		</template>
+		<slot v-else></slot>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, provide, ref, useSlots } from 'vue'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import type {
+		XqStepsDirection,
+		XqStepsListItem,
+		XqStepsMode,
+		XqStepsProvide,
+		XqStepsStatus,
+	} from './types'
+	import XqStep from '../xq-step/xq-step.uvue'
+
+	defineOptions({ name: 'xq-steps' })
+
+	interface Props {
+		/** 当前激活步骤（0 起；v-model 双向绑定） */
+		modelValue?: number
+		/** (xq 兼容旧 API) 步骤标题列表，与 descriptions 搭配；优先级低于 list */
+		items?: string[]
+		/** (xq 兼容旧 API) 步骤描述列表，与 items 对齐 */
+		descriptions?: string[]
+		/** 数轴条数据（list 项字段：name/desc/icon/status） */
+		list?: XqStepsListItem[]
+		/** 模式：dot 圆点 / number 数字序号 */
+		mode?: XqStepsMode
+		/** 主题类型（activeColor 未设置时作为激活色） */
+		type?: string
+		/** 排列方向 */
+		direction?: XqStepsDirection
+		/** 步骤间距：数字按 px，百分比字符串按比例；空串自适应均分 */
+		space?: string | number
+		/** 标题与描述是否居中 */
+		alignCenter?: boolean
+		/** 是否简洁风格（simple 下 alignCenter / description / direction / space 失效） */
+		simple?: boolean
+		/** 进行中步骤的状态 */
+		processStatus?: XqStepsStatus
+		/** 已完成步骤的状态 */
+		finishStatus?: XqStepsStatus
+		/** 激活颜色（主题色名或色值；进行中 / 已完成共用） */
+		activeColor?: string
+		/** 未激活颜色（主题色名或色值） */
+		inactiveColor?: string
+		/** number 模式 finish 态步骤显示的图标名（xq-icon）；空串显示数字（默认） */
+		icon?: string
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: 0,
+		items: () => [],
+		descriptions: () => [],
+		list: () => [],
+		mode: 'dot',
+		type: 'primary',
+		direction: 'horizontal',
+		space: '',
+		alignCenter: false,
+		simple: false,
+		processStatus: 'process',
+		finishStatus: 'finish',
+		activeColor: '',
+		inactiveColor: '',
+		icon: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', index: number): void
+		(e: 'change', index: number): void
+	}>()
+
+	const slots = useSlots()
+
+	const hasDefaultSlot = computed<boolean>(() => !!slots.default)
+
+	/** 渲染源：list 优先，回退 items/descriptions（旧 API） */
+	const list = computed<XqStepsListItem[]>(() => {
+		if (props.list.length > 0) return props.list
+		if (props.items.length > 0) {
+			return props.items.map((name, index) => ({
+				name,
+				desc: index < props.descriptions.length ? props.descriptions[index] : '',
+			}))
+		}
+		return []
+	})
+
+	const itemName = (item: XqStepsListItem): string => String((item as Record<string, unknown>).name ?? '')
+	const itemDesc = (item: XqStepsListItem): string => String((item as Record<string, unknown>).desc ?? '')
+	const itemIcon = (item: XqStepsListItem): string => String((item as Record<string, unknown>).icon ?? '')
+	const itemStatus = (item: XqStepsListItem): XqStepsStatus | undefined => {
+		const s = (item as Record<string, unknown>).status
+		return typeof s === 'string' ? (s as XqStepsStatus) : undefined
+	}
+
+	/** 当前激活步骤：非法值收敛到 0 */
+	const active = computed<number>(() => {
+		const n = Math.floor(Number(props.modelValue) || 0)
+		return n < 0 ? 0 : n
+	})
+
+	const activeColorValue = computed<string>(() => {
+		if (props.activeColor !== '') return resolveThemeColor(props.activeColor)
+		return resolveThemeColor(props.type)
+	})
+
+	const inactiveColorValue = computed<string>(() => {
+		if (props.inactiveColor === '') return ''
+		return resolveThemeColor(props.inactiveColor)
+	})
+
+	// ---- 子步骤注册（按挂载顺序分配索引；ref 保证 stepCount 响应式） ----
+	const registeredIndexes = ref<number[]>([])
+
+	const registerStep = (): number => {
+		const used = new Set(registeredIndexes.value)
+		let index = 0
+		while (used.has(index)) index += 1
+		registeredIndexes.value.push(index)
+		return index
+	}
+
+	const unregisterStep = (index: number): void => {
+		const i = registeredIndexes.value.indexOf(index)
+		if (i > -1) registeredIndexes.value.splice(i, 1)
+	}
+
+	const emitStepClick = (index: number): void => {
+		if (index === active.value) return
+		emit('update:modelValue', index)
+		emit('change', index)
+	}
+
+	provide('xqSteps', {
+		active: () => active.value,
+		mode: () => props.mode,
+		processStatus: () => props.processStatus,
+		finishStatus: () => props.finishStatus,
+		direction: () => props.direction,
+		space: () => props.space,
+		alignCenter: () => props.alignCenter,
+		simple: () => props.simple,
+		activeColor: () => activeColorValue.value,
+		inactiveColor: () => inactiveColorValue.value,
+		icon: () => props.icon,
+		stepCount: () => registeredIndexes.value.length,
+		boundaryColor: (boundaryIndex: number): string => {
+			// 第 boundaryIndex 段连接线连接步骤 boundaryIndex 与 boundaryIndex+1；
+			// 起点步骤（boundaryIndex）处于完成态（在激活步之前）即视为已走过
+			return boundaryIndex < active.value ? activeColorValue.value : inactiveColorValue.value
+		},
+		registerStep,
+		unregisterStep,
+		emitStepClick,
+	} satisfies XqStepsProvide)
+
+	const rootClasses = computed<string>(() => {
+		const isSimple = props.simple
+		const dirClass = isSimple ? '' : `xq-steps--${props.direction}`
+		return ['xq-steps', isSimple ? 'xq-steps--simple' : dirClass, props.customClass]
+			.filter(Boolean)
+			.join(' ')
+	})
+</script>
+
+<style lang="scss">
+	.xq-steps {
+		display: flex;
+		flex-direction: row;
+		width: 100%;
+	}
+
+	.xq-steps--horizontal {
+		flex-direction: row;
+	}
+
+	.xq-steps--vertical {
+		flex-direction: column;
+	}
+
+	.xq-steps--simple {
+		background-color: var(--xq-bg-color, #f3f4f6);
+		border-radius: var(--xq-border-radius-base, 6px);
+	}
+</style>

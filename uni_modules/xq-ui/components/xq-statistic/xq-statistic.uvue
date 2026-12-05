@@ -1,0 +1,176 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle">
+		<!-- 标题 -->
+		<view v-if="showTitle" class="xq-statistic__head">
+			<slot name="title">
+				<text class="xq-statistic__title">{{ title }}</text>
+			</slot>
+		</view>
+
+		<!-- 数值区：前缀 + 数值 + 后缀 -->
+		<view class="xq-statistic__content">
+			<view v-if="showPrefix" class="xq-statistic__prefix">
+				<slot name="prefix">
+					<text class="xq-statistic__prefix-text">{{ prefix }}</text>
+				</slot>
+			</view>
+			<text class="xq-statistic__number" :style="numberStyle">{{ displayValue }}</text>
+			<view v-if="showSuffix" class="xq-statistic__suffix">
+				<slot name="suffix">
+					<text class="xq-statistic__suffix-text">{{ suffix }}</text>
+				</slot>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, useSlots } from 'vue'
+	import { toStyle } from '../../libs/function/styleUtils'
+	import type { XqStatisticFormatter, XqStatisticValueStyle } from './types'
+
+	defineOptions({ name: 'xq-statistic' })
+
+	interface Props {
+		/** 数值内容，非 number / NaN 时原样展示 */
+		value?: number
+		/** 小数点符号 */
+		decimalSeparator?: string
+		/** 千分位分隔符 */
+		groupSeparator?: string
+		/** 小数精度，超出位数的部分截断（不四舍五入） */
+		precision?: number
+		/** 自定义格式化，返回值优先于精度与分隔符 */
+		formatter?: XqStatisticFormatter | null
+		/** 数值前缀，可用 prefix 插槽替换 */
+		prefix?: string
+		/** 数值后缀，可用 suffix 插槽替换 */
+		suffix?: string
+		/** 数值标题，可用 title 插槽替换 */
+		title?: string
+		/** 数值区样式，CSS 字符串或键值对对象 */
+		valueStyle?: XqStatisticValueStyle
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式；字符串或键值对对象 */
+		customStyle?: XqStatisticValueStyle
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		value: 0,
+		decimalSeparator: '.',
+		groupSeparator: ',',
+		precision: 0,
+		formatter: null,
+		prefix: '',
+		suffix: '',
+		title: '',
+		valueStyle: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const slots = useSlots()
+
+	/** 格式化数值：trim 小数位 + 千分位分组 */
+	const formatNumber = (value: number): string => {
+		const precision = props.precision > 0 ? Math.floor(props.precision) : 0
+		const parts = String(value).split('.')
+		let integer = parts[0]
+		let decimal = parts.length > 1 ? parts[1] : ''
+
+		if (precision > 0) {
+			while (decimal.length < precision) {
+				decimal += '0'
+			}
+			decimal = decimal.slice(0, precision)
+		} else {
+			decimal = ''
+		}
+
+		if (props.groupSeparator !== '') {
+			integer = integer.replace(/\B(?=(\d{3})+(?!\d))/g, props.groupSeparator)
+		}
+
+		return decimal === '' ? integer : `${integer}${props.decimalSeparator}${decimal}`
+	}
+
+	const displayValue = computed<string>(() => {
+		const raw = props.value
+		if (typeof props.formatter === 'function') {
+			const formatted = props.formatter(raw)
+			return typeof formatted === 'number' ? String(formatted) : formatted
+		}
+		if (typeof raw !== 'number' || Number.isNaN(raw)) return String(raw)
+		return formatNumber(raw)
+	})
+
+	const showTitle = computed<boolean>(() => props.title !== '' || !!slots.title)
+	const showPrefix = computed<boolean>(() => props.prefix !== '' || !!slots.prefix)
+	const showSuffix = computed<boolean>(() => props.suffix !== '' || !!slots.suffix)
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-statistic', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const rootStyle = computed<string>(() => toStyle(props.customStyle))
+
+	const numberStyle = computed<string>(() => toStyle(props.valueStyle))
+
+	defineExpose({
+		/** 当前展示的字符串数值 */
+		displayValue,
+	})
+</script>
+
+<style lang="scss">
+	.xq-statistic {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.xq-statistic__head {
+		margin-bottom: 4px;
+	}
+
+	.xq-statistic__title {
+		font-size: var(--xq-font-size-sm, 12px);
+		font-weight: normal;
+		line-height: 20px;
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.xq-statistic__content {
+		display: flex;
+		flex-direction: row;
+		align-items: flex-end;
+	}
+
+	.xq-statistic__prefix {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-right: 4px;
+	}
+
+	.xq-statistic__suffix {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-left: 4px;
+	}
+
+	.xq-statistic__prefix-text,
+	.xq-statistic__suffix-text {
+		font-size: var(--xq-statistic-content-font-size, 20px);
+		line-height: 1.2;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-statistic__number {
+		font-size: var(--xq-statistic-content-font-size, 20px);
+		font-weight: normal;
+		line-height: 1.2;
+		color: var(--xq-text-color, #303133);
+	}
+</style>

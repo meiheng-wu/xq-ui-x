@@ -1,0 +1,451 @@
+<template>
+	<view :class="rootClasses">
+		<!-- ========== 文本类 ========== -->
+		<xq-input
+			v-if="item.type === 'input'"
+			:model-value="textValue"
+			:placeholder="placeholder"
+			:disabled="item.disabled"
+			:maxlength="numOf(item.maxlength, -1)"
+			:password="item.password === true"
+			:clearable="item.clearable === true"
+			@update:model-value="onUpdate"
+		/>
+		<xq-textarea
+			v-else-if="item.type === 'textarea'"
+			:model-value="textValue"
+			:placeholder="placeholder"
+			:disabled="item.disabled"
+			:maxlength="numOf(item.maxlength, -1)"
+			:auto-height="item.autoHeight === true"
+			:count="item.showCount === true"
+			@update:model-value="onUpdate"
+		/>
+		<xq-search
+			v-else-if="item.type === 'search'"
+			:model-value="textValue"
+			:placeholder="placeholder"
+			:disabled="item.disabled"
+			:action-text="item.actionText ?? ''"
+			@update:model-value="onUpdate"
+		/>
+		<xq-input-otp
+			v-else-if="item.type === 'otp'"
+			:model-value="textValue"
+			:disabled="item.disabled"
+			:length="numOf(item.length, 6)"
+			@update:model-value="onUpdate"
+		/>
+
+		<!-- ========== 数值类 ========== -->
+		<xq-number-box
+			v-else-if="item.type === 'number'"
+			:model-value="numberValue"
+			:disabled="item.disabled"
+			:min="numOf(item.min, 1)"
+			:max="numOf(item.max, 99999)"
+			:step="numOf(item.step, 1)"
+			@update:model-value="onUpdate"
+		/>
+		<xq-slider
+			v-else-if="item.type === 'slider'"
+			:model-value="itemValue"
+			:disabled="item.disabled"
+			:min="numOf(item.min, 0)"
+			:max="numOf(item.max, 100)"
+			:step="numOf(item.step, 1)"
+			@update:model-value="onUpdate"
+		/>
+		<xq-rate
+			v-else-if="item.type === 'rate'"
+			:model-value="numberValue"
+			:disabled="item.disabled"
+			:count="numOf(item.count, 5)"
+			:allow-half="item.allowHalf === true"
+			@update:model-value="onUpdate"
+		/>
+
+		<!-- ========== 布尔 / 选择类 ========== -->
+		<xq-switch
+			v-else-if="item.type === 'switch'"
+			:model-value="itemValue === true"
+			:disabled="item.disabled"
+			@update:model-value="onUpdate"
+		/>
+		<xq-select
+			v-else-if="item.type === 'select'"
+			:model-value="itemValue"
+			:options="selectOptions"
+			:multiple="item.multiple === true"
+			:placeholder="placeholder"
+			:disabled="item.disabled"
+			:clearable="item.clearable === true"
+			@update:model-value="onUpdate"
+		/>
+		<xq-radio-group
+			v-else-if="item.type === 'radio'"
+			:model-value="itemValue"
+			:disabled="item.disabled"
+			:direction="item.direction ?? 'horizontal'"
+			@update:model-value="onUpdate"
+		>
+			<xq-radio
+				v-for="opt in selectOptions"
+				:key="opt.value"
+				:value="opt.value"
+				:disabled="opt.disabled === true"
+			>
+				<text>{{ opt.label }}</text>
+			</xq-radio>
+		</xq-radio-group>
+		<xq-checkbox-group
+			v-else-if="item.type === 'checkbox'"
+			:model-value="arrayValue"
+			:disabled="item.disabled"
+			:direction="item.direction ?? 'vertical'"
+			@update:model-value="onUpdate"
+		>
+			<xq-checkbox
+				v-for="opt in selectOptions"
+				:key="opt.value"
+				:value="opt.value"
+				:disabled="opt.disabled === true"
+			>
+				<text>{{ opt.label }}</text>
+			</xq-checkbox>
+		</xq-checkbox-group>
+		<xq-tree-select
+			v-else-if="item.type === 'treeSelect'"
+			:model-value="itemValue"
+			:data="item.data ?? []"
+			:node-key="item.nodeKey ?? 'id'"
+			:label-key="item.labelKey ?? 'label'"
+			:children-key="item.childrenKey ?? 'children'"
+			:multiple="item.multiple === true"
+			:check-strictly="item.checkStrictly === true"
+			:placeholder="placeholder"
+			:disabled="item.disabled"
+			:clearable="item.clearable === true"
+			@update:model-value="onUpdate"
+		/>
+
+		<!-- ========== 日期时间类 ========== -->
+		<xq-date-picker
+			v-else-if="item.type === 'date'"
+			:model-value="dateValue"
+			:type="item.dateType ?? 'date'"
+			:format="item.format ?? ''"
+			:placeholder="placeholder"
+			:disabled="item.disabled"
+			:clearable="item.clearable === true"
+			@update:model-value="onUpdate"
+		/>
+		<xq-time-picker
+			v-else-if="item.type === 'time'"
+			:model-value="dateValue"
+			:is-range="item.isRange === true"
+			:placeholder="placeholder"
+			:disabled="item.disabled"
+			:clearable="item.clearable === true"
+			@update:model-value="onUpdate"
+		/>
+		<xq-calendar
+			v-else-if="item.type === 'calendar'"
+			:model-value="textValue"
+			:placeholder="placeholder"
+			:disabled="item.disabled"
+			@update:model-value="onUpdate"
+		/>
+
+		<!-- ========== 特殊绑定 ========== -->
+		<!-- picker：组件 modelValue 是弹层显示态；真实值靠 confirm 载荷回写，打开时按当前值反查下标定位 -->
+		<view v-else-if="item.type === 'picker'" class="xq-form-control__picker">
+			<view :class="pickerTriggerClasses" @click="openPicker">
+				<text :class="pickerTextClasses">{{ pickerDisplayText === '' ? placeholder : pickerDisplayText }}</text>
+				<xq-icon name="arrow-down" :size="14" custom-class="xq-form-control__arrow" />
+			</view>
+			<xq-picker
+				:model-value="pickerVisible"
+				:columns="pickerColumns"
+				:mode="item.pickerMode ?? 'selector'"
+				:field-names="item.fieldNames"
+				:default-index="pickerDefaultIndex"
+				:title="item.title ?? ''"
+				@confirm="onPickerConfirm"
+				@update:model-value="onPickerVisibleChange"
+			/>
+		</view>
+		<!-- upload：v-model:fileList；该控件未接入 useFormInject，这里手动触发校验 -->
+		<xq-upload
+			v-else-if="item.type === 'upload'"
+			:file-list="uploadFiles"
+			:action="item.action ?? ''"
+			:accept="item.accept ?? ''"
+			:max-size="numOf(item.maxSize, 0)"
+			:limit="numOf(item.limit, 0)"
+			:auto-upload="item.autoUpload !== false"
+			:name="item.uploadName ?? 'file'"
+			:list-type="item.listType ?? 'text'"
+			:data="item.uploadData ?? {}"
+			:headers="item.uploadHeaders ?? {}"
+			:disabled="item.disabled"
+			@update:file-list="onUpdate"
+		/>
+
+		<!-- ========== 兜底：枚举外类型 ========== -->
+		<view v-else class="xq-form-control__invalid">
+			<text class="xq-form-control__invalid-text">{{ invalidText }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import type { XqSelectOption } from '../xq-select/types'
+import type { XqPickerConfirm, XqPickerOption } from '../xq-picker/types'
+import type { XqUploadUserFile } from '../xq-upload/types'
+import type { XqFormSchemaItem, XqFormSchemaOption } from '../xq-form-render/types'
+import { getPickerDisplayText } from '../xq-form-render/types'
+import { useFormInject } from '../../libs/hooks/useFormInject'
+
+defineOptions({ name: 'xq-form-control' })
+
+interface Props {
+	/** 字段配置 */
+	item: XqFormSchemaItem
+	/** 当前值（由 xq-form-render 按 prop 从 model 取出后传入） */
+	modelValue: any
+}
+
+const props = withDefaults(defineProps<Props>(), {
+	item: () => ({ prop: '', type: 'input' }),
+	modelValue: undefined,
+})
+
+const emit = defineEmits<{
+	/** 值变化；渲染层负责写回 model 并派发 change */
+	(e: 'update:modelValue', value: any): void
+}>()
+
+/** 接入 xq-form-item：继承 size / disabled / 错误态；picker / upload 未接 useFormInject，在这里手动触发校验 */
+const { notifyChange } = useFormInject()
+
+const numOf = (value: number | string | undefined, fallback: number): number => {
+	if (value === undefined || value === null || value === '') return fallback
+	const n = typeof value === 'number' ? value : Number(value)
+	return isNaN(n) ? fallback : n
+}
+
+const placeholder = computed<string>(() => props.item.placeholder ?? '')
+
+/** 文本类控件取值：数字转字符串，空值给空串 */
+const textValue = computed<string>(() => {
+	const v = props.modelValue
+	if (v === null || v === undefined) return ''
+	if (typeof v === 'string') return v
+	if (typeof v === 'number') return String(v)
+	return ''
+})
+
+const numberValue = computed<number>(() => {
+	const v = props.modelValue
+	if (typeof v === 'number' && !isNaN(v)) return v
+	return 0
+})
+
+const dateValue = computed<string | string[]>(() => {
+	const v = props.modelValue
+	if (typeof v === 'string') return v
+	if (Array.isArray(v)) return v.map((x) => (x === null || x === undefined ? '' : String(x)))
+	return ''
+})
+
+const arrayValue = computed<any[]>(() => {
+	const v = props.modelValue
+	if (Array.isArray(v)) return v
+	return []
+})
+
+/** 原样透传给联合类型的控件（select / radio / treeSelect / slider） */
+const itemValue = computed<any>(() => {
+	const v = props.modelValue
+	if (v === undefined) return null
+	return v
+})
+
+/** select / radio / checkbox 共用：{ label, value, disabled } */
+const selectOptions = computed<XqSelectOption[]>(() => {
+	const opts = props.item.options
+	if (opts === undefined || opts === null || !Array.isArray(opts)) return []
+	return opts.map((o) => ({ value: o.value, label: o.label, disabled: o.disabled === true }))
+})
+
+// ---------- upload ----------
+const uploadFiles = computed<XqUploadUserFile[]>(() => arrayValue.value as XqUploadUserFile[])
+
+// ---------- picker ----------
+const pickerVisible = ref<boolean>(false)
+
+/** picker 各列选项：优先 columns；否则用 options 包成单列（cascade 需要树形，必须用 columns） */
+const pickerColumns = computed<XqPickerOption[][]>(() => {
+	const cols = props.item.columns
+	if (Array.isArray(cols) && cols.length > 0) return cols
+	const opts: XqFormSchemaOption[] | undefined = props.item.options
+	if (Array.isArray(opts) && opts.length > 0) {
+		return [opts.map((o) => ({ text: o.label, value: o.value }))]
+	}
+	return []
+})
+
+const pickerDisplayText = computed<string>(() => {
+	const v = props.modelValue
+	if (v === null || v === undefined) return ''
+	return getPickerDisplayText(v, pickerColumns.value)
+})
+
+/** 当前值在各列里的下标（打开弹层时定位到已选项；找不到给 0） */
+const pickerDefaultIndex = computed<number[]>(() => {
+	const value = props.modelValue
+	const columns = pickerColumns.value
+	if (value === null || value === undefined || value === '') return []
+	const values: any[] = Array.isArray(value) ? value : [value]
+	const idx: number[] = []
+	values.forEach((v, i) => {
+		const col = columns[i]
+		if (col === undefined) {
+			idx.push(0)
+			return
+		}
+		let hit = -1
+		col.forEach((opt, ci) => {
+			const ov = opt.value ?? opt.text
+			if (hit === -1 && ov === v) hit = ci
+		})
+		idx.push(hit === -1 ? 0 : hit)
+	})
+	return idx
+})
+
+const openPicker = () => {
+	if (props.item.disabled === true) return
+	pickerVisible.value = true
+}
+
+const onPickerVisibleChange = (v: boolean) => {
+	pickerVisible.value = v
+}
+
+/**
+ * confirm 载荷回写：selector 存单值；multiSelector / cascade 存值数组（cascade 是整条链路）。
+ * 注意 selectedValues 是文本（xq-picker 内部按 option.value 的字符串形态给出），
+ * 这里改用 selectedOptions 的原始 value，保证 model 里存的是数字时不被转成字符串。
+ */
+const onPickerConfirm = (result: XqPickerConfirm) => {
+	pickerVisible.value = false
+	const mode = props.item.pickerMode ?? 'selector'
+	const values: (string | number)[] = result.selectedOptions.map((opt) => (opt.value ?? opt.text) as string | number)
+	let next: any = values
+	if (mode === 'selector' && values.length === 1) next = values[0]
+	if (!isSameValue(props.modelValue, next)) {
+		emit('update:modelValue', next)
+		notifyChange()
+	}
+}
+
+const isSameValue = (a: any, b: any): boolean => {
+	if (a === b) return true
+	if (Array.isArray(a) && Array.isArray(b)) {
+		if (a.length !== b.length) return false
+		for (let i = 0; i < a.length; i += 1) {
+			if (a[i] !== b[i]) return false
+		}
+		return true
+	}
+	return false
+}
+
+// ---------- 通用 ----------
+const onUpdate = (value: any) => {
+	emit('update:modelValue', value)
+	// 库内 15 个控件已在各自 change 里 notifyChange；upload 未接入，这里补一次
+	if (props.item.type === 'upload') notifyChange()
+}
+
+/** 枚举外 type 的诊断文案 */
+const invalidText = computed<string>(() => `未知的控件类型：${String(props.item.type)}`)
+
+const rootClasses = computed<string>(() => {
+	return ['xq-form-control', `xq-form-control--${String(props.item.type)}`].join(' ')
+})
+
+const pickerTriggerClasses = computed<string>(() => {
+	return [
+		'xq-form-control__picker-trigger',
+		props.item.disabled === true ? 'xq-form-control__picker-trigger--disabled' : '',
+	]
+		.filter(Boolean)
+		.join(' ')
+})
+
+const pickerTextClasses = computed<string>(() => {
+	return ['xq-form-control__picker-text', pickerDisplayText.value === '' ? 'xq-form-control__picker-text--placeholder' : '']
+		.filter(Boolean)
+		.join(' ')
+})
+</script>
+
+<style lang="scss">
+.xq-form-control {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+}
+
+.xq-form-control__picker {
+	position: relative;
+	width: 100%;
+}
+
+.xq-form-control__picker-trigger {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	height: 40px;
+	padding: 0 12px;
+	border: 1px solid var(--xq-border-color, #dcdfe6);
+	border-radius: 4px;
+	background-color: var(--xq-bg-color-white, #fff);
+}
+
+.xq-form-control__picker-trigger--disabled {
+	background-color: var(--xq-bg-color, #f3f4f6);
+	opacity: 0.6;
+}
+
+.xq-form-control__picker-text {
+	flex: 1;
+	font-size: 14px;
+	color: var(--xq-text-color, #303133);
+}
+
+.xq-form-control__picker-text--placeholder {
+	color: var(--xq-text-color-placeholder, #a8abb2);
+}
+
+.xq-form-control__arrow {
+	margin-left: 8px;
+	color: var(--xq-text-color-placeholder, #a8abb2);
+}
+
+.xq-form-control__invalid {
+	padding: 8px 12px;
+	border: 1px dashed var(--xq-color-danger, #f56c6c);
+	border-radius: 4px;
+}
+
+.xq-form-control__invalid-text {
+	font-size: 12px;
+	color: var(--xq-color-danger, #f56c6c);
+}
+</style>

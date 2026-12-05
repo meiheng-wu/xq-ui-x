@@ -1,0 +1,130 @@
+<template>
+	<xq-tour-overlay
+		v-if="active"
+		:step="stepConfig"
+		:index="index"
+		:total="totalCount"
+		:defaults="defaultsValue"
+		:refresh-key="refreshValue"
+		@prev="onPrev"
+		@next="onNext"
+		@close="onClose"
+	>
+		<!-- 插槽转发不要用 <template v-if> 包裹：uni-app x 编译到小程序会转成静态包装节点，
+			overlay 里 $slots.default / $slots.header 恒为真，标题 / 描述默认内容就不渲染了。
+			v-if 放在内容 view 上，插槽为空时占位不进虚拟树，$slots 判断才准确。 -->
+		<view v-if="hasDefaultSlot">
+			<slot></slot>
+		</view>
+		<view v-if="hasHeaderSlot" slot="header">
+			<slot name="header"></slot>
+		</view>
+	</xq-tour-overlay>
+</template>
+
+<script setup lang="ts">
+	import { computed, inject, onMounted, onUnmounted, ref, useSlots } from 'vue'
+	import XqTourOverlay from '../xq-tour-overlay/xq-tour-overlay.uvue'
+	import type {
+		XqTourButtonProps,
+		XqTourDefaults,
+		XqTourMask,
+		XqTourPlacement,
+		XqTourProvide,
+		XqTourRect,
+		XqTourStep,
+		XqTourType,
+	} from '../xq-tour/types'
+
+	defineOptions({ name: 'xq-tour-step' })
+
+	interface Props {
+		/** 目标：选择器字符串或显式矩形；留空时气泡居中 */
+		target?: string | XqTourRect
+		/** 标题 */
+		title?: string
+		/** 描述（默认插槽有内容时忽略） */
+		description?: string
+		/** 气泡位置，留空继承 Tour */
+		placement?: XqTourPlacement
+		/** 气泡主题，留空继承 Tour */
+		type?: XqTourType
+		/** 遮罩配置，留空继承 Tour（不支持单独关闭遮罩，请用 Tour 的 mask） */
+		mask?: XqTourMask
+		/** 气泡内容区追加样式 */
+		contentStyle?: string
+		/** 「上一步」按钮配置 */
+		prevButtonProps?: XqTourButtonProps
+		/** 「下一步」/「完成」按钮配置 */
+		nextButtonProps?: XqTourButtonProps
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		target: '',
+		title: '',
+		description: '',
+		placement: undefined,
+		type: undefined,
+		mask: undefined,
+		contentStyle: '',
+		prevButtonProps: () => ({}),
+		nextButtonProps: () => ({}),
+	})
+
+	const slots = useSlots()
+	const hasDefaultSlot = computed<boolean>(() => !!slots.default)
+	const hasHeaderSlot = computed<boolean>(() => !!slots.header)
+
+	const tour = inject<XqTourProvide | null>('xqTour', null)
+
+	/** 父级分配的步骤索引（未挂载完成前为 -1） */
+	const index = ref(-1)
+
+	onMounted(() => {
+		index.value = tour === null ? -1 : tour.registerStep()
+	})
+
+	onUnmounted(() => {
+		if (tour !== null && index.value >= 0) tour.unregisterStep(index.value)
+	})
+
+	const active = computed<boolean>(
+		() => tour !== null && index.value >= 0 && tour.isOpen() && tour.activeIndex() === index.value,
+	)
+
+	const totalCount = computed<number>(() => (tour === null ? 1 : tour.total()))
+
+	const defaultsValue = computed<XqTourDefaults>(() =>
+		tour === null ? ({} as XqTourDefaults) : tour.defaults(),
+	)
+
+	const refreshValue = computed<number>(() => (tour === null ? 0 : tour.refreshKey()))
+
+	const stepConfig = computed<XqTourStep>(() => ({
+		target: props.target,
+		title: props.title,
+		description: props.description,
+		placement: props.placement,
+		type: props.type,
+		mask: props.mask,
+		contentStyle: props.contentStyle,
+		prevButtonProps: props.prevButtonProps,
+		nextButtonProps: props.nextButtonProps,
+	}))
+
+	const onPrev = () => {
+		if (tour !== null) tour.goPrev()
+	}
+
+	const onNext = () => {
+		if (tour !== null) tour.goNext()
+	}
+
+	const onClose = () => {
+		if (tour !== null) tour.requestClose()
+	}
+</script>
+
+<style lang="scss">
+	/* 配置型子组件：自身不渲染任何节点，气泡由内部 overlay 在激活时渲染 */
+</style>

@@ -1,0 +1,509 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<!-- 字段区 -->
+		<view :class="fieldClasses" @click="open">
+			<!-- 范围类型：起 / 分隔 / 止 三段展示 -->
+			<template v-if="isRangeType">
+				<text v-if="displayStart !== ''" class="xq-date-picker__text">{{ displayStart }}</text>
+				<text v-else class="xq-date-picker__text xq-date-picker__text--placeholder">{{ startPlaceholder }}</text>
+				<text class="xq-date-picker__separator">{{ rangeSeparator }}</text>
+				<text v-if="displayEnd !== ''" class="xq-date-picker__text">{{ displayEnd }}</text>
+				<text v-else class="xq-date-picker__text xq-date-picker__text--placeholder">{{ endPlaceholder }}</text>
+			</template>
+			<!-- 多选类型：逗号拼接 -->
+			<template v-else-if="isMultiType">
+				<text v-if="displayText !== ''" class="xq-date-picker__text">{{ displayText }}</text>
+				<text v-else class="xq-date-picker__text xq-date-picker__text--placeholder">{{ placeholder }}</text>
+			</template>
+			<!-- 单选 -->
+			<template v-else>
+				<text v-if="displayText !== ''" class="xq-date-picker__text">{{ displayText }}</text>
+				<text v-else class="xq-date-picker__text xq-date-picker__text--placeholder">{{ placeholder }}</text>
+			</template>
+			<view v-if="showClear" class="xq-date-picker__suffix" @click.stop="onClear">
+				<xq-icon name="close-circle" :size="14" color="#c0c4cc" />
+			</view>
+			<view v-else class="xq-date-picker__suffix">
+				<xq-icon name="calendar" :size="14" color="#909399" />
+			</view>
+		</view>
+
+		<!-- 底部弹层 -->
+		<xq-popup :show="visible" position="bottom" :safe-area-inset-bottom="true" :mask-close-able="!hideOnPick" @update:show="onPopupShow" @close="onPopupClose">
+			<view class="xq-date-picker__panel">
+				<view class="xq-date-picker__toolbar">
+					<text class="xq-date-picker__cancel" @click.stop="onCancel">{{ cancelText }}</text>
+					<text class="xq-date-picker__title">{{ title }}</text>
+					<view class="xq-date-picker__confirm-wrap">
+						<text
+							v-if="showConfirm"
+							:class="confirmClasses"
+							@click.stop="onConfirm"
+						>{{ confirmText }}</text>
+					</view>
+				</view>
+
+				<xq-date-picker-pane
+					v-model="tempValue"
+					:type="type"
+					:border="false"
+					:show-confirm="false"
+					:show-footer="!hideFooter"
+					:min-date="minDate"
+					:max-date="maxDate"
+					:disabled-date="disabledDate"
+					:unlink-panels="unlinkPanels"
+					:single-panel="singlePanel"
+					:cell-class-name="cellClassName"
+					:shortcuts="shortcuts"
+					:week-labels="weekLabels"
+					@change="onPaneChange"
+					@calendar-change="onCalendarChange"
+					@clear="onPaneClear"
+				/>
+			</view>
+		</xq-popup>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref, watch } from 'vue'
+	import { useFormInject } from '../../libs/hooks/useFormInject'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import type { XqDatePickerConfirm, XqDatePickerShortcut, XqDatePickerValue } from './types'
+	import type {
+		XqDatePickerPaneCalendarChange,
+		XqDatePickerPaneCellContext,
+		XqDatePickerPaneMonthCellContext,
+		XqDatePickerPaneType,
+		XqDatePickerPaneYearCellContext,
+	} from '../xq-date-picker-pane/types'
+
+	defineOptions({ name: 'xq-date-picker' })
+
+	const { t } = useLocale('xqDatePicker')
+
+	interface Props {
+		/** 当前值：单选 string（YYYY-MM-DD），多选 / 范围为 string[] */
+		modelValue?: XqDatePickerValue
+		/** 选择类型：date/month/year 单选，dates/months/years 多选，daterange/monthrange/yearrange 范围 */
+		type?: XqDatePickerPaneType
+		/** 展示格式：支持 YYYY MM DD 占位符，如 YYYY-MM-DD、YYYY/M/D、YYYY年M月D日 */
+		format?: string
+		/** 未选择时的占位文字 */
+		placeholder?: string
+		/** 范围类型：开始占位文字 */
+		startPlaceholder?: string
+		/** 范围类型：结束占位文字 */
+		endPlaceholder?: string
+		/** 范围类型：起止分隔符 */
+		rangeSeparator?: string
+		/** 多选类型：回显分隔符 */
+		multiSeparator?: string
+		/** 弹层标题 */
+		title?: string
+		/** 取消按钮文字 */
+		cancelText?: string
+		/** 确认按钮文字 */
+		confirmText?: string
+		/** 是否显示确定按钮：false 选完即回填并关闭（默认），true 需点确定 */
+		showConfirm?: boolean
+		/** 是否隐藏面板底部操作条 */
+		hideFooter?: boolean
+		/** 禁用 */
+		disabled?: boolean
+		/** 只读：不弹面板、不可清空 */
+		readonly?: boolean
+		/** 是否显示清除按钮（有选中值且未禁用时） */
+		clearable?: boolean
+		/** 选中后立即收起弹层；多选默认 false（连续勾选），范围默认 true（两端选完即收） */
+		hideOnPick?: boolean
+		/** 可选最小日期，格式 YYYY-MM-DD */
+		minDate?: string
+		/** 可选最大日期，格式 YYYY-MM-DD */
+		maxDate?: string
+		/** 自定义禁用判断：返回 true 禁用该日期 */
+		disabledDate?: ((date: string) => boolean) | null
+		/** 范围类型：取消左右面板联动 */
+		unlinkPanels?: boolean
+		/** 范围类型：强制单面板顺序选择 */
+		singlePanel?: boolean
+		/** 自定义单元格类名（透传面板，按视图层级接收上下文） */
+		cellClassName?:
+			| ((ctx: XqDatePickerPaneCellContext) => string)
+			| ((ctx: XqDatePickerPaneMonthCellContext) => string)
+			| ((ctx: XqDatePickerPaneYearCellContext) => string)
+			| null
+		/** 快捷选项 */
+		shortcuts?: XqDatePickerShortcut[]
+		/** 星期表头文案，从周一开始 */
+		weekLabels?: string[]
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: '',
+		type: 'date',
+		format: 'YYYY-MM-DD',
+		placeholder: '',
+		startPlaceholder: '',
+		endPlaceholder: '',
+		rangeSeparator: '-',
+		multiSeparator: ', ',
+		title: '',
+		cancelText: '',
+		confirmText: '',
+		showConfirm: false,
+		hideFooter: false,
+		disabled: false,
+		readonly: false,
+		clearable: true,
+		hideOnPick: undefined as unknown as boolean,
+		minDate: '',
+		maxDate: '',
+		disabledDate: null,
+		unlinkPanels: false,
+		singlePanel: false,
+		cellClassName: null,
+		shortcuts: () => [],
+		weekLabels: () => [],
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: XqDatePickerValue): void
+		(e: 'change', value: XqDatePickerValue): void
+		(e: 'confirm', result: XqDatePickerConfirm): void
+		(e: 'calendar-change', result: XqDatePickerPaneCalendarChange): void
+		(e: 'cancel'): void
+		(e: 'clear'): void
+		(e: 'open'): void
+		(e: 'close'): void
+	}>()
+
+	/** 表单上下文：错误态 / disabled 继承 / change 触发校验（不在 form-item 内时无影响） */
+	const { error: formError, disabled: formDisabled, notifyChange } = useFormInject()
+
+	/** 生效禁用 / 只读态：自身 prop 或继承自 form */
+	const isDisabled = computed<boolean>(() => props.disabled || props.readonly || formDisabled.value === true)
+
+	/** 星期表头：传入则原样使用，否则取内置文案（从周一开始） */
+	const weekLabels = computed<string[]>(() =>
+		props.weekLabels.length > 0
+			? props.weekLabels
+			: [t('mon'), t('tue'), t('wed'), t('thu'), t('fri'), t('sat'), t('sun')],
+	)
+
+	/** 内置文案：props 非空时优先 */
+	const placeholder = computed<string>(() => (props.placeholder !== '' ? props.placeholder : t('placeholder')))
+	const startPlaceholder = computed<string>(() =>
+		props.startPlaceholder !== '' ? props.startPlaceholder : t('startPlaceholder'),
+	)
+	const endPlaceholder = computed<string>(() =>
+		props.endPlaceholder !== '' ? props.endPlaceholder : t('endPlaceholder'),
+	)
+	const title = computed<string>(() => (props.title !== '' ? props.title : t('title')))
+	const cancelText = computed<string>(() => (props.cancelText !== '' ? props.cancelText : t('cancelText')))
+	const confirmText = computed<string>(() => (props.confirmText !== '' ? props.confirmText : t('confirmText')))
+
+	const visible = ref(false)
+	/** 弹层内临时选中值（与面板同构：单选 string，多选 / 范围 string[]） */
+	const tempValue = ref<XqDatePickerValue>('')
+	/** 本次打开周期是否已派发 close，防止 popup 多路径重复派发 */
+	const closeEmitted = ref(false)
+
+	const pad = (n: number): string => (n < 10 ? `0${n}` : String(n))
+
+	const isMultiType = computed<boolean>(() => ['dates', 'months', 'years'].includes(props.type))
+	const isRangeType = computed<boolean>(() => ['daterange', 'monthrange', 'yearrange'].includes(props.type))
+
+	/** hideOnPick 缺省：多选 false（连续勾选不关闭），其余 true */
+	const effectiveHideOnPick = computed<boolean>(() => {
+		if (props.hideOnPick !== undefined && props.hideOnPick !== null) return props.hideOnPick
+		return !isMultiType.value
+	})
+
+	/** YYYY MM DD 占位符替换，D/M 不补零 */
+	const formatValue = (value: string, fmt: string): string => {
+		if (value === '') return ''
+		const y = value.slice(0, 4)
+		const m = Number(value.slice(5, 7))
+		const d = Number(value.slice(8, 10))
+		return fmt
+			.replace('YYYY', y)
+			.replace('MM', pad(m))
+			.replace('M', String(m))
+			.replace('DD', pad(d))
+			.replace('D', String(d))
+	}
+
+	/** 归一化 props.modelValue 为字符串集合 */
+	const valueList = computed<string[]>(() => {
+		const v = props.modelValue
+		if (Array.isArray(v)) return v
+		return v === '' ? [] : [v]
+	})
+
+	const displayText = computed<string>(() => {
+		if (isMultiType.value) {
+			return valueList.value.map((v) => formatValue(v, props.format)).join(props.multiSeparator)
+		}
+		return valueList.value.length > 0 ? formatValue(valueList.value[0], props.format) : ''
+	})
+
+	const displayStart = computed<string>(() => {
+		return valueList.value.length > 0 ? formatValue(valueList.value[0], props.format) : ''
+	})
+
+	const displayEnd = computed<string>(() => {
+		return valueList.value.length > 1 ? formatValue(valueList.value[1], props.format) : ''
+	})
+
+	const showClear = computed<boolean>(() => {
+		return props.clearable && !isDisabled.value && valueList.value.length > 0
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-date-picker', isDisabled.value ? 'xq-date-picker--disabled' : '', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const fieldClasses = computed<string>(() => {
+		return [
+			'xq-date-picker__field',
+			isDisabled.value ? 'xq-date-picker__field--disabled' : '',
+			formError.value ? 'xq-date-picker__field--error' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	/** 当前临时值是否为空（数组看长度，字符串看是否空串） */
+	const isTempEmpty = computed<boolean>(() => {
+		const v = tempValue.value
+		return Array.isArray(v) ? v.length === 0 : v === ''
+	})
+
+	/** 范围类型只选了起点（单元素数组）视为未完成，不可确定 */
+	const isTempIncompleteRange = computed<boolean>(() => {
+		return isRangeType.value && Array.isArray(tempValue.value) && tempValue.value.length === 1
+	})
+
+	const confirmClasses = computed<string>(() => {
+		return [
+			'xq-date-picker__confirm',
+			isTempEmpty.value || isTempIncompleteRange.value ? 'xq-date-picker__confirm--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	// 外部值变化时同步临时值
+	watch(
+		() => props.modelValue,
+		(value) => {
+			tempValue.value = Array.isArray(value) ? value.slice() : value
+		},
+	)
+
+	const open = () => {
+		if (isDisabled.value) return
+		tempValue.value = Array.isArray(props.modelValue) ? props.modelValue.slice() : props.modelValue
+		closeEmitted.value = false
+		visible.value = true
+		emit('open')
+	}
+
+	const emitCloseOnce = () => {
+		if (closeEmitted.value) return
+		closeEmitted.value = true
+		visible.value = false
+		emit('close')
+	}
+
+	/** 外部可通过 ref 调用：open / close */
+	defineExpose({
+		open,
+		close: emitCloseOnce,
+	})
+
+
+	const onPopupShow = (value: boolean) => {
+		if (value) return
+		// popup 受控关闭路径（popup 模式回写 update:show）
+		emitCloseOnce()
+	}
+
+	const onPopupClose = () => {
+		// 属性驱动关闭：popup 直接派发 close
+		emitCloseOnce()
+	}
+
+	const onPaneChange = (value: XqDatePickerValue) => {
+		if (props.showConfirm) return
+		// 选完即回填（范围在两端齐后才触发；多选每次勾选都触发）
+		emit('update:modelValue', value)
+		emit('change', value)
+		notifyChange()
+		if (effectiveHideOnPick.value) {
+			visible.value = false
+			emitCloseOnce()
+		}
+	}
+
+	const onCalendarChange = (result: XqDatePickerPaneCalendarChange) => {
+		emit('calendar-change', result)
+	}
+
+	const onPaneClear = () => {
+		tempValue.value = isMultiType.value || isRangeType.value ? [] : ''
+		if (props.showConfirm) return
+		// 非确定模式：清除即回填并收起
+		emit('update:modelValue', tempValue.value)
+		emit('clear')
+		visible.value = false
+		emitCloseOnce()
+	}
+
+	const onConfirm = () => {
+		// 范围半选（只选起点）或空值不可确定
+		if (isTempEmpty.value || isTempIncompleteRange.value) return
+		const v = tempValue.value
+		emit('update:modelValue', Array.isArray(v) ? v.slice() : v)
+		emit('change', Array.isArray(v) ? v.slice() : v)
+		emit('confirm', { value: Array.isArray(v) ? v.slice() : v })
+		notifyChange()
+		visible.value = false
+		emitCloseOnce()
+	}
+
+	const onCancel = () => {
+		emit('cancel')
+		emitCloseOnce()
+	}
+
+	const onClear = () => {
+		if (isDisabled.value) return
+		const empty = isMultiType.value || isRangeType.value ? [] : ''
+		emit('update:modelValue', empty)
+		emit('clear')
+		notifyChange()
+	}
+</script>
+
+<style lang="scss">
+	.xq-date-picker {
+		display: flex;
+		flex-direction: row;
+		width: 100%;
+	}
+
+	.xq-date-picker--disabled {
+		opacity: 0.5;
+	}
+
+	.xq-date-picker__field {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		width: 100%;
+		height: 40px;
+		padding-left: 12px;
+		padding-right: 12px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-date-picker__field--disabled {
+		opacity: 0.5;
+	}
+
+	/* 表单错误态：边框变红（由 xq-form-item 校验状态驱动） */
+	.xq-date-picker__field--error {
+		border-color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-date-picker__text {
+		flex: 1;
+		min-width: 0;
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-date-picker__text--placeholder {
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-date-picker__separator {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color-tips, #909399);
+		margin-left: 6px;
+		margin-right: 6px;
+	}
+
+	.xq-date-picker__suffix {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		margin-left: 8px;
+		width: 20px;
+		height: 20px;
+	}
+
+	.xq-date-picker__panel {
+		display: flex;
+		flex-direction: column;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-date-picker__toolbar {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		height: 48px;
+		padding-left: 16px;
+		padding-right: 16px;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.xq-date-picker__cancel {
+		width: 52px;
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-date-picker__title {
+		flex: 1;
+		min-width: 0;
+		text-align: center;
+		font-size: var(--xq-font-size-md, 15px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-date-picker__confirm-wrap {
+		display: flex;
+		flex-direction: row;
+		justify-content: flex-end;
+		width: 52px;
+	}
+
+	.xq-date-picker__confirm {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-date-picker__confirm--disabled {
+		color: var(--xq-text-color-tips, #909399);
+	}
+</style>

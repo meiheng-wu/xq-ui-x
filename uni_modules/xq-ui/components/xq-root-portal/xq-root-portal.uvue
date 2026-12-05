@@ -1,0 +1,107 @@
+<template>
+	<!-- APP 端：uni-app x 原生 root-portal，脱离页面裁剪挂到窗口根节点 -->
+	<!-- #ifdef APP-ANDROID || APP-IOS || APP-HARMONY -->
+	<root-portal v-if="enable" :class="portalClasses">
+		<view :class="contentClasses" :style="contentStyle">
+			<slot></slot>
+		</view>
+	</root-portal>
+	<!-- #endif -->
+	<!-- #ifndef APP-ANDROID || APP-IOS || APP-HARMONY -->
+	<view v-if="enable" :class="fallbackClasses" :style="fallbackRootStyle">
+		<view :class="contentClasses" :style="fallbackContentStyle">
+			<slot></slot>
+		</view>
+	</view>
+	<!-- #endif -->
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import type { XqRootPortalTarget } from './types'
+
+	defineOptions({ name: 'xq-root-portal' })
+
+	interface Props {
+		/** 是否启用传送 */
+		enable?: boolean
+		/** 挂载位置：page 页面根，root 应用根（仅 APP 端 root 层级生效） */
+		target?: XqRootPortalTarget
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到内容节点的内联样式 */
+		customStyle?: string
+		/**
+		 * 兜底层（position: fixed 根节点）的 z-index。
+		 * 小程序 / H5 的组件样式是隔离的，父组件 wxss 里的类选择器无法作用到本组件根节点，
+		 * 想把传送层抬到页面内容之上必须走内联样式。
+		 */
+		zIndex?: number
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		enable: true,
+		target: 'page',
+		customClass: '',
+		customStyle: '',
+		zIndex: 0,
+	})
+
+	const portalClasses = computed<string>(() => {
+		return ['xq-root-portal', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const contentClasses = computed<string>(() => {
+		return [
+			'xq-root-portal__content',
+			props.target === 'page' ? '' : 'xq-root-portal__content--interactive',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const contentStyle = computed<string>(() => {
+		return props.customStyle
+	})
+
+	const fallbackClasses = computed<string>(() => {
+		return ['xq-root-portal', 'xq-root-portal--fallback', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const fallbackContentStyle = computed<string>(() => {
+		return props.customStyle
+	})
+
+	/** 兜底层内联 z-index：样式隔离下父组件的类选择器进不来，只能写行内 */
+	const fallbackRootStyle = computed<string>(() => {
+		const z = props.zIndex
+		return typeof z === 'number' && z > 0 ? `z-index: ${z}` : ''
+	})
+</script>
+
+<style lang="scss">
+	.xq-root-portal {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.xq-root-portal__content {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.xq-root-portal--fallback {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		display: flex;
+		flex-direction: column;
+		pointer-events: none;
+	}
+
+	.xq-root-portal__content--interactive {
+		pointer-events: auto;
+	}
+</style>

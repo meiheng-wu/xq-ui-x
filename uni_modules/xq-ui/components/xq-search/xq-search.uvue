@@ -1,0 +1,449 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle" @click="onRootClick">
+		<view :class="contentClasses" :style="contentStyle">
+			<view v-if="!hideIcon" :class="iconClasses">
+				<view :class="iconRingClasses" :style="iconColorStyle"></view>
+				<view :class="iconHandleClasses" :style="iconBgStyle"></view>
+			</view>
+			<input
+				:class="fieldClasses"
+				:style="inputInnerStyle"
+				:value="modelValue"
+				type="text"
+				:placeholder="placeholderDisplay"
+				:placeholder-class="placeholderClass"
+				:placeholder-style="placeholderStyle"
+				:disabled="isDisabled"
+				:maxlength="maxlength"
+				:focus="focus"
+				confirm-type="search"
+				:adjust-position="adjustPosition"
+				@input="onInput"
+				@focus="onFocus"
+				@blur="onBlur"
+				@confirm="onConfirm"
+			/>
+			<text
+				v-if="showClear"
+				:class="clearClasses"
+				:style="clearStyle"
+				@click.stop="onClear"
+				>✕</text
+			>
+		</view>
+		<view v-if="showAction" :class="actionClasses" :style="actionWrapStyle" @click.stop="onAction">
+			<text :class="actionTextClasses" :style="actionTextStyle">{{ actionTextDisplay }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { toStyle } from '../../libs/function/styleUtils'
+	import { useFormInject } from '../../libs/hooks/useFormInject'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import type { XqSearchBg, XqSearchInputAlign, XqSearchShape, XqSearchSize } from './types'
+
+	defineOptions({ name: 'xq-search' })
+
+	interface Props {
+		/** 搜索关键词（v-model） */
+		modelValue?: string
+		/** 搜索框形状：square-小圆角 4px（默认），round-胶囊 */
+		shape?: XqSearchShape
+		/** 尺寸：small-32px，normal-40px，large-48px */
+		size?: XqSearchSize
+		/** 背景样式：white-白底描边，gray-灰底，transparent-透明 */
+		bg?: XqSearchBg
+		/** 搜索框背景颜色，配置后覆盖 bg 档位背景 */
+		bgColor?: string
+		/** 边框颜色，配置了颜色才会有边框 */
+		borderColor?: string
+		/** 占位文字内容，为空使用内置文案 */
+		placeholder?: string
+		/** 占位文字类名，用于自定义占位样式 */
+		placeholderClass?: string
+		/** placeholder 的颜色 */
+		placeholderColor?: string
+		/** 是否启用清除控件（聚焦且有内容时显示） */
+		clearabled?: boolean
+		/** 是否显示左侧放大镜图标 */
+		hideIcon?: boolean
+		/** 搜索图标颜色，留空同输入框字体颜色 */
+		searchIconColor?: string
+		/** 输入框字体颜色，留空走主题 */
+		color?: string
+		/** 是否显示右侧控件 */
+		showAction?: boolean
+		/** 右侧控件文字，为空使用内置文案 */
+		actionText?: string
+		/** 右侧控件样式（键统一连字符） */
+		actionStyle?: Record<string, string>
+		/** 输入框内容水平对齐方式 */
+		inputAlign?: XqSearchInputAlign
+		/** 自定义输入框样式（键统一连字符） */
+		inputStyle?: Record<string, string>
+		/** 是否禁用输入；禁用时点击整个组件触发 click */
+		disabled?: boolean
+		/** 聚焦时展开右侧控件、失焦时收起（需 show-action 同开） */
+		animation?: boolean
+		/** 输入框高度，数字按 px */
+		height?: string | number
+		/** 组件与其他元素的间距，带单位字符串，如 '15px' */
+		margin?: string
+		/** 最大输入长度，-1 不限制 */
+		maxlength?: number
+		/** 是否自动获得焦点 */
+		focus?: boolean
+		/** 弹出键盘时是否自动调节高度 */
+		adjustPosition?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式（键统一连字符） */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: '',
+		shape: 'square',
+		size: 'normal',
+		bg: 'gray',
+		bgColor: '',
+		borderColor: '',
+		placeholder: '',
+		placeholderClass: 'xq-search__placeholder',
+		placeholderColor: '',
+		clearabled: true,
+		hideIcon: false,
+		searchIconColor: '',
+		color: '',
+		showAction: true,
+		actionText: '',
+		actionStyle: () => ({}),
+		inputAlign: 'left',
+		inputStyle: () => ({}),
+		disabled: false,
+		animation: false,
+		height: 0,
+		margin: '0',
+		maxlength: -1,
+		focus: false,
+		adjustPosition: true,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: string): void
+		/** 输入框内容变化 */
+		(e: 'input', value: string): void
+		/** 输入框内容变化（与 input 等价） */
+		(e: 'change', value: string): void
+		/** 用户确定搜索（键盘搜索键） */
+		(e: 'search', value: string): void
+		/** 用户点击右侧控件 */
+		(e: 'custom', value: string): void
+		(e: 'clear'): void
+		(e: 'focus', event: UniInputEvent): void
+		(e: 'blur', event: UniInputEvent): void
+		/** 仅 disabled=true 时，点击整个组件触发 */
+		(e: 'click'): void
+	}>()
+
+	const { t } = useLocale('xqSearch')
+
+	// ---------------- 内置文案 ----------------
+
+	const placeholderDisplay = computed<string>(() => (props.placeholder !== '' ? props.placeholder : t('placeholder')))
+	const actionTextDisplay = computed<string>(() => (props.actionText !== '' ? props.actionText : t('actionText')))
+
+	// ---------------- 焦点与清除控件 ----------------
+
+	/** 表单上下文：错误态 / size、disabled 继承 / blur、change 触发校验（不在 form-item 内时无影响） */
+	const { error: formError, size: formSize, disabled: formDisabled, notifyChange, notifyBlur } = useFormInject()
+
+	/** 生效禁用态：自身 prop 或继承自 form */
+	const isDisabled = computed<boolean>(() => props.disabled || formDisabled.value === true)
+
+	/** 生效尺寸：自身 prop 优先，其次继承 form-item / form */
+	const activeSize = computed<XqSearchSize>(() => {
+		if (props.size !== 'normal' || formSize.value === undefined) return props.size
+		return formSize.value === '' ? props.size : (formSize.value as XqSearchSize)
+	})
+
+	const focused = ref(false)
+
+	/** 聚焦且有内容 + 未禁用 + 未隐藏图标占位冲突时才显示清除控件 */
+	const showClear = computed<boolean>(() => props.clearabled && !isDisabled.value && focused.value && props.modelValue !== '')
+
+	// ---------------- 动画展开右侧控件 ----------------
+
+	/** 非 animation 模式恒显示；animation 模式聚焦或已有内容时显示 */
+	const actionVisible = computed<boolean>(() => !props.animation || focused.value || props.modelValue !== '')
+
+	// ---------------- 类名 ----------------
+
+	const rootClasses = computed<string>(() => ['xq-search', props.customClass].filter(Boolean).join(' '))
+
+	const rootStyle = computed<string>(() => toStyle({ margin: props.margin }, props.customStyle))
+
+	const contentClasses = computed<string>(() => {
+		return [
+			'xq-search__content',
+			`xq-search__content--${props.bg}`,
+			`xq-search__content--${activeSize.value}`,
+			`xq-search__content--${props.shape}`,
+			props.disabled || formDisabled.value === true ? 'xq-search__content--disabled' : '',
+			formError.value ? 'xq-search__content--error' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const contentStyle = computed<string>(() => {
+		return toStyle(
+			{ height: props.height !== 0 ? addUnit(props.height) : '' },
+			{ 'background-color': props.bgColor },
+			props.borderColor !== '' ? { 'border-color': props.borderColor, 'border-style': 'solid', 'border-width': '1px' } : {},
+		)
+	})
+
+	const iconClasses = computed<string>(() => ['xq-search__icon', `xq-search__icon--${activeSize.value}`].join(' '))
+
+	const iconRingClasses = computed<string>(() => ['xq-search__icon-ring', `xq-search__icon-ring--${activeSize.value}`].join(' '))
+
+	const iconHandleClasses = computed<string>(() => ['xq-search__icon-handle', `xq-search__icon-handle--${activeSize.value}`].join(' '))
+
+	/** 图标颜色：searchIconColor 优先，留空同输入框字体颜色（color 再留空走主题提示色） */
+	const iconColorStyle = computed<string>(() => toStyle({ 'border-color': props.searchIconColor !== '' ? props.searchIconColor : props.color }))
+
+	const iconBgStyle = computed<string>(() => toStyle({ 'background-color': props.searchIconColor !== '' ? props.searchIconColor : props.color }))
+
+	const fieldClasses = computed<string>(() => 'xq-search__field')
+
+	const inputInnerStyle = computed<string>(() =>
+		toStyle({ 'text-align': props.inputAlign }, { color: props.color }, props.inputStyle),
+	)
+
+	const placeholderStyle = computed<string>(() => toStyle({ color: props.placeholderColor }, { 'text-align': props.inputAlign }))
+
+	const clearClasses = computed<string>(() => 'xq-search__clear')
+
+	const clearStyle = computed<string>(() => toStyle({ color: props.color !== '' ? props.color : '' }))
+
+	const actionClasses = computed<string>(() => ['xq-search__action', actionVisible.value ? '' : 'xq-search__action--hidden'].filter(Boolean).join(' '))
+
+	const actionWrapStyle = computed<string>(() => toStyle({ display: actionVisible.value ? 'flex' : 'none' }))
+
+	const actionTextClasses = computed<string>(() => 'xq-search__action-text')
+
+	const actionTextStyle = computed<string>(() => toStyle(props.actionStyle))
+
+	// ---------------- 事件 ----------------
+
+	const onInput = (event: UniInputEvent) => {
+		const value = event.detail.value
+		emit('update:modelValue', value)
+		emit('input', value)
+		emit('change', value)
+		notifyChange()
+	}
+
+	const onFocus = (event: UniInputEvent) => {
+		focused.value = true
+		emit('focus', event)
+	}
+
+	const onBlur = (event: UniInputEvent) => {
+		// 清除图标走 touchstart 已完成点击，这里延后置失焦避免图标先消失点不中
+		setTimeout(() => {
+			focused.value = false
+		}, 100)
+		emit('blur', event)
+		notifyBlur()
+	}
+
+	const onConfirm = (event: UniInputEvent) => {
+		emit('update:modelValue', event.detail.value)
+		emit('search', event.detail.value)
+	}
+
+	const onClear = () => {
+		emit('update:modelValue', '')
+		emit('input', '')
+		emit('change', '')
+		notifyChange()
+		// clear 延后发出，规避 blur 先行的竞态
+		setTimeout(() => {
+			emit('clear')
+		}, 50)
+	}
+
+	const onAction = () => {
+		emit('custom', props.modelValue)
+	}
+
+	/** 仅禁用状态下点击整个组件触发 click */
+	const onRootClick = () => {
+		if (isDisabled.value) emit('click')
+	}
+</script>
+
+<style lang="scss" scoped>
+	.xq-search {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-search__content {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		flex: 1;
+		min-width: 0;
+		padding-left: 12px;
+		padding-right: 12px;
+	}
+
+	.xq-search__content--white {
+		background-color: var(--xq-bg-color-white, #ffffff);
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+	}
+
+	.xq-search__content--gray {
+		background-color: var(--xq-bg-color, #f3f4f6);
+		border-width: 0;
+	}
+
+	.xq-search__content--transparent {
+		background-color: rgba(0, 0, 0, 0);
+		border-width: 0;
+	}
+
+	.xq-search__content--round {
+		border-radius: var(--xq-border-radius-round, 999px);
+	}
+
+	.xq-search__content--square {
+		border-radius: var(--xq-border-radius-sm, 4px);
+	}
+
+	.xq-search__content--small {
+		height: 32px;
+	}
+
+	.xq-search__content--normal {
+		height: 40px;
+	}
+
+	.xq-search__content--large {
+		height: 48px;
+	}
+
+	.xq-search__content--disabled {
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	/* 表单错误态：边框变红（由 xq-form-item 校验状态驱动） */
+	.xq-search__content--error {
+		border-color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-search__icon {
+		position: relative;
+		width: 16px;
+		height: 16px;
+		margin-right: 8px;
+	}
+
+	.xq-search__icon--small {
+		width: 14px;
+		height: 14px;
+		margin-right: 6px;
+	}
+
+	.xq-search__icon--large {
+		width: 18px;
+		height: 18px;
+		margin-right: 10px;
+	}
+
+	.xq-search__icon-ring {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 12px;
+		height: 12px;
+		border-width: 1.5px;
+		border-style: solid;
+		border-color: var(--xq-text-color-tips, #909399);
+		border-radius: var(--xq-border-radius-round, 999px);
+	}
+
+	.xq-search__icon-ring--small {
+		width: 10px;
+		height: 10px;
+	}
+
+	.xq-search__icon-ring--large {
+		width: 14px;
+		height: 14px;
+	}
+
+	.xq-search__icon-handle {
+		position: absolute;
+		right: 1px;
+		bottom: 1px;
+		width: 6px;
+		height: 1.5px;
+		background-color: var(--xq-text-color-tips, #909399);
+		transform: rotate(45deg);
+	}
+
+	.xq-search__icon-handle--small {
+		width: 5px;
+	}
+
+	.xq-search__icon-handle--large {
+		width: 7px;
+	}
+
+	.xq-search__field {
+		flex: 1;
+		min-width: 0;
+		height: 100%;
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-search__placeholder {
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-search__clear {
+		margin-left: 8px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-search__action {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-left: 12px;
+	}
+
+	.xq-search__action--hidden {
+		display: none;
+	}
+
+	.xq-search__action-text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color-content, #606266);
+	}
+</style>

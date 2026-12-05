@@ -1,0 +1,289 @@
+<template>
+	<xq-popup
+		:show="show"
+		mode="bottom"
+		:length="length"
+		:safe-area-inset-bottom="safeAreaInsetBottom"
+		:mask="true"
+		:mask-close-able="maskCloseAble"
+		:border-radius="borderRadius"
+		:z-index="zIndex"
+		:custom-class="customClass"
+		:custom-style="panelStyle"
+		@update:show="onPopupShow"
+		@close="onPopupClose"
+	>
+		<view class="xq-action-sheet__panel">
+			<!-- 顶部提示 -->
+			<view v-if="tips !== ''" class="xq-action-sheet__tips">
+				<text class="xq-action-sheet__tips-text" :style="tipsStyle">{{ tips }}</text>
+			</view>
+
+			<!-- list 选项（items 为空时渲染默认插槽） -->
+			<template v-if="items.length > 0">
+				<view
+					v-for="(item, index) in items"
+					:key="index"
+					:class="itemClasses(item)"
+					@click="onSelect(item, index)"
+				>
+					<text :class="labelClasses(item)" :style="labelStyle(item)">{{ item.label }}</text>
+					<text v-if="itemSubText(item) !== ''" class="xq-action-sheet__item-sub">{{ itemSubText(item) }}</text>
+				</view>
+			</template>
+			<template v-else>
+				<slot></slot>
+			</template>
+
+			<!-- 取消按钮（含上方灰色分隔条） -->
+			<template v-if="cancelBtn">
+				<view class="xq-action-sheet__gap"></view>
+				<view class="xq-action-sheet__cancel" @click="onCancel">
+					<text class="xq-action-sheet__cancel-text" :style="cancelStyle">{{ resolvedCancelText }}</text>
+				</view>
+			</template>
+		</view>
+	</xq-popup>
+</template>
+
+<script setup lang="ts">
+	import { computed, watch, ref } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { toStyle } from '../../libs/function/styleUtils'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import type { XqActionSheetItem, XqActionSheetCloseSource } from './types'
+
+	defineOptions({ name: 'xq-action-sheet' })
+
+	interface Props {
+		/** 是否显示（v-model:show） */
+		show?: boolean
+		/** 菜单项数组；为空时渲染默认插槽 */
+		items?: XqActionSheetItem[]
+		/** 顶部提示文字，为空不渲染 */
+		tips?: string
+		/** 顶部提示文字颜色，主题色名或色值 */
+		tipsColor?: string
+		/** 顶部提示文字大小，数字按 px */
+		tipsFontSize?: string | number
+		/** 是否显示底部取消按钮 */
+		cancelBtn?: boolean
+		/** 取消按钮文字，留空取内置文案 */
+		cancelText?: string
+		/** 取消按钮文字颜色，主题色名或色值 */
+		cancelColor?: string
+		/** 菜单项文字颜色，留空取主题正文色 */
+		color?: string
+		/** 菜单项文字大小，数字按 px */
+		fontSize?: string | number
+		/** 点击选项后是否异步关闭：true 时只派发事件，由调用方回写 show */
+		asyncClose?: boolean
+		/** 是否允许点击遮罩关闭 */
+		maskCloseAble?: boolean
+		/** 是否开启底部安全区适配 */
+		safeAreaInsetBottom?: boolean
+		/** 弹层圆角，数字按 px */
+		borderRadius?: string | number
+		/** 弹出层级，留空走全局 popup 层级 */
+		zIndex?: string | number
+		/** 面板高度，数字按 px，支持 auto / 百分比；默认 auto 由内容撑开 */
+		length?: string | number
+		/** 追加到弹层内容节点的类名 */
+		customClass?: string
+		/** 追加到弹层内容节点的内联样式 */
+		customStyle?: Record<string, string> | string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		show: false,
+		items: () => [],
+		tips: '',
+		tipsColor: '',
+		tipsFontSize: 13,
+		cancelBtn: true,
+		cancelText: '',
+		cancelColor: '',
+		color: '',
+		fontSize: 16,
+		asyncClose: false,
+		maskCloseAble: true,
+		safeAreaInsetBottom: true,
+		borderRadius: 0,
+		zIndex: '',
+		length: 'auto',
+		customClass: '',
+		customStyle: () => ({}),
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:show', value: boolean): void
+		(e: 'select', item: XqActionSheetItem, index: number): void
+		(e: 'click', index: number): void
+		(e: 'cancel'): void
+		/** 面板开始收起；source 标记关闭来源 */
+		(e: 'close', source: XqActionSheetCloseSource): void
+	}>()
+
+	const { t } = useLocale('xqActionSheet')
+
+	// ---------- 关闭收口：一轮收起只派发一次 close ----------
+	// asyncClose 只作用于「点击选项」：点选项后不自动收起，由调用方回写 show；
+	// 取消按钮 / 遮罩 / 下拉手势始终立即收起。
+
+	const closeNotified = ref(false)
+
+	watch(
+		() => props.show,
+		(value) => {
+			if (value) closeNotified.value = false
+		},
+	)
+
+	/** 收起路径统一收口：发一次 close(source) 并回写 show=false（popup 已在收起或即将收起） */
+	const requestClose = (source: XqActionSheetCloseSource) => {
+		if (closeNotified.value) return
+		closeNotified.value = true
+		emit('close', source)
+		emit('update:show', false)
+	}
+
+	// ---------- 派生样式 ----------
+
+	const panelStyle = computed<string>(() => toStyle(props.customStyle))
+
+	/** 取消按钮文字：传了 cancelText 用传入值，否则走内置文案 */
+	const resolvedCancelText = computed<string>(() => (props.cancelText !== '' ? props.cancelText : t('cancelText')))
+
+	const tipsStyle = computed<string>(() => {
+		const map: Record<string, string> = {}
+		if (props.tipsColor !== '') map.color = resolveThemeColor(props.tipsColor)
+		map['font-size'] = addUnit(props.tipsFontSize)
+		return toStyle(map)
+	})
+
+	/** 副标题：subText 优先，兼容旧 description 字段 */
+	const itemSubText = (item: XqActionSheetItem): string => {
+		if (item.subText !== undefined && item.subText !== '') return item.subText
+		if (item.description !== undefined && item.description !== '') return item.description
+		return ''
+	}
+
+	const itemClasses = (item: XqActionSheetItem): string => {
+		return [
+			'xq-action-sheet__item',
+			item.disabled === true ? 'xq-action-sheet__item--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const labelClasses = (_item: XqActionSheetItem): string => 'xq-action-sheet__label'
+
+	const labelStyle = (item: XqActionSheetItem): string => {
+		const map: Record<string, string> = {}
+		if (item.color !== undefined && item.color !== '') {
+			map.color = resolveThemeColor(item.color)
+		} else if (props.color !== '') {
+			map.color = resolveThemeColor(props.color)
+		}
+		const size = item.fontSize !== undefined ? item.fontSize : props.fontSize
+		map['font-size'] = addUnit(size)
+		return toStyle(map)
+	}
+
+	const cancelStyle = computed<string>(() =>
+		toStyle(props.cancelColor !== '' ? { color: resolveThemeColor(props.cancelColor) } : {}),
+	)
+
+	// ---------- 事件 ----------
+
+	const onSelect = (item: XqActionSheetItem, index: number) => {
+		if (item.disabled === true) return
+		emit('select', item, index)
+		emit('click', index)
+		if (props.asyncClose) return
+		// 关闭由选择触发：只标记已通知，不再补发 close（对齐参考实现，选项点击不派发 close）
+		closeNotified.value = true
+		emit('update:show', false)
+	}
+
+	const onCancel = () => {
+		emit('cancel')
+		requestClose('cancel')
+	}
+
+	/** popup 关闭路径：update:show(false) 只可能来自遮罩点击 / 下拉关闭手势 */
+	const onPopupShow = (value: boolean) => {
+		if (value) return
+		requestClose('mask')
+	}
+
+	/** popup 动画收起开始：父层直接置 show=false 时在此补发 close */
+	const onPopupClose = () => {
+		if (closeNotified.value) return
+		closeNotified.value = true
+		emit('close', 'programmatic')
+	}
+
+	defineExpose({
+		/** 关闭面板（等价于把 show 置 false） */
+		close: () => requestClose('programmatic'),
+	})
+</script>
+
+<style lang="scss">
+	.xq-action-sheet__panel {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.xq-action-sheet__tips {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 14px 16px 10px 16px;
+	}
+
+	.xq-action-sheet__tips-text {
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-action-sheet__item {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 14px 16px;
+	}
+
+	.xq-action-sheet__item--disabled {
+		opacity: 0.4;
+	}
+
+	.xq-action-sheet__label {
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-action-sheet__item-sub {
+		margin-top: 2px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-action-sheet__gap {
+		height: 8px;
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.xq-action-sheet__cancel {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 14px 16px;
+	}
+
+	.xq-action-sheet__cancel-text {
+		font-size: var(--xq-font-size-lg, 16px);
+		color: var(--xq-text-color-content, #606266);
+	}
+</style>

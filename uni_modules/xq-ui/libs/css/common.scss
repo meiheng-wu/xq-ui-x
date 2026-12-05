@@ -1,0 +1,243 @@
+/*
+ * 公共工具类（只用 class 选择器）。
+ * 引入方式：App.uvue 的 style 中 @import '@/uni_modules/xq-ui/libs/css/common.scss';
+ * 注意：蒸汽模式 App 端样式不继承，工具类要打在具体节点上。
+ */
+
+/* 布局方向 */
+.xq-flex-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+}
+
+.xq-flex-col {
+	display: flex;
+	flex-direction: column;
+}
+
+.xq-flex-center {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+}
+
+.xq-flex-between {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.xq-flex-around {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-around;
+}
+
+.xq-flex-end {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: flex-end;
+}
+
+.xq-flex-wrap {
+	flex-wrap: wrap;
+}
+
+.xq-flex-1 {
+	flex: 1;
+}
+
+.xq-flex-shrink-0 {
+	flex-shrink: 0;
+}
+
+/* 单行省略（需配合固定宽度或 flex: 1） */
+.xq-ellipsis {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+/* 文字对齐 */
+.xq-text-left {
+	text-align: left;
+}
+
+.xq-text-center {
+	text-align: center;
+}
+
+.xq-text-right {
+	text-align: right;
+}
+
+/* 内外边距（单位 px，类名里的数字就是 px 值；按官方规范，间距用固定 px 而非 rpx） */
+@each $size in (0, 4, 8, 12, 16, 20, 24, 32, 40) {
+	.xq-m-#{$size} {
+		margin: #{$size}px;
+	}
+	.xq-mt-#{$size} {
+		margin-top: #{$size}px;
+	}
+	.xq-mb-#{$size} {
+		margin-bottom: #{$size}px;
+	}
+	.xq-ml-#{$size} {
+		margin-left: #{$size}px;
+	}
+	.xq-mr-#{$size} {
+		margin-right: #{$size}px;
+	}
+	.xq-mx-#{$size} {
+		margin-left: #{$size}px;
+		margin-right: #{$size}px;
+	}
+	.xq-my-#{$size} {
+		margin-top: #{$size}px;
+		margin-bottom: #{$size}px;
+	}
+	.xq-p-#{$size} {
+		padding: #{$size}px;
+	}
+	.xq-pt-#{$size} {
+		padding-top: #{$size}px;
+	}
+	.xq-pb-#{$size} {
+		padding-bottom: #{$size}px;
+	}
+	.xq-pl-#{$size} {
+		padding-left: #{$size}px;
+	}
+	.xq-pr-#{$size} {
+		padding-right: #{$size}px;
+	}
+	.xq-padding-x-#{$size} {
+		padding-left: #{$size}px;
+		padding-right: #{$size}px;
+	}
+	.xq-py-#{$size} {
+		padding-top: #{$size}px;
+		padding-bottom: #{$size}px;
+	}
+}
+
+/* 字号 */
+.xq-font-xs {
+	font-size: var(--xq-font-size-xs, 10px);
+}
+
+.xq-font-sm {
+	font-size: var(--xq-font-size-sm, 12px);
+}
+
+.xq-font-base {
+	font-size: var(--xq-font-size-base, 14px);
+}
+
+.xq-font-lg {
+	font-size: var(--xq-font-size-lg, 16px);
+}
+
+.xq-font-xl {
+	font-size: var(--xq-font-size-xl, 18px);
+}
+
+/* 字重 */
+.xq-bold {
+	font-weight: bold;
+}
+
+/* 文字颜色 */
+.xq-text-primary {
+	color: var(--xq-color-primary, #4080ff);
+}
+
+.xq-text-success {
+	color: var(--xq-color-success, #18b668);
+}
+
+.xq-text-warning {
+	color: var(--xq-color-warning, #ff9f1a);
+}
+
+.xq-text-error {
+	color: var(--xq-color-error, #fa5151);
+}
+
+.xq-text-info {
+	color: var(--xq-color-info, #909399);
+}
+
+.xq-text-main {
+	color: var(--xq-text-color, #303133);
+}
+
+.xq-text-content {
+	color: var(--xq-text-color-content, #606266);
+}
+
+.xq-text-tips {
+	color: var(--xq-text-color-tips, #909399);
+}
+
+.xq-text-light {
+	color: var(--xq-text-color-light, #c0c4cc);
+}
+
+.xq-text-white {
+	color: #ffffff;
+}
+
+/* 背景色 */
+.xq-bg-primary {
+	background-color: var(--xq-color-primary, #4080ff);
+}
+
+.xq-bg-success {
+	background-color: var(--xq-color-success, #18b668);
+}
+
+.xq-bg-warning {
+	background-color: var(--xq-color-warning, #ff9f1a);
+}
+
+.xq-bg-error {
+	background-color: var(--xq-color-error, #fa5151);
+}
+
+.xq-bg-info {
+	background-color: var(--xq-color-info, #909399);
+}
+
+.xq-bg-page {
+	background-color: var(--xq-bg-color, #f3f4f6);
+}
+
+.xq-bg-white {
+	background-color: var(--xq-bg-color-white, #ffffff);
+}
+
+.xq-bg-primary-light {
+	background-color: var(--xq-color-primary-light, #eaf2ff);
+}
+
+.xq-bg-success-light {
+	background-color: var(--xq-color-success-light, #e6f8ee);
+}
+
+.xq-bg-warning-light {
+	background-color: var(--xq-color-warning-light, #fff4e5);
+}
+
+.xq-bg-error-light {
+	background-color: var(--xq-color-error-light, #feecec);
+}
+
+.xq-bg-info-light {
+	background-color: var(--xq-color-info-light, #f4f4f5);
+}

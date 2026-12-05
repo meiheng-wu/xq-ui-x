@@ -1,0 +1,244 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<scroll-view
+			class="xq-index-list__scroll"
+			:scroll-y="true"
+			:scroll-top="scrollTopValue"
+			:scroll-with-animation="scrollWithAnimation"
+			:style="scrollStyle"
+			@scroll="onScroll"
+		>
+			<slot></slot>
+		</scroll-view>
+		<view class="xq-index-list__bar">
+			<text
+				v-for="(char, idx) in indexListValue"
+				:key="idx"
+				:class="charClasses(char)"
+				@click="onCharClick(char)"
+			>{{ char }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, provide, ref } from 'vue'
+	import { getRect } from '../../libs/function/getRect'
+	import type { XqIndexListProvide } from './types'
+
+	defineOptions({ name: 'xq-index-list' })
+
+	interface Props {
+		/** 右侧索引条字符列表，按分组注册顺序自动生成，也可手动传入 */
+		indexList?: string[]
+		/** 列表高度，数字按 px；不传时占满父容器 */
+		height?: string | number
+		/** 分组标题是否吸顶固定在滚动容器顶部；滚动到下一分组时自动顶开切换 */
+		stickyHeader?: boolean
+		/** 点击索引跳转是否带平滑滚动动画 */
+		animation?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		indexList: () => [],
+		height: '',
+		stickyHeader: true,
+		animation: true,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const instance = getCurrentInstance()
+
+	/** 分组锚点 id 前缀 */
+	const ANCHOR_PREFIX = 'xq-index-anchor-'
+
+	const registered = ref<string[]>([])
+	const seq = ref(0)
+
+	/** 受控 scrollTop（scroll-top 驱动跳转，配合 scroll-with-animation 平滑滚动） */
+	const scrollTopValue = ref(0)
+
+	/** 是否启用跳转动画；由 animation prop 初始化，程序滚动期间临时关闭 */
+	const scrollWithAnimation = ref(props.animation)
+
+	/** 当前滚动位置（px），用于吸顶判定与程序滚动结束判定 */
+	const currentScrollTop = ref(0)
+
+	/** 各分组锚点相对滚动内容顶部的偏移（px），挂载与内容变化后测量 */
+	const anchorTops = ref<number[]>([])
+
+	/** 正在执行程序滚动（跳转动画），期间暂停吸顶顶开切换的 scrollTop 回写 */
+	const programScrolling = ref(false)
+
+	const registerItem = (index: string): string => {
+		const id = `${ANCHOR_PREFIX}${seq.value}`
+		seq.value += 1
+		registered.value.push(index)
+		return id
+	}
+
+	const unregisterItem = (_id: string) => {
+		// 分组按顺序注册；列表一般是静态数据，这里简化不做删位处理
+	}
+
+	/** 测量全部分组锚点在滚动内容里的偏移 */
+	const measureAnchors = (): void => {
+		const tops: number[] = []
+		for (let i = 0; i < seq.value; i += 1) {
+			getRect(`#${ANCHOR_PREFIX}${i}`, instance).then((rect) => {
+				if (!rect || Array.isArray(rect)) return
+				// uni-app x 里 scroll-view 内容坐标即元素 offsetTop（相对滚动内容），直接采用
+				tops[i] = rect.top
+				anchorTops.value = tops.filter((v) => Number.isFinite(v))
+			})
+		}
+	}
+
+	/** 滚动容器自身 offset，用于把内容坐标换算成 scrollTop */
+	let scrollOffsetTop = 0
+
+	const measureScrollOffset = (): void => {
+		getRect('.xq-index-list__scroll', instance).then((rect) => {
+			if (!rect || Array.isArray(rect)) return
+			scrollOffsetTop = rect.top
+		})
+	}
+
+	/** 点击右侧索引：带动画滚动到对应分组 */
+	const onCharClick = (char: string) => {
+		const ordinal = registered.value.indexOf(char)
+		if (ordinal < 0) return
+		measureAnchors()
+		const target = anchorTops.value[ordinal]
+		if (!Number.isFinite(target)) return
+		// 目标分组吸顶时给顶开切换留 1px 余量，避免 scroll-into-view 直接吸附
+		const destination = Math.max(0, target - 1)
+		jumpTo(destination)
+	}
+
+	/** 程序滚动到目标位置：Web 端用 CSS 平滑动画，动画结束恢复吸顶逻辑 */
+	const jumpTo = (destination: number): void => {
+		programScrolling.value = true
+		scrollWithAnimation.value = props.animation
+		// scroll-top 与当前值相同时不触发，先回跳 1px 再落位
+		if (Math.abs(destination - currentScrollTop.value) < 1) {
+			scrollTopValue.value = destination + 1
+		}
+		scrollTopValue.value = destination
+		// 平滑滚动最长约 500ms；结束后恢复吸顶逻辑
+		setTimeout(() => {
+			programScrolling.value = false
+		}, props.animation ? 600 : 50)
+	}
+
+	/** 滚动事件：驱动吸顶切换 */
+	const onScroll = (e: unknown): void => {
+		const detail = (e as { detail?: { scrollTop?: number } })?.detail
+		const top = typeof detail?.scrollTop === 'number' ? detail.scrollTop : 0
+		currentScrollTop.value = top
+		if (programScrolling.value) return
+		if (!props.stickyHeader) return
+		stickySlide()
+	}
+
+	/**
+	 * 吸顶顶开切换：滚动跨过下一分组锚点时，把 scrollTop 微调越过锚点 1px，
+	 * 让原生 sticky 从当前标题切换到下一标题（避开 sticky 边界死锁）。
+	 */
+	const stickySlide = (): void => {
+		if (!stickyEnabled.value) return
+		const tops = anchorTops.value
+		if (tops.length === 0) return
+		// 找到当前可视的最后一个已越过锚点（吸顶中的那个）
+		let active = -1
+		for (let i = 0; i < tops.length; i += 1) {
+			if (tops[i] <= currentScrollTop.value + 1) active = i
+			else break
+		}
+		if (active < 0 || active >= tops.length - 1) return
+		const nextTop = tops[active + 1]
+		// 下一分组标题已进入吸顶区但未完成切换时，推一把
+		const headerHeight = 33
+		if (nextTop > currentScrollTop.value && nextTop < currentScrollTop.value + headerHeight) {
+			jumpTo(nextTop - 1)
+		}
+	}
+
+	const stickyEnabled = computed<boolean>(() => props.stickyHeader)
+
+	const charClasses = (char: string): string => {
+		return ['xq-index-list__char'].join(' ')
+	}
+
+	const toSize = (value: string | number): string => {
+		if (typeof value === 'number') return `${value}px`
+		return value
+	}
+
+	const scrollStyle = computed<string>(() => {
+		return props.height === '' ? 'flex: 1;' : `height: ${toSize(props.height)};`
+	})
+
+	const indexListValue = computed<string[]>(() => {
+		if (props.indexList.length > 0) return props.indexList
+		// 去重保持首次出现顺序
+		return registered.value.filter((item, i) => registered.value.indexOf(item) === i)
+	})
+
+	provide('xqIndexList', { registerItem, unregisterItem } satisfies XqIndexListProvide)
+
+	defineExpose({})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-index-list', props.customClass].filter(Boolean).join(' ')
+	})
+</script>
+
+<style lang="scss">
+	.xq-index-list {
+		display: flex;
+		flex-direction: row;
+		position: relative;
+		width: 100%;
+		height: 100%;
+	}
+
+	/* 隐藏内容区滚动条：Web 端滚动条由内部原生元素产生，全局规则压掉 */
+	.xq-index-list ::v-deep ::-webkit-scrollbar,
+	.xq-index-list__scroll ::v-deep ::-webkit-scrollbar {
+		display: none;
+		width: 0;
+		height: 0;
+		background: transparent;
+	}
+
+	.xq-index-list__scroll {
+		flex: 1;
+		scrollbar-width: none;
+		-ms-overflow-style: none;
+	}
+
+	.xq-index-list__bar {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		position: absolute;
+		top: 0;
+		right: 2px;
+		bottom: 0;
+		justify-content: center;
+		z-index: 10;
+	}
+
+	.xq-index-list__char {
+		padding: 2px 4px;
+		font-size: 12px;
+		line-height: 1.2;
+		color: var(--xq-text-color-tips, #909399);
+	}
+</style>

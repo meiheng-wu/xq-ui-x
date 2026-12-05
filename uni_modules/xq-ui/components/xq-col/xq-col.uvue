@@ -1,0 +1,88 @@
+<template>
+	<view :class="classes" :style="colStyle" @click="onClick">
+		<slot></slot>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, inject } from 'vue'
+	import type { Ref } from 'vue'
+	import type { XqColSpan, XqColTextAlign } from './types'
+
+	defineOptions({ name: 'xq-col' })
+
+	interface Props {
+		/** 占用的栅格数，1~12 */
+		span?: XqColSpan
+		/** 左侧偏移的栅格数，0~11 */
+		offset?: number
+		/** 文字水平对齐方式 */
+		textAlign?: XqColTextAlign
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		span: 12,
+		offset: 0,
+		textAlign: 'left',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		/** 点击列（阻止冒泡到 xq-row） */
+		(e: 'click'): void
+	}>()
+
+	/** 由 xq-row 提供，未包裹在 xq-row 中时为 0 */
+	const gutter = inject<Ref<number> | null>('xqRowGutter', null)
+
+	const classes = computed<string>(() => {
+		return [
+			'xq-col',
+			`xq-col--text-${props.textAlign}`,
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const colStyle = computed<string>(() => {
+		const percent = (props.span / 12) * 100
+		const styles: string[] = [`width: ${percent}%;`, 'box-sizing: border-box;']
+		const gap = gutter !== null && gutter.value ? gutter.value : 0
+		if (gap > 0) styles.push(`padding-left: ${gap / 2}px;`, `padding-right: ${gap / 2}px;`)
+		if (props.offset > 0) styles.push(`margin-left: ${(props.offset / 12) * 100}%;`)
+		if (props.customStyle !== '') styles.push(props.customStyle)
+		return styles.join(' ')
+	})
+
+	const onClick = (): void => {
+		emit('click')
+	}
+</script>
+
+<style lang="scss">
+	.xq-col {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.xq-col--text-left {
+		text-align: left;
+		/* 不设 align-items：保持 flex 默认 stretch，块级子内容撑满列宽（文字仍左对齐） */
+	}
+
+	.xq-col--text-center {
+		text-align: center;
+		align-items: center;
+	}
+
+	.xq-col--text-right {
+		text-align: right;
+		align-items: flex-end;
+	}
+</style>

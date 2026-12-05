@@ -1,0 +1,259 @@
+<template>
+	<view v-if="inited" :class="rootClasses" :style="rootStyle" @transitionend="onTransitionEnd">
+		<slot></slot>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref, watch } from 'vue'
+	import type { XqTransitionName } from './types'
+
+	defineOptions({ name: 'xq-transition' })
+
+	interface Props {
+		/** 是否显示 */
+		show?: boolean
+		/** 动画类型 */
+		name?: XqTransitionName
+		/** 动画时长毫秒数 */
+		duration?: number
+		/** 追加到根节点的类名 */
+		customClass?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		show: false,
+		name: 'fade',
+		duration: 300,
+		customClass: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'beforeEnter'): void
+		(e: 'enter'): void
+		(e: 'afterEnter'): void
+		(e: 'beforeLeave'): void
+		(e: 'leave'): void
+		(e: 'afterLeave'): void
+	}>()
+
+	const inited = ref(false)
+	const display = ref(false)
+	const state = ref<'enter' | 'leave' | 'idle'>('idle')
+	let timer: ReturnType<typeof setTimeout> | null = null
+
+	const enterClass = computed<string>(() => `xq-transition--${props.name}-enter`)
+	const enterActiveClass = computed<string>(() => `xq-transition--${props.name}-enter-active`)
+	const leaveClass = computed<string>(() => `xq-transition--${props.name}-leave`)
+	const leaveActiveClass = computed<string>(() => `xq-transition--${props.name}-leave-active`)
+
+	const rootClasses = computed<string>(() => {
+		const list: string[] = ['xq-transition']
+		if (state.value === 'enter') {
+			list.push(enterClass.value, enterActiveClass.value)
+		} else if (state.value === 'leave') {
+			list.push(leaveClass.value, leaveActiveClass.value)
+		} else if (display.value) {
+			list.push(enterActiveClass.value.replace('-enter-active', '-visible'))
+		}
+		if (props.customClass !== '') {
+			list.push(props.customClass)
+		}
+		return list.filter(Boolean).join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		return `transition-duration: ${props.duration}ms;`
+	})
+
+	watch(
+		() => props.show,
+		(value) => {
+			if (timer !== null) {
+				clearTimeout(timer)
+				timer = null
+			}
+			if (value) {
+				if (display.value) return
+				inited.value = true
+				state.value = 'enter'
+				emit('beforeEnter')
+				// 下一帧切换到可见态，触发过渡
+				timer = setTimeout(() => {
+					display.value = true
+					state.value = 'idle'
+					emit('enter')
+					timer = setTimeout(() => {
+						emit('afterEnter')
+					}, props.duration)
+				}, 20)
+			} else {
+				if (!display.value) {
+					inited.value = false
+					return
+				}
+				state.value = 'leave'
+				emit('beforeLeave')
+				timer = setTimeout(() => {
+					display.value = false
+					emit('leave')
+					timer = setTimeout(() => {
+						inited.value = false
+						state.value = 'idle'
+						emit('afterLeave')
+					}, props.duration)
+				}, 20)
+			}
+		},
+		{ immediate: true },
+	)
+
+	const onTransitionEnd = () => {
+		if (timer !== null) {
+			clearTimeout(timer)
+			timer = null
+		}
+	}
+</script>
+
+<style lang="scss">
+	.xq-transition {
+		transition-property: opacity, transform;
+		transition-timing-function: ease-out;
+	}
+
+	.xq-transition--fade-enter {
+		opacity: 0;
+	}
+
+	.xq-transition--fade-leave {
+		opacity: 0;
+	}
+
+	.xq-transition--fade-visible {
+		opacity: 1;
+	}
+
+	.xq-transition--fade-up-enter {
+		opacity: 0;
+		transform: translateY(24px);
+	}
+
+	.xq-transition--fade-up-leave {
+		opacity: 0;
+		transform: translateY(24px);
+	}
+
+	.xq-transition--fade-up-visible {
+		opacity: 1;
+		transform: translateY(0);
+	}
+
+	.xq-transition--fade-down-enter {
+		opacity: 0;
+		transform: translateY(-24px);
+	}
+
+	.xq-transition--fade-down-leave {
+		opacity: 0;
+		transform: translateY(-24px);
+	}
+
+	.xq-transition--fade-down-visible {
+		opacity: 1;
+		transform: translateY(0);
+	}
+
+	.xq-transition--fade-left-enter {
+		opacity: 0;
+		transform: translateX(24px);
+	}
+
+	.xq-transition--fade-left-leave {
+		opacity: 0;
+		transform: translateX(24px);
+	}
+
+	.xq-transition--fade-left-visible {
+		opacity: 1;
+		transform: translateX(0);
+	}
+
+	.xq-transition--fade-right-enter {
+		opacity: 0;
+		transform: translateX(-24px);
+	}
+
+	.xq-transition--fade-right-leave {
+		opacity: 0;
+		transform: translateX(-24px);
+	}
+
+	.xq-transition--fade-right-visible {
+		opacity: 1;
+		transform: translateX(0);
+	}
+
+	.xq-transition--slide-up-enter {
+		transform: translateY(100%);
+	}
+
+	.xq-transition--slide-up-leave {
+		transform: translateY(100%);
+	}
+
+	.xq-transition--slide-up-visible {
+		transform: translateY(0);
+	}
+
+	.xq-transition--slide-down-enter {
+		transform: translateY(-100%);
+	}
+
+	.xq-transition--slide-down-leave {
+		transform: translateY(-100%);
+	}
+
+	.xq-transition--slide-down-visible {
+		transform: translateY(0);
+	}
+
+	.xq-transition--slide-left-enter {
+		transform: translateX(100%);
+	}
+
+	.xq-transition--slide-left-leave {
+		transform: translateX(100%);
+	}
+
+	.xq-transition--slide-left-visible {
+		transform: translateX(0);
+	}
+
+	.xq-transition--slide-right-enter {
+		transform: translateX(-100%);
+	}
+
+	.xq-transition--slide-right-leave {
+		transform: translateX(-100%);
+	}
+
+	.xq-transition--slide-right-visible {
+		transform: translateX(0);
+	}
+
+	.xq-transition--zoom-enter {
+		opacity: 0;
+		transform: scale(0.8);
+	}
+
+	.xq-transition--zoom-leave {
+		opacity: 0;
+		transform: scale(0.8);
+	}
+
+	.xq-transition--zoom-visible {
+		opacity: 1;
+		transform: scale(1);
+	}
+</style>

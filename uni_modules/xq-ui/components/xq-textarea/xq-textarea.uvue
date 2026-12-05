@@ -1,0 +1,549 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<view :class="wrapperClasses">
+			<textarea
+				:id="inputId"
+				:class="innerClasses"
+				:style="innerStyle"
+				:value="modelValue"
+				:placeholder="placeholder"
+				:placeholder-class="placeholderClass"
+				:placeholder-style="placeholderStyle"
+				:disabled="nativeDisabled"
+				:maxlength="nativeMaxlength"
+				:auto-height="nativeAutoHeight"
+				:focus="focused"
+				:cursor-spacing="cursorSpacing"
+				:confirm-type="confirmType"
+				:confirm-hold="confirmHold"
+				:adjust-position="adjustPosition"
+				:hold-keyboard="holdKeyboard"
+				:cursor-color="cursorColor"
+				:show-confirm-bar="showConfirmBar"
+				:disable-default-padding="disableDefaultPadding"
+				@input="onInput"
+				@focus="onFocus"
+				@blur="onBlur"
+				@confirm="onConfirm"
+				@linechange="onLineChange"
+				@keyboardheightchange="onKeyboardHeightChange"
+			/>
+			<!-- 清空按钮：贴右上角，在滚动条左侧 -->
+			<view v-if="showClear" :class="clearClasses" @click.stop="onClear">
+				<slot name="clearIcon">
+					<xq-icon :name="clearIcon" :size="iconSize" :color="iconColor" />
+				</slot>
+			</view>
+			<!-- 框内字数统计：悬浮在右下角，不占文档流、不挡输入 -->
+			<view v-if="showWordLimit && wordLimitPosition === 'inside'" :class="countClasses">
+				<text :class="countTextClasses">{{ counterText }}</text>
+			</view>
+		</view>
+		<!-- 框外字数统计：在输入框下方另起一行 -->
+		<view v-if="showWordLimit && wordLimitPosition === 'outside'" :class="countClasses">
+			<text :class="countTextClasses">{{ counterText }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { addUnit } from '../../libs/function/addUnit'
+import { getUnit } from '../../libs/function/color'
+import { useFormInject } from '../../libs/hooks/useFormInject'
+import type {
+	XqTextareaAutosize,
+	XqTextareaBorder,
+	XqTextareaClearIcon,
+	XqTextareaConfirmType,
+	XqTextareaWordLimitPosition,
+} from './types'
+
+defineOptions({ name: 'xq-textarea' })
+
+interface Props {
+	/** 输入内容 */
+	modelValue?: string
+	/** 占位文字 */
+	placeholder?: string
+	/** 占位文字类名 */
+	placeholderClass?: string
+	/** 占位文字内联样式（透传原生） */
+	placeholderStyle?: string
+	/** 固定高度，数字按全局单位补全；autoHeight / autosize 为 true 时失效 */
+	height?: string | number
+	/**
+	 * 自适应高度：true 随内容无限增高；
+	 * 传 { minRows, maxRows } 时在行数上下限之间自适应，超过 maxRows 内部滚动。
+	 * 优先于 autoHeight。
+	 */
+	autosize?: boolean | XqTextareaAutosize
+	/** 随内容自动增高，等价 autosize=true */
+	autoHeight?: boolean
+	/** 最大长度，-1 不限制 */
+	maxlength?: number
+	/** 右下角显示字数统计 */
+	count?: boolean
+	/** 显示字数统计，与 count 等价 */
+	showWordLimit?: boolean
+	/** 字数统计位置：outside 输入框下方另起一行（默认）/ inside 悬浮在输入框内右下角（不占位、不挡输入） */
+	wordLimitPosition?: XqTextareaWordLimitPosition
+	/** 是否可一键清空 */
+	clearable?: boolean
+	/** 自定义清除图标：内置图标名或图片地址 */
+	clearIcon?: XqTextareaClearIcon
+	/** 是否禁用 */
+	disabled?: boolean
+	/**
+	 * 是否只读。uni-app x 的原生 textarea 没有 readonly，这里用「禁用 + 只读样式」降级实现：
+	 * 不可编辑、不弹键盘，但文字与背景保持正常颜色。
+	 */
+	readonly?: boolean
+	/** 是否自动聚焦 */
+	focus?: boolean
+	/** 键盘右下角按钮文字 */
+	confirmType?: XqTextareaConfirmType
+	/** 点击键盘右下角按钮时键盘是否不收起 */
+	confirmHold?: boolean
+	/** 光标与键盘的距离 */
+	cursorSpacing?: number
+	/** 键盘弹起时是否自动上推页面 */
+	adjustPosition?: boolean
+	/** focus 时点击页面不收起键盘 */
+	holdKeyboard?: boolean
+	/** 光标颜色 */
+	cursorColor?: string
+	/** 是否显示键盘上方「完成」按钮栏（iOS） */
+	showConfirmBar?: boolean
+	/** 是否去掉 iOS 默认内边距 */
+	disableDefaultPadding?: boolean
+	/** 边框样式 */
+	border?: XqTextareaBorder
+	/** 图标颜色，可传主题色名或色值；不传用次要文字色 */
+	iconColor?: string
+	/** 输入框 id */
+	inputId?: string
+	/** 追加到根节点的类名 */
+	customClass?: string
+	/** 追加到根节点的内联样式 */
+	customStyle?: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+	modelValue: '',
+	placeholder: '',
+	placeholderClass: 'xq-textarea__placeholder',
+	placeholderStyle: '',
+	height: 80,
+	autosize: false,
+	autoHeight: false,
+	maxlength: -1,
+	count: false,
+	showWordLimit: false,
+	wordLimitPosition: 'outside',
+	clearable: false,
+	clearIcon: 'close-circle',
+	disabled: false,
+	readonly: false,
+	focus: false,
+	confirmType: 'return',
+	confirmHold: false,
+	cursorSpacing: 0,
+	adjustPosition: true,
+	holdKeyboard: false,
+	cursorColor: '',
+	showConfirmBar: true,
+	disableDefaultPadding: false,
+	border: 'surround',
+	iconColor: '',
+	inputId: '',
+	customClass: '',
+	customStyle: '',
+})
+
+const emit = defineEmits<{
+	(e: 'update:modelValue', value: string): void
+	(e: 'input', value: string): void
+	(e: 'change', value: string): void
+	(e: 'focus', event: UniTextareaFocusEvent): void
+	(e: 'blur', event: UniTextareaBlurEvent): void
+	(e: 'confirm', event: UniInputConfirmEvent): void
+	(e: 'linechange', event: UniTextareaLineChangeEvent): void
+	(e: 'clear'): void
+	(e: 'keyboardheightchange', event: UniInputKeyboardHeightChangeEvent): void
+}>()
+
+/** 表单上下文：错误态 / disabled 继承 / blur、change 触发校验（不在 form-item 内时无影响） */
+const { error: formError, disabled: formDisabled, notifyChange, notifyBlur } = useFormInject()
+
+/** 单行高度（px）：字号 14 × 行高 1.5 = 21，用于行数与高度换算 */
+const LINE_HEIGHT = 21
+
+/** 上一次触发 change 时的值；blur / 回车时与当前值不同才再次触发 */
+const lastChangeValue = ref<string>(props.modelValue)
+
+/** 受控的聚焦状态：expose 的 focus()/blur() 通过它驱动原生 focus 属性 */
+const focused = ref<boolean>(props.focus)
+
+/** 本次 v-model 回写是否由用户输入引起（非响应式标志，仅在同步 emit 周期内有效） */
+let fromUserInput = false
+
+/** autosize 的对象配置 */
+const autosizeOption = computed<XqTextareaAutosize | null>(() => {
+	if (typeof props.autosize === 'object' && props.autosize !== null) return props.autosize
+	return null
+})
+
+/** 是否开启了任意形式的自适应高度 */
+const isAutosize = computed<boolean>(() => props.autosize !== false || props.autoHeight)
+
+/** maxRows 上限：只有传了对象的 maxRows 才需要夹取 */
+const maxRows = computed<number>(() => {
+	const opt = autosizeOption.value
+	if (opt === null || opt.maxRows === undefined) return 0
+	return opt.maxRows > 0 ? opt.maxRows : 0
+})
+
+/** minRows 下限 */
+const minRows = computed<number>(() => {
+	const opt = autosizeOption.value
+	if (opt === null || opt.minRows === undefined) return 0
+	return opt.minRows > 0 ? opt.minRows : 0
+})
+
+/**
+ * 是否交给原生 auto-height：
+ * 原生 auto-height 在 Web 端会把内部 textarea 的 overflow-y 强制为 hidden，
+ * 一旦同时用 max-height 夹住外层，超出部分只会被裁掉而不会滚动。
+ * 所以只要设了 maxRows，就关闭原生 auto-height，改由组件用 linechange 的内容高度做受控高度。
+ */
+const nativeAutoHeight = computed<boolean>(() => isAutosize.value && maxRows.value === 0)
+
+/** linechange 报告的内容高度（原生 textarea 自身高度，不含 wrapper 内边距） */
+const contentHeight = ref<number>(0)
+
+/** readonly 用原生 disabled 降级实现；form 的 disabled 透传 */
+const nativeDisabled = computed<boolean>(() => props.disabled || props.readonly || formDisabled.value === true)
+
+const nativeMaxlength = computed<number>(() => (props.maxlength > 0 ? props.maxlength : -1))
+
+/** count 与 showWordLimit 任一为真即显示统计 */
+const showWordLimit = computed<boolean>(() => props.count || props.showWordLimit)
+
+const showClear = computed<boolean>(() => {
+	return props.clearable && !nativeDisabled.value && props.modelValue !== ''
+})
+
+const counterText = computed<string>(() => {
+	const length = props.modelValue.length
+	if (props.maxlength > 0) return `${length}/${props.maxlength}`
+	return String(length)
+})
+
+const unit = getUnit()
+
+const rootClasses = computed<string>(() => {
+	return ['xq-textarea', props.customClass].filter(Boolean).join(' ')
+})
+
+/**
+ * 容器类：边框 / 禁用 / 只读 全部挂在这一节点上。
+ * App 端（蒸汽模式）不支持后代选择器，状态修饰类必须直接放在被修饰的节点上。
+ */
+const wrapperClasses = computed<string>(() => {
+	return [
+		'xq-textarea__wrapper',
+		`xq-textarea__wrapper--border-${props.border}`,
+		props.disabled || formDisabled.value === true ? 'xq-textarea__wrapper--disabled' : '',
+		formError.value ? 'xq-textarea__wrapper--error' : '',
+		// 框内计数：底部多留一行给悬浮的计数文字
+		showWordLimit.value && props.wordLimitPosition === 'inside' ? 'xq-textarea__wrapper--count-inside' : '',
+	]
+		.filter(Boolean)
+		.join(' ')
+})
+
+const innerClasses = computed<string>(() => {
+	return [
+		'xq-textarea__inner',
+		nativeDisabled.value ? 'xq-textarea__inner--disabled' : '',
+		showClear.value ? 'xq-textarea__inner--clearable' : '',
+	]
+		.filter(Boolean)
+		.join(' ')
+})
+
+const clearClasses = computed<string>(() => 'xq-textarea__clear')
+
+const countClasses = computed<string>(() => {
+	return [
+		'xq-textarea__count',
+		props.wordLimitPosition === 'outside' ? 'xq-textarea__count--outside' : 'xq-textarea__count--inside',
+	]
+		.filter(Boolean)
+		.join(' ')
+})
+
+const countTextClasses = computed<string>(() => 'xq-textarea__count-text')
+
+/** 清空图标字号 */
+const iconSize = computed<number>(() => 16)
+
+/** 清空图标颜色：显式 iconColor > 色板键 tipsColor（xq-icon 内部解析成 --xq-text-color-tips） */
+const iconColor = computed<string>(() => props.iconColor || 'tipsColor')
+
+/**
+ * 原生 textarea 高度：
+ * - 固定：height
+ * - 自适应且无 maxRows：交给原生 auto-height，只用 min-height 兜底最少行数
+ * - 自适应且有 maxRows：关闭原生 auto-height，用 linechange 的内容高度夹在 [minRows, maxRows] 之间，
+ *   超出 maxRows 时原生 textarea 自己内部滚动
+ */
+const innerStyle = computed<string>(() => {
+	const list: string[] = []
+	if (!isAutosize.value) {
+		list.push(`height: ${addUnit(props.height, unit)}`)
+		return list.join('; ')
+	}
+	const minHeight = minRows.value > 0 ? `${minRows.value * LINE_HEIGHT}px` : ''
+	if (nativeAutoHeight.value) {
+		if (minHeight !== '') list.push(`min-height: ${minHeight}`)
+		return list.join('; ')
+	}
+	// 受控高度：内容高度夹在上下限之间
+	let height = contentHeight.value
+	if (minRows.value > 0 && height < minRows.value * LINE_HEIGHT) height = minRows.value * LINE_HEIGHT
+	if (height > maxRows.value * LINE_HEIGHT) height = maxRows.value * LINE_HEIGHT
+	if (height <= 0) {
+		// 首次渲染 linechange 尚未触发，先用 minRows / 一行占位
+		height = (minRows.value > 0 ? minRows.value : 1) * LINE_HEIGHT
+	}
+	list.push(`height: ${height}px`)
+	return list.join('; ')
+})
+
+const onFocus = (event: UniTextareaFocusEvent) => {
+	focused.value = true
+	emit('focus', event)
+}
+
+const onBlur = (event: UniTextareaBlurEvent) => {
+	focused.value = false
+	emitChangeIfChanged()
+	emit('blur', event)
+	notifyBlur()
+}
+
+const onConfirm = (event: UniInputConfirmEvent) => {
+	emitChangeIfChanged()
+	emit('confirm', event)
+}
+
+const onLineChange = (event: UniTextareaLineChangeEvent) => {
+	// 记录内容高度，供 maxRows 受控高度使用（仅在非原生 auto-height 时生效）
+	if (!nativeAutoHeight.value) {
+		contentHeight.value = event.detail.height
+	}
+	emit('linechange', event)
+}
+
+const onKeyboardHeightChange = (event: UniInputKeyboardHeightChangeEvent) => {
+	emit('keyboardheightchange', event)
+}
+
+const onInput = (event: UniInputEvent) => {
+	const value = event.detail.value
+	fromUserInput = true
+	if (value !== props.modelValue) {
+		emit('update:modelValue', value)
+	} else {
+		fromUserInput = false
+	}
+	emit('input', value)
+}
+
+/** blur / Enter 时值与上次不同才触发 change */
+const emitChangeIfChanged = () => {
+	if (props.modelValue !== lastChangeValue.value) {
+		lastChangeValue.value = props.modelValue
+		emit('change', props.modelValue)
+		notifyChange()
+	}
+}
+
+const onClear = () => {
+	emit('update:modelValue', '')
+	emit('input', '')
+	emit('clear')
+	focused.value = true
+}
+
+watch(
+	() => props.modelValue,
+	(value) => {
+		// 用户输入触发的回写不同步基准值，留到 blur / Enter 时触发 change；
+		// 程序赋值则同步基准值，避免误触发 change
+		if (fromUserInput) {
+			fromUserInput = false
+			return
+		}
+		lastChangeValue.value = value
+	}
+)
+
+watch(
+	() => props.focus,
+	(value) => {
+		focused.value = value
+	}
+)
+
+defineExpose({
+	/** 使文本域获取焦点 */
+	focus: () => {
+		focused.value = true
+	},
+	/** 使文本域失去焦点 */
+	blur: () => {
+		focused.value = false
+	},
+	/** 清空输入值并触发 clear 事件 */
+	clear: onClear,
+	/** 当前是否处于聚焦状态 */
+	isFocused: computed<boolean>(() => focused.value),
+})
+</script>
+
+<style lang="scss">
+	.xq-textarea {
+		display: flex;
+		flex-direction: column;
+		box-sizing: border-box;
+		width: 100%;
+	}
+
+	.xq-textarea__wrapper {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		box-sizing: border-box;
+		width: 100%;
+		padding: 8px 12px;
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	/* 边框：修饰类直接挂在 wrapper 节点上（App 端不支持后代选择器） */
+	.xq-textarea__wrapper--border-surround {
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+	}
+
+	.xq-textarea__wrapper--border-bottom {
+		border-width: 0;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color, #dcdfe6);
+		border-radius: 0;
+		padding-left: 0;
+		padding-right: 0;
+	}
+
+	.xq-textarea__wrapper--border-none {
+		border-width: 0;
+		background-color: rgba(0, 0, 0, 0);
+	}
+
+	/* 框内计数：底部留白一行（约 18px），计数文字悬浮在这块留白里，不盖住最后一行输入 */
+	.xq-textarea__wrapper--count-inside {
+		padding-bottom: 26px;
+	}
+
+	/* 禁用：灰底 + 文字变淡；只读走原生 disabled 但保持正常外观 */
+	.xq-textarea__wrapper--disabled {
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	/* 表单错误态：边框变红（由 xq-form-item 校验状态驱动） */
+	.xq-textarea__wrapper--error {
+		border-color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-textarea__inner--disabled {
+		opacity: 0.6;
+	}
+
+	/* 输入区 */
+	.xq-textarea__inner {
+		width: 100%;
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 1.5;
+		color: var(--xq-text-color, #303133);
+	}
+
+	/* 有清空按钮时：滚动条贴输入框最右边，x 图标在滚动条左侧，文字区右侧留白避免被图标盖住。
+	   - App / 小程序：textarea 本身就是带我们类名的节点，内边距直接生效
+	   - Web：真实 textarea 由框架内部生成，需要 :deep() 穿透 */
+	/* #ifndef WEB */
+	.xq-textarea__inner--clearable {
+		padding-right: 32px;
+	}
+	/* #endif */
+
+	/* #ifdef WEB */
+	.xq-textarea__inner--clearable :deep(.uni-textarea-textarea) {
+		padding-right: 32px;
+		box-sizing: border-box;
+	}
+	/* #endif */
+
+	.xq-textarea__placeholder {
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	/* 清空按钮：绝对定位在右上角；App 端无可见滚动条，贴近右边缘 */
+	.xq-textarea__clear {
+		position: absolute;
+		right: 12px;
+		top: 8px;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 24px;
+		height: 24px;
+	}
+
+	/* #ifdef WEB */
+	/* Web 端有可见滚动条：让出它的宽度，保证滚动条贴最右侧、图标在它左边 */
+	.xq-textarea__clear {
+		right: 30px;
+	}
+	/* #endif */
+
+	/* 字数统计 */
+	.xq-textarea__count {
+		display: flex;
+		flex-direction: row;
+		justify-content: flex-end;
+	}
+
+	/* 框内：悬浮在右下角的留白区，不占文档流、不挡输入 */
+	.xq-textarea__count--inside {
+		position: absolute;
+		right: 12px;
+		bottom: 4px;
+	}
+
+	/* 框外：输入框下方另起一行 */
+	.xq-textarea__count--outside {
+		margin-top: 6px;
+	}
+
+	.xq-textarea__count-text {
+		font-size: var(--xq-font-size-xs, 10px);
+		line-height: 1.4;
+		color: var(--xq-text-color-tips, #909399);
+	}
+</style>

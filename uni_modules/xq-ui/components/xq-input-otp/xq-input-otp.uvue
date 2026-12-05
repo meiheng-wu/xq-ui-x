@@ -1,0 +1,334 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<view :class="boxesClasses" @click="onBoxesClick">
+			<template v-for="(char, index) in chars" :key="index">
+				<view :class="cellClasses(index)" :style="cellStyle(index)">
+					<text v-if="char !== ''" :class="charClasses" :style="charStyle">{{ mask ? '•' : char }}</text>
+					<view v-else-if="focused && index === caretIndex" :class="caretClasses"></view>
+				</view>
+				<view v-if="separatorVisible(index)" :class="separatorClasses">
+					<text :class="separatorTextClasses">{{ separator }}</text>
+				</view>
+			</template>
+		</view>
+
+		<input
+			class="xq-input-otp__input"
+			:value="displayValue"
+			:type="inputType"
+			:maxlength="length"
+			:disabled="inputDisabled"
+			:focus="focused"
+			@input="onInput"
+			@focus="onFocus"
+			@blur="onBlur"
+		/>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref } from 'vue'
+	import { useFormInject } from '../../libs/hooks/useFormInject'
+	import type { XqInputOtpInputMode, XqInputOtpSize, XqInputOtpType, XqInputOtpValidator } from './types'
+
+	defineOptions({ name: 'xq-input-otp' })
+
+	interface Props {
+		/** 当前值（v-model） */
+		modelValue?: string | number
+		/** 输入位数 */
+		length?: number
+		/** 单字符校验函数，返回 false 的字符不进入值 */
+		validator?: XqInputOtpValidator
+		/** 键盘类型：numeric 数字键盘、decimal 小数、tel 电话、text 全键盘 */
+		inputmode?: XqInputOtpInputMode
+		/** 外观类型：outlined 描边 / filled 填充 / underlined 下划线 */
+		type?: XqInputOtpType
+		/** 尺寸：large / default / small */
+		size?: XqInputOtpSize
+		/** 密码模式，显示为圆点 */
+		mask?: boolean
+		/** 是否禁用 */
+		disabled?: boolean
+		/** 只读：不可输入但保持外观（原生无 readonly，降级为 disabled） */
+		readonly?: boolean
+		/** 相邻格子之间的分隔符，空串不渲染 */
+		separator?: string
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: '',
+		length: 6,
+		validator: null,
+		inputmode: 'numeric',
+		type: 'outlined',
+		size: 'default',
+		mask: false,
+		disabled: false,
+		readonly: false,
+		separator: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: string): void
+		(e: 'change', value: string): void
+		(e: 'finish', value: string): void
+		(e: 'focus', event: UniInputFocusEvent): void
+		(e: 'blur', event: UniInputBlurEvent): void
+	}>()
+
+	/** 表单上下文：错误态 / size、disabled 继承 / blur、change 触发校验（不在 form-item 内时无影响） */
+	const { error: formError, size: formSize, disabled: formDisabled, notifyChange, notifyBlur } = useFormInject()
+
+	/** 生效尺寸：自身 prop 优先，其次继承 form-item / form */
+	const activeSize = computed<XqInputOtpSize>(() => {
+		if (props.size !== 'normal' || formSize.value === undefined) return props.size
+		return formSize.value === '' ? props.size : (formSize.value as XqInputOtpSize)
+	})
+
+	/** 受控聚焦状态：点击格子或 expose 的 focus() 通过它驱动原生 focus 属性 */
+	const focused = ref<boolean>(false)
+	/** 聚焦时的基准值；blur 时与当前值不同才触发 change */
+	const changeBase = ref<string>('')
+
+	const inputDisabled = computed<boolean>(() => props.disabled || props.readonly || formDisabled.value === true)
+
+	const displayValue = computed<string>(() => {
+		const value = props.modelValue
+		return typeof value === 'number' ? String(value) : value
+	})
+
+	const inputType = computed<string>(() => {
+		if (props.inputmode === 'numeric') return 'number'
+		if (props.inputmode === 'decimal') return 'digit'
+		return 'text'
+	})
+
+	/** 逐字符应用 validator 并截断到 length */
+	const sanitize = (raw: string): string => {
+		let out = ''
+		let i = 0
+		while (i < raw.length && out.length < props.length) {
+			const ch = raw.charAt(i)
+			if (props.validator === null || props.validator(ch)) out += ch
+			i++
+		}
+		return out
+	}
+
+	/** 按位数拆分的字符数组 */
+	const chars = computed<string[]>(() => {
+		const list: string[] = []
+		for (let i = 0; i < props.length; i++) {
+			list.push(displayValue.value.charAt(i))
+		}
+		return list
+	})
+
+	/** 光标所在的待输入格下标；填满时无光标 */
+	const caretIndex = computed<number>(() => Math.min(displayValue.value.length, props.length - 1))
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-input-otp', inputDisabled.value ? 'xq-input-otp--disabled' : '', props.customClass]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const boxesClasses = computed<string>(() => {
+		return 'xq-input-otp__boxes'
+	})
+
+	const cellClasses = (index: number): string => {
+		return [
+			'xq-input-otp__cell',
+			`xq-input-otp__cell--${props.type}`,
+			index === props.length - 1 ? 'xq-input-otp__cell--last' : '',
+			formError.value ? 'xq-input-otp__cell--error' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	/** 激活态走内联样式：蒸汽模式不支持后代选择器，也避免复合选择器兼容问题 */
+	const cellStyle = (index: number): string => {
+		const s = activeSize.value
+		const sizeStyle = s === 'small' ? 'width: 32px; height: 32px;' : s === 'large' ? 'width: 44px; height: 44px;' : 'width: 36px; height: 36px;'
+		const active = focused.value && !inputDisabled.value && index === caretIndex.value && displayValue.value.charAt(index) === ''
+		if (!active) return sizeStyle
+		if (props.type === 'filled') return `${sizeStyle} background-color: var(--xq-color-primary-light, #eaf2ff);`
+		if (props.type === 'underlined') return `${sizeStyle} border-bottom-color: var(--xq-color-primary, #4080ff);`
+		return `${sizeStyle} border-color: var(--xq-color-primary, #4080ff);`
+	}
+
+	const charClasses = computed<string>(() => {
+		return 'xq-input-otp__char'
+	})
+
+	const charStyle = computed<string>(() => {
+		if (activeSize.value === 'small') return 'font-size: 16px;'
+		if (activeSize.value === 'large') return 'font-size: 22px;'
+		return 'font-size: 18px;'
+	})
+
+	const caretClasses = computed<string>(() => {
+		return 'xq-input-otp__caret'
+	})
+
+	const separatorClasses = computed<string>(() => {
+		return 'xq-input-otp__separator'
+	})
+
+	const separatorTextClasses = computed<string>(() => {
+		return 'xq-input-otp__separator-text'
+	})
+
+	const separatorVisible = (index: number): boolean => {
+		return props.separator !== '' && index < props.length - 1
+	}
+
+	const onBoxesClick = () => {
+		if (inputDisabled.value) return
+		if (!focused.value) focused.value = true
+	}
+
+	const onInput = (event: UniInputEvent) => {
+		const next = sanitize(event.detail.value)
+		if (next === displayValue.value) return
+		emit('update:modelValue', next)
+		if (next.length === props.length) emit('finish', next)
+	}
+
+	const onFocus = (event: UniInputFocusEvent) => {
+		if (inputDisabled.value) {
+			focused.value = false
+			return
+		}
+		focused.value = true
+		changeBase.value = displayValue.value
+		emit('focus', event)
+	}
+
+	const onBlur = (event: UniInputBlurEvent) => {
+		focused.value = false
+		if (changeBase.value !== displayValue.value) {
+			emit('change', displayValue.value)
+			notifyChange()
+		}
+		changeBase.value = ''
+		emit('blur', event)
+		notifyBlur()
+	}
+
+	/** 聚焦并拉起键盘 */
+	const focus = () => {
+		if (inputDisabled.value) return
+		focused.value = true
+	}
+
+	/** 失焦 */
+	const blur = () => {
+		focused.value = false
+	}
+
+	defineExpose({
+		focus,
+		blur,
+		isFocused: computed<boolean>(() => focused.value),
+	})
+</script>
+
+<style lang="scss">
+	.xq-input-otp {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-input-otp--disabled {
+		opacity: 0.5;
+	}
+
+	.xq-input-otp__boxes {
+		position: relative;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-input-otp__cell {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		margin-right: 4px;
+	}
+
+	.xq-input-otp__cell--last {
+		margin-right: 0;
+	}
+
+	.xq-input-otp__cell--outlined {
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-input-otp__cell--filled {
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.xq-input-otp__cell--underlined {
+		border-bottom-width: 2px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color, #dcdfe6);
+		border-radius: 0;
+	}
+
+	/* 表单错误态：边框 / 下划线变红（由 xq-form-item 校验状态驱动） */
+	.xq-input-otp__cell--error {
+		border-color: var(--xq-color-error, #fa5151);
+		border-bottom-color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-input-otp__char {
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-input-otp__caret {
+		width: 1px;
+		height: 18px;
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-input-otp__separator {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		margin-right: 4px;
+	}
+
+	.xq-input-otp__separator-text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-input-otp__input {
+		position: absolute;
+		left: -999px;
+		width: 1px;
+		height: 1px;
+		opacity: 0;
+	}
+</style>

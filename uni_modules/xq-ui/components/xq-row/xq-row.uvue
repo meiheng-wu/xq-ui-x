@@ -1,0 +1,108 @@
+<template>
+	<view :class="classes" :style="customStyle" @click="onClick">
+		<slot></slot>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, provide } from 'vue'
+	import type { XqRowAlign, XqRowJustify } from './types'
+
+	defineOptions({ name: 'xq-row' })
+
+	interface Props {
+		/** 列间距（px），由 xq-col 平分左右 */
+		gutter?: number
+		/** 水平排列方式 */
+		justify?: XqRowJustify
+		/** 垂直对齐方式 */
+		align?: XqRowAlign
+		/** 是否允许换行 */
+		wrap?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		gutter: 0,
+		justify: 'start',
+		align: 'stretch',
+		wrap: true,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		/** 点击行（子级 xq-col 点击时会阻止冒泡） */
+		(e: 'click'): void
+	}>()
+
+	/** 把 gutter 传给子级 xq-col */
+	provide('xqRowGutter', computed(() => props.gutter))
+
+	const classes = computed<string>(() => {
+		return [
+			'xq-row',
+			`xq-row--justify-${props.justify}`,
+			`xq-row--align-${props.align}`,
+			props.wrap ? 'xq-row--wrap' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const onClick = (): void => {
+		emit('click')
+	}
+</script>
+
+<style lang="scss">
+	.xq-row {
+		display: flex;
+		flex-direction: row;
+		width: 100%;
+	}
+
+	.xq-row--wrap {
+		flex-wrap: wrap;
+	}
+
+	.xq-row--justify-start {
+		justify-content: flex-start;
+	}
+
+	.xq-row--justify-center {
+		justify-content: center;
+	}
+
+	.xq-row--justify-end {
+		justify-content: flex-end;
+	}
+
+	.xq-row--justify-between {
+		justify-content: space-between;
+	}
+
+	.xq-row--justify-around {
+		justify-content: space-around;
+	}
+
+	.xq-row--align-top {
+		align-items: flex-start;
+	}
+
+	.xq-row--align-middle {
+		align-items: center;
+	}
+
+	.xq-row--align-bottom {
+		align-items: flex-end;
+	}
+
+	.xq-row--align-stretch {
+		align-items: stretch;
+	}
+</style>

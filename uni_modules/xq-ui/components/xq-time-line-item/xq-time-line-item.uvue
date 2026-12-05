@@ -1,0 +1,409 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<!-- alternate 系列：左侧留半个空位，与右侧内容一起把轴挤到中间 -->
+		<view v-if="isAlternate" class="xq-time-line-item__spacer"></view>
+
+		<view :class="railClasses">
+			<!-- 起点连接线：从条目顶端补到本节点圆心，与上一节点的下行线首尾相接（节点不透明会盖住重叠段） -->
+			<view v-if="!isCenter && hasPrev" class="xq-time-line-item__tail-start" :style="tailStartStyle"></view>
+			<!-- 垂直居中：上半段连接线（占位透明，保证节点始终在条目中间） -->
+			<view v-if="isCenter" class="xq-time-line-item__tail xq-time-line-item__tail--half" :style="tailBeforeStyle"></view>
+			<!-- 节点：dot 插槽优先，其次 icon 图标节点，最后是默认圆点 -->
+			<view v-if="hasDot" class="xq-time-line-item__dot">
+				<slot name="dot"></slot>
+			</view>
+			<view v-else :class="nodeClasses" :style="nodeStyle">
+				<xq-icon v-if="icon !== ''" :name="icon" :size="iconSize" :color="iconColor"></xq-icon>
+			</view>
+			<!-- 垂直居中：下半段连接线（占位透明，保证节点始终在条目中间） -->
+			<view v-if="isCenter" class="xq-time-line-item__tail xq-time-line-item__tail--half" :style="tailAfterStyle"></view>
+			<!-- 常规：节点下方一根线，撑满到下一节点 -->
+			<view v-if="!isCenter && hasNext" class="xq-time-line-item__tail"></view>
+		</view>
+
+		<view :class="wrapperClasses">
+			<text v-if="showTimestampTop" class="xq-time-line-item__timestamp xq-time-line-item__timestamp--top">{{ timestampValue }}</text>
+			<text v-if="title !== ''" class="xq-time-line-item__title">{{ title }}</text>
+			<view v-if="hasContent" :class="contentClasses">
+				<slot></slot>
+			</view>
+			<text v-if="showTimestampBottom" class="xq-time-line-item__timestamp xq-time-line-item__timestamp--bottom">{{ timestampValue }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, inject, onBeforeUnmount, onMounted, ref, useSlots } from 'vue'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import type {
+		XqTimeLineItemPlacement,
+		XqTimeLineItemSize,
+		XqTimeLineItemType,
+		XqTimeLineMode,
+		XqTimeLineProvide,
+	} from '../xq-time-line/types'
+
+	defineOptions({ name: 'xq-time-line-item' })
+
+	interface Props {
+		/** 时间戳 */
+		timestamp?: string
+		/** 是否隐藏时间戳 */
+		hideTimestamp?: boolean
+		/** 节点与内容是否垂直居中 */
+		center?: boolean
+		/** 时间戳位置 */
+		placement?: XqTimeLineItemPlacement
+		/** 节点类型，决定节点主色 */
+		type?: XqTimeLineItemType
+		/** 节点颜色，优先级高于 type，可传主题色名或任意色值 */
+		color?: string
+		/** 节点尺寸 */
+		size?: XqTimeLineItemSize
+		/** 节点图标（xq-icon 图标名），设置后节点变为圆形图标底 */
+		icon?: string
+		/** 是否空心节点（白底 + 主色描边） */
+		hollow?: boolean
+		/** (兼容旧版) 节点标题，渲染在内容上方 */
+		title?: string
+		/** (兼容旧版) 节点时间，timestamp 为空时的回退值 */
+		time?: string
+		/** (兼容旧版) 强制标记最后一项，不画连接线 */
+		last?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		timestamp: '',
+		hideTimestamp: false,
+		center: false,
+		placement: 'bottom',
+		type: '',
+		color: '',
+		size: 'normal',
+		icon: '',
+		hollow: false,
+		title: '',
+		time: '',
+		last: false,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const slots = useSlots()
+
+	const timeline = inject<XqTimeLineProvide | null>('xqTimeLine', null)
+
+	const index = ref<number>(-1)
+
+	onMounted(() => {
+		if (timeline !== null) index.value = timeline.registerItem()
+	})
+
+	onBeforeUnmount(() => {
+		if (timeline !== null && index.value > -1) timeline.unregisterItem(index.value)
+	})
+
+	const modeValue = computed<XqTimeLineMode>(() => (timeline === null ? 'start' : timeline.mode()))
+	const isReverse = computed<boolean>(() => (timeline === null ? false : timeline.reverse()))
+	const itemCount = computed<number>(() => (timeline === null ? 1 : timeline.itemCount()))
+
+	/** 视觉序号：reverse 时倒过来（决定交替侧与连接线方向） */
+	const visualIndex = computed<number>(() => {
+		if (index.value < 0) return 0
+		return isReverse.value ? Math.max(itemCount.value - 1 - index.value, 0) : index.value
+	})
+
+	const isCenter = computed<boolean>(() => props.center)
+
+	/** 视觉上是否还有前 / 后节点（决定连接线段） */
+	const hasPrev = computed<boolean>(() => visualIndex.value > 0)
+	const hasNext = computed<boolean>(() => {
+		if (props.last) return false
+		return visualIndex.value < itemCount.value - 1
+	})
+
+	const isAlternate = computed<boolean>(
+		() => modeValue.value === 'alternate' || modeValue.value === 'alternate-reverse',
+	)
+
+	/** alternate 系列里内容是否落在轴的左侧 */
+	const contentOnStart = computed<boolean>(() => {
+		const even = visualIndex.value % 2 === 0
+		return modeValue.value === 'alternate' ? !even : even
+	})
+
+	/** 内容在轴左侧：end 模式，或交替模式的左侧位 */
+	const contentOnLeft = computed<boolean>(() => {
+		if (modeValue.value === 'end') return true
+		return isAlternate.value && contentOnStart.value
+	})
+
+	const timestampValue = computed<string>(() => (props.timestamp !== '' ? props.timestamp : props.time))
+
+	const showTimestampTop = computed<boolean>(() => !props.hideTimestamp && props.placement === 'top')
+	const showTimestampBottom = computed<boolean>(() => !props.hideTimestamp && props.placement === 'bottom')
+
+	const hasContent = computed<boolean>(() => !!slots.default)
+
+	/** 是否使用 dot 插槽自定义节点 */
+	const hasDot = computed<boolean>(() => !!slots.dot)
+
+	/** 垂直居中模式：无前 / 后节点的一段保持占位但透明，节点才能稳定居中 */
+	const tailBeforeStyle = computed<string>(() => (hasPrev.value ? '' : 'background-color: transparent;'))
+	const tailAfterStyle = computed<string>(() => (hasNext.value ? '' : 'background-color: transparent;'))
+
+	// ---- 节点 ----
+	/** 节点直径：默认 12 / 14（large），带图标时放大到 20 / 24，保证图标不被裁切 */
+	const nodeSize = computed<number>(() => {
+		if (props.icon !== '') return props.size === 'large' ? 24 : 20
+		return props.size === 'large' ? 14 : 12
+	})
+
+	/** 节点相对条目顶端的偏移（非居中模式为 4px，对齐首行文字；居中模式为 0） */
+	const nodeOffsetTop = computed<number>(() => (isCenter.value ? 0 : 4))
+
+	/** 起点连接线高度：从条目顶端补到本节点圆心，被不透明节点盖住下半段 */
+	const tailStartStyle = computed<string>(() => {
+		return `height: ${nodeOffsetTop.value + nodeSize.value / 2}px;`
+	})
+
+	/** 节点色：color 优先，其次 type（danger 映射主题色板的 error），否则取分隔线色 */
+	const nodeColorValue = computed<string>(() => {
+		if (props.color !== '') return resolveThemeColor(props.color)
+		if (props.type === 'danger') return resolveThemeColor('error')
+		if (props.type !== '') return resolveThemeColor(props.type)
+		return 'var(--xq-divider-color, #e4e7ed)'
+	})
+
+	const nodeClasses = computed<string>(() => {
+		return [
+			'xq-time-line-item__node',
+			props.icon !== '' ? 'xq-time-line-item__node--icon' : '',
+			isCenter.value ? 'xq-time-line-item__node--center' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const nodeStyle = computed<string>(() => {
+		const size = nodeSize.value
+		const color = nodeColorValue.value
+		if (props.hollow) {
+			return `width: ${size}px; height: ${size}px; background-color: var(--xq-bg-color-white, #ffffff); border-color: ${color}; border-width: 2px;`
+		}
+		return `width: ${size}px; height: ${size}px; background-color: ${color}; border-width: 0px;`
+	})
+
+	/** 图标：非空心时白色（贴合节点底色），空心时用描边色 */
+	const iconColor = computed<string>(() => {
+		return props.hollow ? nodeColorValue.value : 'var(--xq-bg-color-white, #ffffff)'
+	})
+
+	const iconSize = computed<number>(() => (props.size === 'large' ? 14 : 12))
+
+	// ---- 布局 ----
+	const rootClasses = computed<string>(() => {
+		return [
+			'xq-time-line-item',
+			contentOnLeft.value ? 'xq-time-line-item--left' : '',
+			isAlternate.value ? 'xq-time-line-item--alternate' : '',
+			isCenter.value ? 'xq-time-line-item--center' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const wrapperClasses = computed<string>(() => {
+		return ['xq-time-line-item__wrapper', contentOnLeft.value ? 'xq-time-line-item__wrapper--left' : '']
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const railClasses = computed<string>(() => {
+		return [
+			'xq-time-line-item__rail',
+			contentOnLeft.value ? 'xq-time-line-item__rail--left' : '',
+			isAlternate.value ? 'xq-time-line-item__rail--alternate' : '',
+			isCenter.value ? 'xq-time-line-item__rail--center' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const contentClasses = computed<string>(() => {
+		return ['xq-time-line-item__content', contentOnLeft.value ? 'xq-time-line-item__content--left' : '']
+			.filter(Boolean)
+			.join(' ')
+	})
+</script>
+
+<style lang="scss">
+	.xq-time-line-item {
+		display: flex;
+		flex-direction: row;
+		align-items: stretch;
+		width: 100%;
+	}
+
+	/* 内容在轴左侧（end 模式 / 交替左位）：行反向，节点自动靠右 */
+	.xq-time-line-item--left {
+		flex-direction: row-reverse;
+	}
+
+	/* 垂直居中：内容整体居中，节点由轨道内 flex 居中 */
+	.xq-time-line-item--center {
+		align-items: center;
+	}
+
+	/* alternate 系列用于均分左右两半的空位 */
+	.xq-time-line-item__spacer {
+		flex: 1;
+		min-width: 0;
+	}
+
+	/* ---- 轨道：节点的竖向骨架 ---- */
+	.xq-time-line-item__rail {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		flex-shrink: 0;
+		width: 24px;
+		margin-right: 8px;
+	}
+
+	/* 内容在轴左侧：留白换到轨道左边，内容贴轴右对齐 */
+	.xq-time-line-item__rail--left {
+		margin-right: 0;
+		margin-left: 8px;
+	}
+
+	/* 左右交替：轨道两侧留白对称，保证所有节点的轴心落在同一条竖线上 */
+	.xq-time-line-item__rail--alternate {
+		margin-left: 8px;
+		margin-right: 8px;
+	}
+
+	/* 垂直居中：轨道撑满条目高度，节点在轨道中居中 */
+	.xq-time-line-item__rail--center {
+		align-self: stretch;
+		justify-content: center;
+	}
+
+	/* ---- 节点 ---- */
+	.xq-time-line-item__node {
+		position: relative;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		margin-top: 4px;
+		box-sizing: border-box;
+		border-style: solid;
+		border-radius: 999px;
+		z-index: 1;
+	}
+
+	.xq-time-line-item__node--center {
+		margin-top: 0;
+	}
+
+	/* dot 插槽容器：参与定位层，DOM 在起点连接线之后，因此绘在其上方（无需 z-index） */
+	.xq-time-line-item__dot {
+		position: relative;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		z-index: 1;
+	}
+
+	/* ---- 连接线 ---- */
+	.xq-time-line-item__tail {
+		width: 2px;
+		flex: 1;
+		background-color: var(--xq-divider-color, #e4e7ed);
+	}
+
+	/*
+	 * 起点连接线：uni-view 默认 overflow: hidden，子元素无法越出条目去接上一段线，
+	 * 因此改由本条目在自己顶端补一段到节点圆心的线（高度由内联样式按节点尺寸给出）。
+	 */
+	.xq-time-line-item__tail-start {
+		position: absolute;
+		top: 0;
+		left: 11px;
+		width: 2px;
+		background-color: var(--xq-divider-color, #e4e7ed);
+	}
+
+	/* 垂直居中：上下两段线等分剩余高度，节点因此居中，且与前 / 后节点首尾相接 */
+	.xq-time-line-item__tail--half {
+		width: 2px;
+		flex: 1;
+	}
+
+	/* ---- 内容区 ---- */
+	.xq-time-line-item__wrapper {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+		box-sizing: border-box;
+		padding-bottom: 20px;
+	}
+
+	/* 内容在轴左侧：内容整体靠轴（右）对齐 */
+	.xq-time-line-item__wrapper--left {
+		align-items: flex-end;
+		text-align: right;
+	}
+
+	.xq-time-line-item__timestamp {
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.4;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-time-line-item__timestamp--top {
+		margin-bottom: 8px;
+		padding-top: 4px;
+	}
+
+	.xq-time-line-item__timestamp--bottom {
+		margin-top: 8px;
+	}
+
+	.xq-time-line-item__title {
+		margin-bottom: 2px;
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 1.5;
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-time-line-item__content {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 1.5;
+		color: var(--xq-text-color, #303133);
+	}
+
+	/*
+	 * 内容在轴左侧：内容盒收成内容宽度贴住轴心。
+	 * uvue 的 text 元素固定 text-align: left（uni-text 基础样式），不会继承父级 text-align，
+	 * 只靠父级右对齐只能移动盒子、移动不了盒内文字，因此这里改用「盒子贴右」实现右对齐观感。
+	 */
+	.xq-time-line-item__content--left {
+		width: auto;
+		max-width: 100%;
+	}
+</style>

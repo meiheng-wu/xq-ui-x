@@ -1,0 +1,136 @@
+<template>
+	<!-- 声明式列：不渲染任何可见节点，仅向 xq-table 注册列配置 -->
+	<view class="xq-table-column"></view>
+</template>
+
+<script setup lang="ts">
+import { inject, onMounted, onUnmounted } from 'vue'
+import type { XqTableColumnDef, XqTableColumnRegister, XqTableFilterOptionDef, XqTableRow } from '../xq-table/types'
+
+defineOptions({ name: 'xq-table-column' })
+
+interface Props {
+	/** 数据字段名 */
+	prop?: string
+	/** 表头标题 */
+	label?: string
+	/** 表头标题别名（与 label 等价，label 优先） */
+	title?: string
+	/** 特殊列：index 序号列 / selection 多选列；selection 列渲染在行首（宽度固定 48） */
+	type?: string
+	/** 列宽（px）；设置后不参与剩余宽度，全部列都设置 width 时可横向滚动。模板里写 width="150" 时是字符串，组件内部统一换算 */
+	width?: number | string
+	/** 最小列宽（px），未设置 width 的列均分剩余宽度时生效 */
+	minWidth?: number | string
+	/** 固定列：true / 'left' 固定在左侧，'right' 固定在右侧（字段预留；当前版本未启用列固定，见 PLAN-table P2） */
+	fixed?: boolean | string
+	/**
+	 * 是否开启排序：
+	 * - true：组件内对 data 排序
+	 * - 'custom'：仅触发 sort-change，由业务侧（通常为服务端）排序
+	 */
+	sortable?: boolean | string
+	/** 自定义比较函数，默认按数值 / 字符串比较 */
+	sortMethod?: ((a: XqTableRow, b: XqTableRow) => number) | null
+	/** 自定义升序图标（xq-icon 内置名或图片地址）；不传用默认双三角 */
+	sortAscIcon?: string
+	/** 自定义降序图标（xq-icon 内置名或图片地址）；不传用默认双三角 */
+	sortDescIcon?: string
+	/** 单元格内容格式化，优先于直接取值 */
+	formatter?: ((row: XqTableRow, rowIndex: number) => string) | null
+	/** 文字对齐，同时作用于表头与单元格 */
+	align?: string
+	/** 表头单独对齐，空串时跟随 align */
+	headerAlign?: string
+	/** 文本最多显示行数，超出省略；0 表示不限制 */
+	lines?: number | string
+	/**
+	 * 该列内容交给插槽渲染：
+	 * - true：内容交给静态 #cell 插槽（按 prop 分支），全端可用；
+	 * - 字符串（如 'action'）：内容交给同名插槽 `#action`，需开启 xq-table 的 dynamicSlot（Web / 微信小程序端生效）。
+	 */
+	slot?: boolean | string
+	/** 是否显示该列 */
+	visible?: boolean
+	/** 序号列索引换算（如分页偏移），入参为从 0 开始的行下标 */
+	index?: ((index: number) => number) | null
+	/**
+	 * 表头筛选选项；传入后表头显示筛选图标，点击弹出面板（复选列表 + 确定 / 重置）。
+	 * 确认后触发 filter-change，组件内按「选中值任一匹配」过滤 data；设为 'custom' 时仅触发事件。
+	 */
+	filters?: XqTableFilterOptionDef[] | 'custom'
+	/** 当前筛选选中的值集合（受控）；不传时组件内部维护 */
+	filteredValue?: (string | number)[]
+	/** 筛选面板是否多选，默认 true；false 时单选且点选即生效 */
+	filterMultiple?: boolean
+	/** 自定义筛选匹配：返回 true 表示该行在选中值下应保留 */
+	filterMethod?: ((row: XqTableRow, filterValue: (string | number)[]) => boolean) | null
+}
+
+const props = withDefaults(defineProps<Props>(), {
+	prop: '',
+	label: '',
+	title: '',
+	type: '',
+	width: 0,
+	minWidth: 0,
+	fixed: false,
+	sortable: false,
+	sortMethod: null,
+	sortAscIcon: '',
+	sortDescIcon: '',
+	formatter: null,
+	align: 'left',
+	headerAlign: '',
+	lines: 1,
+	slot: false,
+	visible: true,
+	index: null,
+	filters: undefined,
+	filteredValue: undefined,
+	filterMultiple: true,
+	filterMethod: null,
+})
+
+const register = inject<XqTableColumnRegister | null>('xqTableColumnRegister', null)
+
+/** 快照当前 props 作为列定义（挂载 / 卸载时用同一规则匹配注册表） */
+const snapshot = (): XqTableColumnDef => ({
+	prop: props.prop,
+	label: props.label,
+	title: props.title,
+	type: props.type,
+	width: props.width,
+	minWidth: props.minWidth,
+	fixed: props.fixed,
+	sortable: props.sortable,
+	sortMethod: props.sortMethod as XqTableColumnDef['sortMethod'],
+	sortAscIcon: props.sortAscIcon,
+	sortDescIcon: props.sortDescIcon,
+	formatter: props.formatter as XqTableColumnDef['formatter'],
+	align: props.align,
+	headerAlign: props.headerAlign,
+	lines: props.lines,
+	slot: props.slot,
+	visible: props.visible,
+	index: props.index,
+	filters: props.filters,
+	filteredValue: props.filteredValue,
+	filterMultiple: props.filterMultiple,
+	filterMethod: props.filterMethod as XqTableColumnDef['filterMethod'],
+})
+
+onMounted(() => {
+	register?.registerColumn(snapshot())
+})
+
+onUnmounted(() => {
+	register?.unregisterColumn(snapshot())
+})
+</script>
+
+<style lang="scss">
+.xq-table-column {
+	display: none;
+}
+</style>

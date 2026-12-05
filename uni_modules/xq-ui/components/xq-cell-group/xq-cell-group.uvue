@@ -1,0 +1,104 @@
+<template>
+	<view :class="classes" :style="customStyle">
+		<text v-if="title" class="xq-cell-group__title" :style="titleStyleStr">{{ title }}</text>
+		<view class="xq-cell-group__body">
+			<slot />
+		</view>
+		<view v-if="border" class="xq-cell-group__border-bottom" />
+		<view v-if="borderTop" class="xq-cell-group__border-top" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, provide, ref } from 'vue'
+
+	interface Props {
+		/** group title above the list */
+		title?: string
+		/** show outer bottom border of the group; when true the last cell hides its own bottom border */
+		border?: boolean
+		/** show outer top border of the group */
+		borderTop?: boolean
+		/** inline style for the group title */
+		titleStyle?: string
+		/** class appended to root node */
+		customClass?: string
+		/** inline style appended to root node */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		title: '',
+		border: true,
+		borderTop: false,
+		titleStyle: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	/**
+	 * Child cells register here so the group knows its size:
+	 * with border=true the last cell hides its own bottom border
+	 * (the group bottom border takes over, avoiding a double line).
+	 * Registration is JS-based because App side has no descendant selectors.
+	 */
+	const childUids = ref<number[]>([])
+	let uidSeed = 1
+
+	const register = (): number => {
+		const uid = uidSeed++
+		childUids.value = [...childUids.value, uid]
+		return uid
+	}
+
+	const unregister = (uid: number): void => {
+		childUids.value = childUids.value.filter((v) => v !== uid)
+	}
+
+	const indexOf = (uid: number): number => childUids.value.indexOf(uid)
+
+	provide('xqCellGroup', {
+		border: props.border,
+		size: computed(() => childUids.value.length),
+		register,
+		unregister,
+		indexOf,
+	})
+
+	const classes = computed<string>(() => {
+		return ['xq-cell-group', props.title ? 'xq-cell-group--titled' : '', props.customClass]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const titleStyleStr = computed<string>(() => props.titleStyle)
+</script>
+
+<style lang="scss">
+	.xq-cell-group {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.xq-cell-group__title {
+		padding: 16px 16px 8px 16px;
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.4;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-cell-group__body {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.xq-cell-group__border-bottom {
+		height: 1px;
+		background-color: var(--xq-divider-color, #e4e7ed);
+	}
+
+	.xq-cell-group__border-top {
+		height: 1px;
+		background-color: var(--xq-divider-color, #e4e7ed);
+	}
+</style>

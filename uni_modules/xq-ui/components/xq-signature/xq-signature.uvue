@@ -1,0 +1,795 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<view
+			:class="boardClasses"
+			:style="boardStyle"
+			@touchstart="onTouchStart"
+			@touchmove.stop.prevent="onTouchMove"
+			@touchend="onTouchEnd"
+			@touchcancel="onTouchEnd"
+		>
+			<!-- 单一 canvas：格线 / 描红 / 提示语全部画进画布，避免小程序原生组件与 view 层滚动不同步 -->
+			<canvas :id="canvasId" class="xq-signature__canvas" :disable-scroll="true"></canvas>
+			<!-- 自定义提示插槽：仅在未落笔时显示（canvas 内置提示会被它替代） -->
+			<view v-if="showTipsLayer && hasTipsSlot && !dirty" class="xq-signature__tips">
+				<slot name="tips"></slot>
+			</view>
+		</view>
+		<view v-if="hasFooter" class="xq-signature__footer">
+			<view v-if="showClear" class="xq-signature__btn" hover-class="xq-signature__btn--hover" @click="onClear">
+				<text class="xq-signature__btn-text">{{ clearLabel }}</text>
+			</view>
+			<view v-if="showRevoke" class="xq-signature__btn" hover-class="xq-signature__btn--hover" @click="onRevoke">
+				<text class="xq-signature__btn-text">{{ revokeLabel }}</text>
+			</view>
+			<view v-if="showConfirm" class="xq-signature__btn xq-signature__btn--primary" hover-class="xq-signature__btn--hover" @click="onConfirm">
+				<text class="xq-signature__btn-text xq-signature__btn-text--primary">{{ confirmLabel }}</text>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+	import { getRect } from '../../libs/function/getRect'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import { useTheme } from '../../libs/hooks/useTheme'
+	import type { XqSignatureExportFormat, XqSignatureGridAlign, XqSignatureGridType } from './types'
+
+	defineOptions({ name: 'xq-signature' })
+
+	interface Props {
+		/** 组件宽度，数字按 px，字符串原样（支持 % / rpx 等） */
+		width?: number | string
+		/** 画布区域高度，数字按 px，字符串原样 */
+		height?: number | string
+		/** 导出格式 */
+		exportFormat?: XqSignatureExportFormat
+		/** jpeg 导出质量 0-1，仅 jpeg 生效 */
+		quality?: number
+		/** 是否禁用书写，按钮与导出不受影响 */
+		disabled?: boolean
+		/** 是否显示提示层 */
+		showTips?: boolean
+		/** 提示文案，空串回退内置文案 */
+		tips?: string
+		/** 提示字号，数字按 px */
+		tipsSize?: number | string
+		/** 提示文字颜色，建议传 rgba */
+		tipsColor?: string
+		/** 笔迹颜色，默认取主题主文字色 */
+		lineColor?: string
+		/** 笔迹宽度（px） */
+		lineWidth?: number
+		/** 签名区容器底色（仅屏幕显示，不参与导出） */
+		bgColor?: string
+		/** 导出图填充底色，空串为透明 */
+		exportBgColor?: string
+		/** 导出是否保留格线 */
+		exportGrid?: boolean
+		/** 格线类型 */
+		gridType?: XqSignatureGridType
+		/** 格子边长（px），自动钳制 24-120 */
+		gridSize?: number
+		/** 网格线颜色，默认参考线红 */
+		gridColor?: string
+		/** 描红文字，逐字写入格子 */
+		guideText?: string
+		/** 描红文字颜色，默认半透明红 */
+		guideColor?: string
+		/** 格线垂直对齐 */
+		gridAlign?: XqSignatureGridAlign
+		/** 是否显示清空按钮 */
+		showClear?: boolean
+		/** 是否显示撤销按钮 */
+		showRevoke?: boolean
+		/** 是否显示确定按钮 */
+		showConfirm?: boolean
+		/** 清空按钮文案 */
+		clearText?: string
+		/** 撤销按钮文案 */
+		revokeText?: string
+		/** 确定按钮文案 */
+		confirmText?: string
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		width: '100%',
+		height: 200,
+		exportFormat: 'png',
+		quality: 0.8,
+		disabled: false,
+		showTips: true,
+		tips: '',
+		tipsSize: 24,
+		tipsColor: '',
+		lineColor: '',
+		lineWidth: 3,
+		bgColor: '',
+		exportBgColor: '',
+		exportGrid: true,
+		gridType: '',
+		gridSize: 56,
+		gridColor: '',
+		guideText: '',
+		guideColor: '',
+		gridAlign: 'center',
+		showClear: true,
+		showRevoke: false,
+		showConfirm: true,
+		clearText: '',
+		revokeText: '',
+		confirmText: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'start'): void
+		(e: 'signing'): void
+		(e: 'end'): void
+		(e: 'submit', image: string): void
+	}>()
+
+	const { t } = useLocale('xqSignature')
+	const { isDark } = useTheme()
+
+	const instance = getCurrentInstance()
+	const proxy = instance?.proxy ?? null
+	/** canvas id 需全局唯一，避免同页多个签名板互相命中 */
+	const uid = `xq-signature-${Date.now()}-${Math.floor(Math.random() * 100000)}`
+	const canvasId = `${uid}-canvas`
+
+	/** 默认参考色 */
+	const DEFAULT_GRID_COLOR = 'rgba(239, 68, 68, 0.6)'
+	const DEFAULT_GUIDE_COLOR = 'rgba(239, 68, 68, 0.35)'
+	const DEFAULT_TIPS_COLOR = 'rgba(144, 147, 153, 0.45)'
+	const DARK_LINE_COLOR = '#e5e7eb'
+	const LIGHT_LINE_COLOR = '#303133'
+	const MAX_HISTORY = 50
+	const GRID_MIN = 24
+	const GRID_MAX = 120
+
+	/** 一笔的记录：落笔时锁定的颜色 / 粗细 + 采样点（画布逻辑坐标） */
+	interface Stroke {
+		color: string
+		width: number
+		points: number[]
+	}
+
+	const canvasWidth = ref(0)
+	const canvasHeight = ref(0)
+	const dirty = ref(false)
+	const drawing = ref(false)
+
+	let ctx: CanvasRenderingContext2D | null = null
+	let canvas: UniCanvasElement | null = null
+	/** uni 的 CanvasContext，toDataURL 兜底用 */
+	let canvasContext: CanvasContext | null = null
+	let dpr = 1
+	/** 画布左上角在视口中的位置，触摸坐标需减去它才是画布坐标 */
+	let boardLeft = 0
+	let boardTop = 0
+	let strokeMoved = false
+	let strokes: Stroke[] = []
+	/** 撤销快照：每一笔落笔前的像素 */
+	let history: ImageData[] = []
+	let setupTimer = -1
+	/** 落笔后等待 rect 重测期间缓存的触点（clientX, clientY 交替） */
+	let pendingPoints: number[] = []
+	/** 本笔的画布偏移是否已就绪 */
+	let offsetReady = false
+	/** 抬笔先于 rect 到达时挂起，等 rect 回来再收尾 */
+	let endPending = false
+	/** 笔序号，用于丢弃过期的 rect 回调 */
+	let strokeToken = 0
+
+	const slots = defineSlots<{ tips?: () => unknown }>()
+
+	const clampNum = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
+
+	const toUnit = (v: number | string): string => (typeof v === 'number' ? `${v}px` : v)
+
+	const rootClasses = computed<string>(() => ['xq-signature', props.customClass].filter(Boolean).join(' '))
+
+	const boardClasses = computed<string>(() =>
+		['xq-signature__board', props.disabled ? 'xq-signature__board--disabled' : ''].filter(Boolean).join(' '),
+	)
+
+	const boardStyle = computed<string>(() => {
+		const bg = props.bgColor === '' ? 'var(--xq-bg-color-white, #ffffff)' : props.bgColor
+		return `width: ${toUnit(props.width)}; height: ${toUnit(props.height)}; background-color: ${bg};`
+	})
+
+	const hasGuide = computed<boolean>(() => props.gridType !== '' && props.guideText !== '')
+
+	/** 是否传了自定义提示插槽：有则用 view 层覆盖 canvas 内的提示语 */
+	const hasTipsSlot = computed<boolean>(() => slots.tips !== undefined)
+
+	const showTipsLayer = computed<boolean>(() => props.showTips)
+
+	const tipsText = computed<string>(() => (props.tips !== '' ? props.tips : t('tips')))
+
+	const hasFooter = computed<boolean>(() => props.showClear || props.showRevoke || props.showConfirm)
+
+	const clearLabel = computed<string>(() => (props.clearText !== '' ? props.clearText : t('clearText')))
+	const revokeLabel = computed<string>(() => (props.revokeText !== '' ? props.revokeText : t('revokeText')))
+	const confirmLabel = computed<string>(() => (props.confirmText !== '' ? props.confirmText : t('confirmText')))
+
+	const resolvedGridColor = computed<string>(() => (props.gridColor === '' ? DEFAULT_GRID_COLOR : props.gridColor))
+
+	const resolvedGuideColor = computed<string>(() => (props.guideColor === '' ? DEFAULT_GUIDE_COLOR : props.guideColor))
+
+	const gridUnit = computed<number>(() => clampNum(props.gridSize, GRID_MIN, GRID_MAX))
+
+	/** 笔迹颜色：未传时取主题主文字色，暗黑模式下用浅色 */
+	const resolveStrokeColor = (): string => {
+		if (props.lineColor !== '') return props.lineColor
+		return isDark.value ? DARK_LINE_COLOR : LIGHT_LINE_COLOR
+	}
+
+	onBeforeUnmount(() => {
+		if (setupTimer !== -1) clearTimeout(setupTimer)
+		// 让挂起的 rect 回调作废
+		strokeToken++
+		ctx = null
+		canvas = null
+		canvasContext = null
+		history = []
+		strokes = []
+	})
+
+	/**
+	 * H5 的 selectorQuery 返回页面内容坐标，比视口坐标恒定小 windowTop（导航栏高）；
+	 * 而 touch.clientX/Y 是视口坐标。两者相减前先把 rect 修正到视口口径。
+	 * App / 小程序端 windowTop 为 0，不做修正。
+	 */
+	const viewportOffset = (): number => {
+		try {
+			const info = uni.getWindowInfo()
+			return info.windowTop > 0 ? info.windowTop : 0
+		} catch (e) {
+			return 0
+		}
+	}
+
+	/** 查询画布 CSS 尺寸与「视口口径」位置 */
+	const measure = (): Promise<{ width: number; height: number; left: number; top: number }> => {
+		return new Promise((resolve) => {
+			getRect(`#${canvasId}`, instance)
+				.then((rect) => {
+					if (rect && !Array.isArray(rect) && rect.width > 0 && rect.height > 0) {
+						const offset = viewportOffset()
+						resolve({ width: rect.width, height: rect.height, left: rect.left, top: rect.top + offset })
+						return
+					}
+					resolve({ width: 0, height: 0, left: 0, top: 0 })
+				})
+				.catch(() => resolve({ width: 0, height: 0, left: 0, top: 0 }))
+		})
+	}
+
+	/**
+	 * 仅刷新画布的视口位置（不动尺寸）。页面滚动、容器位移后调用，
+	 * 保证 touchmove 用的 boardLeft/Top 与当前 clientX/Y 同口径。
+	 */
+	const refreshBoardOffset = (): Promise<void> => {
+		return measure().then((size) => {
+			if (size.width <= 0) return
+			boardLeft = size.left
+			boardTop = size.top
+		})
+	}
+
+	/** 获取 2d 上下文（五端通用），布局未就绪时稍后重试 */
+	const setupCanvas = (): void => {
+		if (proxy === null) return
+		uni.createCanvasContextAsync({
+			id: canvasId,
+			component: proxy,
+			success: (context) => {
+				const context2d = context.getContext('2d')
+				if (context2d == null) return
+					ctx = context2d
+				canvasContext = context
+				canvas = resolveCanvasElement(context, context2d)
+				measure().then((size) => {
+					if (size.width <= 0 || size.height <= 0) {
+						setupTimer = setTimeout(setupCanvas, 50)
+						return
+					}
+					boardLeft = size.left
+					boardTop = size.top
+					applySize(size.width, size.height)
+					redrawAll()
+				})
+			},
+			fail: () => {},
+		})
+	}
+
+	/**
+	 * 取真实画布元素：Web 端 CanvasContext 没有 canvas 属性，但 2d 上下文自带 canvas（W3C 标准）；
+	 * App 端两条路都有。优先 2d 上下文的 canvas。
+	 */
+	const resolveCanvasElement = (context: CanvasContext, context2d: CanvasRenderingContext2D): UniCanvasElement | null => {
+		const fromCtx = (context2d as unknown as { canvas?: UniCanvasElement }).canvas ?? null
+		if (fromCtx !== null) return fromCtx
+		return (context as unknown as { canvas?: UniCanvasElement }).canvas ?? null
+	}
+
+	/** 设置画布像素尺寸（CSS 尺寸 × dpr）并重置变换 */
+	const applySize = (width: number, height: number): void => {
+		canvasWidth.value = width
+		canvasHeight.value = height
+		dpr = clampNum(uni.getDeviceInfo().devicePixelRatio ?? 1, 1, 3)
+		if (canvas !== null) {
+			canvas.width = Math.round(width * dpr)
+			canvas.height = Math.round(height * dpr)
+		}
+		if (ctx !== null) {
+			ctx.setTransform(1, 0, 0, 1, 0, 0)
+			ctx.scale(dpr, dpr)
+			ctx.lineCap = 'round'
+			ctx.lineJoin = 'round'
+		}
+	}
+
+	/** 画布尺寸变化后重建：清空撤销快照，按新尺寸重铺底色与格线，笔迹按原坐标重绘 */
+	const resize = (): void => {
+		measure().then((size) => {
+			if (size.width <= 0 || size.height <= 0) return
+			boardLeft = size.left
+			boardTop = size.top
+			applySize(size.width, size.height)
+			history = []
+			redrawAll()
+		})
+	}
+
+	/** 全量重绘（屏幕）：底色 → 格线 → 描红 → 提示语（仅无笔迹且未在书写时）→ 全部笔迹 */
+	const redrawAll = (): void => {
+		if (ctx === null || canvasWidth.value <= 0) return
+		const c = ctx as CanvasRenderingContext2D
+		paintBase(c, true)
+		paintGuide(c)
+		if (!dirty.value && !drawing.value && props.showTips && !hasTipsSlot.value) paintTips(c)
+		paintStrokes(c)
+	}
+
+	/**
+	 * 铺底：clear → 底色 → 格线。
+	 * withGrid=false 时只铺底色，用于 exportGrid=false 的纯净导出。
+	 */
+	const paintBase = (c: CanvasRenderingContext2D, withGrid: boolean): void => {
+		const w = canvasWidth.value
+		const h = canvasHeight.value
+		c.clearRect(0, 0, w, h)
+		if (props.exportBgColor !== '') {
+			c.fillStyle = props.exportBgColor
+			c.fillRect(0, 0, w, h)
+		}
+		if (withGrid && props.gridType !== '') paintGrid(c)
+	}
+
+	/** 提示语水印：画在画布中央，与画布同层，滚动时不会脱节 */
+	const paintTips = (c: CanvasRenderingContext2D): void => {
+		const text = tipsText.value
+		if (text === '') return
+		c.save()
+		c.fillStyle = props.tipsColor === '' ? DEFAULT_TIPS_COLOR : props.tipsColor
+		c.font = `${toUnit(props.tipsSize)} sans-serif`
+		c.textAlign = 'center'
+		c.textBaseline = 'middle'
+		c.fillText(text, canvasWidth.value / 2, canvasHeight.value / 2)
+		c.restore()
+	}
+
+	/** 按记录重绘全部笔迹 */
+	const paintStrokes = (c: CanvasRenderingContext2D): void => {
+		c.lineCap = 'round'
+		c.lineJoin = 'round'
+		strokes.forEach((s) => {
+			if (s.points.length < 4) return
+			c.strokeStyle = s.color
+			c.lineWidth = s.width
+			c.beginPath()
+			c.moveTo(s.points[0], s.points[1])
+			for (let i = 2; i < s.points.length; i += 2) {
+				c.lineTo(s.points[i], s.points[i + 1])
+			}
+	c.stroke()
+		})
+	}
+
+	/** 格线布局：列数按宽度算，行数取描红所需与可用高度的较小值，整块居中或顶对齐 */
+	const computeGridLayout = (): { cols: number; rows: number; offsetX: number; offsetY: number } => {
+		const w = canvasWidth.value
+		const h = canvasHeight.value
+		const unit = gridUnit.value
+		const cols = Math.max(1, Math.floor(w / unit))
+		const fitRows = Math.max(1, Math.floor(h / unit))
+		const chars = Array.from(props.guideText)
+		const needRows = chars.length > 0 ? Math.ceil(chars.length / cols) : fitRows
+		const rows = Math.max(1, Math.min(fitRows, needRows))
+		const offsetX = (w - cols * unit) / 2
+		const offsetY = props.gridAlign === 'top' ? 0 : (h - rows * unit) / 2
+		return { cols, rows, offsetX, offsetY }
+	}
+
+	/** 画格线：外框实线，内部参考线虚线 */
+	const paintGrid = (c: CanvasRenderingContext2D): void => {
+		const unit = gridUnit.value
+		const layout = computeGridLayout()
+		const { cols, rows, offsetX, offsetY } = layout
+		c.save()
+		c.strokeStyle = resolvedGridColor.value
+		c.lineWidth = 1
+		c.setLineDash([])
+		c.beginPath()
+		for (let r = 0; r < rows; r++) {
+			for (let col = 0; col < cols; col++) {
+				c.rect(offsetX + col * unit, offsetY + r * unit, unit, unit)
+			}
+		}
+		c.stroke()
+		if (props.gridType === 'nine') {
+			// 九宫格：每格三等分
+			c.beginPath()
+			for (let r = 0; r < rows; r++) {
+				for (let col = 0; col < cols; col++) {
+					const x = offsetX + col * unit
+					const y = offsetY + r * unit
+					const step = unit / 3
+					for (let i = 1; i < 3; i++) {
+						c.moveTo(x + step * i, y)
+						c.lineTo(x + step * i, y + unit)
+						c.moveTo(x, y + step * i)
+						c.lineTo(x + unit, y + step * i)
+					}
+				}
+			}
+			c.stroke()
+		} else {
+			// 田字格 / 米字格：内部参考线为虚线
+			c.setLineDash([4, 4])
+			c.beginPath()
+			for (let r = 0; r < rows; r++) {
+				for (let col = 0; col < cols; col++) {
+					const x = offsetX + col * unit
+					const y = offsetY + r * unit
+					const midX = x + unit / 2
+					const midY = y + unit / 2
+					c.moveTo(x, midY)
+					c.lineTo(x + unit, midY)
+					c.moveTo(midX, y)
+					c.lineTo(midX, y + unit)
+					if (props.gridType === 'mi') {
+						c.moveTo(x, y)
+						c.lineTo(x + unit, y + unit)
+						c.moveTo(x + unit, y)
+						c.lineTo(x, y + unit)
+					}
+				}
+			}
+			c.stroke()
+		}
+		c.restore()
+	}
+
+	/** 描红：逐字一格居中，字号取格宽 0.76；画在主画布上，不写入导出图 */
+	const paintGuide = (c: CanvasRenderingContext2D): void => {
+		if (!hasGuide.value || canvasWidth.value <= 0) return
+		const unit = gridUnit.value
+		const layout = computeGridLayout()
+		const chars = Array.from(props.guideText)
+		const size = Math.floor(unit * 0.76)
+		c.save()
+		c.fillStyle = resolvedGuideColor.value
+		c.font = `${size}px sans-serif`
+		c.textAlign = 'center'
+		c.textBaseline = 'middle'
+		const max = layout.cols * layout.rows
+		const limit = Math.min(chars.length, max)
+		for (let i = 0; i < limit; i++) {
+			const col = i % layout.cols
+			const row = Math.floor(i / layout.cols)
+			c.fillText(chars[i], layout.offsetX + col * unit + unit / 2, layout.offsetY + row * unit + unit / 2)
+		}
+		c.restore()
+	}
+
+	/** 当前画布像素快照 */
+	const snapshot = (): ImageData | null => {
+		if (ctx === null || canvasWidth.value <= 0) return null
+		const pw = canvas !== null ? canvas.width : Math.round(canvasWidth.value * dpr)
+		const ph = canvas !== null ? canvas.height : Math.round(canvasHeight.value * dpr)
+		return ctx.getImageData(0, 0, pw, ph)
+	}
+
+	/** 恢复像素快照 */
+	const restore = (data: ImageData | null): void => {
+		if (ctx === null || data === null) return
+		ctx.save()
+		ctx.setTransform(1, 0, 0, 1, 0, 0)
+		ctx.putImageData(data, 0, 0)
+		ctx.restore()
+	}
+
+	/** 落笔前记录快照，保留最近 MAX_HISTORY 步 */
+	const pushHistory = (): void => {
+		const snap = snapshot()
+		if (snap === null) return
+		history.push(snap)
+		if (history.length > MAX_HISTORY) history.shift()
+	}
+
+	const firstTouch = (event: TouchEvent): Touch | null => {
+		if (event.touches && event.touches.length > 0) return event.touches[0]
+		if (event.changedTouches && event.changedTouches.length > 0) return event.changedTouches[0]
+		return null
+	}
+
+	const onTouchStart = (event: TouchEvent): void => {
+		if (props.disabled || ctx === null || canvasWidth.value <= 0) return
+		const touch = firstTouch(event)
+		if (touch == null) return
+		// 落笔时锁定颜色与粗细，已落笔画不受后续改动影响
+		strokeMoved = false
+		drawing.value = true
+		endPending = false
+		// 等待重测期间的触点先缓存，rect 回来后一次性补记，保证首笔起点不偏
+		pendingPoints = [touch.clientX, touch.clientY]
+		offsetReady = false
+		// 每笔一个序号：rect 是异步的，回来时若已开始新的一笔，这次结果作废
+		const token = ++strokeToken
+		refreshBoardOffset().then(() => {
+			if (token !== strokeToken) return
+			// 此刻 drawing=true，redrawAll 不会再画提示语：借这一次全量重绘把提示语擦掉
+			redrawAll()
+			pushHistory()
+			const startX = pendingPoints[0] - boardLeft
+			const startY = pendingPoints[1] - boardTop
+			strokes.push({ color: resolveStrokeColor(), width: props.lineWidth > 0 ? props.lineWidth : 3, points: [startX, startY] })
+			// 补画 rect 等待期间积压的触点
+			for (let i = 2; i < pendingPoints.length; i += 2) {
+				drawSegment(strokes[strokes.length - 1], pendingPoints[i] - boardLeft, pendingPoints[i + 1] - boardTop)
+			}
+			pendingPoints = []
+			offsetReady = true
+			// 抬笔先于 rect 到达：现在补做收尾
+			if (endPending) {
+				endPending = false
+				finishStroke()
+			}
+		})
+		emit('start')
+	}
+
+	const onTouchMove = (event: TouchEvent): void => {
+		if (props.disabled || !drawing.value || ctx === null) return
+		const touch = firstTouch(event)
+		if (touch == null) return
+		if (!offsetReady) {
+			// 偏移还没回来，先攒着
+			pendingPoints.push(touch.clientX, touch.clientY)
+			return
+		}
+		const s = strokes[strokes.length - 1]
+		if (s === undefined) return
+		drawSegment(s, touch.clientX - boardLeft, touch.clientY - boardTop)
+	}
+
+	/** 从上一采样点画线段到 (x, y)，并记录采样点 */
+	const drawSegment = (s: Stroke, x: number, y: number): void => {
+		if (ctx === null) return
+		ctx.strokeStyle = s.color
+		ctx.lineWidth = s.width
+		ctx.beginPath()
+		const n = s.points.length
+		ctx.moveTo(s.points[n - 2], s.points[n - 1])
+		ctx.lineTo(x, y)
+		ctx.stroke()
+		s.points.push(x, y)
+		strokeMoved = true
+		emit('signing')
+	}
+
+	const onTouchEnd = (): void => {
+		if (!drawing.value) return
+		drawing.value = false
+		if (!offsetReady) {
+			// rect 还没回来：不能丢这一笔，挂起等 rect 回来后由 finishStroke 收尾
+			endPending = true
+			return
+		}
+		finishStroke()
+	}
+
+	/** 抬笔收尾：有移动算笔迹；点击不动则撤回并把提示语画回来 */
+	const finishStroke = (): void => {
+		if (strokeMoved) {
+			dirty.value = true
+		} else {
+			// 点击不动不算笔迹，撤回这一笔与快照
+			strokes.pop()
+			history.pop()
+			redrawAll()
+		}
+		emit('end')
+	}
+
+	/** 清空画布与撤销历史 */
+	const clear = (): void => {
+		if (ctx === null) return
+		history = []
+		strokes = []
+		dirty.value = false
+		redrawAll()
+	}
+
+	/** 撤销上一笔 */
+	const revoke = (): void => {
+		if (ctx === null || strokes.length === 0) return
+		strokes.pop()
+		history.pop()
+		dirty.value = strokes.length > 0
+		redrawAll()
+	}
+
+	/** 当前画布导出为 dataURL：画布元素 toDataURL 优先，兜底 CanvasContext.toDataURL() */
+	const exportImage = (mime: string, quality: number | undefined): string => {
+		if (canvas !== null) return canvas.toDataURL(mime, quality)
+		if (canvasContext !== null) return canvasContext.toDataURL()
+		return ''
+	}
+
+	/** 导出 base64 dataURL；未落笔返回空串。导出图不含描红与提示语 */
+	const done = (): string => {
+		if (ctx === null || !dirty.value) return ''
+		const mime = props.exportFormat === 'jpeg' ? 'image/jpeg' : 'image/png'
+		const quality = props.exportFormat === 'jpeg' ? clampNum(props.quality, 0, 1) : undefined
+		// 统一重绘导出：暂存屏幕 → 底色 + 格线（按 exportGrid）+ 笔迹 → 取图 → 恢复屏幕
+		// 这样描红与提示语（画在屏幕上）天然不进导出图
+		const screen = snapshot()
+		const c = ctx as CanvasRenderingContext2D
+		paintBase(c, props.exportGrid)
+		paintStrokes(c)
+		const url = exportImage(mime, quality)
+		restore(screen)
+		return url
+	}
+
+	const isEmpty = (): boolean => !dirty.value
+
+	const onClear = (): void => {
+		clear()
+	}
+
+	const onRevoke = (): void => {
+		revoke()
+	}
+
+	const onConfirm = (): void => {
+		emit('submit', done())
+	}
+
+	watch(
+		() => [props.gridType, props.gridSize, props.gridColor, props.exportBgColor, props.gridAlign],
+		() => {
+			redrawAll()
+		},
+	)
+
+	watch(
+		() => [props.guideText, props.guideColor],
+		() => {
+			redrawAll()
+		},
+	)
+
+	watch(
+		() => [props.tips, props.tipsColor, props.tipsSize, props.showTips],
+		() => {
+			redrawAll()
+		},
+	)
+
+	watch(
+		() => [props.width, props.height],
+		() => {
+			resize()
+		},
+	)
+
+	defineExpose({ clear, revoke, done, resize, isEmpty })
+
+	onMounted(() => {
+		setupCanvas()
+	})
+</script>
+
+<style lang="scss">
+	.xq-signature {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.xq-signature__board {
+		position: relative;
+		display: flex;
+		flex-direction: row;
+		overflow: hidden;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: var(--xq-border-radius-base, 6px);
+	}
+
+	.xq-signature__canvas {
+		flex: 1;
+		height: 100%;
+	}
+
+	/* 自定义提示插槽的覆盖层：不拦截书写事件（事件绑在外层 board 上） */
+	.xq-signature__tips {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		pointer-events: none;
+	}
+
+	.xq-signature__board--disabled {
+		opacity: 0.6;
+	}
+
+	.xq-signature__footer {
+		display: flex;
+		flex-direction: row;
+		justify-content: flex-end;
+		margin-top: 10px;
+	}
+
+	.xq-signature__btn {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		height: 34px;
+		padding: 0 16px;
+		margin-left: 10px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-signature__btn--hover {
+		opacity: 0.7;
+	}
+
+	.xq-signature__btn--primary {
+		border-color: var(--xq-color-primary, #4080ff);
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-signature__btn-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-signature__btn-text--primary {
+		color: var(--xq-bg-color-white, #ffffff);
+	}
+</style>

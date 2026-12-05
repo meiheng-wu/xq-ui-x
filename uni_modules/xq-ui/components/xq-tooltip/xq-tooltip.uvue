@@ -1,0 +1,1391 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<!-- 触发元素：默认插槽的包裹层，显隐事件全部挂在这里（Web 端多挂鼠标进出，支撑 hover 与 enterable） -->
+		<!-- #ifdef WEB -->
+		<view
+			ref="triggerElRef"
+			:class="triggerClasses"
+			@click="onTriggerClick"
+			@longpress="onTriggerLongPress"
+			@touchstart="onTriggerTouchStart"
+			@touchend="onTriggerTouchEnd"
+			@touchcancel="onTriggerTouchEnd"
+			@mouseenter="onTriggerMouseEnter"
+			@mouseleave="onTriggerMouseLeave"
+		>
+			<slot />
+		</view>
+		<!-- #endif -->
+		<!-- #ifndef WEB -->
+		<view
+			ref="triggerElRef"
+			:class="triggerClasses"
+			@click="onTriggerClick"
+			@longpress="onTriggerLongPress"
+			@touchstart="onTouchStartAll"
+			@touchend="onTouchEndAll"
+			@touchcancel="onTouchEndAll"
+		>
+			<slot />
+		</view>
+		<!-- #endif -->
+
+		<!-- 点击空白区域收起（trigger=click / contextmenu 时默认显示，可用 mask=false 关闭） -->
+		<view v-if="showMask" class="xq-tooltip__mask" :style="maskStyle" @click="onMaskClick" />
+
+		<!-- 气泡浮层（Web 端多挂鼠标进出，支撑 enterable） -->
+		<!-- #ifdef WEB -->
+		<view v-if="open" :class="popperClasses" :style="popperStyle" @mouseenter="onPopperMouseEnter" @mouseleave="onPopperMouseLeave">
+			<view ref="contentElRef" :class="[contentClasses, hostContentClass]" :style="contentStyle">
+				<text v-if="!hasContentSlot" :class="textClasses" :style="textStyle">{{ content }}</text>
+				<slot v-else name="content" />
+			</view>
+			<!-- 尖角放在内容之后：填充压在气泡描边上，尖角与气泡连成一体 -->
+			<view v-if="showArrow" :class="arrowClasses" :style="arrowStyle">
+				<view :class="arrowEdgeClasses" :style="arrowEdgeStyle" />
+				<view :class="arrowFillClasses" :style="arrowFillStyle" />
+			</view>
+		</view>
+		<!-- #endif -->
+		<!-- #ifndef WEB -->
+		<view v-if="open" :class="popperClasses" :style="popperStyle">
+			<view ref="contentElRef" :class="[contentClasses, hostContentClass]" :style="contentStyle">
+				<text v-if="!hasContentSlot" :class="textClasses" :style="textStyle">{{ content }}</text>
+				<slot v-else name="content" />
+			</view>
+			<!-- 尖角放在内容之后：填充压在气泡描边上，尖角与气泡连成一体 -->
+			<view v-if="showArrow" :class="arrowClasses" :style="arrowStyle">
+				<view :class="arrowEdgeClasses" :style="arrowEdgeStyle" />
+				<view :class="arrowFillClasses" :style="arrowFillStyle" />
+			</view>
+		</view>
+		<!-- #endif -->
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, nextTick, onMounted, onUnmounted, ref, useSlots, watch } from 'vue'
+	import { getRect } from '../../libs/function/getRect'
+	import { useWindowInfo } from '../../libs/hooks/useWindowInfo'
+	import { addTooltipOpenListener, nextTooltipId, notifyTooltipOpen, removeTooltipOpenListener } from './bus'
+	import type { XqRect } from '../../types/global'
+	import type {
+		XqTooltipEffect,
+		XqTooltipPlacement,
+		XqTooltipSide,
+		XqTooltipTrigger,
+		XqTooltipTriggerReason,
+	} from './types'
+
+	defineOptions({ name: 'xq-tooltip' })
+
+	interface Props {
+		/** 显示的内容，可被 #content 插槽覆盖 */
+		content?: string
+		/** 气泡主题：dark 深色 / light 浅色 */
+		effect?: XqTooltipEffect
+	/**
+	 * 气泡出现的位置：[方向]-[对齐位置]，四个方向 top / left / right / bottom，三种对齐 start / end / 居中。
+	 * 方位始终按此值渲染，空间不足时不翻转到对侧（左侧/右侧空间窄时气泡收窄、文字换行）。
+	 */
+	placement?: XqTooltipPlacement
+		/** 是否禁用提示 */
+		disabled?: boolean
+		/** 气泡与触发元素的间距 */
+		offset?: number
+		/** 显示延迟（ms） */
+		showAfter?: number
+		/** 隐藏延迟（ms） */
+		hideAfter?: number
+		/** 自动关闭延时（ms），0 表示不自动关闭 */
+		autoClose?: number
+		/** 是否显示箭头 */
+		showArrow?: boolean
+		/** 箭头相对气泡的偏移 */
+		arrowOffset?: number
+	/**
+	 * 触发方式：hover 桌面悬停 / 触屏长按，contextmenu 右键 / 触屏长按，focus 按下显示。
+	 * click 点按切换默认关闭，必须显式传 trigger="click" 才生效。
+	 */
+	trigger?: XqTooltipTrigger
+		/** 鼠标是否可进入到气泡中 */
+		enterable?: boolean
+		/** 气泡层级 */
+		zIndex?: number
+		/** 自定义气泡类名 */
+		popperClass?: string
+		/** 自定义气泡内联样式 */
+		popperStyle?: string
+		/** 手动控制显隐（受控模式） */
+		visible?: boolean | null
+		/** 是否显示透明遮罩（点击外部收起）；留空（null）时 click / contextmenu 触发自动显示，hover / focus 不显示 */
+		mask?: boolean | null
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		content: '',
+		effect: 'dark',
+		placement: 'top',
+		disabled: false,
+		offset: 12,
+		showAfter: 0,
+		hideAfter: 200,
+		autoClose: 0,
+		showArrow: true,
+		arrowOffset: 5,
+		trigger: 'hover',
+		enterable: true,
+		zIndex: 1090,
+		popperClass: '',
+		popperStyle: '',
+		visible: null,
+		mask: null,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'before-show', reason: XqTooltipTriggerReason): void
+		(e: 'show', reason: XqTooltipTriggerReason): void
+		(e: 'before-hide', reason: XqTooltipTriggerReason): void
+		(e: 'hide', reason: XqTooltipTriggerReason): void
+		/** visible 受控时同步父组件状态 */
+		(e: 'update:visible', visible: boolean): void
+	}>()
+
+	defineSlots<{
+		default?: () => unknown
+		content?: () => unknown
+	}>()
+
+	const instance = getCurrentInstance()
+	const slots = useSlots()
+	const { windowHeight, windowWidth } = useWindowInfo()
+
+	/** 气泡与窗口边缘的安全距离 */
+	const EDGE = 8
+	/** 尖角半宽（尖角底边宽 12） */
+	const ARROW_HALF = 6
+	/** 尖角伸出于气泡之外的深度 */
+	const ARROW_DEPTH = 6
+	/** 主轴方向空间不足时气泡的最小尺寸：左侧/右侧空间窄时收窄到此宽度，文字一排只放一个 */
+	const MIN_WIDTH = 30
+	/** 触屏端长按判定时长（ms） */
+	const LONG_PRESS_MS = 350
+	/** 端上定位诊断日志开关（排查定位问题用，发布前保持 false） */
+	const DEBUG_POSITION = false
+
+	const open = ref(false)
+	const entered = ref(false)
+	/** 是否在 show-after 延时等待中 */
+	const pendingShow = ref(false)
+	/** 实例 id（全局单开协调用） */
+	const tooltipId = nextTooltipId()
+
+	/** 定位诊断日志（只在 DEBUG_POSITION 打开时输出，端上通过 logcat 观察） */
+	const logPos = (tag: string, detail: string = '') => {
+		if (!DEBUG_POSITION) return
+		console.log(`[xq-tooltip:${tooltipId}] ${tag} ${detail}`)
+	}
+
+	/** 其它实例的气泡打开时，收起自己（全局同一时刻只保留一个气泡） */
+	const onSomeTooltipOpened = (id: number) => {
+		if (id === tooltipId) return
+		if (open.value || pendingShow.value) {
+			clearShowTimer()
+			doHide('outside')
+		}
+	}
+	addTooltipOpenListener(onSomeTooltipOpened)
+	onUnmounted(() => removeTooltipOpenListener(onSomeTooltipOpened))
+
+	const triggerRect = ref<XqRect | null>(null)
+	/** 气泡内容自然尺寸（第一段测量） */
+	const contentWidth = ref(0)
+	const contentHeight = ref(0)
+
+	/**
+	 * 实例唯一类名：页面常有多个 tooltip，.xq-tooltip__trigger 全部同名，
+	 * 页面级选择器查询只会命中第一个（别人的）触发元素——查询一律用唯一类名锁定自己的节点。
+	 */
+	const hostClass = `xq-tooltip-host-${tooltipId}`
+	const hostContentClass = `xq-tooltip-host-${tooltipId}-content`
+	const triggerSelector = `.${hostClass}`
+	const contentSelector = `.${hostContentClass}`
+	/**
+	 * 可测量元素的最小结构（跨端）：App 端 UniElement 提供 getBoundingClientRectAsync / getBoundingClientRect，
+	 * Web 端为 DOM Element（仅同步版本）。用结构类型替代 any，两端共用一套签名。
+	 */
+	interface MeasurableElement {
+		getBoundingClientRect?: () => XqRect | { left: number; top: number; right: number; bottom: number; width: number; height: number } | null
+		getBoundingClientRectAsync?: () => Promise<XqRect | { left: number; top: number; right: number; bottom: number; width: number; height: number } | null>
+	}
+	type MeasurableRect = NonNullable<ReturnType<NonNullable<MeasurableElement['getBoundingClientRect']>>>
+
+	/** 模板 ref：App / Web 端 UniElement 可直读矩形，绕过 SelectorQuery 的端上兼容性问题 */
+	const triggerElRef = ref<MeasurableElement | null>(null)
+	const contentElRef = ref<MeasurableElement | null>(null)
+
+	/**
+	 * 视口尺寸（定位用）。
+	 * 不能直接依赖 useWindowInfo：该 hook 在模块初始化时读取一次，App（Android）此时
+	 * getWindowInfo() 会返回 windowWidth = 0，之后一直沿用 0，
+	 * 导致夹取上限变成负数、气泡被压到左上角（历史 bug）。定位前重新读取并逐级兜底。
+	 */
+	const viewportWidth = ref(0)
+	const viewportHeight = ref(0)
+
+	const readViewport = () => {
+		let w = 0
+		let h = 0
+		try {
+			const info = uni.getWindowInfo()
+			w = info.windowWidth
+			h = info.windowHeight
+		} catch (e) {
+			// 继续兜底
+		}
+		if (w <= 0 || h <= 0) {
+			try {
+				const sys = uni.getSystemInfoSync()
+				if (w <= 0) w = sys.windowWidth > 0 ? sys.windowWidth : sys.screenWidth
+				if (h <= 0) h = sys.windowHeight > 0 ? sys.windowHeight : sys.screenHeight
+			} catch (e) {
+				// 同上
+			}
+		}
+		if (w <= 0) w = windowWidth.value
+		if (h <= 0) h = windowHeight.value
+		if (w <= 0) w = 375
+		if (h <= 0) h = 667
+		viewportWidth.value = w
+		viewportHeight.value = h
+		logPos('viewport', `w=${w} h=${h} (hook ${windowWidth.value}x${windowHeight.value})`)
+		if (DEBUG_POSITION) {
+			try {
+				logPos('windowInfo', JSON.stringify(uni.getWindowInfo()))
+			} catch (e) {
+				logPos('windowInfo', 'stringify fail')
+			}
+		}
+	}
+
+	/** 实际方位：恒等于 placement 的主轴方向（不翻转到对侧） */
+	const side = ref<XqTooltipSide>('top')
+	const popperLeft = ref(0)
+	const popperTop = ref(0)
+	/** 气泡宽高（显式给出，uvue fixed 不靠内容自适应） */
+	const popperWidth = ref(0)
+	const popperHeight = ref(0)
+	/** 尖角在气泡内的横向位置 */
+	const arrowLeft = ref(0)
+	/** 尖角在气泡内的纵向位置 */
+	const arrowTop = ref(0)
+
+	const hasContentSlot = computed<boolean>(() => typeof slots.content === 'function')
+
+	/** 受控模式：visible 传了 true / false 即受控 */
+	const isControlled = computed<boolean>(() => props.visible === true || props.visible === false)
+
+	const isBlank = (text: string | null | undefined): boolean => text === null || text === undefined || text === ''
+
+	// #ifdef WEB
+	/**
+	 * H5 端原生导航栏占据的视口高度（--window-top）。
+	 * getRect 返回页面内容坐标（原点在导航栏下沿），而 position: fixed 的 top 以视口顶为原点，
+	 * 页面坐标 + windowTop 才是 fixed 坐标。
+	 */
+	const windowTop = ref(0)
+	if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+		const readWindowTop = () => {
+			const raw = getComputedStyle(document.documentElement).getPropertyValue('--window-top')
+			const m = raw.match(/(-?\d+(?:\.\d+)?)px/)
+			windowTop.value = m ? parseFloat(m[1]) : 0
+		}
+		readWindowTop()
+		window.addEventListener('resize', readWindowTop)
+		onUnmounted(() => {
+			window.removeEventListener('resize', readWindowTop)
+		})
+	}
+	// #endif
+
+	// ---------------- 定位 ----------------
+
+	/** 把方位字符串拆成主轴方向与交叉轴对齐 */
+	const parsePlacement = (placement: XqTooltipPlacement): { side: XqTooltipSide; align: 'start' | 'center' | 'end' } => {
+		const [s, a] = placement.split('-')
+		return {
+			side: s as XqTooltipSide,
+			align: a === 'start' || a === 'end' ? a : 'center',
+		}
+	}
+
+	/** 气泡与触发元素之间的距离（含尖角伸出的部分） */
+	const gap = computed<number>(() => Math.max(ARROW_DEPTH + 2, props.offset))
+
+	/** 把坐标夹回窗口内（气泡完整可见优先于严格贴边） */
+	const clampX = (x: number, w: number): number => Math.min(Math.max(x, EDGE), Math.max(EDGE, viewportWidth.value - EDGE - w))
+	const clampY = (y: number, h: number): number => Math.min(Math.max(y, EDGE), Math.max(EDGE, viewportHeight.value - EDGE - h))
+
+	/**
+	 * 目标宽度：优先取内容自然宽度，但不超出窗口。
+	 * 左侧/右侧空间不足时不翻转到对侧，而是把气泡收窄到可用空间 —— 文字因此换行成一排一个字，
+	 * 保证气泡仍然出现在用户要求的那一侧。
+	 */
+	const resolveWidth = (rect: XqRect): number => {
+		const g = gap.value
+		const { side: s } = parsePlacement(props.placement)
+		const maxW = Math.max(MIN_WIDTH, viewportWidth.value - EDGE * 2)
+		let w = Math.min(Math.max(contentWidth.value, 1), maxW)
+		if (s === 'left') {
+			w = Math.min(w, Math.max(MIN_WIDTH, rect.left - g - EDGE))
+		} else if (s === 'right') {
+			w = Math.min(w, Math.max(MIN_WIDTH, viewportWidth.value - rect.right - g - EDGE))
+		}
+		return w
+	}
+
+	/**
+	 * 第二段：按自然尺寸 + 方位 + 窗口夹取，算出最终位置。
+	 * 方位始终取 placement 指定的那一侧，绝不翻转到对侧（用户明确要求语义稳定）。
+	 * 坐标全部为 fixed 坐标系（页面坐标 + windowTop）。
+	 */
+	const updatePosition = () => {
+		const rect = triggerRect.value
+		if (!rect) {
+			// 量不到触发元素：保持隐藏（measure 会走 doHide），绝不弹在 (0,0)
+			return
+		}
+		let offsetY = 0
+		// #ifdef WEB
+		offsetY = windowTop.value
+		// #endif
+		const top = rect.top + offsetY
+		const bottom = rect.bottom + offsetY
+		const left = rect.left
+		const right = rect.right
+		const g = gap.value
+		const { side: wanted, align } = parsePlacement(props.placement)
+		const s: XqTooltipSide = wanted
+		side.value = s
+
+		// 气泡尺寸：交叉轴不受限制，主轴按可用空间收窄（见 resolveWidth）
+		const maxH = Math.max(MIN_WIDTH, viewportHeight.value - EDGE * 2)
+		const w = resolveWidth(rect)
+		const h = Math.min(Math.max(contentHeight.value, 1), maxH)
+
+		let x = 0
+		let y = 0
+		if (s === 'top' || s === 'bottom') {
+			// 交叉轴：start 左对齐、end 右对齐、无后缀居中
+			if (align === 'start') x = left
+			else if (align === 'end') x = right - w
+			else x = left + (rect.width - w) / 2
+			x = clampX(x, w)
+			// 主轴：上下空间不足时贴边显示（不翻转到对侧），允许与触发元素有轻微重叠
+			y = clampY(s === 'top' ? top - g - h : bottom + g, h)
+		} else {
+			if (align === 'start') y = top
+			else if (align === 'end') y = bottom - h
+			else y = top + (rect.height - h) / 2
+			y = clampY(y, h)
+			// 主轴：宽度已按可用空间收窄，正常情况下不会越界；仍夹一次兜底
+			x = clampX(s === 'left' ? left - g - w : right + g, w)
+		}
+		popperLeft.value = x
+		popperTop.value = y
+		popperWidth.value = w
+		popperHeight.value = h
+
+		// 尖角：沿主轴贴住气泡边缘，沿交叉轴跟随触发元素中心；arrowOffset 为尖角距气泡边缘的最小距离。
+		// 气泡被收窄/夹边后尖角可能已脱离触发元素，此时贴住离触发元素最近的内侧边缘。
+		const minMargin = Math.max(0, props.arrowOffset) + ARROW_HALF
+		const placeAlong = (center: number, len: number): number => {
+			const lo = Math.min(minMargin, len / 2)
+			const hi = Math.max(len - minMargin, len / 2)
+			return Math.min(Math.max(center, lo), hi)
+		}
+		if (s === 'top' || s === 'bottom') {
+			arrowLeft.value = placeAlong(left + rect.width / 2 - x, w)
+			arrowTop.value = 0
+		} else {
+			arrowTop.value = placeAlong(top + rect.height / 2 - y, h)
+			arrowLeft.value = 0
+		}
+		logPos('position', `side=${s} rect=[${Math.round(left)},${Math.round(top)},${Math.round(rect.width)}x${Math.round(rect.height)}] content=${Math.round(contentWidth.value)}x${Math.round(contentHeight.value)} => [${Math.round(x)},${Math.round(y)}] ${Math.round(w)}x${Math.round(h)} win=${viewportWidth.value}x${viewportHeight.value}`)
+	}
+
+	// ---------------- 查询（跨组件嵌套兼容） ----------------
+
+	/** getRect 结果归一成单个矩形 */
+	const pickRect = (res: XqRect | XqRect[] | null): XqRect | null => {
+		if (res === null) return null
+		if (Array.isArray(res)) return res.length > 0 ? res[0] : null
+		return res
+	}
+
+	/**
+	 * 全零矩形视为未命中：部分端（实测 Android）查不到节点时不返回 null，
+	 * 而是全零矩形——拿它定位会把气泡弹在 (0,0) 附近，必须当作查询失败。
+	 */
+	const isEmptyRect = (r: XqRect | null): boolean =>
+		r === null || (r.width === 0 && r.height === 0 && r.left === 0 && r.top === 0)
+
+	/**
+	 * 沿 Vue 组件父链逐级 `.in(scope)` 查询。
+	 * 页面级 SelectorQuery 进不了自定义组件（微信官方语义，App 端嵌套组件同样踩坑），
+	 * 触发元素往往在祖父级组件的模板里，只有带着「节点所在组件」的 scope 才查得到，
+	 * 所以从自身一路向上找，直到命中或到根。每级独立 exec，查到即返回。
+	 * （与 xq-tour-overlay 的结论一致。）
+	 */
+	const queryByInstanceChain = async (selector: string): Promise<XqRect | null> => {
+		let current: unknown = instance
+		let depth = 0
+		while (current !== null && current !== undefined && depth < 12) {
+			try {
+				const found = pickRect(await getRect(selector, current))
+				if (!isEmptyRect(found)) return found
+			} catch (e) {
+				// 该级查询失败继续向上
+			}
+			current = (current as { parent?: unknown } | null)?.parent ?? null
+			depth += 1
+		}
+		return null
+	}
+
+	/** 顺序：模板 ref 直读 → 页面级（H5 命中）→ 自身 `.in()` → Vue 父链逐级 */
+	const queryRect = async (selector: string): Promise<XqRect | null> => {
+		try {
+			const pageLevel = pickRect(await getRect(selector))
+			if (!isEmptyRect(pageLevel)) return pageLevel
+		} catch (e) {
+			// 查询失败继续往下兜
+		}
+		if (instance !== null && instance !== undefined) {
+			try {
+				const own = pickRect(await getRect(selector, instance))
+				if (!isEmptyRect(own)) return own
+			} catch (e) {
+				// 同上
+			}
+			const viaChain = await queryByInstanceChain(selector)
+			if (!isEmptyRect(viaChain)) return viaChain
+		}
+		return null
+	}
+
+	/**
+	 * 模板 ref 直读：uni-app x 的 UniElement（App / Web）支持 getBoundingClientRect()，
+	 * 不经过 SelectorQuery，规避其在部分端的查询兼容性问题。
+	 * 返回空矩形视为失败（jsdom 等环境下该方法是全零占位实现）。
+	 */
+	const rectFromEl = async (el: MeasurableElement | null | undefined): Promise<XqRect | null> => {
+		try {
+			if (!el) return null
+			let r: MeasurableRect | null = null
+			// App 端同步接口在节点尚未完成布局时可能返回占位矩形（尺寸对、位移为 0），
+			// 必须优先走异步版本 —— 与 rice-ui 等 uni-app x 组件库的用法一致。
+			// #ifndef WEB
+			if (typeof el.getBoundingClientRectAsync === 'function') r = await el.getBoundingClientRectAsync()
+			// #endif
+			if (!r && typeof el.getBoundingClientRect === 'function') r = el.getBoundingClientRect()
+			if (!r) return null
+			const rect: XqRect = {
+				left: r.left,
+				top: r.top,
+				right: r.right,
+				bottom: r.bottom,
+				width: r.width,
+				height: r.height,
+			}
+			// #ifdef WEB
+			// getBoundingClientRect 是视口坐标，流水线按页面坐标计算（updatePosition 再补 windowTop），换回页面坐标
+			rect.top -= windowTop.value
+			rect.bottom -= windowTop.value
+			// #endif
+			return isEmptyRect(rect) ? null : rect
+		} catch (e) {
+			return null
+		}
+	}
+
+	/** 元素矩形获取总入口：ref 直读 → 选择器查询（唯一类名） */
+	const measureEl = async (elRef: { value: MeasurableElement | null }, selector: string): Promise<XqRect | null> => {
+		const viaRef = await rectFromEl(elRef.value)
+		if (viaRef !== null) {
+			logPos(`rect:ref`, `${selector} l=${Math.round(viaRef.left)} t=${Math.round(viaRef.top)} ${Math.round(viaRef.width)}x${Math.round(viaRef.height)}`)
+			return viaRef
+		}
+		const viaQuery = await queryRect(selector)
+		if (viaQuery !== null) {
+			logPos(`rect:query`, `${selector} l=${Math.round(viaQuery.left)} t=${Math.round(viaQuery.top)} ${Math.round(viaQuery.width)}x${Math.round(viaQuery.height)}`)
+		} else {
+			logPos(`rect:miss`, selector)
+		}
+		return viaQuery
+	}
+
+	/**
+	 * 测量并定位：
+	 * 1) 量触发元素（模板 ref 异步直读 → SelectorQuery 兜底）；
+	 * 2) 量内容自然尺寸；
+	 * 3) 左侧/右侧空间不足会把气泡收窄，此时再量一次该宽度下的实际高度（文字换行后变高）；
+	 * 4) 计算最终位置。
+	 */
+	const measure = async (pass: number = 0) => {
+		if (!open.value) return
+		readViewport()
+		const rect = await measureEl(triggerElRef, triggerSelector)
+		if (!open.value) return
+		if (!rect) {
+			// 量不到触发元素：宁可不显示，也不能弹在 (0,0)
+			logPos('measure', 'trigger rect missing -> hide')
+			doHide('outside')
+			return
+		}
+		triggerRect.value = rect
+		// 气泡已以隐藏态渲染，下一帧再量内容尺寸（内容可能刚由插槽填充）
+		await nextTick()
+		let size = await measureEl(contentElRef, contentSelector)
+		if (!open.value) return
+		// 内容首帧可能尚未完成布局，50ms 后重试一次
+		if (!size || size.width <= 0 || size.height <= 0) {
+			await new Promise<void>((resolve) => setTimeout(resolve, 50))
+			size = await measureEl(contentElRef, contentSelector)
+			if (!open.value) return
+		}
+		if (size) {
+			// boundingClientRect 量的是 border-box 尺寸（已含 padding 与描边），直接作为气泡尺寸
+			if (size.width > 0) contentWidth.value = size.width
+			if (size.height > 0) contentHeight.value = size.height
+		}
+
+		// 收窄后需要重新测量高度：锁定宽度、放开高度，让文字按新宽度换行
+		if (pass === 0) {
+			const target = resolveWidth(rect)
+			if (target > 0 && contentWidth.value - target > 1) {
+				popperWidth.value = target
+				popperHeight.value = 0
+				await nextTick()
+				const wrapped = await measureEl(contentElRef, contentSelector)
+				if (!open.value) return
+				if (wrapped && wrapped.height > 0) contentHeight.value = wrapped.height
+				logPos('measure', `rewrap width ${Math.round(contentWidth.value)} -> ${Math.round(target)}, height ${Math.round(contentHeight.value)}`)
+			}
+		}
+
+		updatePosition()
+		if (pass === 0) {
+			// 下一帧再置 entered，让过渡从隐藏位进入
+			setTimeout(() => {
+				entered.value = true
+			}, 16)
+		}
+	}
+
+	// ---------------- 显隐 ----------------
+
+	let showTimer: ReturnType<typeof setTimeout> | null = null
+	let hideTimer: ReturnType<typeof setTimeout> | null = null
+	let autoCloseTimer: ReturnType<typeof setTimeout> | null = null
+
+	const clearShowTimer = () => {
+		if (showTimer !== null) {
+			clearTimeout(showTimer)
+			showTimer = null
+		}
+		pendingShow.value = false
+	}
+
+	const clearHideTimer = () => {
+		if (hideTimer !== null) {
+			clearTimeout(hideTimer)
+			hideTimer = null
+		}
+	}
+
+	const clearAutoCloseTimer = () => {
+		if (autoCloseTimer !== null) {
+			clearTimeout(autoCloseTimer)
+			autoCloseTimer = null
+		}
+	}
+
+	const clearTimers = () => {
+		clearShowTimer()
+		clearHideTimer()
+		clearAutoCloseTimer()
+	}
+
+	onUnmounted(clearTimers)
+
+	/** 真正显示：渲染浮层 → 量尺寸 → 定位 → 下一帧淡入 */
+	const doShow = (reason: XqTooltipTriggerReason) => {
+		if (open.value) return
+		clearTimers()
+		open.value = true
+		entered.value = false
+		emit('before-show', reason)
+		emit('show', reason)
+		// 广播给其它实例：全局单开，收到广播的实例自行收起
+		notifyTooltipOpen(tooltipId)
+		// #ifdef WEB
+		bindScroll()
+		// #endif
+		// #ifndef WEB
+		bindDriftGuard()
+		// #endif
+		measure()
+		// auto-close：显示后计时，到点自动收起
+		if (props.autoClose > 0) {
+			autoCloseTimer = setTimeout(() => {
+				autoCloseTimer = null
+				requestHide('auto-close')
+			}, props.autoClose)
+		}
+	}
+
+	/** 真正隐藏 */
+	const doHide = (reason: XqTooltipTriggerReason) => {
+		if (!open.value) return
+		emit('before-hide', reason)
+		open.value = false
+		entered.value = false
+		triggerRect.value = null
+		contentWidth.value = 0
+		contentHeight.value = 0
+		// #ifdef WEB
+		unbindScroll()
+		// #endif
+		// #ifndef WEB
+		unbindDriftGuard()
+		// #endif
+		// hide 在气泡消失后触发
+		nextTick(() => {
+			emit('hide', reason)
+		})
+	}
+
+	/** 请求显示：受控模式只上报；否则按 show-after 延时 */
+	const requestShow = (reason: XqTooltipTriggerReason) => {
+		if (props.disabled) return
+		if (isBlank(props.content) && !hasContentSlot.value) return
+		if (isControlled.value) {
+			if (props.visible !== true) emit('update:visible', true)
+			return
+		}
+		clearHideTimer()
+		if (open.value || pendingShow.value) return
+		if (props.showAfter <= 0) {
+			doShow(reason)
+			return
+		}
+		pendingShow.value = true
+		showTimer = setTimeout(() => {
+			showTimer = null
+			pendingShow.value = false
+			doShow(reason)
+		}, props.showAfter)
+	}
+
+	/** 请求隐藏：受控模式只上报；否则按 hide-after 延时 */
+	const requestHide = (reason: XqTooltipTriggerReason) => {
+		if (isControlled.value) {
+			if (props.visible !== false) emit('update:visible', false)
+			return
+		}
+		clearShowTimer()
+		clearAutoCloseTimer()
+		if (!open.value) return
+		if (hideTimer !== null) return
+		if (props.hideAfter <= 0) {
+			doHide(reason)
+			return
+		}
+		hideTimer = setTimeout(() => {
+			hideTimer = null
+			doHide(reason)
+		}, props.hideAfter)
+	}
+
+	/** 取消尚未执行的隐藏（鼠标回到气泡 / 触发元素上） */
+	const cancelHide = () => {
+		clearHideTimer()
+	}
+
+	// 禁用时立即收起；受控模式下恢复可用且 visible 仍为 true 时重新显示
+	watch(
+		() => props.disabled,
+		(value) => {
+			if (value) {
+				clearShowTimer()
+				doHide('disabled')
+			} else if (isControlled.value && props.visible === true && !open.value) {
+				doShow('manual')
+			}
+		},
+	)
+
+	// 内容清空时收起（无内容可显示）
+	watch(
+		() => props.content,
+		(value) => {
+			if (isBlank(value) && !hasContentSlot.value) {
+				clearShowTimer()
+				doHide('manual')
+			}
+		},
+	)
+
+	// ---------------- 触发事件 ----------------
+
+	/**
+	 * 透明遮罩承接外部点击。
+	 * 只有「点按切换」的持久展示（click / WEB 端长按切换）需要遮罩收起；
+	 * 触屏端 hover 与 contextmenu 是「按住才显示」的瞬时展示，松手即收，没有外部点击的时机。
+	 */
+	const showMask = computed<boolean>(() => {
+		if (!open.value) return false
+		let maskable = props.trigger === 'click'
+		// #ifdef WEB
+		if (props.trigger === 'contextmenu') maskable = true
+		// #endif
+		return props.mask === null ? maskable : props.mask
+	})
+
+	const onMaskClick = () => {
+		requestHide('outside')
+	}
+
+	/**
+	 * 点按切换只在显式 trigger="click" 时生效。
+	 * 其余触发方式（hover / focus / contextmenu）下点击一律不参与，
+	 * 避免「点一下就弹」成为默认行为。
+	 */
+	const onTriggerClick = () => {
+		if (props.trigger !== 'click') return
+		// 触屏松手会派生 click：若上方触发已把气泡收起，这里不得再切换打开
+		if (open.value) requestHide('click')
+		else requestShow('click')
+	}
+
+	const onTriggerLongPress = () => {
+		if (props.trigger !== 'contextmenu') return
+		// #ifndef WEB
+		// 触屏端长按由按住时长判定（见 startPress），这里不重复处理
+		return
+		// #endif
+		// #ifdef WEB
+		if (open.value) requestHide('contextmenu')
+		else requestShow('contextmenu')
+		// #endif
+	}
+
+	/** 触屏端：hover 在移动端没有鼠标悬停，统一按长按处理（见 startPress）；这里只处理 focus */
+	const onTriggerTouchStart = () => {
+		// #ifdef WEB
+		// H5 触屏：touchstart 后浏览器会补发 mouseenter，hover 仍由鼠标事件驱动；
+		// 这里只在没有鼠标事件的触屏环境兜底显示
+		if (props.trigger === 'hover') requestShow('hover')
+		// #endif
+		if (props.trigger === 'focus') requestShow('focus')
+	}
+
+	const onTriggerTouchEnd = () => {
+		// #ifdef WEB
+		if (props.trigger === 'hover') requestHide('hover')
+		// #endif
+		if (props.trigger === 'focus') requestHide('focus')
+	}
+
+	/**
+	 * 触屏端（App / 小程序）统一交互：
+	 * - hover / contextmenu：按住 LONG_PRESS_MS 才显示，松手立即收起（无「点一下闪一下」）；
+	 * - focus：按下即显示、松手收起；
+	 * - click：按住不显示，由 click 切换（必须在模板里显式传 trigger="click"）。
+	 */
+	// #ifndef WEB
+	let longPressTimer: ReturnType<typeof setTimeout> | null = null
+
+	const clearLongPress = () => {
+		if (longPressTimer !== null) {
+			clearTimeout(longPressTimer)
+			longPressTimer = null
+		}
+	}
+
+	onUnmounted(clearLongPress)
+
+	const startPress = () => {
+		if (props.trigger === 'click') return
+		clearLongPress()
+		longPressTimer = setTimeout(() => {
+			longPressTimer = null
+			requestShow(props.trigger === 'contextmenu' ? 'contextmenu' : 'hover')
+		}, LONG_PRESS_MS)
+	}
+
+	const endPress = () => {
+		clearLongPress()
+		if (props.trigger === 'click') return
+		requestHide(props.trigger === 'contextmenu' ? 'contextmenu' : 'hover')
+	}
+
+	const onTouchStartAll = () => {
+		if (props.trigger === 'focus') {
+			requestShow('focus')
+			return
+		}
+		startPress()
+	}
+
+	const onTouchEndAll = () => {
+		if (props.trigger === 'focus') {
+			requestHide('focus')
+			return
+		}
+		endPress()
+	}
+	// #endif
+
+	// #ifdef WEB
+	const onTriggerMouseEnter = () => {
+		if (props.trigger !== 'hover') return
+		requestShow('hover')
+	}
+
+	const onTriggerMouseLeave = () => {
+		if (props.trigger !== 'hover') return
+		requestHide('hover')
+	}
+
+	/** 鼠标移入气泡：enterable 时取消隐藏 */
+	const onPopperMouseEnter = () => {
+		if (!props.enterable) return
+		cancelHide()
+	}
+
+	const onPopperMouseLeave = () => {
+		if (props.trigger !== 'hover') return
+		requestHide('hover')
+	}
+
+	// ---------------- 桌面鼠标兼容 ----------------
+	/**
+	 * uni 的 @longpress 只从触摸事件合成，桌面浏览器鼠标按住不派发；
+	 * @touchstart/@touchend 在桌面鼠标下同样不触发。
+	 * 桌面端补原生监听：右键映射 contextmenu，
+	 * 鼠标按住 350ms 映射长按；focus 触发改由按下 / 松手驱动。
+	 * 触屏 H5 里 uni 的 @longpress / @touchstart 原生可用，且长按会派生
+	 * 原生 contextmenu 与模拟鼠标事件 —— 用「最近发生过触摸」标记挡住，避免双触发。
+	 */
+	let pressTimer: ReturnType<typeof setTimeout> | null = null
+	let lastTouchAt = 0
+
+	/** 组件根节点（限定监听绑定范围，避免多实例时绑到别人的触发元素上） */
+	const rootEl = (): Element | null => {
+		const proxy = instance?.proxy as { $el?: Element } | null | undefined
+		return proxy?.$el ?? null
+	}
+
+	const fromTouch = (): boolean => Date.now() - lastTouchAt < 700
+
+	const desktopTouchStart = () => {
+		lastTouchAt = Date.now()
+	}
+
+	const desktopContextmenu = (e: Event) => {
+		if (props.trigger !== 'contextmenu') return
+		if (fromTouch()) return
+		e.preventDefault()
+		if (open.value) requestHide('contextmenu')
+		else requestShow('contextmenu')
+	}
+
+	const desktopMouseDown = (e: MouseEvent) => {
+		if (fromTouch()) return
+		if (e.button !== 0) return
+		if (props.trigger === 'focus') requestShow('focus')
+		if (props.trigger !== 'contextmenu') return
+		if (pressTimer !== null) clearTimeout(pressTimer)
+		pressTimer = setTimeout(() => {
+			pressTimer = null
+			if (open.value) requestHide('contextmenu')
+			else requestShow('contextmenu')
+		}, 350)
+	}
+
+	const desktopMouseUp = () => {
+		if (pressTimer !== null) {
+			clearTimeout(pressTimer)
+			pressTimer = null
+		}
+		if (fromTouch()) return
+		if (props.trigger === 'focus') requestHide('focus')
+	}
+
+	const bindDesktop = () => {
+		if (typeof document === 'undefined') return
+		const el = rootEl()?.querySelector('.xq-tooltip__trigger')
+		if (!el) return
+		el.addEventListener('touchstart', desktopTouchStart, { passive: true })
+		el.addEventListener('contextmenu', desktopContextmenu)
+		el.addEventListener('mousedown', desktopMouseDown)
+		el.addEventListener('mouseup', desktopMouseUp)
+		el.addEventListener('mouseleave', desktopMouseUp)
+	}
+
+	const unbindDesktop = () => {
+		if (typeof document === 'undefined') return
+		const el = rootEl()?.querySelector('.xq-tooltip__trigger')
+		if (el) {
+			el.removeEventListener('touchstart', desktopTouchStart)
+			el.removeEventListener('contextmenu', desktopContextmenu)
+			el.removeEventListener('mousedown', desktopMouseDown)
+			el.removeEventListener('mouseup', desktopMouseUp)
+			el.removeEventListener('mouseleave', desktopMouseUp)
+		}
+		if (pressTimer !== null) {
+			clearTimeout(pressTimer)
+			pressTimer = null
+		}
+	}
+
+	onMounted(bindDesktop)
+	onUnmounted(unbindDesktop)
+	// #endif
+
+	// #ifdef WEB
+	/** 滚动重测的节流句柄 */
+	let scrollTimer: ReturnType<typeof setTimeout> | null = null
+
+	/**
+	 * 页面 / 内部滚动容器滚动后重新贴回触发元素。
+	 * 触发元素完全滚出视口时直接收起，避免气泡悬停在无关内容上。
+	 */
+	const reanchor = () => {
+		if (!open.value) return
+		measureEl(triggerElRef, triggerSelector)
+			.then((res) => {
+				const rect = Array.isArray(res) ? res[0] : res
+				if (!open.value) return
+				if (!rect) {
+					doHide('outside')
+					return
+				}
+				const top = rect.top + windowTop.value
+				const bottom = rect.bottom + windowTop.value
+				if (bottom < 0 || top > viewportHeight.value) {
+					doHide('outside')
+					return
+				}
+				triggerRect.value = rect
+				updatePosition()
+			})
+			.catch(() => {})
+	}
+
+	const onPageScroll = () => {
+		if (!open.value) return
+		if (scrollTimer !== null) clearTimeout(scrollTimer)
+		scrollTimer = setTimeout(() => {
+			scrollTimer = null
+			reanchor()
+		}, 32)
+	}
+
+	const bindScroll = () => {
+		if (typeof document === 'undefined') return
+		// scroll 不冒泡，只能在捕获阶段监听，才能收到任意滚动容器的滚动
+		document.addEventListener('scroll', onPageScroll, true)
+	}
+
+	const unbindScroll = () => {
+		if (typeof document !== 'undefined') {
+			document.removeEventListener('scroll', onPageScroll, true)
+		}
+		if (scrollTimer !== null) {
+			clearTimeout(scrollTimer)
+			scrollTimer = null
+		}
+	}
+
+	onUnmounted(unbindScroll)
+	// #endif
+
+	// #ifndef WEB
+	// ---------------- 位置漂移守护（App / 小程序） ----------------
+	/**
+	 * 非 WEB 端组件收不到页面与 scroll-view 的滚动事件，气泡是 fixed 定位，
+	 * 页面滚动后触发元素走了、气泡还钉在屏幕原地，悬在无关内容上非常危险。
+	 * 组件拿不到滚动事件，就反过来轮询触发元素位置：相对气泡打开时的锚点
+	 * 漂移超过 6px，或滚出视口，立即收起。180ms 间隔对滚动跟随足够灵敏。
+	 */
+	let driftTimer: ReturnType<typeof setInterval> | null = null
+	/** 气泡打开时触发元素的锚点（页面坐标） */
+	let anchorTop = 0
+	let anchorLeft = 0
+
+	const checkDrift = () => {
+		if (!open.value) return
+		measureEl(triggerElRef, triggerSelector)
+			.then((res) => {
+				const rect = Array.isArray(res) ? res[0] : res
+				if (!open.value) return
+				if (!rect) {
+					doHide('outside')
+					return
+				}
+				if (anchorTop === 0 && anchorLeft === 0) {
+					// 首次记录锚点（触发元素合法地位于 0,0 时下一轮也会重新记录，误差可忽略）
+					anchorTop = rect.top
+					anchorLeft = rect.left
+					return
+				}
+				const drifted = Math.abs(rect.top - anchorTop) > 6 || Math.abs(rect.left - anchorLeft) > 6
+				const outOfView = rect.bottom < 0 || rect.top > viewportHeight.value
+				if (drifted || outOfView) {
+					doHide('outside')
+				}
+			})
+			.catch(() => {})
+	}
+
+	const bindDriftGuard = () => {
+		anchorTop = 0
+		anchorLeft = 0
+		if (driftTimer !== null) clearInterval(driftTimer)
+		driftTimer = setInterval(checkDrift, 180)
+	}
+
+	const unbindDriftGuard = () => {
+		if (driftTimer !== null) {
+			clearInterval(driftTimer)
+			driftTimer = null
+		}
+	}
+
+	onUnmounted(unbindDriftGuard)
+	// #endif
+
+	// ---------------- 对外方法 ----------------
+
+	const onOpen = (reason: XqTooltipTriggerReason = 'manual') => requestShow(reason)
+	const onClose = (reason: XqTooltipTriggerReason = 'manual') => requestHide(reason)
+	/** 立即隐藏（不走 hide-after 延时，不受受控模式约束） */
+	const hide = () => {
+		clearTimers()
+		doHide('manual')
+	}
+
+	/** 重新测量并定位（内容或触发元素位置变化后调用） */
+	const updatePopper = () => {
+		if (!open.value) return
+		popperWidth.value = 0
+		popperHeight.value = 0
+		contentWidth.value = 0
+		contentHeight.value = 0
+		measure()
+	}
+
+	// 受控模式：跟随父组件的 visible（immediate 让初始 visible=true 直接显示）。
+	// 必须放在 bindScroll 等所有声明之后：immediate 会在 setup 阶段同步执行 doShow。
+	watch(
+		() => props.visible,
+		(value) => {
+			if (value === true && !open.value) doShow('manual')
+			else if (value === false && open.value) doHide('visible-prop')
+		},
+		{ immediate: true },
+	)
+
+	defineExpose({ onOpen, onClose, hide, updatePopper })
+
+	// ---------------- 样式 ----------------
+
+	const isDark = computed<boolean>(() => props.effect === 'dark')
+
+	const arrowEdgeColor = computed<string>(() => {
+		return isDark.value ? '#303133' : 'var(--xq-border-color-light, #ebeef5)'
+	})
+
+	const arrowFillColor = computed<string>(() => {
+		return isDark.value ? '#303133' : 'var(--xq-bg-color-white, #ffffff)'
+	})
+
+	const maskStyle = computed<string>(() => `z-index: ${props.zIndex - 1};`)
+
+	/**
+	 * 浮层尺寸 + 位置。
+	 * 测量期（popperWidth 为 0）不输出 width / height / left / top，让内容以自然尺寸渲染以便量取；
+	 * 收窄重排期只锁宽度、放开高度，让文字按新宽度换行后量出真实高度；
+	 * 定位完成后再锁定尺寸与位置。三种状态都 opacity: 0，不会闪现。
+	 */
+	const popperStyle = computed<string>(() => {
+		const parts: string[] = [`z-index: ${props.zIndex};`]
+		if (popperWidth.value > 0) {
+			parts.push(`left: ${popperLeft.value}px;`)
+			parts.push(`top: ${popperTop.value}px;`)
+			parts.push(`width: ${popperWidth.value}px;`)
+			if (popperHeight.value > 0) parts.push(`height: ${popperHeight.value}px;`)
+		}
+		if (props.popperStyle) parts.push(props.popperStyle)
+		return parts.join(' ')
+	})
+
+	/** 测量期内容只限制不超出窗口；定位完成后按浮层尺寸锁定，超出部分裁切 */
+	const contentStyle = computed<string>(() => {
+		const parts: string[] = [`max-width: ${viewportWidth.value - EDGE * 2}px;`]
+		if (popperWidth.value > 0) {
+			parts.push(`width: ${popperWidth.value}px;`)
+			if (popperHeight.value > 0) parts.push(`height: ${popperHeight.value}px;`)
+		}
+		return parts.join(' ')
+	})
+
+	const textStyle = computed<string>(() => {
+		return `font-size: 12px; line-height: 18px; color: ${isDark.value ? '#ffffff' : 'var(--xq-text-color-regular, #606266)'};`
+	})
+
+	/** 尖角朝向：气泡在触发元素上方时尖角贴气泡底边朝下 */
+	const arrowDir = computed<'up' | 'down' | 'left' | 'right'>(() => {
+		if (side.value === 'top') return 'down'
+		if (side.value === 'bottom') return 'up'
+		if (side.value === 'left') return 'right'
+		return 'left'
+	})
+
+	const arrowStyle = computed<string>(() => {
+		if (arrowDir.value === 'up' || arrowDir.value === 'down') {
+			return `left: ${arrowLeft.value - ARROW_HALF}px;`
+		}
+		return `top: ${arrowTop.value - ARROW_HALF}px;`
+	})
+
+	/**
+	 * 尖角用 border 拼实心三角：外层是描边色、内层是气泡底色。
+	 * 内层比外层多探进气泡 1px，正好盖住气泡描边，看起来与气泡连成一体。
+	 * 宽高写成与 border 之和相等 —— uvue 全局 border-box，尺寸小于 border 之和时 H5 会把 border 按比例压缩，三角会变形。
+	 * dark 主题描边与填充同色；light 主题外层为描边色。
+	 */
+	const arrowEdgeStyle = computed<string>(() => {
+		const base = [
+			'left: 0px;',
+			'top: 0px;',
+			`width: ${ARROW_HALF * 2}px;`,
+			`height: ${ARROW_DEPTH + 1}px;`,
+			'box-sizing: border-box;',
+		]
+		const sideBorders = [`border-left-width: ${ARROW_HALF}px;`, `border-right-width: ${ARROW_HALF}px;`, 'border-left-style: solid;', 'border-right-style: solid;', 'border-left-color: transparent;', 'border-right-color: transparent;']
+		if (arrowDir.value === 'up') {
+			return [...base, ...sideBorders, `border-bottom-width: ${ARROW_DEPTH + 1}px;`, 'border-bottom-style: solid;', `border-bottom-color: ${arrowEdgeColor.value};`].join(' ')
+		}
+		if (arrowDir.value === 'down') {
+			return [...base, ...sideBorders, `border-top-width: ${ARROW_DEPTH + 1}px;`, 'border-top-style: solid;', `border-top-color: ${arrowEdgeColor.value};`].join(' ')
+		}
+		// 左右朝向：容器旋转 90°，横向三角用上下 transparent + 左右实色
+		const vertical = [
+			`width: ${ARROW_DEPTH + 1}px;`,
+			`height: ${ARROW_HALF * 2}px;`,
+			`border-top-width: ${ARROW_HALF}px;`,
+			`border-bottom-width: ${ARROW_HALF}px;`,
+			'border-top-style: solid;',
+			'border-bottom-style: solid;',
+			'border-top-color: transparent;',
+			'border-bottom-color: transparent;',
+		]
+		const head = ['left: 0px;', 'top: 0px;', 'box-sizing: border-box;']
+		if (arrowDir.value === 'left') {
+			return [...head, ...vertical, `border-right-width: ${ARROW_DEPTH + 1}px;`, 'border-right-style: solid;', `border-right-color: ${arrowEdgeColor.value};`].join(' ')
+		}
+		return [...head, ...vertical, `border-left-width: ${ARROW_DEPTH + 1}px;`, 'border-left-style: solid;', `border-left-color: ${arrowEdgeColor.value};`].join(' ')
+	})
+
+	const arrowFillStyle = computed<string>(() => {
+		const sideBorders = [`border-left-width: ${ARROW_HALF - 1}px;`, `border-right-width: ${ARROW_HALF - 1}px;`, 'border-left-style: solid;', 'border-right-style: solid;', 'border-left-color: transparent;', 'border-right-color: transparent;']
+		if (arrowDir.value === 'up') {
+			return ['left: 1px;', 'top: 1px;', `width: ${(ARROW_HALF - 1) * 2}px;`, `height: ${ARROW_DEPTH}px;`, 'box-sizing: border-box;', ...sideBorders, `border-bottom-width: ${ARROW_DEPTH}px;`, 'border-bottom-style: solid;', `border-bottom-color: ${arrowFillColor.value};`].join(' ')
+		}
+		if (arrowDir.value === 'down') {
+			return ['left: 1px;', 'top: 0px;', `width: ${(ARROW_HALF - 1) * 2}px;`, `height: ${ARROW_DEPTH}px;`, 'box-sizing: border-box;', ...sideBorders, `border-top-width: ${ARROW_DEPTH}px;`, 'border-top-style: solid;', `border-top-color: ${arrowFillColor.value};`].join(' ')
+		}
+		const vertical = [
+			`border-top-width: ${ARROW_HALF - 1}px;`,
+			`border-bottom-width: ${ARROW_HALF - 1}px;`,
+			'border-top-style: solid;',
+			'border-bottom-style: solid;',
+			'border-top-color: transparent;',
+			'border-bottom-color: transparent;',
+		]
+		if (arrowDir.value === 'left') {
+			return ['left: 1px;', 'top: 1px;', `width: ${ARROW_DEPTH}px;`, `height: ${(ARROW_HALF - 1) * 2}px;`, 'box-sizing: border-box;', ...vertical, `border-right-width: ${ARROW_DEPTH}px;`, 'border-right-style: solid;', `border-right-color: ${arrowFillColor.value};`].join(' ')
+		}
+		return ['left: 0px;', 'top: 1px;', `width: ${ARROW_DEPTH}px;`, `height: ${(ARROW_HALF - 1) * 2}px;`, 'box-sizing: border-box;', ...vertical, `border-left-width: ${ARROW_DEPTH}px;`, 'border-left-style: solid;', `border-left-color: ${arrowFillColor.value};`].join(' ')
+	})
+
+	// ---------------- 类名 ----------------
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-tooltip', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const triggerClasses = computed<string>(() => `xq-tooltip__trigger ${hostClass}`)
+
+	const popperClasses = computed<string>(() => {
+		return [
+			'xq-tooltip__popper',
+			`xq-tooltip__popper--${side.value}`,
+			entered.value ? 'xq-tooltip__popper--active' : '',
+			props.popperClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const contentClasses = computed<string>(() => {
+		return ['xq-tooltip__content', isDark.value ? '' : 'xq-tooltip__content--light'].filter(Boolean).join(' ')
+	})
+
+	const textClasses = computed<string>(() => {
+		return ['xq-tooltip__text', isDark.value ? '' : 'xq-tooltip__text--light'].filter(Boolean).join(' ')
+	})
+
+	const arrowClasses = computed<string>(() => {
+		return ['xq-tooltip__arrow', `xq-tooltip__arrow--${arrowDir.value}`].join(' ')
+	})
+
+	const arrowEdgeClasses = 'xq-tooltip__arrow-edge'
+	const arrowFillClasses = 'xq-tooltip__arrow-fill'
+</script>
+
+<style lang="scss">
+	.xq-tooltip {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		position: relative;
+	}
+
+	.xq-tooltip__trigger {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-tooltip__mask {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+	}
+
+	.xq-tooltip__popper {
+		display: flex;
+		flex-direction: column;
+		position: fixed;
+		overflow: visible;
+		opacity: 0;
+		transition-property: opacity, transform;
+		transition-duration: 160ms;
+		transition-timing-function: ease-out;
+	}
+
+	.xq-tooltip__popper--top {
+		transform: translateY(4px);
+	}
+
+	.xq-tooltip__popper--bottom {
+		transform: translateY(-4px);
+	}
+
+	.xq-tooltip__popper--left {
+		transform: translateX(4px);
+	}
+
+	.xq-tooltip__popper--right {
+		transform: translateX(-4px);
+	}
+
+	.xq-tooltip__popper--active {
+		opacity: 1;
+		transform: translate(0, 0);
+	}
+
+	.xq-tooltip__content {
+		display: flex;
+		flex-direction: column;
+		box-sizing: border-box;
+		padding: 6px 8px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: transparent;
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: #303133;
+		overflow: hidden;
+	}
+
+	.xq-tooltip__content--light {
+		border-color: var(--xq-border-color-light, #ebeef5);
+		background-color: var(--xq-bg-color-white, #ffffff);
+		box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+	}
+
+	.xq-tooltip__text {
+		font-size: 12px;
+		line-height: 18px;
+		color: #ffffff;
+	}
+
+	.xq-tooltip__text--light {
+		color: var(--xq-text-color-regular, #606266);
+	}
+
+	/* 尖角：12×7 的容器，内部用「0 尺寸 + border」拼出外层描边三角与内层底色三角 */
+	.xq-tooltip__arrow {
+		position: absolute;
+		width: 12px;
+		height: 7px;
+	}
+
+	/* 气泡在触发元素下方：尖角贴气泡顶边朝上 */
+	.xq-tooltip__arrow--up {
+		top: -6px;
+	}
+
+	/* 气泡在触发元素上方：尖角贴气泡底边朝下 */
+	.xq-tooltip__arrow--down {
+		bottom: -6px;
+	}
+
+	/* 气泡在触发元素右侧：尖角贴气泡左边朝左（容器转为 7×12） */
+	.xq-tooltip__arrow--left {
+		left: -6px;
+		width: 7px;
+		height: 12px;
+	}
+
+	/* 气泡在触发元素左侧：尖角贴气泡右边朝右（容器转为 7×12） */
+	.xq-tooltip__arrow--right {
+		right: -6px;
+		width: 7px;
+		height: 12px;
+	}
+
+	/* 三角的宽高与 border 之和相等，避免 border-box 下被压缩变形；尺寸随方向变化，由行内样式给出 */
+	.xq-tooltip__arrow-edge {
+		position: absolute;
+		box-sizing: border-box;
+	}
+
+	.xq-tooltip__arrow-fill {
+		position: absolute;
+		box-sizing: border-box;
+	}
+</style>

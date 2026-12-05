@@ -1,0 +1,81 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<slot></slot>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, provide, ref } from 'vue'
+	import type { XqTimeLineMode, XqTimeLineProvide } from './types'
+
+	defineOptions({ name: 'xq-time-line' })
+
+	interface Props {
+		/** 是否逆序排列（DOM 顺序不变，视觉从下往上） */
+		reverse?: boolean
+		/**
+		 * 时间线与内容的相对位置：
+		 * start 内容在轴右侧 / end 内容在轴左侧 / alternate 左右交替 / alternate-reverse 反向交替
+		 */
+		mode?: XqTimeLineMode
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		reverse: false,
+		mode: 'start',
+		customClass: '',
+		customStyle: '',
+	})
+
+	// ---- 子节点注册（按挂载顺序分配索引；ref 保证 itemCount 响应式） ----
+	const registeredIndexes = ref<number[]>([])
+
+	const registerItem = (): number => {
+		const used = new Set(registeredIndexes.value)
+		let index = 0
+		while (used.has(index)) index += 1
+		registeredIndexes.value.push(index)
+		return index
+	}
+
+	const unregisterItem = (index: number): void => {
+		const i = registeredIndexes.value.indexOf(index)
+		if (i > -1) registeredIndexes.value.splice(i, 1)
+	}
+
+	provide('xqTimeLine', {
+		mode: () => props.mode,
+		reverse: () => props.reverse,
+		itemCount: () => registeredIndexes.value.length,
+		registerItem,
+		unregisterItem,
+	} satisfies XqTimeLineProvide)
+
+	const rootClasses = computed<string>(() => {
+		return [
+			'xq-time-line',
+			`xq-time-line--${props.mode}`,
+			props.reverse ? 'xq-time-line--reverse' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+</script>
+
+<style lang="scss">
+	.xq-time-line {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+
+	/* 逆序：DOM 顺序不变，靠列反向排布实现（末位节点的断线由子节点按视觉末位判断） */
+	.xq-time-line--reverse {
+		flex-direction: column-reverse;
+	}
+</style>

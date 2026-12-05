@@ -1,0 +1,153 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle">
+		<view
+			v-for="(item, index) in items"
+			:key="index"
+			:class="cellClasses(item)"
+			:style="cellStyle"
+			@click.stop="onItemClick(item, index)"
+		>
+			<view class="xq-grid__icon-wrap">
+				<xq-icon
+					v-if="item.icon !== undefined && item.icon !== ''"
+					:name="item.icon"
+					:size="24"
+					:color="item.disabled === true ? '#c0c4cc' : 'var(--xq-color-primary, #4080ff)'"
+				/>
+				<view v-if="item.badge !== undefined && item.badge > 0" class="xq-grid__badge">
+					<text class="xq-grid__badge-text">{{ item.badge > 99 ? '99+' : item.badge }}</text>
+				</view>
+			</view>
+			<text v-if="item.text !== undefined && item.text !== ''" class="xq-grid__text">{{ item.text }}</text>
+			<slot v-if="index === items.length - 1"></slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import type { XqGridItemData } from './types'
+
+	defineOptions({ name: 'xq-grid' })
+
+	interface Props {
+		/** 宫格数据 */
+		items?: XqGridItemData[]
+		/** 每行列数 */
+		columns?: number
+		/** 是否显示边框（格子间分割线） */
+		border?: boolean
+		/** 是否显示点击态 */
+		clickable?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		items: () => [],
+		columns: 4,
+		border: true,
+		clickable: false,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'click', item: XqGridItemData, index: number): void
+	}>()
+
+	const onItemClick = (item: XqGridItemData, index: number) => {
+		if (item.disabled === true) return
+		emit('click', item, index)
+	}
+
+	const rootClasses = computed<string>(() => {
+		return [
+			'xq-grid',
+			props.border ? 'xq-grid--border' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		return props.customStyle
+	})
+
+	const cellClasses = (item: XqGridItemData): string => {
+		return [
+			'xq-grid__cell',
+			item.disabled === true ? 'xq-grid__cell--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const cellStyle = computed<string>(() => {
+		return `width: ${100 / props.columns}%;`
+	})
+</script>
+
+<style lang="scss">
+	.xq-grid {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		width: 100%;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		border-radius: var(--xq-border-radius-lg, 10px);
+	}
+
+	.xq-grid__cell {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		padding: 14px 4px;
+		box-sizing: border-box;
+	}
+
+	.xq-grid__cell--disabled {
+		opacity: 0.4;
+	}
+
+	.xq-grid__icon-wrap {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		position: relative;
+		width: 32px;
+		height: 32px;
+	}
+
+	.xq-grid__badge {
+		position: absolute;
+		top: -4px;
+		right: -10px;
+		min-width: 16px;
+		padding: 0 4px;
+		height: 16px;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		border-radius: var(--xq-border-radius-round, 999px);
+		background-color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-grid__badge-text {
+		font-size: 10px;
+		line-height: 1;
+		color: #ffffff;
+	}
+
+	.xq-grid__text {
+		margin-top: 8px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

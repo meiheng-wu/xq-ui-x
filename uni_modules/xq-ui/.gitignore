@@ -1,0 +1,8 @@
+# HBuilderX 编译产物
+unpackage/
+.hbuilderx/
+
+components/xq-table copy
+components/xq-table-plus copy
+
+.workbuddy

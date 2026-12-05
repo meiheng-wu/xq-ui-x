@@ -1,0 +1,266 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<view :class="boxesClasses">
+			<view v-for="(char, index) in chars" :key="index" :class="cellClasses(index)">
+				<text v-if="char !== ''" :class="charClasses">{{ mask ? '•' : char }}</text>
+				<view v-else-if="index === filledCount" :class="caretClasses"></view>
+			</view>
+		</view>
+		<view class="xq-verification-code__actions">
+			<view :class="sendClasses" @click="onSend">
+				<text :class="sendTextClasses">{{ sendLabel }}</text>
+			</view>
+		</view>
+
+		<input
+			class="xq-verification-code__hidden-input"
+			:value="modelValue"
+			type="number"
+			:maxlength="length"
+			:focus="focused && !disabled"
+			@input="onInput"
+			@blur="onBlur"
+		/>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref } from 'vue'
+	import { useCountDown } from '../../libs/hooks/useCountDown'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import type { XqVerificationCodeMode } from './types'
+
+	defineOptions({ name: 'xq-verification-code' })
+
+	const { t } = useLocale('xqVerificationCode')
+
+	interface Props {
+		/** 当前输入的验证码 */
+		modelValue?: string
+		/** 验证码位数 */
+		length?: number
+		/** 是否掩码显示 */
+		mask?: boolean
+		/** 格子样式 */
+		mode?: XqVerificationCodeMode
+		/** 是否禁用 */
+		disabled?: boolean
+		/** 发送按钮初始文字 */
+		sendText?: string
+		/** 重发倒计时秒数 */
+		countdown?: number
+		/** 重发按钮文字 */
+		resendText?: string
+		/** 是否自动聚焦拉起键盘 */
+		autoFocus?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: '',
+		length: 4,
+		mask: false,
+		mode: 'box',
+		disabled: false,
+		sendText: '',
+		countdown: 60,
+		resendText: '',
+		autoFocus: false,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: string): void
+		(e: 'change', value: string): void
+		(e: 'complete', value: string): void
+		(e: 'send'): void
+	}>()
+
+	const focused = ref(props.autoFocus)
+
+	const { current, isRunning, start } = useCountDown({
+		seconds: props.countdown,
+	})
+
+	const sendLabel = computed<string>(() => {
+		if (!isRunning.value) return props.sendText !== '' ? props.sendText : t('startText')
+		const resend = props.resendText !== '' ? props.resendText : t('endText')
+		return t('changeText', { seconds: current.value, resend })
+	})
+
+	const chars = computed<string[]>(() => {
+		const list: string[] = []
+		for (let i = 0; i < props.length; i++) {
+			list.push(props.modelValue.charAt(i))
+		}
+		return list
+	})
+
+	const filledCount = computed<number>(() => props.modelValue.length)
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-verification-code', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const boxesClasses = computed<string>(() => {
+		return ['xq-verification-code__boxes'].join(' ')
+	})
+
+	const cellClasses = (index: number): string => {
+		return [
+			'xq-verification-code__cell',
+			`xq-verification-code__cell--${props.mode}`,
+			index === filledCount.value && focused.value ? 'xq-verification-code__cell--active' : '',
+			index === props.length - 1 ? 'xq-verification-code__cell--last' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const charClasses = computed<string>(() => {
+		return ['xq-verification-code__char'].join(' ')
+	})
+
+	const caretClasses = computed<string>(() => {
+		return ['xq-verification-code__caret'].join(' ')
+	})
+
+	const sendClasses = computed<string>(() => {
+		return [
+			'xq-verification-code__send',
+			isRunning.value ? 'xq-verification-code__send--counting' : '',
+			props.disabled ? 'xq-verification-code__send--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const sendTextClasses = computed<string>(() => {
+		return [
+			'xq-verification-code__send-text',
+			isRunning.value ? 'xq-verification-code__send-text--counting' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const onInput = (event: UniInputEvent) => {
+		// 只保留数字，截断到 length
+		const raw = event.detail.value.replace(/\D/g, '').slice(0, props.length)
+		emit('update:modelValue', raw)
+		emit('change', raw)
+		if (raw.length === props.length) {
+			emit('complete', raw)
+		}
+	}
+
+	const onBlur = () => {
+		focused.value = false
+	}
+
+	const onSend = () => {
+		if (props.disabled || isRunning.value) return
+		focused.value = true
+		emit('send')
+		current.value = props.countdown
+		start()
+	}
+</script>
+
+<style lang="scss">
+	.xq-verification-code {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+
+	.xq-verification-code__boxes {
+		display: flex;
+		flex-direction: row;
+		justify-content: space-between;
+	}
+
+	.xq-verification-code__cell {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		width: 25%;
+		height: 56px;
+		margin-right: 8px;
+	}
+
+	.xq-verification-code__cell--last {
+		margin-right: 0;
+	}
+
+	.xq-verification-code__cell--box {
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-verification-code__cell--line {
+		border-bottom-width: 2px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color, #dcdfe6);
+		border-radius: 0;
+	}
+
+	.xq-verification-code__cell--active {
+		border-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-verification-code__char {
+		font-size: var(--xq-font-size-xl, 18px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-verification-code__caret {
+		width: 1px;
+		height: 20px;
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-verification-code__actions {
+		display: flex;
+		flex-direction: row;
+		justify-content: flex-end;
+		margin-top: 12px;
+	}
+
+	.xq-verification-code__send {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-verification-code__send--disabled {
+		opacity: 0.5;
+	}
+
+	.xq-verification-code__send-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-verification-code__send-text--counting {
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-verification-code__hidden-input {
+		position: absolute;
+		left: -999px;
+		width: 1px;
+		height: 1px;
+		opacity: 0;
+	}
+</style>

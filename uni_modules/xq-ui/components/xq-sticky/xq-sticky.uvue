@@ -1,0 +1,327 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle">
+		<view :class="innerClasses" :style="innerStyle">
+			<slot></slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import { getRect } from '../../libs/function/getRect'
+	import { isH5 } from '../../libs/function/sys'
+	import { toStyle } from '../../libs/function/styleUtils'
+	import { useWindowInfo } from '../../libs/hooks/useWindowInfo'
+	import type { XqRect } from '../../types/global'
+
+	defineOptions({ name: 'xq-sticky' })
+
+	interface Props {
+		/** 吸顶时与导航栏底部的距离，数字按 px，可为负值 */
+		offsetTop?: string | number
+		/** 页面顶部导航栏形态：default 原生 | custom 自绘 | none 无导航栏 | 数值（自绘但高度非标准，需含状态栏），空值按 default */
+		navbar?: string | number
+		/** 是否开启吸顶 */
+		enable?: boolean
+		/** 是否禁用吸顶（旧写法，等价于 enable=false） */
+		disabled?: boolean
+		/** 外部滚动距离：页面 onPageScroll 或 scroll-view 的 @scroll 传入；不传（或负数）时退化为内部轮询 */
+		scrollTop?: string | number
+		/** 吸顶时的背景色，主题色名或色值，空值回退主题白色 */
+		bgColor?: string
+		/** 吸顶时的层级，空值回退 970（低于导航栏常量的 980） */
+		zIndex?: string | number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		offsetTop: 0,
+		navbar: '',
+		enable: true,
+		disabled: false,
+		scrollTop: -1,
+		bgColor: '',
+		zIndex: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'fixed'): void
+		(e: 'unfixed'): void
+		/** 兼容旧版：吸顶状态变化，参数为是否吸顶 */
+		(e: 'stick', value: boolean): void
+	}>()
+
+	const instance = getCurrentInstance()
+	const { statusBarHeight } = useWindowInfo()
+
+	/** 吸顶状态 */
+	const fixed = ref<boolean>(false)
+	/** 已完成首次测量，未测量前不参与吸顶判定（避免用 0 值误判） */
+	const ready = ref<boolean>(false)
+	/** 占位节点高度：吸顶期间锁给根节点，下方内容不上跳 */
+	const placeholderHeight = ref<number>(0)
+	/** 占位节点横向几何：吸顶层按实测左右定位，避免 100% 宽度溢出父级内边距 */
+	const placeholderLeft = ref<number>(0)
+	const placeholderWidth = ref<number>(0)
+
+	/**
+	 * 占位节点「页面坐标」顶部，取 scroll=0 时的位置。
+	 * 关键点：被 fixed 的是内层，外层占位节点始终留在文档流里，所以它的位置永远是自然位置，
+	 * 不会出现「fixed 后测到自己已在顶部 → 判定翻转 → 来回抖动」。
+	 */
+	let anchorTop = 0
+
+	const toNumber = (value: string | number): number => {
+		const num = Number(value)
+		return Number.isNaN(num) ? 0 : num
+	}
+
+	// ---- H5 端导航栏占位：--window-top（自定义导航栏时为其高度） ----
+	const windowTop = ref<number>(0)
+	// #ifdef WEB
+	if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+		const readWindowTop = () => {
+			const raw = getComputedStyle(document.documentElement).getPropertyValue('--window-top')
+			const matched = raw.match(/(-?\d+(?:\.\d+)?)px/)
+			windowTop.value = matched ? parseFloat(matched[1]) : 0
+		}
+		readWindowTop()
+		window.addEventListener('resize', readWindowTop)
+		onUnmounted(() => {
+			window.removeEventListener('resize', readWindowTop)
+		})
+	}
+	// #endif
+
+	const enabled = computed<boolean>(() => props.enable && !props.disabled)
+
+	/**
+	 * 导航栏底部在视口坐标下的位置。
+	 * - default（原生导航栏）：H5 让出 --window-top；App / 小程序内容区原点已在导航栏下方，为 0
+	 * - custom（自绘导航栏，如 xq-navbar）：状态栏 + 44；H5 无状态栏，导航栏自视口顶开始
+	 * - none（页面无导航栏）：只让出状态栏，H5 为 0
+	 * - 数值：自绘但高度非标准，App / 小程序为状态栏 + 该值
+	 */
+	const navbarBottom = computed<number>(() => {
+		const h5 = isH5()
+		const mode = props.navbar
+		const numeric = typeof mode === 'number' || (typeof mode === 'string' && mode !== '' && !Number.isNaN(Number(mode)))
+		if (numeric) {
+			const value = toNumber(mode)
+			return h5 ? value : statusBarHeight.value + value
+		}
+		if (mode === 'custom') {
+			return h5 ? (windowTop.value > 0 ? windowTop.value : 44) : statusBarHeight.value + 44
+		}
+		if (mode === 'none') {
+			return h5 ? 0 : statusBarHeight.value
+		}
+		return h5 ? windowTop.value : 0
+	})
+
+	/** 吸顶线：视口坐标（fixed 的 top 口径） */
+	const fixedTop = computed<number>(() => navbarBottom.value + toNumber(props.offsetTop))
+
+	/** 吸顶线：页面内容坐标（getRect 与 scrollTop 的口径，比视口坐标小 windowTop） */
+	const contentLine = computed<number>(() => fixedTop.value - windowTop.value)
+
+	// ---- 滚动距离：优先取外部传入，其次取旧版 touchScroll 转发 ----
+	const innerScrollTop = ref<number>(-1)
+
+	const hasScroll = computed<boolean>(() => {
+		if (innerScrollTop.value >= 0) return true
+		const num = Number(props.scrollTop)
+		return props.scrollTop !== '' && !Number.isNaN(num) && num >= 0
+	})
+
+	const scrollValue = computed<number>(() => {
+		if (innerScrollTop.value >= 0) return innerScrollTop.value
+		const num = Number(props.scrollTop)
+		return Number.isNaN(num) ? 0 : Math.max(num, 0)
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-sticky', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const innerClasses = computed<string>(() => {
+		return ['xq-sticky__inner', fixed.value ? 'xq-sticky__inner--fixed' : ''].filter(Boolean).join(' ')
+	})
+
+	/** 吸顶期间根节点锁住原内容高度，避免内层脱离文档流后下方内容上跳 */
+	const rootStyle = computed<string>(() => {
+		const styles: Record<string, unknown> = {}
+		if (fixed.value && placeholderHeight.value > 0) {
+			styles.height = `${placeholderHeight.value}px`
+		}
+		return toStyle(styles, props.customStyle)
+	})
+
+	const innerStyle = computed<string>(() => {
+		if (!fixed.value) return ''
+		const styles: Record<string, unknown> = {
+			top: `${fixedTop.value}px`,
+			left: `${placeholderLeft.value}px`,
+			width: placeholderWidth.value > 0 ? `${placeholderWidth.value}px` : '100%',
+			'z-index': props.zIndex === '' ? 970 : toNumber(props.zIndex),
+		}
+		styles['background-color'] =
+			props.bgColor === '' ? 'var(--xq-bg-color-white, #ffffff)' : resolveThemeColor(props.bgColor)
+		return toStyle(styles)
+	})
+
+	/** 强制复位（关闭吸顶时） */
+	const unfix = (): void => {
+		if (!fixed.value) return
+		fixed.value = false
+		emit('stick', false)
+		emit('unfixed')
+	}
+
+	/** 切换吸顶状态；带 1px 滞回，避免临界点反复触发 */
+	const updateFixed = (currentTop: number): void => {
+		const limit = contentLine.value
+		const next = fixed.value ? currentTop <= limit + 1 : currentTop <= limit
+		if (next === fixed.value) return
+		fixed.value = next
+		emit('stick', next)
+		if (next) {
+			emit('fixed')
+		} else {
+			emit('unfixed')
+		}
+	}
+
+	/** 已知滚动距离时纯算术判定，不查询节点 */
+	const sync = (): void => {
+		if (!enabled.value) {
+			unfix()
+			return
+		}
+		// 首帧可能处在隐藏容器里（高度 0 被跳过），滚动到来时补测一次
+		if (!ready.value) {
+			observe()
+			return
+		}
+		if (!hasScroll.value) return
+		updateFixed(anchorTop - scrollValue.value)
+	}
+
+	/** 查询占位节点几何（含位置）后判定；无滚动距离时的唯一判定通道 */
+	const observe = (): Promise<void> => {
+		return getRect('.xq-sticky', instance)
+			.then((rect) => {
+				if (!rect || Array.isArray(rect) || rect.height <= 0) return
+				const box = rect as XqRect
+				placeholderHeight.value = box.height
+				placeholderLeft.value = box.left
+				placeholderWidth.value = box.width
+				anchorTop = box.top + scrollValue.value
+				ready.value = true
+				if (!enabled.value) {
+					unfix()
+					return
+				}
+				// 无 scrollTop 时 box.top 就是当前内容坐标，可直接与吸顶线比较
+				updateFixed(hasScroll.value ? anchorTop - scrollValue.value : box.top)
+			})
+			.catch(() => {})
+	}
+
+	const measure = (): Promise<void> => {
+		return observe()
+	}
+
+	// ---- 无滚动距离时的轮询兜底（App 端需由外部传 scrollTop 才能精确跟随） ----
+	let timer: number | null = null
+
+	const stopPolling = (): void => {
+		if (timer !== null) {
+			clearInterval(timer)
+			timer = null
+		}
+	}
+
+	const startPolling = (): void => {
+		if (timer !== null || hasScroll.value || !enabled.value) return
+		timer = setInterval(() => {
+			observe()
+		}, 200)
+	}
+
+	watch(scrollValue, (value) => {
+		if (hasScroll.value) {
+			// 滚回顶部时占位节点位置即自然位置，顺手校准锚点（应对上方内容增删造成的偏移）
+			if (value <= 0 && !fixed.value) {
+				observe()
+				return
+			}
+			sync()
+		}
+	})
+
+	watch([hasScroll, enabled], () => {
+		if (!enabled.value) unfix()
+		if (hasScroll.value) {
+			stopPolling()
+			sync()
+		} else {
+			startPolling()
+		}
+	})
+
+	watch(
+		() => [props.offsetTop, props.navbar],
+		() => {
+			sync()
+		},
+	)
+
+	onMounted(() => {
+		nextTick(() => {
+			observe()
+			// 首帧布局可能未稳定，稍后再测一次
+			setTimeout(() => {
+				observe()
+				startPolling()
+			}, 50)
+		})
+	})
+
+	onUnmounted(() => {
+		stopPolling()
+	})
+
+	/** 旧版页面转发写法：页面 onPageScroll 中调用；推荐改用 scrollTop 属性 */
+	const touchScroll = (top: number): void => {
+		innerScrollTop.value = top >= 0 ? top : 0
+		sync()
+	}
+
+	defineExpose({ touchScroll, observe, measure })
+</script>
+
+<style lang="scss">
+	.xq-sticky {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+
+	.xq-sticky__inner {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+
+	.xq-sticky__inner--fixed {
+		position: fixed;
+		box-sizing: border-box;
+	}
+</style>

@@ -1,0 +1,339 @@
+<template>
+	<view :class="classes" :style="customStyle">
+		<view
+			class="xq-cell__wrapper"
+			:class="wrapperClasses"
+			:style="wrapperStyle"
+			:hover-class="hoverClassStr"
+			:hover-start-time="20"
+			:hover-stay-time="80"
+			@click="onClick"
+		>
+			<view v-if="$slots.icon || icon" class="xq-cell__icon">
+				<slot name="icon">
+					<xq-icon
+						v-if="icon"
+						:name="icon"
+						:size="iconSize"
+						:custom-style="iconStyleStr"
+						@click.stop="onIconClick"
+					/>
+				</slot>
+			</view>
+			<view :class="bodyClasses">
+				<view v-if="$slots.title || title" class="xq-cell__title-row">
+					<text v-if="required" class="xq-cell__required">*</text>
+					<view class="xq-cell__title-box" :style="titleWidthStyle">
+						<text v-if="$slots.title" class="xq-cell__title"><slot name="title" /></text>
+						<text v-else-if="title" class="xq-cell__title" :style="titleStyleStr">{{ title }}</text>
+					</view>
+				</view>
+				<text
+					v-if="label || $slots.label"
+					class="xq-cell__label"
+					:style="labelStyleStr"
+				><slot name="label">{{ label }}</slot></text>
+			</view>
+			<view v-if="$slots.value || value" class="xq-cell__value-box">
+				<text v-if="$slots.value" class="xq-cell__value"><slot name="value" /></text>
+				<text v-else-if="value" class="xq-cell__value" :style="valueStyleStr">{{ value }}</text>
+			</view>
+			<view v-if="$slots.rightIcon" class="xq-cell__right-icon">
+				<slot name="right-icon" />
+			</view>
+			<view v-if="arrow" :class="arrowClasses" />
+		</view>
+		<view v-if="showBorderBottom" class="xq-cell__border" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, inject, onBeforeUnmount } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import type { XqCellArrow } from './types'
+
+	interface Props {
+		/** title text on the left */
+		title?: string | number
+		/** description below the title */
+		label?: string | number
+		/** content on the right */
+		value?: string | number
+		/** left icon: built-in icon name or image url, rendered by xq-icon */
+		icon?: string
+		/** left icon size in px */
+		iconSize?: string | number
+		/** show right arrow */
+		arrow?: boolean
+		/** right arrow direction */
+		arrowDirection?: XqCellArrow
+		/** show bottom border (hidden on last item when group border is on) */
+		borderBottom?: boolean
+		/** show top border */
+		borderTop?: boolean
+		/** hover feedback class, 'none' to disable */
+		hoverClass?: string
+		/** vertically center content (for multi-line label) */
+		center?: boolean
+		/** show red required asterisk before title */
+		required?: boolean
+		/** title width in px */
+		titleWidth?: string | number
+		/** background color */
+		bgColor?: string
+		/** inline style for title */
+		titleStyle?: string
+		/** inline style for right value */
+		valueStyle?: string
+		/** inline style for label */
+		labelStyle?: string
+		/** inline style for left icon */
+		iconStyle?: string
+		/** class appended to root node */
+		customClass?: string
+		/** inline style appended to root node */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		title: '',
+		label: '',
+		value: '',
+		icon: '',
+		iconSize: 17,
+		arrow: true,
+		arrowDirection: 'right',
+		borderBottom: true,
+		borderTop: false,
+		hoverClass: 'xq-cell--hover',
+		center: false,
+		required: false,
+		titleWidth: '',
+		bgColor: 'transparent',
+		titleStyle: '',
+		valueStyle: '',
+		labelStyle: '',
+		iconStyle: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'click', event: UniPointerEvent): void
+		(e: 'icon-click', event: UniPointerEvent): void
+	}>()
+
+	interface XqCellGroupProvide {
+		border: boolean
+		size: number
+		register: () => number
+		unregister: (uid: number) => void
+		indexOf: (uid: number) => number
+	}
+
+	const group = inject<XqCellGroupProvide | null>('xqCellGroup', null)
+
+	// register into group: index decides "hide bottom border on last item"
+	const uid = group ? group.register() : 0
+	onBeforeUnmount(() => {
+		if (group) {
+			group.unregister(uid)
+		}
+	})
+
+	/** index inside the group (reactive, used by group border policy) */
+	const selfIndex = computed<number>(() => {
+		if (!group) {
+			return 0
+		}
+		return group.indexOf(uid)
+	})
+
+	/**
+	 * bottom border policy: standalone cells follow borderBottom;
+	 * inside a group with border=true the last item hides its bottom
+	 * border (taken over by the group bottom border).
+	 */
+	const showBorderBottom = computed<boolean>(() => {
+		if (!group) {
+			return props.borderBottom
+		}
+		if (group.border) {
+			return props.borderBottom && selfIndex.value < group.size - 1
+		}
+		return props.borderBottom
+	})
+
+	const classes = computed<string>(() => {
+		return ['xq-cell', props.borderTop ? 'xq-cell--border-top' : '', props.customClass]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const bodyClasses = computed<string>(() => {
+		return props.center ? 'xq-cell__body xq-cell__body--center' : 'xq-cell__body'
+	})
+
+	const wrapperClasses = computed<string>(() => {
+		return props.borderTop ? 'xq-cell__wrapper--border-top' : ''
+	})
+
+	const arrowClasses = computed<string>(() => {
+		return ['xq-cell__arrow', `xq-cell__arrow--${props.arrowDirection}`].join(' ')
+	})
+
+	const hoverClassStr = computed<string>(() => props.hoverClass)
+
+	const wrapperStyle = computed<string>(() => {
+		if (props.bgColor && props.bgColor !== 'transparent') {
+			return `background-color: ${props.bgColor};`
+		}
+		return ''
+	})
+
+	const titleWidthStyle = computed<string>(() => {
+		return props.titleWidth !== '' ? `width: ${addUnit(props.titleWidth)};` : ''
+	})
+
+	const titleStyleStr = computed<string>(() => props.titleStyle)
+	const valueStyleStr = computed<string>(() => props.valueStyle)
+	const labelStyleStr = computed<string>(() => props.labelStyle)
+	const iconStyleStr = computed<string>(() => props.iconStyle)
+
+	const onClick = (event: UniPointerEvent) => {
+		emit('click', event)
+	}
+
+	const onIconClick = (event: UniPointerEvent) => {
+		emit('icon-click', event)
+	}
+</script>
+
+<style lang="scss">
+	.xq-cell {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.xq-cell__wrapper {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 12px 16px;
+	}
+
+	.xq-cell--hover {
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.xq-cell__wrapper--border-top {
+		border-top-width: 1px;
+		border-top-style: solid;
+		border-top-color: var(--xq-divider-color, #e4e7ed);
+	}
+
+	.xq-cell__icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-right: 10px;
+	}
+
+	.xq-cell__body {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		flex: 1;
+	}
+
+	.xq-cell__body--center {
+		justify-content: center;
+	}
+
+	.xq-cell__title-row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-cell__required {
+		margin-right: 2px;
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 1.4;
+		color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-cell__title-box {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.xq-cell__title {
+		font-size: var(--xq-font-size-md, 15px);
+		line-height: 1.4;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-cell__label {
+		margin-top: 4px;
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.4;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-cell__value-box {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-left: 12px;
+		/* keep right area from shrinking: long titles wrap instead of squeezing value/slots */
+		flex: none;
+	}
+
+	.xq-cell__value {
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 1.4;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-cell__right-icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-left: 8px;
+	}
+
+	.xq-cell__arrow {
+		width: 8px;
+		height: 8px;
+		margin-left: 8px;
+		border-right-width: 1px;
+		border-right-style: solid;
+		border-right-color: var(--xq-text-color-light, #c0c4cc);
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-text-color-light, #c0c4cc);
+	}
+
+	.xq-cell__arrow--right {
+		transform: rotate(-45deg);
+	}
+
+	.xq-cell__arrow--left {
+		transform: rotate(135deg);
+	}
+
+	.xq-cell__arrow--up {
+		transform: rotate(225deg);
+	}
+
+	.xq-cell__arrow--down {
+		transform: rotate(45deg);
+	}
+
+	.xq-cell__border {
+		height: 1px;
+		margin-left: 16px;
+		background-color: var(--xq-divider-color, #e4e7ed);
+	}
+</style>

@@ -1,0 +1,63 @@
+<template>
+	<view :class="classes" :style="customStyle">
+		<slot />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, provide, ref } from 'vue'
+	import type { ComputedRef } from 'vue'
+
+	interface Props {
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		customClass: '',
+		customStyle: '',
+	})
+
+	/**
+	 * 子按钮位置注册：App 端无后代 / 伪类选择器，由 JS 分配组内位置。
+	 * 子按钮在 setup 阶段同步注册（顺序即插槽顺序），拿到 first / middle / last / single。
+	 */
+	const childUids = ref<number[]>([])
+	let uidSeed = 1
+
+	const register = (): { uid: number; position: ComputedRef<string> } => {
+		const uid = uidSeed++
+		childUids.value.push(uid)
+		const position = computed<string>(() => {
+			const arr = childUids.value
+			const idx = arr.indexOf(uid)
+			if (idx === -1 || arr.length <= 1) return 'single'
+			if (idx === 0) return 'first'
+			if (idx === arr.length - 1) return 'last'
+			return 'middle'
+		})
+		return { uid, position }
+	}
+
+	const unregister = (uid: number): void => {
+		childUids.value = childUids.value.filter((v) => v !== uid)
+	}
+
+	provide('xqButtonGroup', { register, unregister })
+
+	const classes = computed<string>(() => {
+		return ['xq-button-group', props.customClass].filter(Boolean).join(' ')
+	})
+</script>
+
+<style lang="scss">
+	/* 按钮组：子按钮贴合为整体。
+	   圆角与边框的取舍由子按钮注入的 --group-{first|middle|last|single} 修饰符实现。 */
+	.xq-button-group {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+</style>

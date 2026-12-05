@@ -1,0 +1,268 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle" @click="onClick">
+		<!-- 图片始终挂载：loading 只能由 image 的 @load/@error 翻转，若不渲染会永远停在占位态 -->
+		<image
+			v-if="src !== ''"
+			:key="reloadTick"
+			class="xq-image__img"
+			:src="src"
+			:mode="resolvedMode"
+			:lazy-load="lazy"
+			:show-menu-by-longpress="showMenuByLongpress"
+			:style="imgStyle"
+			@load="onLoad"
+			@error="onError"
+		/>
+		<view v-if="loading" class="xq-image__placeholder xq-image__placeholder--overlay" :style="boxStyle">
+			<slot v-if="hasSlot('placeholder')" name="placeholder" />
+			<xq-loading v-else-if="showLoading" type="ring" :size="20" />
+		</view>
+		<view v-else-if="failed" class="xq-image__placeholder" :style="boxStyle">
+			<slot v-if="hasSlot('error')" name="error" />
+			<template v-else>
+				<xq-icon name="image" :size="28" color="var(--xq-text-color-tips, #909399)" />
+				<text v-if="retry" class="xq-image__fail-text">{{ t('failRetryText') }}</text>
+				<text v-else class="xq-image__fail-text">{{ t('failText') }}</text>
+			</template>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref, useSlots } from 'vue'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import type { XqImageFit, XqImagePreviewOptions } from './types'
+
+	defineOptions({ name: 'xq-image' })
+
+	const { t } = useLocale('xqImage')
+
+	/** fit→ uni image mode 映射；scale-down / none 以 contain 近似，fit 为空串时回退原生 mode */
+	const fitToMode = (fit: XqImageFit, mode: string): string => {
+		if (fit === 'fill') return 'scaleToFill'
+		if (fit === 'contain') return 'aspectFit'
+		if (fit === 'cover') return 'aspectFill'
+		if (fit === 'scale-down' || fit === 'scaleDown' || fit === 'none') return 'aspectFit'
+		if (fit !== '') return fit
+		return mode
+	}
+
+	interface Props {
+		/** 图片地址 */
+		src?: string
+		/** 填充模式（优先于 mode；两者同传时 fit 生效） */
+		fit?: XqImageFit
+		/** 填充模式（uni 原生 image mode，fit 为空串时生效） */
+		mode?: string
+		/** 宽度，数字按 px；'100%' 等字符串原样使用 */
+		width?: number | string
+		/** 高度，数字按 px；'auto' 交由内容撑开 */
+		height?: number | string
+		/** 圆角，数字按 px */
+		radius?: number
+		/** 是否显示加载中动画 */
+		showLoading?: boolean
+		/** 加载失败是否显示点击重试 */
+		retry?: boolean
+		/** 是否懒加载（透传原生 lazy-load） */
+		lazy?: boolean
+		/** 长按图片显示识别菜单（透传原生，平台支持有差异） */
+		showMenuByLongpress?: boolean
+		/** 是否开启点击全屏预览（官方 uni.previewImage） */
+		preview?: boolean
+		/** 预览图片列表，优先于 previews */
+		previewSrcList?: string[]
+		/** 预览图片列表，默认 [src] */
+		previews?: string[]
+		/** 初始预览索引；未传时自动取 src 在列表中的位置 */
+		initialIndex?: number
+		/** 预览配置：indicator / loop 仅 App 端生效，longPressActions 仅 App 端 */
+		previewOptions?: XqImagePreviewOptions
+		/** 追加到根节点的类名 */
+		customClass?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		src: '',
+		fit: '',
+		mode: 'aspectFill',
+		width: '100%',
+		height: 200,
+		radius: 0,
+		showLoading: true,
+		retry: true,
+		lazy: false,
+		showMenuByLongpress: false,
+		preview: false,
+		previewSrcList: () => [],
+		previews: () => [],
+		initialIndex: -1,
+		previewOptions: () => ({}) as XqImagePreviewOptions,
+		customClass: '',
+	})
+
+	const emit = defineEmits<{
+		/** 图片开始加载 */
+		(e: 'loading'): void
+		/** 图片加载完成 */
+		(e: 'load', e: Record<string, unknown>): void
+		/** 图片加载完成（loaded 为兼容别名，与 load 同时触发） */
+		(e: 'loaded', e: Record<string, unknown>): void
+		/** 加载失败 */
+		(e: 'error', e: Record<string, unknown>): void
+		/** 预览层打开 */
+		(e: 'show'): void
+		/** 点击（preview=false 时触发） */
+		(e: 'click'): void
+	}>()
+
+	const slots = useSlots()
+
+	/** 插槽存在性（蒸汽模式模板内 $slots 判定不可靠） */
+	const hasSlot = (name: 'placeholder' | 'error'): boolean => {
+		return !!slots[name]
+	}
+
+	const loading = ref(true)
+	const failed = ref(false)
+	/** 重试计数：变化时强制重建 image 节点触发重新加载 */
+	const reloadTick = ref(0)
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-image', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		return `width: ${toSize(props.width)}; border-radius: ${props.radius}px;`
+	})
+
+	const imgStyle = computed<string>(() => {
+		return `width: 100%; height: ${toSize(props.height)}; border-radius: ${props.radius}px;`
+	})
+
+	const boxStyle = computed<string>(() => {
+		return `width: 100%; height: ${toSize(props.height)}; border-radius: ${props.radius}px;`
+	})
+
+	/** fit 优先于 mode；fit 为空串时用原生 mode */
+	const resolvedMode = computed<string>(() => fitToMode(props.fit, props.mode))
+
+	const toSize = (value: number | string): string => {
+		if (typeof value === 'number') return `${value}px`
+		if (value === 'auto') return 'auto'
+		return value
+	}
+
+	const onLoad = (e: Record<string, unknown>): void => {
+		loading.value = false
+		failed.value = false
+		emit('load', e)
+		emit('loaded', e)
+	}
+
+	const onError = (e: Record<string, unknown>): void => {
+		loading.value = false
+		failed.value = true
+		emit('error', e)
+	}
+
+	/** 预览列表：previewSrcList > previews > [src] */
+	const resolvePreviewUrls = (): string[] => {
+		if (props.previewSrcList.length > 0) return props.previewSrcList
+		if (props.previews.length > 0) return props.previews
+		return props.src !== '' ? [props.src] : []
+	}
+
+	/** 初始索引：显式 initialIndex 优先；否则取 src 在列表中的位置；找不到回 0 */
+	const resolveInitialIndex = (urls: string[]): number => {
+		if (props.initialIndex >= 0) return Math.min(props.initialIndex, urls.length - 1)
+		const i = urls.indexOf(props.src)
+		return i >= 0 ? i : 0
+	}
+
+	/** 打开官方预览层：多图必须传 current 索引（App 端仅支持索引值） */
+	const openPreview = (index?: number): void => {
+		const urls = resolvePreviewUrls()
+		if (urls.length === 0) return
+		const current = index !== undefined && index >= 0 ? Math.min(index, urls.length - 1) : resolveInitialIndex(urls)
+		const opt = props.previewOptions
+		const options: PreviewImageOptions = {
+			urls,
+			current,
+			// indicator / loop 仅 App 端生效，其他端忽略
+			indicator: opt.indicator ?? 'default',
+			loop: opt.loop ?? true,
+		}
+		if (opt.longPressActions) {
+			options.longPressActions = opt.longPressActions as unknown as LongPressActionsOptions
+		}
+		uni.previewImage(options)
+		emit('show')
+	}
+
+	const onClick = (): void => {
+		if (failed.value) {
+			if (props.retry) {
+				failed.value = false
+				loading.value = true
+				reloadTick.value++
+				emit('loading')
+			}
+			return
+		}
+		if (props.preview) {
+			openPreview()
+			return
+		}
+		emit('click')
+	}
+
+	/** 手动打开预览 */
+	const showPreview = (index?: number): void => {
+		openPreview(index)
+	}
+
+	/** 关闭预览层（官方 uni.closePreviewImage，仅对官方预览层生效） */
+	const closePreview = (): void => {
+		uni.closePreviewImage({})
+	}
+
+	defineExpose({
+		showPreview,
+		closePreview,
+	})
+</script>
+
+<style lang="scss">
+	.xq-image {
+		position: relative;
+		overflow: hidden;
+	}
+
+	.xq-image__img {
+		width: 100%;
+	}
+
+	.xq-image__placeholder {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	/* 加载态覆盖在 image 之上（image 始终挂载，加载完成后占位层 v-if 移除） */
+	.xq-image__placeholder--overlay {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+	}
+
+	.xq-image__fail-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+		margin-top: 8px;
+	}
+</style>

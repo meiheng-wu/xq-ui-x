@@ -1,0 +1,152 @@
+/*
+ * Xq UI X 主题变量入口。
+ *
+ * 引入方式：在 App.uvue 的 <style lang="scss"> 中
+ *   @import '@/uni_modules/xq-ui/theme/index.scss';
+ *
+ * 结构（全部只用 class / page 选择器，兼容蒸汽模式）：
+ *   1. page            → 默认亮色 + 尺寸 token
+ *   2. 媒体查询 dark    → 暗色（App 端由 uni.setAppTheme 驱动匹配；Web 跟随浏览器）
+ *   3. .xq-theme-xxx   → 每个预设主题一个类块（亮 + 暗），运行时把类打到页面根节点
+ *   4. Web 强制块       → body / uni-page-body 上的 xq-theme-light / xq-theme-dark 用 !important 覆盖
+ *
+ * 约束：
+ *   - 变量值一律是拍平的具体色值，不能再套 var()（App 端限制）
+ *   - 值一律用插值输出，避免编译器改写颜色格式
+ *   - 组件内一律写 var(--xq-xxx, 回退值)
+ */
+
+@import './variables.scss';
+
+/* 把 token map 展开为 --xq-* 自定义属性声明 */
+@mixin xq-theme-vars($map, $important: false) {
+	@each $name, $value in $map {
+		@if $important {
+			--xq-#{$name}: #{$value} !important;
+		} @else {
+			--xq-#{$name}: #{$value};
+		}
+	}
+}
+
+/* 预设主题的亮色 = 默认亮色 + 该主题覆盖项；暗色 = 媒体查询里用默认暗色 */
+@mixin xq-preset-theme($name, $map) {
+	$light: map-merge($xq-light, $map);
+
+	.xq-theme-#{$name} {
+		@include xq-theme-vars($light);
+	}
+
+	@media (prefers-color-scheme: dark) {
+		.xq-theme-#{$name} {
+			@include xq-theme-vars($xq-dark);
+		}
+	}
+}
+
+/* 1 + 2：默认亮色 / 暗色 / 尺寸 */
+page {
+	@include xq-theme-vars($xq-light);
+	@include xq-theme-vars($xq-size);
+}
+
+@media (prefers-color-scheme: dark) {
+	page {
+		@include xq-theme-vars($xq-dark);
+	}
+}
+
+/* 3：预设主题类块 */
+@include xq-preset-theme('xq', ());
+@include xq-preset-theme('purple', $xq-theme-purple);
+@include xq-preset-theme('green', $xq-theme-green);
+@include xq-preset-theme('orange', $xq-theme-orange);
+@include xq-preset-theme('deepblue', $xq-theme-deepblue);
+
+/*
+ * 小程序运行期主题块（light 在预设类块之前、dark 在其后，均不加 !important）。
+ * 小程序没有 Web 的 documentElement，也没有 App 的 setAppTheme，
+ * 手动切主题 / 暗黑（setTheme / setDarkMode）靠页面根节点的类 + 内联变量承载：
+ *   - cssText（useTheme().cssText）内联变量优先级最高，承载预设主题与自定义色板；
+ *   - .xq-theme-mode-light 放在预设类块前：补齐非覆盖 token，不抢预设主题的亮色；
+ *   - .xq-theme-mode-dark 放在预设类块后：手动 / 自动暗黑都压过预设亮色块
+ *     （编译期预设主题的暗色本就是基线暗色，行为一致）。
+ * 级联依据：同为单类选择器，按源码顺序取胜；内联 style 恒胜过类声明。
+ */
+/* #ifdef MP */
+.xq-theme-mode-light {
+	@include xq-theme-vars($xq-light);
+}
+/* #endif */
+
+/* 3：预设主题类块 */
+@include xq-preset-theme('xq', ());
+@include xq-preset-theme('purple', $xq-theme-purple);
+@include xq-preset-theme('green', $xq-theme-green);
+@include xq-preset-theme('orange', $xq-theme-orange);
+@include xq-preset-theme('deepblue', $xq-theme-deepblue);
+
+/* #ifdef MP */
+.xq-theme-mode-dark {
+	@include xq-theme-vars($xq-dark);
+}
+/* #endif */
+
+/* #ifdef WEB */
+/*
+ * Web 端强制主题。编译后 page 变为 body 与 uni-page-body 两个元素，
+ * 类必须打在它们身上；!important 用于同时覆盖亮色默认块与暗色媒体查询块。
+ */
+body.xq-theme-light,
+uni-page-body.xq-theme-light {
+	@include xq-theme-vars($xq-light, $important: true);
+}
+
+body.xq-theme-dark,
+uni-page-body.xq-theme-dark {
+	@include xq-theme-vars($xq-dark, $important: true);
+}
+
+/*
+ * H5 原生 tabBar：框架把配色写成内联样式，且 uni.setTabBarStyle 在
+ * H5 端不生效，必须用 !important 覆盖才能跟随主题。
+ * App.uvue 的样式会被 SFC 编译器打上 data-v 作用域，而框架生成的
+ * tabBar 元素不带该属性，所以这里用 :deep() 把作用域挂在祖先
+ * uni-app[data-v] 上；选中项无独立类名，靠选中图标 *-active 文件名识别。
+ */
+:deep(.uni-tabbar) {
+	background-color: var(--xq-bg-color-white, #ffffff) !important;
+}
+
+:deep(.uni-tabbar-border) {
+	background-color: var(--xq-border-color, #dcdfe6) !important;
+}
+
+:deep(.uni-tabbar__label) {
+	color: var(--xq-text-color-tips, #909399) !important;
+}
+
+:deep(.uni-tabbar__item:has(img[src*='-active']) .uni-tabbar__label) {
+	color: var(--xq-color-primary, #4080ff) !important;
+}
+
+/*
+ * 图标染色（config-provider.tintTabBarIcons）：img 原图被换成透明占位，
+ * 原始 src 作 alpha 遮罩、主题色作背景填进轮廓；遮罩按元素盒裁剪，
+ * img 必须撑满图标位（24px），否则轮廓会被裁掉。
+ */
+:deep(.uni-tabbar__icon img) {
+	width: 100% !important;
+	height: 100% !important;
+}
+/* #endif */
+
+/*
+ * 内置图标字体（xq-icon 的 name 命中内置码点表时使用）。
+ * 字体由 Material Symbols Rounded（Apache-2.0）实例化后子集裁剪而来，
+ * 只声明 font-family + src，满足 HarmonyOS @font-face 的字段限制。
+ */
+@font-face {
+	font-family: 'xq-iconfont';
+	src: url('../static/font/xq-icons.ttf');
+}

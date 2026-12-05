@@ -1,0 +1,510 @@
+<template>
+	<view v-if="visible" :class="rootClasses" :style="rootStyle">
+		<view class="xq-modal__mask" @click="onMaskClick"></view>
+		<view :class="boxClasses" :style="boxStyle">
+			<view v-if="closeable" class="xq-modal__close" @click.stop="onCloseClick">
+				<text class="xq-modal__close-icon">✕</text>
+			</view>
+			<text v-if="titleVisible" :class="titleClasses" :style="titleStyleMerged">{{ titleText }}</text>
+			<view v-if="hasContentSlot" :class="contentClasses" :style="contentStyleMerged">
+				<slot></slot>
+			</view>
+			<text v-else-if="contentText !== ''" :class="contentClasses" :style="contentStyleMerged">{{ contentText }}</text>
+			<view v-if="showFooter" class="xq-modal__footer">
+				<view v-if="showCancelBtn" :class="cancelClasses" :style="cancelStyleMerged" @click.stop="onCancelClick">
+					<text :class="cancelTextClasses" :style="cancelTextStyleMerged">{{ cancelTextValue }}</text>
+				</view>
+				<view v-if="showConfirmBtn" :class="confirmClasses" :style="confirmStyleMerged" @click.stop="onConfirmClick">
+					<slot name="confirm-button">
+						<view v-if="confirmLoading" class="xq-modal__btn-loading"></view>
+						<text :class="confirmTextClasses" :style="confirmTextStyleMerged">{{ confirmTextValue }}</text>
+					</slot>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, onMounted, onUnmounted, ref, useSlots, watch } from 'vue'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { toStyle } from '../../libs/function/styleUtils'
+	import { mitt } from '../../libs/util/emitter'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import { registerModalInstance } from '../../libs/hooks/useModal'
+	import {
+		XQ_MODAL_EVENT_CLEAR_LOADING,
+		XQ_MODAL_EVENT_HIDE,
+		XQ_MODAL_EVENT_SHOW,
+		XQ_MODAL_GLOBAL_EVENT_CLEAR_LOADING,
+		XQ_MODAL_GLOBAL_EVENT_HIDE,
+		XQ_MODAL_GLOBAL_EVENT_SHOW,
+		type XqModalPayload,
+	} from './service'
+
+	defineOptions({ name: 'xq-modal' })
+
+	interface Props {
+		/** 是否显示模态框（v-model），组件式用法入口 */
+		modelValue?: boolean
+		/** 标题；留空取内置 i18n 文案（仅 v-model 模式） */
+		title?: string
+		/** 内容文案；default 插槽存在时被替代 */
+		content?: string
+		/** 弹窗宽度，数字按全局单位补全 */
+		width?: string | number
+		/** 是否显示标题（仅 v-model 模式） */
+		showTitle?: boolean
+		/** 是否显示确认按钮（仅 v-model 模式） */
+		showConfirmButton?: boolean
+		/** 是否显示取消按钮（仅 v-model 模式） */
+		showCancelButton?: boolean
+		/** 确认文案；留空取内置 i18n 文案 */
+		confirmText?: string
+		/** 取消文案；留空取内置 i18n 文案 */
+		cancelText?: string
+		/** 确认按钮颜色 */
+		confirmColor?: string
+		/** 取消按钮颜色 */
+		cancelColor?: string
+		/** 圆角值，数字按全局单位补全 */
+		borderRadius?: string | number
+		/** 标题的样式（键统一连字符或驼峰均可） */
+		titleStyle?: Record<string, string>
+		/** 内容的样式 */
+		contentStyle?: Record<string, string>
+		/** 取消按钮的样式 */
+		cancelStyle?: Record<string, string>
+		/** 确认按钮的样式 */
+		confirmStyle?: Record<string, string>
+		/** 是否开启缩放效果 */
+		zoom?: boolean
+		/** 是否异步关闭，只对确认按钮有效：点击后进入 loading，由调用方控制关闭时机 */
+		asyncClose?: boolean
+		/** 纵向偏移量：正值下移、负值上移（避开键盘时传负值） */
+		marginTop?: string | number
+		/** 点击遮罩是否关闭（maskCloseAble 的兼容别名，传入时优先于 maskClosable） */
+		maskCloseAble?: boolean
+		/** 监听全局事件（useModal 默认发全局事件）；页面级实例传 false 监听页面事件 */
+		global?: boolean
+		/** 层级 */
+		zIndex?: number
+		/** 点击遮罩是否关闭 */
+		maskClosable?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: false,
+		title: '',
+		content: '',
+		width: 300,
+		showTitle: true,
+		showConfirmButton: true,
+		showCancelButton: false,
+		confirmText: '',
+		cancelText: '',
+		confirmColor: '',
+		cancelColor: '',
+		borderRadius: 8,
+		titleStyle: () => ({}),
+		contentStyle: () => ({}),
+		cancelStyle: () => ({}),
+		confirmStyle: () => ({}),
+		zoom: true,
+		asyncClose: false,
+		marginTop: 0,
+		maskCloseAble: undefined,
+		global: false,
+		zIndex: 1100,
+		maskClosable: true,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		/** v-model 同步 */
+		(e: 'update:modelValue', value: boolean): void
+		/** 点击确认 */
+		(e: 'confirm'): void
+		/** 点击取消 */
+		(e: 'cancel'): void
+		/** 关闭（确认/取消/遮罩/关闭图标均触发） */
+		(e: 'close'): void
+	}>()
+
+	const { t } = useLocale('xqModal')
+	const slots = useSlots()
+
+	const busVisible = ref(false)
+	const state = ref<XqModalPayload>({})
+	/** asyncClose 模式下确认按钮进入 loading */
+	const confirmLoading = ref(false)
+
+	/** v-model 受控模式：显示状态由 props 驱动 */
+	const controlled = computed<boolean>(() => props.modelValue === true)
+	const visible = computed<boolean>(() => busVisible.value || controlled.value)
+
+	/** v-model 打开时，把声明式 Props 合成统一的渲染状态 */
+	const stateFromProps = (): XqModalPayload => ({
+		title: props.title !== '' ? props.title : t('title'),
+		content: props.content,
+		showCancel: props.showCancelButton,
+		showConfirm: props.showConfirmButton,
+		confirmText: props.confirmText !== '' ? props.confirmText : undefined,
+		cancelText: props.cancelText !== '' ? props.cancelText : undefined,
+		confirmColor: props.confirmColor !== '' ? props.confirmColor : undefined,
+		cancelColor: props.cancelColor !== '' ? props.cancelColor : undefined,
+		asyncClose: props.asyncClose,
+	})
+
+	watch(
+		() => props.modelValue,
+		(value) => {
+			if (value) {
+				state.value = stateFromProps()
+				confirmLoading.value = false
+			}
+		},
+		{ immediate: true },
+	)
+
+	const suffix = computed<string>(() => (props.global ? 'global' : 'page'))
+	const showEvent = computed<string>(() => (props.global ? XQ_MODAL_GLOBAL_EVENT_SHOW : XQ_MODAL_EVENT_SHOW))
+	const hideEvent = computed<string>(() => (props.global ? XQ_MODAL_GLOBAL_EVENT_HIDE : XQ_MODAL_EVENT_HIDE))
+	const clearLoadingEvent = computed<string>(() =>
+		props.global ? XQ_MODAL_GLOBAL_EVENT_CLEAR_LOADING : XQ_MODAL_EVENT_CLEAR_LOADING,
+	)
+
+	const onShow = (payload: XqModalPayload): void => {
+		state.value = { ...payload }
+		confirmLoading.value = false
+		busVisible.value = true
+	}
+
+	const onHide = (): void => {
+		busVisible.value = false
+		confirmLoading.value = false
+	}
+
+	const onClearLoading = (): void => {
+		confirmLoading.value = false
+	}
+
+	/** 统一收口：确认/取消/遮罩/关闭图标都走这里关闭 */
+	const doHide = (): void => {
+		busVisible.value = false
+		confirmLoading.value = false
+		emit('update:modelValue', false)
+		emit('close')
+	}
+
+	const onConfirmClick = (): void => {
+		if (confirmLoading.value) return
+		emit('confirm')
+		if (state.value.asyncClose === true) {
+			confirmLoading.value = true
+			return
+		}
+		state.value.onConfirm?.()
+		doHide()
+	}
+
+	const onCancelClick = (): void => {
+		emit('cancel')
+		state.value.onCancel?.()
+		doHide()
+	}
+
+	const onCloseClick = (): void => {
+		state.value.onClose?.()
+		doHide()
+	}
+
+	const maskClosableValue = computed<boolean>(() => props.maskCloseAble ?? props.maskClosable)
+
+	const onMaskClick = (): void => {
+		if (maskClosableValue.value) {
+			state.value.onClose?.()
+			doHide()
+		}
+	}
+
+	/** 外部手动清除确认按钮 loading */
+	const clearLoading = (): void => {
+		confirmLoading.value = false
+	}
+
+	defineExpose({ clearLoading })
+
+	let offShow: (() => void) | null = null
+	let offHide: (() => void) | null = null
+	let offClearLoading: (() => void) | null = null
+
+	onMounted(() => {
+		registerModalInstance(1)
+		const bus = mitt()
+		offShow = bus.on(showEvent.value, onShow)
+		offHide = bus.on(hideEvent.value, onHide)
+		offClearLoading = bus.on(clearLoadingEvent.value, onClearLoading)
+	})
+
+	onUnmounted(() => {
+		registerModalInstance(-1)
+		offShow?.()
+		offHide?.()
+		offClearLoading?.()
+		offShow = null
+		offHide = null
+		offClearLoading = null
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-modal', `xq-modal--${suffix.value}`, props.customClass].filter(Boolean).join(' ')
+	})
+
+	const rootStyle = computed<string>(() => `z-index: ${props.zIndex};${props.customStyle ? ' ' + props.customStyle : ''}`)
+
+	const boxClasses = computed<string>(() => {
+		return ['xq-modal__box', props.zoom ? 'xq-modal__box--zoom' : 'xq-modal__box--fade'].filter(Boolean).join(' ')
+	})
+
+	const boxStyle = computed<string>(() => {
+		return toStyle(
+			`width: ${addUnit(props.width)};`,
+			`border-radius: ${addUnit(props.borderRadius)};`,
+			`margin-top: ${addUnit(props.marginTop)};`,
+		)
+	})
+
+	const closeable = computed<boolean>(() => state.value.closeable === true)
+
+	const showCancelBtn = computed<boolean>(() => state.value.showCancel !== false)
+
+	const showConfirmBtn = computed<boolean>(() => state.value.showConfirm !== false)
+
+	const showFooter = computed<boolean>(() => showCancelBtn.value || showConfirmBtn.value)
+
+	const titleText = computed<string>(() => state.value.title ?? '')
+
+	const titleVisible = computed<boolean>(() => {
+		if (!controlled.value && !busVisible.value) return false
+		if (controlled.value && !props.showTitle) return false
+		return titleText.value !== ''
+	})
+
+	const titleClasses = computed<string>(() => 'xq-modal__title')
+
+	const titleStyleMerged = computed<string>(() => toStyle(props.titleStyle))
+
+	const hasContentSlot = computed<boolean>(() => !!slots.default)
+
+	const contentText = computed<string>(() => state.value.content ?? '')
+
+	const contentClasses = computed<string>(() => {
+		const align = state.value.contentAlign ?? 'center'
+		return ['xq-modal__content', `xq-modal__content--${align}`].filter(Boolean).join(' ')
+	})
+
+	const contentStyleMerged = computed<string>(() => toStyle(props.contentStyle))
+
+	const confirmColorValue = computed<string>(() => {
+		const raw = state.value.confirmColor ?? ''
+		return raw === '' ? 'var(--xq-color-primary, #4080ff)' : resolveThemeColor(raw)
+	})
+
+	const cancelColorValue = computed<string>(() => {
+		const raw = state.value.cancelColor ?? ''
+		return raw === '' ? 'var(--xq-text-color-regular, #606266)' : resolveThemeColor(raw)
+	})
+
+	const confirmTypeValue = computed<string>(() => state.value.confirmType ?? 'primary')
+
+	const confirmClasses = computed<string>(() => {
+		return ['xq-modal__btn', 'xq-modal__btn--confirm', `xq-modal__btn--${confirmTypeValue.value}`]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const cancelClasses = computed<string>(() => 'xq-modal__btn xq-modal__btn--cancel')
+
+	const confirmStyleMerged = computed<string>(() =>
+		toStyle(`background-color: ${confirmColorValue.value};`, props.confirmStyle),
+	)
+
+	const cancelStyleMerged = computed<string>(() => toStyle('background-color: transparent;', props.cancelStyle))
+
+	const confirmTextValue = computed<string>(() => state.value.confirmText ?? t('confirmText'))
+
+	const cancelTextValue = computed<string>(() => state.value.cancelText ?? t('cancelText'))
+
+	const confirmTextStyleMerged = computed<string>(() => 'color: #ffffff;')
+
+	const cancelTextStyleMerged = computed<string>(() => `color: ${cancelColorValue.value};`)
+
+	const confirmTextClasses = computed<string>(() => 'xq-modal__btn-text')
+
+	const cancelTextClasses = computed<string>(() => 'xq-modal__btn-text')
+</script>
+
+<style lang="scss">
+	.xq-modal {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.xq-modal__mask {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		background-color: rgba(0, 0, 0, 0.45);
+	}
+
+	.xq-modal__box {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		box-sizing: border-box;
+		padding: 24px 20px 16px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-modal__box--zoom {
+		animation: xq-modal-zoom-in 240ms ease-out forwards;
+	}
+
+	.xq-modal__box--fade {
+		animation: xq-modal-fade-in 240ms ease-out forwards;
+	}
+
+	.xq-modal__close {
+		position: absolute;
+		top: 10px;
+		right: 10px;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 24px;
+		height: 24px;
+	}
+
+	.xq-modal__close-icon {
+		font-size: 14px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-modal__title {
+		font-size: var(--xq-font-size-lg, 16px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+		text-align: center;
+	}
+
+	.xq-modal__content {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color-regular, #606266);
+		margin-top: 10px;
+		/* 弹窗盒 align-items:center 会让不定宽内容收缩为 fit-content，
+		   子元素 width:100% 将循环解析为 0；显式撑满交叉轴提供确定宽度 */
+		align-self: stretch;
+	}
+
+	.xq-modal__content--left {
+		text-align: left;
+	}
+
+	.xq-modal__content--center {
+		text-align: center;
+	}
+
+	.xq-modal__content--right {
+		text-align: right;
+	}
+
+	.xq-modal__footer {
+		display: flex;
+		flex-direction: row;
+		width: 100%;
+		margin-top: 20px;
+	}
+
+	.xq-modal__btn {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex: 1;
+		height: 40px;
+		border-radius: 20px;
+	}
+
+	.xq-modal__btn--cancel {
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		margin-right: 12px;
+	}
+
+	.xq-modal__btn--confirm {
+		/* 类型仅作为语义类名，颜色统一走 confirmStyle */
+	}
+
+	.xq-modal__btn-text {
+		font-size: var(--xq-font-size-base, 14px);
+	}
+
+	.xq-modal__btn-loading {
+		width: 14px;
+		height: 14px;
+		border-width: 2px;
+		border-style: solid;
+		border-color: #ffffff rgba(255, 255, 255, 0.3) rgba(255, 255, 255, 0.3);
+		border-radius: 999px;
+		margin-right: 6px;
+		animation: xq-modal-spin 0.8s linear infinite;
+	}
+
+	@keyframes xq-modal-spin {
+		from {
+			transform: rotate(0deg);
+		}
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+	@keyframes xq-modal-zoom-in {
+		from {
+			transform: scale(0.8);
+			opacity: 0;
+		}
+		to {
+			transform: scale(1);
+			opacity: 1;
+		}
+	}
+
+	@keyframes xq-modal-fade-in {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+</style>

@@ -1,0 +1,55 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle"></view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import { useWindowInfo } from '../../libs/hooks/useWindowInfo'
+
+	defineOptions({ name: 'xq-status-bar' })
+
+	interface Props {
+		/** 背景色，主题色名或色值；为空透明 */
+		bgColor?: string
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		bgColor: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const { statusBarHeight } = useWindowInfo()
+
+	const bgColorValue = computed<string>(() => {
+		if (props.bgColor === '') return 'rgba(0, 0, 0, 0)'
+		return props.bgColor
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-status-bar', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		const styles: string[] = [`height: ${statusBarHeight.value}px;`]
+		if (props.bgColor !== '') {
+			styles.push(`background-color: ${bgColorValue.value};`)
+		}
+		if (props.customStyle !== '') {
+			styles.push(props.customStyle)
+		}
+		return styles.join(' ')
+	})
+</script>
+
+<style lang="scss">
+	.xq-status-bar {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+</style>

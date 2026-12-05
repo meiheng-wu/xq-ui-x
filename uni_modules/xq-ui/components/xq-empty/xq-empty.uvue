@@ -1,0 +1,249 @@
+<template>
+	<view v-if="show" :class="rootClasses" :style="rootStyle">
+		<!-- 图标区：image 插槽 > 图片（image/src） > mode 内置场景图标 -->
+		<slot name="image">
+			<xq-icon
+				v-if="imageValue !== ''"
+				custom-class="xq-empty__image"
+				:name="imageValue"
+				:width="imageWidth"
+				:height="imageHeight"
+				img-mode="aspectFit"
+			/>
+			<xq-icon
+				v-else-if="mode !== ''"
+				:name="modeIconName"
+				:size="iconSize"
+				:color="resolvedIconColor"
+			/>
+		</slot>
+
+		<!-- 主文案：text 为空时回落到 mode 对应内置文案 -->
+		<text v-if="textValue !== ''" :class="textClasses" :style="textStyle">{{ textValue }}</text>
+
+		<!-- 描述区：description 插槽 > description 属性 -->
+		<slot name="description">
+			<text v-if="description !== ''" :class="descClasses" :style="descStyle">{{ description }}</text>
+		</slot>
+
+		<!-- 底部内容：bottom 插槽 > default 插槽 -->
+		<view v-if="hasBottomSlot" :class="bottomClasses">
+			<slot name="bottom"></slot>
+		</view>
+		<view v-else-if="hasDefaultSlot" :class="bottomClasses">
+			<slot></slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, useSlots } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { getUnit, resolveThemeColor } from '../../libs/function/color'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import type { XqEmptyMode, XqEmptyType } from './types'
+
+	defineOptions({ name: 'xq-empty' })
+
+	interface Props {
+		/** 是否显示组件 */
+		show?: boolean
+		/** 预设场景类型；传空串不渲染图标（纯文字模式） */
+		mode?: XqEmptyMode | ''
+		/** 自定义图片地址，优先于 mode */
+		image?: string
+		/** 自定义图片地址（别名），优先于 image */
+		src?: string
+		/** 主文案；留空回落到 mode 对应内置多语言文案 */
+		text?: string
+		/** 描述信息，展示在主文案下方 */
+		description?: string
+		/** 主文案颜色，可传主题色名（primary 等）或任意色值 */
+		color?: string
+		/** 文字 / 图标主题色类型，color / iconColor 未传时生效 */
+		type?: XqEmptyType
+		/** 图标颜色，可传主题色名或任意色值 */
+		iconColor?: string
+		/** 图标大小，数字按全局单位补 px */
+		iconSize?: string | number
+		/** 图片宽度，数字按全局单位补 px；默认取 imageSize */
+		imgWidth?: string | number
+		/** 图片高度，数字按全局单位补 px；默认 auto（按图片比例） */
+		imgHeight?: string | number
+		/** 图片尺寸（宽度），imgWidth 未传时生效 */
+		imageSize?: string | number
+		/** 文字大小，数字按全局单位补 px */
+		fontSize?: string | number
+		/** 组件距离上一个元素的距离，数字按全局单位补 px */
+		marginTop?: string | number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		show: true,
+		mode: 'data',
+		image: '',
+		src: '',
+		text: '',
+		description: '',
+		color: '',
+		type: 'default',
+		iconColor: '',
+		iconSize: 60,
+		imgWidth: '',
+		imgHeight: '',
+		imageSize: '',
+		fontSize: 14,
+		marginTop: 0,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const { t } = useLocale('xqEmpty')
+
+	const slots = useSlots()
+	const hasBottomSlot = computed<boolean>(() => !!slots.bottom)
+	const hasDefaultSlot = computed<boolean>(() => !slots.bottom && !!slots.default)
+
+	/** mode → 内置图标名映射 */
+	const MODE_ICON_MAP: Record<string, string> = {
+		car: 'cart',
+		page: 'file',
+		search: 'search',
+		address: 'location',
+		wifi: 'wifi',
+		order: 'order',
+		coupon: 'coupon',
+		favor: 'heart',
+		permission: 'lock',
+		history: 'clock',
+		news: 'mail',
+		message: 'message',
+		list: 'list',
+		data: 'inbox',
+		network: 'wifi',
+	}
+
+	/** 图片地址：src（别名）优先于 image */
+	const imageValue = computed<string>(() => props.src || props.image)
+
+	/** mode → 图标名；未在映射表内的值原样透传（支持直传内置图标名） */
+	const modeIconName = computed<string>(() => MODE_ICON_MAP[props.mode as string] || (props.mode as string))
+
+	/** 内置文案：mode 对应 i18n；未命中（自定义 mode 串）时回退通用文案而非显示 key */
+	const modeText = computed<string>(() => {
+		if (props.mode === '') return ''
+		const text = t(props.mode as string)
+		return text === (props.mode as string) ? t('data') : text
+	})
+
+	/** 主文案：显式 text 优先 */
+	const textValue = computed<string>(() => (props.text !== '' ? props.text : modeText.value))
+
+	const unit = getUnit()
+
+	/** 图标颜色：iconColor > network 醒目色 > type 主题色 > 提示文字色 */
+	const resolvedIconColor = computed<string>(() => {
+		if (props.iconColor !== '') return resolveThemeColor(props.iconColor)
+		if (props.mode === 'network') return 'var(--xq-color-error, #fa5151)'
+		if (props.type !== 'default') return resolveThemeColor(props.type)
+		return 'var(--xq-text-color-light, #c0c4cc)'
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-empty', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		const list: string[] = []
+		if (props.marginTop !== 0 && props.marginTop !== '0') {
+			const marginTop = addUnit(props.marginTop, unit)
+			if (marginTop !== '') {
+				list.push(`margin-top: ${marginTop}`)
+			}
+		}
+		if (props.customStyle) {
+			list.push(props.customStyle)
+		}
+		return list.join('; ')
+	})
+
+	/** 图片尺寸：imgWidth > imageSize > 默认 120 */
+	const imageWidth = computed<string | number>(() => props.imgWidth || props.imageSize || 120)
+
+	/** 图片高度：imgHeight 优先，缺省 auto（按图片比例） */
+	const imageHeight = computed<string | number>(() => props.imgHeight || 'auto')
+
+	const textClasses = computed<string>(() => {
+		return ['xq-empty__text'].join(' ')
+	})
+
+	/** 文字颜色：color > type 主题色 > 默认内容文字色 */
+	const textStyle = computed<string>(() => {
+		const list: string[] = []
+		const size = addUnit(props.fontSize, unit)
+		if (size !== '') {
+			list.push(`font-size: ${size}`)
+		}
+		if (props.color !== '') {
+			list.push(`color: ${resolveThemeColor(props.color)}`)
+		} else if (props.type !== 'default') {
+			list.push(`color: ${resolveThemeColor(props.type)}`)
+		}
+		return list.join('; ')
+	})
+
+	const descClasses = computed<string>(() => {
+		return ['xq-empty__desc'].join(' ')
+	})
+
+	const descStyle = computed<string>(() => {
+		return props.color !== '' ? `color: ${resolveThemeColor(props.color)}` : ''
+	})
+
+	const bottomClasses = computed<string>(() => {
+		return ['xq-empty__bottom'].join(' ')
+	})
+</script>
+
+<style lang="scss">
+	.xq-empty {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		width: 100%;
+		padding: 32px 16px;
+	}
+
+	.xq-empty__image {
+		margin-bottom: 8px;
+	}
+
+	.xq-empty__text {
+		margin-top: 8px;
+		font-size: 14px;
+		line-height: 1.5;
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.xq-empty__desc {
+		margin-top: 4px;
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.5;
+		color: var(--xq-text-color-tips, #909399);
+		text-align: center;
+	}
+
+	.xq-empty__bottom {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		margin-top: 16px;
+	}
+</style>

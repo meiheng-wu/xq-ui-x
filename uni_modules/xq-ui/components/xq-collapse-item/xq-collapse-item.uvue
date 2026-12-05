@@ -1,0 +1,335 @@
+<template>
+	<view :class="rootClasses" :style="itemStyleStr">
+		<view
+			:class="headClasses"
+			:style="headStyleStr"
+			:hover-class="hoverClassStr"
+			:hover-start-time="20"
+			:hover-stay-time="80"
+			@click="onHeadClick"
+		>
+			<slot v-if="hasTitleAll" name="title-all"></slot>
+			<template v-else>
+				<view
+					v-if="showIconArea && isLeft"
+					class="xq-collapse-item__arrow-box xq-collapse-item__arrow-box--left"
+				>
+					<slot v-if="hasIconSlot" name="icon"></slot>
+					<xq-icon
+						v-else
+						:name="iconName"
+						:size="16"
+						:color="arrowColorStr"
+						:custom-class="arrowClasses"
+					/>
+				</view>
+				<view class="xq-collapse-item__title-wrap" :style="titleWrapStyle">
+					<slot v-if="hasTitle" name="title"></slot>
+					<text v-else :class="titleClasses" :style="titleStyleStr">{{ title }}</text>
+				</view>
+				<view
+					v-if="showIconArea && !isLeft"
+					class="xq-collapse-item__arrow-box xq-collapse-item__arrow-box--right"
+				>
+					<slot v-if="hasIconSlot" name="icon"></slot>
+					<xq-icon
+						v-else
+						:name="iconName"
+						:size="16"
+						:color="arrowColorStr"
+						:custom-class="arrowClasses"
+					/>
+				</view>
+			</template>
+		</view>
+		<view class="xq-collapse-item__body" :style="bodyHeightStyle">
+			<view :id="contentId" class="xq-collapse-item__content" :style="contentStyleStr">
+				<slot></slot>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, inject, nextTick, onBeforeUnmount, onMounted, ref, useSlots, watch } from 'vue'
+	import { guid } from '../../libs/function/guid'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import { getRect } from '../../libs/function/getRect'
+	import { toStyle } from '../../libs/function/styleUtils'
+	import type {
+		XqCollapseAlign,
+		XqCollapseName,
+		XqCollapseProvide,
+		XqCollapseStyleObject,
+	} from '../xq-collapse/types'
+
+	defineOptions({ name: 'xq-collapse-item' })
+
+	interface Props {
+		/** 面板标题 */
+		title?: string
+		/** 唯一标识；不传时按 name > index > 挂载顺序编号取值 */
+		name?: string | number
+		/** 标题对齐方式 */
+		align?: XqCollapseAlign
+		/** 是否禁用（不可展开 / 收起） */
+		disabled?: boolean
+		/** 初始是否展开（仅挂载时生效） */
+		open?: boolean
+		/** 展开且隐藏箭头时叠加到标题上的激活样式对象 */
+		activeStyle?: XqCollapseStyleObject
+		/** 自定义图标名（xq-icon 内置图标名），展开时旋转 180°，优先于内置箭头 */
+		icon?: string
+		/** 事件回调标识：标识哪个面板被点击 */
+		index?: string | number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		title: '',
+		name: '',
+		align: 'left',
+		disabled: false,
+		open: false,
+		activeStyle: () => ({}),
+		icon: '',
+		index: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'change', value: { index: string | number; name: XqCollapseName; show: boolean }): void
+	}>()
+
+	const slots = useSlots()
+	const instance = getCurrentInstance()
+	const collapse = inject<XqCollapseProvide | null>('xqCollapse', null)
+
+	const hasTitle = computed<boolean>(() => !!slots.title)
+	const hasTitleAll = computed<boolean>(() => !!slots['title-all'])
+	const hasIconSlot = computed<boolean>(() => !!slots.icon)
+
+	/** 登记挂载顺序；标识优先级 name > index > 顺序编号 */
+	const orderNo = collapse ? collapse.registerItem() : -1
+	const selfName = computed<XqCollapseName>(() => {
+		if (props.name !== '' && props.name !== undefined) return props.name
+		if (props.index !== '' && props.index !== undefined) return props.index
+		return orderNo
+	})
+
+	const expanded = computed<boolean>(() => {
+		if (!collapse) return false
+		return collapse.expanedNames().includes(selfName.value)
+	})
+
+	/** 容器统一下发的样式配置（provide 为函数式读取，动态变更实时生效） */
+	const headStyleFromParent = computed<XqCollapseStyleObject>(() => collapse?.styleConfig().headStyle ?? {})
+	const bodyStyleFromParent = computed<XqCollapseStyleObject>(() => collapse?.styleConfig().bodyStyle ?? {})
+	const itemStyleFromParent = computed<XqCollapseStyleObject>(() => collapse?.styleConfig().itemStyle ?? {})
+	const hoverClassFromParent = computed<string>(
+		() => collapse?.styleConfig().hoverClass ?? 'xq-collapse-item__head--hover',
+	)
+	const arrowColorRaw = computed<string>(() => collapse?.styleConfig().arrowColor ?? '')
+
+	const arrowColorStr = computed<string>(() => {
+		if (arrowColorRaw.value !== '') return resolveThemeColor(arrowColorRaw.value)
+		return 'var(--xq-text-color-tips, #909399)'
+	})
+
+	const arrowVisible = computed<boolean>(() =>
+		collapse ? collapse.arrow() && !useCustomIcon.value : !useCustomIcon.value,
+	)
+	const isLeft = computed<boolean>(() => (collapse ? collapse.iconPosition() === 'left' : false))
+
+	/** icon 属性 / icon 插槽：存在时替换内置箭头 */
+	const useCustomIcon = computed<boolean>(() => props.icon !== '' || hasIconSlot.value)
+
+	/** 图标区可见：内置箭头（arrow 且无自定义 icon）或自定义 icon 属性 / 插槽 */
+	const showIconArea = computed<boolean>(() => (useCustomIcon.value ? true : arrowVisible.value))
+
+	/** 实际渲染的图标名：自定义 icon 属性优先，否则内置 V 形尖角（chevron）向下 */
+	const iconName = computed<string>(() => (props.icon !== '' ? props.icon : 'expand-more'))
+
+	/** 箭头旋转类：展开时旋转 180° */
+	const arrowClasses = computed<string>(() => {
+		return [
+			'xq-collapse-item__arrow-inner',
+			expanded.value ? 'xq-collapse-item__arrow-inner--open' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-collapse-item', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const headClasses = computed<string>(() => {
+		return ['xq-collapse-item__head', props.disabled ? 'xq-collapse-item__head--disabled' : '']
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	/** 头部样式：容器 headStyle + 激活态（展开且无箭头时叠加 activeStyle） */
+	const headStyleStr = computed<string>(() => {
+		const list: Array<XqCollapseStyleObject | string> = [headStyleFromParent.value]
+		if (expanded.value && !arrowVisible.value) {
+			const active = props.activeStyle
+			if (active && Object.keys(active).length > 0) list.push(active)
+		}
+		return toStyle(...list)
+	})
+
+	/** 面板整体样式：容器 itemStyle + customStyle */
+	const itemStyleStr = computed<string>(() => toStyle(itemStyleFromParent.value, props.customStyle))
+
+	const hoverClassStr = computed<string>(() => (props.disabled ? 'none' : hoverClassFromParent.value))
+
+	const titleWrapStyle = computed<string>(() => `text-align: ${props.align};`)
+
+	const titleClasses = computed<string>(() => {
+		return ['xq-collapse-item__title', props.disabled ? 'xq-collapse-item__title--disabled' : '']
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const titleStyleStr = computed<string>(() => {
+		if (expanded.value && !props.disabled) {
+			return `color: ${resolveThemeColor('primary')};`
+		}
+		return ''
+	})
+
+	// ---------------- 展开高度动画 ----------------
+	const contentId = ref<string>(`xq-collapse-content-${guid(8)}`)
+	const bodyHeight = ref<string>('0')
+
+	/** 测量内容自然高度；取不到时回退 auto（如 jsdom / 内容为空） */
+	const measure = async () => {
+		try {
+			const rect = await getRect(`#${contentId.value}`, instance)
+			const h = Array.isArray(rect) ? rect[0]?.height : rect?.height
+			bodyHeight.value = h && h > 0 ? `${h}px` : 'auto'
+		} catch {
+			bodyHeight.value = 'auto'
+		}
+	}
+
+	watch(
+		expanded,
+		(show) => {
+			if (!show) {
+				bodyHeight.value = '0'
+				return
+			}
+			nextTick(() => {
+				measure()
+			})
+		},
+		{ immediate: true },
+	)
+
+	const bodyHeightStyle = computed<string>(() => `height: ${bodyHeight.value};`)
+
+	const contentStyleStr = computed<string>(() => toStyle(bodyStyleFromParent.value))
+
+	// ---------------- 交互 ----------------
+	const onHeadClick = async () => {
+		if (props.disabled || !collapse) return
+		const before = expanded.value
+		await collapse.toggle(selfName.value)
+		const after = expanded.value
+		if (after !== before) {
+			emit('change', { index: props.index, name: selfName.value, show: after })
+		}
+	}
+
+	onMounted(() => {
+		if (collapse && props.open) {
+			collapse.applyInitialOpen(selfName.value)
+		}
+	})
+
+	onBeforeUnmount(() => {
+		if (collapse) collapse.unregisterItem(orderNo)
+	})
+</script>
+
+<style lang="scss">
+	.xq-collapse-item {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.xq-collapse-item__head {
+		position: relative;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 13px 16px;
+	}
+
+	.xq-collapse-item__head--hover {
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.xq-collapse-item__arrow-box {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.xq-collapse-item__arrow-box--left {
+		margin-right: 8px;
+	}
+
+	.xq-collapse-item__arrow-box--right {
+		margin-left: 8px;
+	}
+
+	.xq-collapse-item__title-wrap {
+		flex: 1;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		overflow: hidden;
+	}
+
+	.xq-collapse-item__title {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-collapse-item__title--disabled {
+		color: var(--xq-text-color-disabled, #c0c4cc);
+	}
+
+	.xq-collapse-item__arrow-inner {
+		transition-property: transform;
+		transition-duration: 0.3s;
+		transition-timing-function: ease;
+	}
+
+	.xq-collapse-item__arrow-inner--open {
+		transform: rotate(180deg);
+	}
+
+	.xq-collapse-item__body {
+		height: 0;
+		overflow: hidden;
+		transition-property: height;
+		transition-duration: 0.3s;
+		transition-timing-function: ease;
+	}
+
+	.xq-collapse-item__content {
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+</style>

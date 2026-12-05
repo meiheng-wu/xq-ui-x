@@ -1,0 +1,251 @@
+<template>
+	<!-- 复用 xq-tooltip 的定位 / 显隐 / 箭头体系：light 主题 + click 触发 + #content 自定义内容 -->
+	<xq-tooltip
+		ref="popperRef"
+		trigger="click"
+		:effect="effect"
+		:placement="placement"
+		:disabled="disabled"
+		:offset="offset"
+		:hide-after="hideAfter"
+		:show-arrow="showArrow"
+		:z-index="zIndex"
+		:popper-class="popperClass"
+		:popper-style="popperStyle"
+		:mask="mask"
+		:custom-class="customClass"
+		:custom-style="customStyle"
+	>
+		<slot />
+		<template #content>
+			<view class="xq-popconfirm__body" :style="bodyStyle">
+				<view class="xq-popconfirm__main">
+					<view v-if="!hideIcon" class="xq-popconfirm__icon">
+						<xq-icon :name="icon" :size="16" :color="iconColor" />
+					</view>
+					<text :class="titleClasses" :style="titleStyle">{{ title }}</text>
+				</view>
+				<view class="xq-popconfirm__actions">
+					<!-- 自定义操作区：通过 ref 调 confirm() / cancel() 收起气泡并派发事件 -->
+					<slot name="actions">
+						<view class="xq-popconfirm__btn xq-popconfirm__btn--cancel">
+							<xq-button
+								size="small"
+								:type="cancelBtnColorType"
+								:text="cancelIsText"
+								:link="cancelIsLink"
+								:text-value="cancelTextValue"
+								@click="onCancel"
+							/>
+						</view>
+						<view class="xq-popconfirm__btn">
+							<xq-button
+								size="small"
+								:type="confirmBtnColorType"
+								:text-value="confirmTextValue"
+								@click="onConfirm"
+							/>
+						</view>
+					</slot>
+				</view>
+			</view>
+		</template>
+	</xq-tooltip>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref } from 'vue'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import type { XqButtonType } from '../xq-button/types'
+	import type {
+		XqPopconfirmButtonType,
+		XqPopconfirmEffect,
+		XqPopconfirmPlacement,
+	} from './types'
+	import type { XqTooltipInstance } from '../xq-tooltip/types'
+
+	defineOptions({ name: 'xq-popconfirm' })
+
+	interface Props {
+		/** 确认提示文字 */
+		title?: string
+		/** 气泡主题：light 浅色（默认）/ dark 深色 */
+		effect?: XqPopconfirmEffect
+		/** 确认按钮文字，留空用内置文案（确定 / Yes） */
+		confirmButtonText?: string
+		/** 取消按钮文字，留空用内置文案（取消 / No） */
+		cancelButtonText?: string
+		/** 确认按钮类型 */
+		confirmButtonType?: XqPopconfirmButtonType
+		/** 取消按钮类型 */
+		cancelButtonType?: XqPopconfirmButtonType
+		/** 自定义图标名称，见 xq-icon 码点表 */
+		icon?: string
+		/** 图标颜色 */
+		iconColor?: string
+		/** 是否隐藏图标 */
+		hideIcon?: boolean
+		/** 隐藏延时（毫秒） */
+		hideAfter?: number
+		/** 弹层宽度（px），最小 150 */
+		width?: string | number
+		/** 弹出位置：[方向]-[对齐位置]，与 xq-tooltip 一致 */
+		placement?: XqPopconfirmPlacement
+		/** 是否禁用 */
+		disabled?: boolean
+		/** 气泡与触发元素的间距 */
+		offset?: number
+		/** 是否显示箭头 */
+		showArrow?: boolean
+		/** 气泡层级 */
+		zIndex?: number
+		/** 自定义气泡类名 */
+		popperClass?: string
+		/** 自定义气泡内联样式 */
+		popperStyle?: string
+		/** 是否显示透明遮罩承接外部点击；留空（null）默认显示 */
+		mask?: boolean | null
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		title: '',
+		effect: 'light',
+		confirmButtonText: '',
+		cancelButtonText: '',
+		confirmButtonType: 'primary',
+		cancelButtonType: 'text',
+		icon: 'help',
+		iconColor: '#f90',
+		hideIcon: false,
+		hideAfter: 200,
+		width: 150,
+		placement: 'top',
+		disabled: false,
+		offset: 12,
+		showArrow: true,
+		zIndex: 1090,
+		popperClass: '',
+		popperStyle: '',
+		mask: null,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'confirm'): void
+		(e: 'cancel'): void
+	}>()
+
+	defineSlots<{
+		default?: () => unknown
+		actions?: () => unknown
+	}>()
+
+	const { t } = useLocale('xqPopconfirm')
+
+	const popperRef = ref<XqTooltipInstance | null>(null)
+
+	/** width 是弹层总宽（最小 150）；气泡内容层自带 6px/8px 内边距，换算成内层宽 */
+	const BUBBLE_MIN_WIDTH = 150
+	const BUBBLE_PADDING_H = 16
+
+	const bodyWidth = computed<string>(() => {
+		const raw = typeof props.width === 'number' ? props.width : parseFloat(props.width)
+		if (isNaN(raw)) return props.width as string
+		const total = Math.max(raw, BUBBLE_MIN_WIDTH)
+		return `${total - BUBBLE_PADDING_H}px`
+	})
+
+	const confirmTextValue = computed<string>(() => (props.confirmButtonText !== '' ? props.confirmButtonText : t('confirmText')))
+	const cancelTextValue = computed<string>(() => (props.cancelButtonText !== '' ? props.cancelButtonText : t('cancelText')))
+
+	/** 颜色类按钮类型直接映射到 xq-button；text / link 弱化类型单独转布尔属性 */
+	const COLOR_TYPES: XqPopconfirmButtonType[] = ['default', 'primary', 'success', 'warning', 'danger', 'info']
+	const toColorType = (value: XqPopconfirmButtonType): XqButtonType =>
+		(COLOR_TYPES.indexOf(value) !== -1 ? value : 'default') as XqButtonType
+
+	const confirmBtnColorType = computed<XqButtonType>(() => toColorType(props.confirmButtonType))
+	const cancelBtnColorType = computed<XqButtonType>(() => toColorType(props.cancelButtonType))
+	const cancelIsText = computed<boolean>(() => props.cancelButtonType === 'text')
+	const cancelIsLink = computed<boolean>(() => props.cancelButtonType === 'link')
+
+	const isDark = computed<boolean>(() => props.effect === 'dark')
+
+	const titleStyle = computed<string>(() => {
+		return `color: ${isDark.value ? '#ffffff' : 'var(--xq-text-color-primary, #303133)'};`
+	})
+
+	const bodyStyle = computed<string>(() => `width: ${bodyWidth.value};`)
+
+	const titleClasses = computed<string>(() => 'xq-popconfirm__title')
+
+	// ---------------- 显隐与事件 ----------------
+
+	const hide = () => {
+		popperRef.value?.hide()
+	}
+
+	/** 确认：派发 confirm 事件并收起气泡 */
+	const confirm = () => {
+		emit('confirm')
+		hide()
+	}
+
+	/** 取消：派发 cancel 事件并收起气泡 */
+	const cancel = () => {
+		emit('cancel')
+		hide()
+	}
+
+	const onConfirm = () => confirm()
+	const onCancel = () => cancel()
+
+	defineExpose({ popperRef, hide, confirm, cancel })
+</script>
+
+<style lang="scss">
+	.xq-popconfirm__body {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.xq-popconfirm__main {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-popconfirm__icon {
+		display: flex;
+		flex-direction: row;
+		margin-right: 8px;
+	}
+
+	.xq-popconfirm__title {
+		flex: 1;
+		font-size: 14px;
+		font-weight: 600;
+		line-height: 22px;
+	}
+
+	.xq-popconfirm__actions {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-end;
+		margin-top: 10px;
+	}
+
+	.xq-popconfirm__btn {
+		display: flex;
+		flex-direction: row;
+	}
+
+	.xq-popconfirm__btn--cancel {
+		margin-right: 12px;
+	}
+</style>

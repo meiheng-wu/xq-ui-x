@@ -1,0 +1,447 @@
+<template>
+	<view :class="rootClasses" @click="open">
+		<view class="xq-calendar__field">
+			<text v-if="displayText !== ''" class="xq-calendar__text">{{ displayText }}</text>
+			<text v-else class="xq-calendar__text xq-calendar__text--placeholder">{{ placeholder }}</text>
+			<text class="xq-calendar__arrow">▾</text>
+		</view>
+
+		<xq-popup :show="visible" position="bottom" :safe-area-inset-bottom="true" @update:show="onPopupShow">
+			<view class="xq-calendar__panel">
+				<view class="xq-calendar__toolbar">
+					<text class="xq-calendar__cancel" @click.stop="onCancel">{{ cancelText }}</text>
+					<text class="xq-calendar__title">{{ title }}</text>
+					<text class="xq-calendar__confirm" @click.stop="onConfirm">{{ confirmText }}</text>
+				</view>
+
+				<view class="xq-calendar__month-bar">
+					<text class="xq-calendar__month-btn" @click.stop="onPrevMonth">‹</text>
+					<text class="xq-calendar__month-text">{{ monthLabel }}</text>
+					<text class="xq-calendar__month-btn" @click.stop="onNextMonth">›</text>
+				</view>
+
+				<view class="xq-calendar__week-header">
+					<text v-for="w in weekLabels" :key="w" class="xq-calendar__week-label">{{ w }}</text>
+				</view>
+
+				<view class="xq-calendar__grid">
+					<view v-for="(cell, index) in cells" :key="index" :class="cellClasses(cell)" :style="cellStyle(cell)" @click.stop="onSelect(cell)">
+						<text :class="dayTextClasses(cell)">{{ cell.day }}</text>
+					</view>
+				</view>
+			</view>
+		</xq-popup>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref } from 'vue'
+	import { useFormInject } from '../../libs/hooks/useFormInject'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import type { XqCalendarConfirm, XqCalendarDate } from './types'
+
+	defineOptions({ name: 'xq-calendar' })
+
+	const { t } = useLocale('xqCalendar')
+
+	interface Props {
+		/** 当前选中日期，格式 YYYY-MM-DD，空为未选择 */
+		modelValue?: string
+		/** 未选择时的占位文字 */
+		placeholder?: string
+		/** 弹层标题 */
+		title?: string
+		/** 取消按钮文字 */
+		cancelText?: string
+		/** 确认按钮文字 */
+		confirmText?: string
+		/** 星期表头文案，从周一开始 */
+		weekLabels?: string[]
+		/** 是否禁用 */
+		disabled?: boolean
+		/** 可选最小日期，格式 YYYY-MM-DD */
+		minDate?: string
+		/** 可选最大日期，格式 YYYY-MM-DD */
+		maxDate?: string
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: '',
+		placeholder: '',
+		title: '',
+		cancelText: '',
+		confirmText: '',
+		weekLabels: () => [],
+		disabled: false,
+		minDate: '',
+		maxDate: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: string): void
+		(e: 'change', value: string): void
+		(e: 'confirm', result: XqCalendarConfirm): void
+		(e: 'cancel'): void
+		(e: 'open'): void
+		(e: 'close'): void
+	}>()
+
+	/** 表单上下文：disabled 继承 / change 触发校验（不在 form-item 内时无影响） */
+	const { disabled: formDisabled, notifyChange } = useFormInject()
+
+	/** 生效禁用态：自身 prop 或继承自 form */
+	const isDisabled = computed<boolean>(() => props.disabled || formDisabled.value === true)
+
+	/** 星期表头：传入则原样使用，否则取内置文案（从周一开始） */
+	const weekLabels = computed<string[]>(() =>
+		props.weekLabels.length > 0
+			? props.weekLabels
+			: [t('mon'), t('tue'), t('wed'), t('thu'), t('fri'), t('sat'), t('sun')],
+	)
+
+	/** 内置文案：props 非空时优先 */
+	const placeholder = computed<string>(() => (props.placeholder !== '' ? props.placeholder : t('placeholder')))
+	const title = computed<string>(() => (props.title !== '' ? props.title : t('title')))
+	const cancelText = computed<string>(() => (props.cancelText !== '' ? props.cancelText : t('cancelText')))
+	const confirmText = computed<string>(() => (props.confirmText !== '' ? props.confirmText : t('confirmText')))
+
+	const visible = ref(false)
+	/** 弹层展示的年月（1-12） */
+	const viewYear = ref(0)
+	const viewMonth = ref(0)
+	/** 弹层内临时选中日期 */
+	const tempDate = ref('')
+
+	const todayLabel = computed<string>(() => {
+		const now = new Date()
+		return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+	})
+
+	const pad = (n: number): string => (n < 10 ? `0${n}` : String(n))
+
+	const displayText = computed<string>(() => props.modelValue)
+
+	const monthLabel = computed<string>(() => {
+		const y = t('year')
+		const m = t('month')
+		return y === '' || m === '' ? `${viewYear.value}/${pad(viewMonth.value)}` : `${viewYear.value} ${y} ${viewMonth.value} ${m}`
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-calendar', isDisabled.value ? 'xq-calendar--disabled' : '', props.customClass]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const cellClasses = (cell: XqCalendarDate): string => {
+		return [
+			'xq-calendar__cell',
+			cell.isSelected ? 'xq-calendar__cell--selected' : '',
+			cell.isToday && !cell.isSelected ? 'xq-calendar__cell--today' : '',
+			!cell.isCurrentMonth ? 'xq-calendar__cell--outside' : '',
+			isDisabledDate(cell) ? 'xq-calendar__cell--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const cellStyle = (cell: XqCalendarDate): string => {
+		return cell.isSelected ? 'background-color: var(--xq-color-primary, #4080ff);' : ''
+	}
+
+	const dayTextClasses = (cell: XqCalendarDate): string => {
+		return [
+			'xq-calendar__day-text',
+			cell.isSelected ? 'xq-calendar__day-text--selected' : '',
+			!cell.isCurrentMonth ? 'xq-calendar__day-text--outside' : '',
+			isDisabledDate(cell) ? 'xq-calendar__day-text--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const isDisabledDate = (cell: XqCalendarDate): boolean => {
+		if (props.minDate !== '' && cell.date < props.minDate) return true
+		if (props.maxDate !== '' && cell.date > props.maxDate) return true
+		return false
+	}
+
+	/** 生成 viewYear/viewMonth 的 6 行日期矩阵（含前后月补位） */
+	const cells = computed<XqCalendarDate[]>(() => {
+		const y = viewYear.value
+		const m = viewMonth.value
+		const firstDay = new Date(y, m - 1, 1)
+		// 周一为第一列：getDay() 周日为 0，转换为周一为 0
+		const firstWeekday = (firstDay.getDay() + 6) % 7
+		const list: XqCalendarDate[] = []
+		const start = new Date(y, m - 1, 1 - firstWeekday)
+		for (let i = 0; i < 42; i++) {
+			const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
+			const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+			list.push({
+				date,
+				day: d.getDate(),
+				weekday: d.getDay(),
+				isCurrentMonth: d.getMonth() + 1 === m,
+				isToday: date === todayLabel.value,
+				isSelected: date === tempDate.value,
+			})
+		}
+		return list
+	})
+
+	const open = () => {
+		if (isDisabled.value) return
+		const base = props.modelValue !== '' ? props.modelValue : todayLabel.value
+		const [y, m] = base.split('-')
+		viewYear.value = Number(y)
+		viewMonth.value = Number(m)
+		tempDate.value = props.modelValue
+		visible.value = true
+		emit('open')
+	}
+
+	const onPopupShow = (value: boolean) => {
+		if (value) return
+		visible.value = false
+		emit('close')
+	}
+
+	const onPrevMonth = () => {
+		if (viewMonth.value === 1) {
+			viewYear.value -= 1
+			viewMonth.value = 12
+		} else {
+			viewMonth.value -= 1
+		}
+	}
+
+	const onNextMonth = () => {
+		if (viewMonth.value === 12) {
+			viewYear.value += 1
+			viewMonth.value = 1
+		} else {
+			viewMonth.value += 1
+		}
+	}
+
+	const onSelect = (cell: XqCalendarDate) => {
+		if (isDisabledDate(cell)) return
+		tempDate.value = cell.date
+		if (!cell.isCurrentMonth) {
+			const [y, m] = cell.date.split('-')
+			viewYear.value = Number(y)
+			viewMonth.value = Number(m)
+		}
+	}
+
+	const onConfirm = () => {
+		if (tempDate.value === '') return
+		emit('update:modelValue', tempDate.value)
+		emit('change', tempDate.value)
+		notifyChange()
+		emit('confirm', { date: tempDate.value })
+		visible.value = false
+	}
+
+	const onCancel = () => {
+		emit('cancel')
+		visible.value = false
+	}
+
+	/** 外部可通过 ref 调用：open / close（close 等价于取消） */
+	defineExpose({
+		open,
+		close: onCancel,
+	})
+
+</script>
+
+<style lang="scss">
+	.xq-calendar {
+		display: flex;
+		flex-direction: row;
+		width: 100%;
+	}
+
+	.xq-calendar--disabled {
+		opacity: 0.5;
+	}
+
+	.xq-calendar__field {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		width: 100%;
+		height: 40px;
+		padding-left: 12px;
+		padding-right: 12px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-calendar__text {
+		flex: 1;
+		min-width: 0;
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-calendar__text--placeholder {
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-calendar__arrow {
+		margin-left: 8px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-calendar__panel {
+		display: flex;
+		flex-direction: column;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-calendar__toolbar {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		height: 48px;
+		padding-left: 16px;
+		padding-right: 16px;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.xq-calendar__cancel {
+		width: 52px;
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-calendar__title {
+		flex: 1;
+		min-width: 0;
+		text-align: center;
+		font-size: var(--xq-font-size-md, 15px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-calendar__confirm {
+		width: 52px;
+		text-align: right;
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-calendar__month-bar {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		height: 44px;
+	}
+
+	.xq-calendar__month-btn {
+		width: 44px;
+		text-align: center;
+		font-size: var(--xq-font-size-xl, 18px);
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.xq-calendar__month-text {
+		min-width: 120px;
+		text-align: center;
+		font-size: var(--xq-font-size-base, 14px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-calendar__week-header {
+		display: flex;
+		flex-direction: row;
+		height: 32px;
+		padding-left: 8px;
+		padding-right: 8px;
+	}
+
+	.xq-calendar__week-label {
+		flex: 1;
+		text-align: center;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-calendar__grid {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		padding-left: 8px;
+		padding-right: 8px;
+		padding-bottom: 16px;
+	}
+
+	.xq-calendar__cell {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		width: 14.28%;
+		height: 40px;
+		padding: 2px;
+	}
+
+	.xq-calendar__cell--today {
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-color-primary, #4080ff);
+		border-radius: var(--xq-border-radius-round, 999px);
+	}
+
+	.xq-calendar__cell--outside {
+		opacity: 0.4;
+	}
+
+	.xq-calendar__cell--disabled {
+		opacity: 0.3;
+	}
+
+	.xq-calendar__day-text {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 32px;
+		height: 32px;
+		border-radius: var(--xq-border-radius-round, 999px);
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-calendar__day-text--selected {
+		color: var(--xq-bg-color-white, #ffffff);
+		font-weight: bold;
+	}
+
+	.xq-calendar__day-text--outside {
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-calendar__day-text--disabled {
+		color: var(--xq-text-color-tips, #909399);
+	}
+</style>

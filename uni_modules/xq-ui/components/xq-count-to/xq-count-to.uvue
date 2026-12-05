@@ -1,0 +1,150 @@
+<template>
+	<text :class="rootClasses" :style="textStyle">{{ display }}</text>
+</template>
+
+<script setup lang="ts">
+	import { computed, onMounted, ref, watch } from 'vue'
+
+	defineOptions({ name: 'xq-count-to' })
+
+	interface Props {
+		/** 目标数值 */
+		value?: number
+		/** 动画时长毫秒 */
+		duration?: number
+		/** 小数位数 */
+		decimals?: number
+		/** 千分位分隔 */
+		thousands?: boolean
+		/** 前缀符号 */
+		prefix?: string
+		/** 后缀单位 */
+		suffix?: string
+		/** 文字颜色，主题色名或色值 */
+		color?: string
+		/** 字号，数字按 px */
+		fontSize?: string | number
+		/** 是否加粗 */
+		bold?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		value: 0,
+		duration: 1500,
+		decimals: 0,
+		thousands: false,
+		prefix: '',
+		suffix: '',
+		color: '',
+		fontSize: 'inherit',
+		bold: false,
+		customClass: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'finish'): void
+	}>()
+
+	const current = ref(0)
+	let rafId: number | null = null
+
+	const formatNumber = (n: number): string => {
+		const fixed = n.toFixed(props.decimals)
+		if (!props.thousands) return fixed
+		const [intPart, decPart] = fixed.split('.')
+		const withSep = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+		return decPart !== undefined ? `${withSep}.${decPart}` : withSep
+	}
+
+	const display = computed<string>(() => {
+		return `${props.prefix}${formatNumber(current.value)}${props.suffix}`
+	})
+
+	const animateTo = (target: number) => {
+		if (rafId !== null) return
+		const from = current.value
+		const startAt = Date.now()
+		const step = () => {
+			const elapsed = Date.now() - startAt
+			const progress = Math.min(1, elapsed / props.duration)
+			// easeOutCubic 缓动
+			const eased = 1 - Math.pow(1 - progress, 3)
+			current.value = from + (target - from) * eased
+			if (progress < 1) {
+				rafId = requestAnimationFrame(step)
+			} else {
+				rafId = null
+				current.value = target
+				emit('finish')
+			}
+		}
+		rafId = requestAnimationFrame(step)
+	}
+
+	watch(
+		() => props.value,
+		(newValue) => {
+			animateTo(newValue)
+		},
+	)
+
+	onMounted(() => {
+		animateTo(props.value)
+	})
+
+	const toSize = (value: string | number): string => {
+		if (typeof value === 'number') return `${value}px`
+		return value
+	}
+
+	const textStyle = computed<string>(() => {
+		const styles: string[] = [`font-size: ${toSize(props.fontSize)};`]
+		if (props.color !== '') {
+			styles.push(`color: ${props.color};`)
+		}
+		if (props.bold) {
+			styles.push('font-weight: bold;')
+		}
+		return styles.join(' ')
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-count-to', props.customClass].filter(Boolean).join(' ')
+	})
+
+	/** 取消进行中的动画（小程序端无 rAF 时为空操作） */
+	const cancelAnim = (): void => {
+		if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+			cancelAnimationFrame(rafId)
+		}
+		rafId = null
+	}
+
+	/** 外部可通过 ref 调用 */
+	defineExpose({
+		/** 从当前值重新滚动到目标值 */
+		start: () => {
+			cancelAnim()
+			animateTo(props.value)
+		},
+		/** 暂停在当前值 */
+		pause: cancelAnim,
+		/** 立即跳到目标值（不播动画） */
+		reset: () => {
+			cancelAnim()
+			current.value = props.value
+		},
+		/** 暂停后从当前值继续滚到目标值 */
+		resume: () => animateTo(props.value),
+	})
+
+</script>
+
+<style lang="scss">
+	.xq-count-to {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+</style>

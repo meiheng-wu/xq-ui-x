@@ -1,0 +1,527 @@
+<template>
+	<!-- inline 模式：不进浮层，直接嵌入页面流（配合 v-model=false 使用，无需工具栏关闭动作） -->
+	<view v-if="inline" :class="panelClasses" :style="panelStyle">
+		<view :class="toolbarClasses" :style="toolbarStyle">
+			<text class="xq-picker__btn xq-picker__cancel" :style="cancelStyle" @click="onCancel">{{ cancelDisplayText }}</text>
+			<view class="xq-picker__title-box">
+				<slot name="title">
+					<text class="xq-picker__title" :style="titleStyle">{{ title }}</text>
+				</slot>
+			</view>
+			<text class="xq-picker__btn xq-picker__confirm" :style="confirmStyle" @click="onConfirm">{{ confirmDisplayText }}</text>
+		</view>
+
+		<view class="xq-picker__body" :style="bodyStyle">
+			<picker-view
+				v-if="normalizedColumns.length > 0"
+				class="xq-picker__view"
+				:value="valueArr"
+				:indicator-style="computedIndicatorStyle"
+				indicator-class="xq-picker__indicator"
+				mask-class="xq-picker__mask"
+				@change="onChange"
+			>
+				<picker-view-column v-for="(column, cIdx) in viewColumns" :key="cIdx">
+					<view v-for="(item, oIdx) in column" :key="oIdx" class="xq-picker__column-item" :style="columnItemStyle">
+						<text class="xq-picker__item-text" :style="itemTextStyle">{{ item.text }}</text>
+					</view>
+				</picker-view-column>
+			</picker-view>
+			<view v-else class="xq-picker__empty">
+				<text class="xq-picker__empty-text">{{ emptyDisplayText }}</text>
+			</view>
+		</view>
+	</view>
+
+	<xq-popup v-else
+		:show="visible"
+		mode="bottom"
+		:mask-close-able="maskCloseAble"
+		:safe-area-inset-bottom="safeAreaInsetBottom"
+		:z-index="zIndex"
+		@update:show="onPopupShow"
+	>
+		<view :class="panelClasses" :style="panelStyle">
+			<view :class="toolbarClasses" :style="toolbarStyle">
+				<text class="xq-picker__btn xq-picker__cancel" :style="cancelStyle" @click="onCancel">{{ cancelDisplayText }}</text>
+				<view class="xq-picker__title-box">
+					<slot name="title">
+						<text class="xq-picker__title" :style="titleStyle">{{ title }}</text>
+					</slot>
+				</view>
+				<text class="xq-picker__btn xq-picker__confirm" :style="confirmStyle" @click="onConfirm">{{ confirmDisplayText }}</text>
+			</view>
+
+			<view class="xq-picker__body" :style="bodyStyle">
+				<picker-view
+					v-if="normalizedColumns.length > 0"
+					class="xq-picker__view"
+					:value="valueArr"
+					:indicator-style="computedIndicatorStyle"
+					indicator-class="xq-picker__indicator"
+					mask-class="xq-picker__mask"
+					@change="onChange"
+				>
+					<picker-view-column v-for="(column, cIdx) in viewColumns" :key="cIdx">
+						<view v-for="(item, oIdx) in column" :key="oIdx" class="xq-picker__column-item" :style="columnItemStyle">
+							<text class="xq-picker__item-text" :style="itemTextStyle">{{ item.text }}</text>
+						</view>
+					</picker-view-column>
+				</picker-view>
+				<view v-else class="xq-picker__empty">
+					<text class="xq-picker__empty-text">{{ emptyDisplayText }}</text>
+				</view>
+			</view>
+		</view>
+	</xq-popup>
+</template>
+
+<script setup lang="ts">
+	import { computed, onMounted, ref, watch } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { toStyle } from '../../libs/function/styleUtils'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import type { XqPickerColumnChangeEvent, XqPickerConfirm, XqPickerFieldNames, XqPickerItemAlign, XqPickerMode, XqPickerOption } from './types'
+
+	defineOptions({ name: 'xq-picker' })
+
+	interface Props {
+		/** 是否直接嵌入页面流（inline 模式），不再弹层展示 */
+		inline?: boolean
+		/** v-model：控制弹出与收起（inline 模式下不生效） */
+		modelValue?: boolean
+		/** 列数据，全部由外部传入：selector 传 [[a,b,c]]；multiSelector 传 [[a,b],[c,d]]；cascade 传 [[根节点]]，通过 children 展开联动 */
+		columns?: XqPickerOption[][]
+		/** 字段映射：后端数据键名非 { text, value, children } 时直接配置，无需自行转换；如 { text: 'label', value: 'id', children: 'child' } */
+		fieldNames?: XqPickerFieldNames
+		/** 模式：selector-单列，multiSelector-多列独立，cascade-级联联动 */
+		mode?: XqPickerMode
+		/** 默认选中的下标，长度需与列数匹配，否则按 0 起算 */
+		defaultIndex?: number[]
+		/** 顶部标题，可用 title 插槽完全自定义 */
+		title?: string
+		/** 取消按钮文字，为空使用内置文案 */
+		cancelText?: string
+		/** 确认按钮文字，为空使用内置文案 */
+		confirmText?: string
+		/** 取消按钮颜色 */
+		cancelColor?: string
+		/** 确认按钮颜色 */
+		confirmColor?: string
+		/** 标题颜色 */
+		titleColor?: string
+		/** 每行（选项）文字水平对齐方式，默认居中 */
+		itemAlign?: XqPickerItemAlign
+		/** 选项文字颜色，留空走主题 */
+		itemColor?: string
+		/** 选项文字大小，数字按 px；0 跟随默认字号 */
+		itemFontSize?: string | number
+		/** 每行（选项）高度，数字按 px */
+		itemHeight?: number
+		/** 可见行数，滚轮区高度 = itemHeight × visibleCount */
+		visibleCount?: number
+		/** 列表为空时的提示，为空使用内置文案 */
+		emptyText?: string
+		/** 是否允许点击遮罩关闭 */
+		maskCloseAble?: boolean
+		/** 是否开启底部安全区适配 */
+		safeAreaInsetBottom?: boolean
+		/** 弹出层 z-index；留空回退全局 popup 层级 */
+		zIndex?: string | number
+		/** 追加到面板根节点的类名 */
+		customClass?: string
+		/** 追加到面板根节点的内联样式（键统一连字符） */
+		customStyle?: string
+		/** 追加到工具栏的类名 */
+		toolbarCustomClass?: string
+		/** 追加到工具栏的内联样式（键统一连字符） */
+		toolbarCustomStyle?: string
+		/** 滚轮区自定义样式（键统一连字符） */
+		viewCustomStyle?: string
+		/** 每行文字自定义样式（键统一连字符），优先级最高 */
+		itemCustomStyle?: string
+		/** 指示器（选中框）自定义样式（键统一连字符） */
+		indicatorCustomStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		inline: false,
+		modelValue: false,
+		columns: () => [] as XqPickerOption[][],
+		fieldNames: () => ({}),
+		mode: 'selector',
+		defaultIndex: () => [] as number[],
+		title: '',
+		cancelText: '',
+		confirmText: '',
+		cancelColor: '',
+		confirmColor: '',
+		titleColor: '',
+		itemAlign: 'center',
+		itemColor: '',
+		itemFontSize: 0,
+		itemHeight: 40,
+		visibleCount: 5,
+		emptyText: '',
+		maskCloseAble: true,
+		safeAreaInsetBottom: true,
+		zIndex: '',
+		customClass: '',
+		customStyle: '',
+		toolbarCustomClass: '',
+		toolbarCustomStyle: '',
+		viewCustomStyle: '',
+		itemCustomStyle: '',
+		indicatorCustomStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: boolean): void
+		(e: 'confirm', result: XqPickerConfirm): void
+		/** 滚轮滚动变化；cascade 模式联动后只回传已稳定的列 */
+		(e: 'change', result: XqPickerColumnChangeEvent): void
+		(e: 'cancel'): void
+	}>()
+
+	const { t } = useLocale('xqPicker')
+
+	// ---------------- 内置文案 ----------------
+
+	const cancelDisplayText = computed<string>(() => (props.cancelText !== '' ? props.cancelText : t('cancelText')))
+	const confirmDisplayText = computed<string>(() => (props.confirmText !== '' ? props.confirmText : t('confirmText')))
+	const emptyDisplayText = computed<string>(() => (props.emptyText !== '' ? props.emptyText : t('emptyText')))
+
+	// ---------------- 显隐 ----------------
+
+	const visible = computed<boolean>({
+		get: () => props.modelValue,
+		set: (val: boolean) => emit('update:modelValue', val),
+	})
+
+	watch(
+		() => props.modelValue,
+		(open) => {
+			if (open) init()
+		},
+	)
+
+	// inline 模式无打开动作，挂载时即按 defaultIndex 定位
+	onMounted(() => {
+		if (props.inline) init()
+	})
+
+	// ---------------- 字段映射与数据归一化 ----------------
+
+	/** 解析后的字段名映射：fieldNames 未配置的键回退默认名 text / value / children，不传 prop 全走默认 */
+	const fieldKeys = computed<{ text: string; value: string; children: string }>(() => {
+		const map = props.fieldNames ?? {}
+		return {
+			text: map.text !== undefined && map.text !== '' ? map.text : 'text',
+			value: map.value !== undefined && map.value !== '' ? map.value : 'value',
+			children: map.children !== undefined && map.children !== '' ? map.children : 'children',
+		}
+	})
+
+	/** 单个选项归一化：按 fieldKeys 取值（即 item[map.text] 等），value 缺省回退 text，原始对象挂 raw，children 递归归一化 */
+	const normalizeOption = (item: unknown): XqPickerOption => {
+		const option: XqPickerOption = { text: '', raw: item }
+		if (item === undefined || item === null || typeof item !== 'object') return option
+		const record = item as Record<string, unknown>
+		const keys = fieldKeys.value
+		const rawText = record[keys.text]
+		option.text = rawText === undefined || rawText === null ? '' : String(rawText)
+		const rawValue = record[keys.value]
+		option.value = typeof rawValue === 'string' || typeof rawValue === 'number' ? rawValue : option.text
+		const rawChildren = record[keys.children]
+		if (Array.isArray(rawChildren) && rawChildren.length > 0) {
+			const children: XqPickerOption[] = []
+			;(rawChildren as unknown[]).forEach((child) => {
+				children.push(normalizeOption(child))
+			})
+			option.children = children
+		}
+		return option
+	}
+
+	/** 归一化后的列数据（cascade 兼容 [[根节点]] / [{根节点}] 两种传法）：组件内部统一消费这份数据 */
+	const normalizedColumns = computed<XqPickerOption[][]>(() => {
+		if (props.mode === 'cascade') {
+			const first = props.columns[0] as unknown as XqPickerOption | undefined
+			const root: unknown[] =
+				first !== undefined && first.text !== undefined
+					? ((props.columns as unknown) as unknown[])
+					: ((props.columns[0] as unknown) as unknown[])
+			const result: XqPickerOption[][] = []
+			result.push(root.map((item) => normalizeOption(item)))
+			return result
+		}
+		return props.columns.map((column) => (column === undefined || column === null ? [] : column.map((item) => normalizeOption(item))))
+	})
+
+	// ---------------- 选中状态 ----------------
+
+	/** picker-view 的选中下标数组 */
+	const valueArr = ref<number[]>([])
+
+	/** 越界下标收敛到有效范围 */
+	const normalizeIndex = (index: number, length: number): number => {
+		if (length <= 0) return 0
+		if (index < 0) return 0
+		if (index >= length) return length - 1
+		return index
+	}
+
+	/** cascade 根级选项（归一化后）：兼容 [[根节点]] 与省写一层 [{根节点}] 两种传法 */
+	const cascadeRoot = computed<XqPickerOption[]>(() => normalizedColumns.value[0] ?? [])
+
+	/**
+	 * cascade 模式下取第 depth 列的选项列表（由前 depth 个下标的路径逐级展开）。
+	 * 路径中断（无 children）返回空数组；非 cascade 恒为空数组。
+	 */
+	const cascadeLevel = (indices: number[], depth: number): XqPickerOption[] => {
+		if (props.mode !== 'cascade' || depth < 0) return []
+		let level: XqPickerOption[] = cascadeRoot.value
+		for (let i = 0; i < depth; i++) {
+			const item = level[indices[i]]
+			if (item === undefined) return []
+			if (item.children === undefined || item.children.length === 0) return []
+			level = item.children
+		}
+		return level
+	}
+
+	/** 打开时按 defaultIndex 初始化各列选中下标；cascade 按路径逐级展开 */
+	const init = () => {
+		const indices: number[] = []
+		if (props.mode === 'cascade') {
+			let depth = 0
+			while (true) {
+				const level = cascadeLevel(indices, depth)
+				if (level.length === 0) break
+				indices.push(normalizeIndex(props.defaultIndex[depth] ?? 0, level.length))
+				depth += 1
+			}
+			if (indices.length === 0) indices.push(0)
+		} else {
+			normalizedColumns.value.forEach((column, cIdx) => {
+				indices.push(normalizeIndex(props.defaultIndex[cIdx] ?? 0, column.length))
+			})
+		}
+		valueArr.value = indices
+	}
+
+	/** 各列数据（归一化后；cascade 模式按已选路径逐级展开） */
+	const viewColumns = computed<XqPickerOption[][]>(() => {
+		if (props.mode === 'cascade') {
+			const result: XqPickerOption[][] = []
+			let depth = 0
+			while (true) {
+				const level = cascadeLevel(valueArr.value, depth)
+				if (level.length === 0) break
+				result.push(level)
+				depth += 1
+			}
+			return result
+		}
+		return normalizedColumns.value
+	})
+
+	/** 选中的完整路径（cascade 逐级取 children；multiSelector 各列独立取值） */
+	const buildSelected = (indices: number[]): XqPickerConfirm => {
+		const selectedIndex: number[] = []
+		const selectedValues: string[] = []
+		const selectedOptions: XqPickerOption[] = []
+		for (let i = 0; i < indices.length; i++) {
+			let level: XqPickerOption[]
+			if (props.mode === 'cascade') {
+				if (i === 0) {
+					level = cascadeRoot.value
+				} else {
+					const prev = selectedOptions[selectedOptions.length - 1]
+					if (prev === undefined || prev.children === undefined || prev.children.length === 0) break
+					level = prev.children
+				}
+			} else {
+				level = normalizedColumns.value[i] ?? []
+			}
+			const item = level[indices[i]]
+			if (item === undefined) break
+			selectedIndex.push(indices[i])
+			selectedValues.push(item.text)
+			selectedOptions.push(item)
+		}
+		return { selectedIndex, selectedValues, selectedOptions }
+	}
+
+	// ---------------- 事件 ----------------
+
+	const onChange = (event: UniPickerViewChangeEvent) => {
+		const newValue = event.detail.value
+		let columnIndex = -1
+		for (let i = 0; i < newValue.length; i++) {
+			if (valueArr.value[i] !== newValue[i]) {
+				columnIndex = i
+				break
+			}
+		}
+		if (props.mode === 'cascade' && columnIndex >= 0) {
+			// 变化列之后的选中项重置为 0，并按新路径补齐下级列
+			const next: number[] = []
+			for (let i = 0; i <= columnIndex && i < newValue.length; i++) {
+				next.push(newValue[i])
+			}
+			while (cascadeLevel(next, next.length).length > 0) {
+				next.push(0)
+			}
+			valueArr.value = next
+		} else {
+			valueArr.value = newValue.slice()
+		}
+		const result = buildSelected(valueArr.value)
+		emit('change', { ...result, columnIndex })
+	}
+
+	const onConfirm = () => {
+		emit('confirm', buildSelected(valueArr.value))
+		visible.value = false
+	}
+
+	const onCancel = () => {
+		emit('cancel')
+		visible.value = false
+	}
+
+	/** popup 内部关闭（遮罩点击 / 下拉关闭）→ 回写 v-model 并派发 cancel */
+	const onPopupShow = (value: boolean) => {
+		if (!value) {
+			visible.value = false
+			emit('cancel')
+		}
+	}
+
+	// ---------------- 样式 ----------------
+
+	/** 滚轮区高度 = itemHeight × visibleCount */
+	const panelHeight = computed<number>(() => props.itemHeight * props.visibleCount)
+
+	const panelClasses = computed<string>(() => ['xq-picker', props.customClass].filter(Boolean).join(' '))
+
+	const panelStyle = computed<string>(() => props.customStyle)
+
+	const toolbarClasses = computed<string>(() => ['xq-picker__toolbar', props.toolbarCustomClass].filter(Boolean).join(' '))
+
+	const toolbarStyle = computed<string>(() => props.toolbarCustomStyle)
+
+	const bodyStyle = computed<string>(() => toStyle({ height: `${panelHeight.value}px` }, props.viewCustomStyle))
+
+	const columnItemStyle = computed<string>(() => `height: ${props.itemHeight}px;`)
+
+	/** 指示器高度跟随 itemHeight，customStyle 可覆盖 */
+	const computedIndicatorStyle = computed<string>(() => toStyle({ height: `${props.itemHeight}px` }, props.indicatorCustomStyle))
+
+	/** 每行文字：对齐方式 + 颜色 + 字号 + 自定义样式，itemCustomStyle 优先级最高 */
+	const itemTextStyle = computed<string>(() =>
+		toStyle(
+			{ 'text-align': props.itemAlign },
+			{ color: props.itemColor },
+			{ 'font-size': props.itemFontSize !== 0 ? addUnit(props.itemFontSize) : '' },
+			props.itemCustomStyle,
+		),
+	)
+
+	const cancelStyle = computed<string>(() => (props.cancelColor !== '' ? `color: ${props.cancelColor};` : ''))
+
+	const confirmStyle = computed<string>(() => (props.confirmColor !== '' ? `color: ${props.confirmColor};` : ''))
+
+	const titleStyle = computed<string>(() => (props.titleColor !== '' ? `color: ${props.titleColor};` : ''))
+
+	/** 外部可通过 ref 调用：open / close（picker 由 v-model:show 受控，直接写入即可） */
+	defineExpose({
+		open: () => {
+			visible.value = true
+		},
+		close: () => {
+			visible.value = false
+		},
+	})
+
+</script>
+
+<style lang="scss" scoped>
+	.xq-picker {
+		display: flex;
+		flex-direction: column;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-picker__toolbar {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		height: 48px;
+		padding: 0 16px;
+	}
+
+	.xq-picker__btn {
+		font-size: 14px;
+	}
+
+	.xq-picker__cancel {
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-picker__confirm {
+		text-align: right;
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-picker__title-box {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+	}
+
+	.xq-picker__title {
+		font-size: 15px;
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-picker__body {
+		width: 100%;
+	}
+
+	.xq-picker__view {
+		width: 100%;
+		height: 100%;
+	}
+
+	.xq-picker__column-item {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		padding: 0 8px;
+	}
+
+	.xq-picker__item-text {
+		width: 100%;
+		font-size: 14px;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-picker__empty {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		height: 100%;
+	}
+
+	.xq-picker__empty-text {
+		font-size: 14px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+</style>

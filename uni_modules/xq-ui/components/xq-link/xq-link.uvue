@@ -1,0 +1,256 @@
+<template>
+	<view :class="classes" :style="customStyle" @click="onClick">
+		<view v-if="showIcon" :class="iconClasses">
+			<slot name="icon">
+				<xq-icon v-if="icon" :name="icon" :size="iconSize" />
+			</slot>
+		</view>
+		<text :class="textClasses" :style="textStyleStr">
+			<slot>{{ text }}</slot>
+		</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref, useSlots } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { setClipboardData } from '../../libs/function/clipboard'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import useToast from '../../libs/hooks/useToast'
+	import type { XqLinkType } from './types'
+
+	defineOptions({ name: 'xq-link' })
+
+	interface Props {
+		/** link text, can be replaced by default slot */
+		text?: string
+		/** target url, full http(s):// required for the built-in copy action */
+		href?: string
+		/** color type */
+		type?: XqLinkType
+		/** custom text color, overrides type */
+		color?: string
+		/** font size in px */
+		fontSize?: string | number
+		/** show underline */
+		underline?: boolean
+		/** underline color, overrides color (needs underline=true) */
+		lineColor?: string
+		/** left icon: built-in icon name or image url, rendered by xq-icon */
+		icon?: string
+		/** left icon size in px */
+		iconSize?: string | number
+		/** run the built-in copy-url action on click */
+		defaultClick?: boolean
+		/** toast text after copying, falls back to locale xqLink.mpTips */
+		mpTips?: string
+		/** disabled, click does nothing */
+		disabled?: boolean
+		/**
+		 * click guard hook, like form validation:
+		 * return false (or Promise resolving false / rejecting) to block,
+		 * true / void / Promise resolving true to proceed.
+		 * Receives the href (or '' when unset).
+		 */
+		beforeOpen?: ((href: string) => boolean | Promise<boolean> | void) | null
+		/** class appended to root node */
+		customClass?: string
+		/** inline style appended to root node */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		text: '',
+		href: '',
+		type: 'primary',
+		color: '',
+		fontSize: '',
+		underline: false,
+		lineColor: '',
+		icon: '',
+		iconSize: 15,
+		defaultClick: false,
+		mpTips: '',
+		disabled: false,
+		beforeOpen: null,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'click', href: string): void
+		(e: 'copy-success', res: { errMsg?: string }): void
+		(e: 'copy-fail', err: { errMsg?: string }): void
+	}>()
+
+	const slots = useSlots()
+	const { t } = useLocale('xqLink')
+	const toast = useToast()
+
+	/** guard hook pending an async verdict: block re-entry until settled */
+	const pending = ref<boolean>(false)
+
+	const showIcon = computed<boolean>(() => props.icon !== '' || !!slots.icon)
+
+	const classes = computed<string>(() => {
+		return ['xq-link', props.disabled ? 'xq-link--disabled' : '', props.customClass]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const iconClasses = computed<string>(() => {
+		return ['xq-link__icon', `xq-link__icon--${props.type}`].join(' ')
+	})
+
+	const textClasses = computed<string>(() => {
+		return [
+			'xq-link__text',
+			`xq-link__text--${props.type}`,
+			props.underline ? 'xq-link__text--underline' : '',
+			props.disabled ? 'xq-link__text--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const textStyleStr = computed<string>(() => {
+		const styles: string[] = []
+		if (!props.disabled && props.color !== '') {
+			styles.push(`color: ${props.color};`)
+		}
+		if (props.fontSize !== '') {
+			styles.push(`font-size: ${addUnit(props.fontSize)};`)
+		}
+		if (props.underline && props.lineColor !== '') {
+			styles.push(`text-decoration-color: ${props.lineColor};`)
+		}
+		return styles.join(' ')
+	})
+
+	const onClick = () => {
+		if (props.disabled || pending.value) {
+			return
+		}
+		runGuard().then((allowed: boolean) => {
+			if (!allowed) {
+				return
+			}
+			emit('click', props.href)
+			if (props.defaultClick && props.href !== '') {
+				openLink()
+			}
+		})
+	}
+
+	/**
+	 * run the beforeOpen guard: sync false blocks, void/true passes,
+	 * Promise waits for its resolved value (reject blocks).
+	 */
+	const runGuard = (): Promise<boolean> => {
+		const hook = props.beforeOpen
+		if (typeof hook !== 'function') {
+			return Promise.resolve(true)
+		}
+		const result = hook(props.href)
+		if (result && typeof (result as Promise<boolean>).then === 'function') {
+			pending.value = true
+			return (result as Promise<boolean>)
+				.then((v: boolean) => v !== false)
+				.catch(() => false)
+				.then((v: boolean) => {
+					pending.value = false
+					return v
+				})
+		}
+		return Promise.resolve(result !== false)
+	}
+
+	/** built-in action: copy href then toast (aligned with the reference implementation) */
+	const openLink = () => {
+		setClipboardData(props.href, false)
+			.then(() => {
+				toast.show(props.mpTips !== '' ? props.mpTips : t('mpTips'))
+				emit('copy-success', { errMsg: 'setClipboardData:ok' })
+			})
+			.catch((err: unknown) => {
+				const errMsg = (err as { errMsg?: string } | null) ?.errMsg
+				emit('copy-fail', { errMsg: errMsg ? errMsg : 'setClipboardData:fail' })
+			})
+	}
+</script>
+
+<style lang="scss">
+	.xq-link {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-link__icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-right: 4px;
+	}
+
+	.xq-link__icon--primary {
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-link__icon--success {
+		color: var(--xq-color-success, #18b668);
+	}
+
+	.xq-link__icon--warning {
+		color: var(--xq-color-warning, #ff9f1a);
+	}
+
+	.xq-link__icon--error {
+		color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-link__icon--info {
+		color: var(--xq-color-info, #909399);
+	}
+
+	.xq-link__icon--default {
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-link__text {
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 1.4;
+	}
+
+	.xq-link__text--primary {
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-link__text--success {
+		color: var(--xq-color-success, #18b668);
+	}
+
+	.xq-link__text--warning {
+		color: var(--xq-color-warning, #ff9f1a);
+	}
+
+	.xq-link__text--error {
+		color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-link__text--info {
+		color: var(--xq-color-info, #909399);
+	}
+
+	.xq-link__text--default {
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-link__text--underline {
+		text-decoration-line: underline;
+	}
+
+	.xq-link__text--disabled {
+		color: var(--xq-text-color-light, #c0c4cc);
+	}
+</style>

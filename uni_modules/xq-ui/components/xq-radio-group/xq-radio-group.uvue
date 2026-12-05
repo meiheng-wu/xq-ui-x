@@ -1,0 +1,138 @@
+<template>
+	<view :class="classes" :style="customStyle">
+		<slot></slot>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, provide, ref, watch } from 'vue'
+	import type { XqRadioDirection } from './types'
+	import type { XqRadioSize } from '../xq-radio/types'
+	import { useFormInject } from '../../libs/hooks/useFormInject'
+
+	defineOptions({ name: 'xq-radio-group' })
+
+	interface Props {
+		/** 当前选中的值（v-model） */
+		modelValue?: string | number | boolean
+		/** 是否整体禁用 */
+		disabled?: boolean
+		/** 排列方向 */
+		direction?: XqRadioDirection
+		/** 形状，空串时由子项决定 */
+		shape?: 'circle' | 'square' | ''
+		/** 尺寸（预设档位或数值 px），空串时由子项决定 */
+		size?: XqRadioSize | ''
+		/** 选中颜色，子项可覆盖 */
+		activeColor?: string
+		/** 圆框尺寸（px），子项可覆盖 */
+		iconSize?: string | number
+		/** 文字字号（px），子项可覆盖 */
+		labelSize?: string | number
+		/** 禁止点击文字切换，子项可覆盖 */
+		labelDisabled?: boolean
+		/** 每项宽度，子项可覆盖 */
+		width?: string | number
+		/** 横向排列时是否换行 */
+		wrap?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: '',
+		disabled: false,
+		direction: 'horizontal',
+		shape: '',
+		size: '',
+		activeColor: '',
+		iconSize: '',
+		labelSize: '',
+		labelDisabled: false,
+		width: '',
+		wrap: false,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: string | number | boolean): void
+		(e: 'change', value: string | number | boolean): void
+	}>()
+
+	/** 表单上下文：size、disabled 继承 / change 触发校验（不在 form-item 内时无影响） */
+	const { size: formSize, disabled: formDisabled, notifyChange } = useFormInject()
+
+	/** 生效禁用态：自身 prop 或继承自 form */
+	const isDisabled = computed<boolean>(() => props.disabled || formDisabled.value === true)
+
+	/** 生效尺寸：自身 prop 非空时优先，其次继承 form-item / form，都空则 ''（子项走默认） */
+	const activeSize = computed<XqRadioSize | ''>(() => {
+		if (props.size !== '') return props.size
+		return formSize.value === undefined ? '' : formSize.value
+	})
+
+	const innerValue = ref<string | number | boolean>(props.modelValue)
+
+	watch(
+		() => props.modelValue,
+		(value) => {
+			innerValue.value = value
+		},
+	)
+
+	const classes = computed<string>(() => {
+		return [
+			'xq-radio-group',
+			`xq-radio-group--${props.direction}`,
+			props.wrap ? 'xq-radio-group--wrap' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	/** 点击时更新选中值 */
+	const select = (name: string | number | boolean) => {
+		if (isDisabled.value) return
+		innerValue.value = name
+		emit('update:modelValue', name)
+		emit('change', name)
+		notifyChange()
+	}
+
+	provide('xqRadioGroup', {
+		value: computed(() => innerValue.value),
+		disabled: isDisabled,
+		shape: computed(() => props.shape),
+		size: activeSize,
+		activeColor: computed(() => props.activeColor),
+		iconSize: computed(() => props.iconSize),
+		labelSize: computed(() => props.labelSize),
+		labelDisabled: computed(() => props.labelDisabled),
+		width: computed(() => props.width),
+		select,
+	})
+</script>
+
+<style lang="scss">
+	.xq-radio-group {
+		display: flex;
+	}
+
+	.xq-radio-group--horizontal {
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+	}
+
+	.xq-radio-group--vertical {
+		flex-direction: column;
+	}
+
+	.xq-radio-group--wrap {
+		flex-wrap: wrap;
+	}
+</style>

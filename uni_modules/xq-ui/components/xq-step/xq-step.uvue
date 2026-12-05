@@ -1,0 +1,463 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle" @click="onClick">
+		<!-- 非 simple：节点 + 左右两段连接线，标题描述在节点下方（横向）或右侧（竖向） -->
+		<view v-if="!isSimple" :class="bodyClasses">
+			<view :class="headClasses">
+				<!-- 左半段线：从上一步圆心到本步圆心 -->
+				<view
+					v-if="!isVertical && index > 0"
+					:class="lineClasses('left')"
+					:style="lineStyle(index - 1)"
+				></view>
+				<!-- 右半段线：从本步圆心到下一步圆心 -->
+				<view v-if="!isVertical && !isLast" :class="lineClasses('right')" :style="lineStyle(index)"></view>
+				<!-- 竖向：节点正下方一根线，贯穿到下一步 -->
+				<view
+					v-if="isVertical && !isLast"
+					:class="lineClasses('vertical')"
+					:style="verticalLineStyle(index)"
+				></view>
+				<view :class="iconWrapClasses" :style="iconBoxStyle">
+					<!-- 图标优先级：icon 插槽 > icon 属性 > 状态图标（success 勾 / error 叉） > 数字 -->
+					<slot name="icon">
+						<xq-icon
+							v-if="iconName !== '' && !isDot"
+							:name="iconName"
+							class="xq-step__icon-inner"
+							:style="iconStyle"
+						/>
+						<text
+							v-else-if="!isDot && currentStatus === 'success'"
+							class="xq-step__icon-inner"
+							:style="iconStyle"
+						>✓</text>
+						<text
+							v-else-if="!isDot && currentStatus === 'error'"
+							class="xq-step__icon-inner"
+							:style="iconStyle"
+						>✕</text>
+						<text v-else-if="!isDot" class="xq-step__num" :style="iconStyle">{{ index + 1 }}</text>
+					</slot>
+				</view>
+			</view>
+			<view :class="mainClasses">
+				<view :class="titleWrapClasses">
+					<slot name="title">{{ title }}</slot>
+				</view>
+				<view v-if="hasDescription" :class="descWrapClasses">
+					<slot name="description">{{ description }}</slot>
+				</view>
+			</view>
+		</view>
+
+		<!-- simple 简洁风格：节点 + 标题 + 箭头，单行排布 -->
+		<template v-else>
+			<view :class="iconWrapClasses">
+				<slot name="icon">
+					<xq-icon v-if="iconName !== ''" :name="iconName" class="xq-step__icon-inner" :style="iconStyle" />
+					<text v-else-if="currentStatus === 'success'" class="xq-step__icon-inner" :style="iconStyle">✓</text>
+					<text v-else-if="currentStatus === 'error'" class="xq-step__icon-inner" :style="iconStyle">✕</text>
+					<text v-else class="xq-step__simple-num" :style="iconStyle">{{ index + 1 }}</text>
+				</slot>
+			</view>
+			<view :class="titleWrapClasses">
+				<slot name="title">{{ title }}</slot>
+			</view>
+			<view v-if="!isLast" class="xq-step__arrow"></view>
+		</template>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, inject, onBeforeUnmount, onMounted, ref, useSlots } from 'vue'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import { isSolidStatus } from './types'
+	import type { XqStepProps } from './types'
+	import type { XqStepsProvide, XqStepsStatus } from '../xq-steps/types'
+
+	defineOptions({ name: 'xq-step' })
+
+	const props = withDefaults(defineProps<XqStepProps>(), {
+		title: '',
+		description: '',
+		icon: '',
+		status: undefined,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const slots = useSlots()
+
+	const steps = inject<XqStepsProvide | null>('xqSteps', null)
+
+	const index = ref<number>(-1)
+
+	onMounted(() => {
+		if (steps !== null) index.value = steps.registerStep()
+	})
+
+	onBeforeUnmount(() => {
+		if (steps !== null && index.value > -1) steps.unregisterStep(index.value)
+	})
+
+	// 脱离父级兜底：单步视为进行中
+	const activeValue = computed<number>(() => (steps === null ? 0 : steps.active()))
+	const processStatus = computed<XqStepsStatus>(() => (steps === null ? 'process' : steps.processStatus()))
+	const finishStatus = computed<XqStepsStatus>(() => (steps === null ? 'finish' : steps.finishStatus()))
+	const isVertical = computed<boolean>(() => (steps === null ? false : steps.direction() === 'vertical'))
+	const isSimple = computed<boolean>(() => (steps === null ? false : steps.simple()))
+	const modeValue = computed<string>(() => (steps === null ? 'number' : steps.mode()))
+	const spaceValue = computed<string | number>(() => (steps === null ? '' : steps.space()))
+	const isDot = computed<boolean>(() => modeValue.value === 'dot' && !isSimple.value)
+	const isCenter = computed<boolean>(() => (steps === null ? false : steps.alignCenter() && !isVertical.value))
+	const stepCount = computed<number>(() => (steps === null ? 1 : steps.stepCount()))
+	const isLast = computed<boolean>(() => index.value > -1 && index.value >= stepCount.value - 1)
+
+	/** 状态机：status 属性覆盖 > active 推导（之前=finishStatus，当前=processStatus，之后=wait） */
+	const currentStatus = computed<XqStepsStatus>(() => {
+		if (props.status !== undefined) return props.status
+		if (steps === null || index.value < 0) return processStatus.value
+		if (activeValue.value > index.value) return finishStatus.value
+		if (activeValue.value === index.value) return processStatus.value
+		return 'wait'
+	})
+
+	const statusColor = (status: XqStepsStatus): string => {
+		const activeColor = steps === null ? '' : steps.activeColor()
+		const inactiveColor = steps === null ? '' : steps.inactiveColor()
+		switch (status) {
+			case 'success':
+				return resolveThemeColor('success')
+			case 'error':
+				return resolveThemeColor('error')
+			case 'wait':
+				return inactiveColor !== '' ? inactiveColor : 'var(--xq-text-color-tips, #909399)'
+			case 'process':
+			case 'finish':
+				return activeColor !== '' ? activeColor : 'var(--xq-color-primary, #4080ff)'
+		}
+	}
+
+	/** xq-icon 图标名：子 icon 属性 > success/error 状态图标 > 容器 icon（finish 态） > 数字 */
+	const iconName = computed<string>(() => {
+		if (props.icon !== '') return props.icon
+		if (currentStatus.value === 'finish') return steps !== null ? steps.icon() : ''
+		return ''
+	})
+
+	const hasDescription = computed<boolean>(() => props.description !== '' || !!slots.description)
+
+	// ---- 样式 ----
+	const statusColorValue = computed<string>(() => statusColor(currentStatus.value))
+	const isSolid = computed<boolean>(() => isSolidStatus(currentStatus.value))
+
+	const rootClasses = computed<string>(() => {
+		return [
+			'xq-step',
+			isSimple.value ? 'xq-step--simple' : `xq-step--${isVertical.value ? 'vertical' : 'horizontal'}`,
+			isCenter.value ? 'xq-step--center' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		if (isSimple.value || isVertical.value) return props.customStyle
+		// 横向：space 定宽（px / 百分比）；空串按规则均分（basis=100/(n-1)%，末步 max-width=100/n%）
+		if (spaceValue.value === '') {
+			const count = Math.max(stepCount.value, 2)
+			const basis = `${(100 / (count - 1)).toFixed(4)}%`
+			const parts = [`flex-grow: 0;`, `flex-shrink: 1;`, `flex-basis: ${basis};`, `min-width: 0;`]
+			if (isLast.value) parts.push(`max-width: ${(100 / count).toFixed(4)}%;`)
+			parts.push(props.customStyle)
+			return parts.filter((p) => p !== '').join(' ')
+		}
+		const space = String(spaceValue.value)
+		const basis = /^\d+(\.\d+)?$/.test(space) ? `${space}px` : space
+		return `flex-grow: 0; flex-shrink: 0; flex-basis: ${basis}; ${props.customStyle}`
+	})
+
+	const bodyClasses = computed<string>(() => {
+		return ['xq-step__body', isVertical.value ? 'xq-step__body--vertical' : 'xq-step__body--horizontal'].join(' ')
+	})
+
+	const headClasses = computed<string>(() => {
+		return [
+			'xq-step__head',
+			`xq-step__head--${currentStatus.value}`,
+			isVertical.value ? 'xq-step__head--vertical' : 'xq-step__head--horizontal',
+		].join(' ')
+	})
+
+	const lineClasses = (part: 'left' | 'right' | 'vertical'): string => {
+		return ['xq-step__line', `xq-step__line--${part}`, `xq-step__line--${currentStatus.value}`].join(' ')
+	}
+
+	/** 连接线颜色：由容器按段号（步骤 boundary → boundary+1）判定是否已走过 */
+	const lineStyle = (boundaryIndex: number): string => {
+		const color = steps === null ? '' : steps.boundaryColor(boundaryIndex)
+		// 横向：top 对齐节点圆心；竖向：top 从节点下方起步（bottom 由 CSS 类接管）
+		return isVertical.value
+			? `background-color: ${color !== '' ? color : 'var(--xq-border-color, #dcdfe6)'};`
+			: `background-color: ${color !== '' ? color : 'var(--xq-border-color, #dcdfe6)'}; top: ${lineOffset.value};`
+	}
+
+	/** 竖向连接线：上端从本步节点圆心起（被节点遮住无缝），下端贴步底与下一步节点相接 */
+	const verticalLineStyle = (boundaryIndex: number): string => {
+		const base = lineStyle(boundaryIndex)
+		return `${base} top: ${Math.max(nodeSize.value / 2 - 1, 0)}px;`
+	}
+
+	const iconWrapClasses = computed<string>(() => {
+		return [
+			'xq-step__icon',
+			isDot.value ? 'xq-step__icon--dot' : isSimple.value ? 'xq-step__icon--simple' : 'xq-step__icon--circle',
+			// simple 风格无实底 / 描边圆圈；dot / number 保留状态底色
+			isDot.value ? (isSolid.value ? 'xq-step__icon--solid' : 'xq-step__icon--outline') : '',
+			!isDot.value && !isSimple.value && isSolid.value ? 'xq-step__icon--solid' : '',
+			!isDot.value && !isSimple.value && !isSolid.value ? 'xq-step__icon--outline' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	/** 节点直径：dot 10px / number 圆圈 24px；连接线垂直偏移按节点半径对齐圆心 */
+	const nodeSize = computed<number>(() => (isDot.value ? 10 : 24))
+	const lineOffset = computed<string>(() => `${nodeSize.value / 2 - 1}px`)
+
+	/** 节点底 / 边框色：实底状态（process/success/error）填激活色，描边状态白底彩边 */
+	const iconBoxStyle = computed<string>(() => {
+		const color = statusColorValue.value
+		if (isDot.value) {
+			// dot 模式：走到当前步（含）即填激活色，否则灰点
+			const reached = index.value <= activeValue.value
+			const dotColor = reached
+				? color
+				: steps !== null && steps.inactiveColor() !== ''
+					? steps.inactiveColor()
+					: 'var(--xq-border-color, #dcdfe6)'
+			return `background-color: ${dotColor}; border: 0 solid transparent;`
+		}
+		if (isSimple.value) {
+			// simple：无圆圈底，纯状态色文字
+			return 'background-color: rgba(0, 0, 0, 0); border: 0 solid transparent;'
+		}
+		return isSolid.value
+			? `background-color: ${color}; border-color: ${color};`
+			: `background-color: var(--xq-bg-color-white, #ffffff); border-color: ${color};`
+	})
+
+	const iconStyle = computed<string>(() => {
+		// simple 风格无实底圆圈，文字 / 图标始终用状态色；其余模式实底白字
+		if (isSimple.value) return `color: ${statusColorValue.value};`
+		return `color: ${isSolid.value ? 'var(--xq-bg-color-white, #ffffff)' : statusColorValue.value};`
+	})
+
+	const mainClasses = computed<string>(() => {
+		return ['xq-step__main', isVertical.value ? 'xq-step__main--vertical' : 'xq-step__main--horizontal'].join(' ')
+	})
+
+	const titleWrapClasses = computed<string>(() => {
+		return ['xq-step__title', `xq-step__title--${currentStatus.value}`].join(' ')
+	})
+
+	const descWrapClasses = computed<string>(() => {
+		return ['xq-step__description', `xq-step__description--${currentStatus.value}`].join(' ')
+	})
+
+	const onClick = () => {
+		if (steps !== null && index.value > -1) steps.emitStepClick(index.value)
+	}
+</script>
+
+<style lang="scss">
+	.xq-step {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* ---- 横向（节点与标题描述一律居中，连接线锚定步宽 50% 与圆心重合） ---- */
+	.xq-step__body--horizontal {
+		flex-direction: column;
+		align-items: center;
+	}
+
+	.xq-step__head--horizontal {
+		position: relative;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+	}
+
+	/* 连接线：两段式，各自从圆心延伸到步边界；top 由内联样式按节点半径写入 */
+	.xq-step__line {
+		position: absolute;
+		height: 2px;
+		border-radius: 1px;
+		z-index: 0;
+	}
+
+	.xq-step__line--left {
+		left: 0;
+		right: 50%;
+	}
+
+	.xq-step__line--right {
+		left: 50%;
+		right: 0;
+	}
+
+	/* ---- 节点 ---- */
+	.xq-step__icon {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		border-radius: var(--xq-border-radius-round, 999px);
+		z-index: 1;
+	}
+
+	.xq-step__icon--dot {
+		width: 10px;
+		height: 10px;
+	}
+
+	.xq-step__icon--circle {
+		width: 24px;
+		height: 24px;
+		border-width: 1px;
+		border-style: solid;
+	}
+
+	.xq-step__icon--simple {
+		width: 20px;
+		height: 20px;
+	}
+
+	.xq-step__icon-inner {
+		font-size: 12px;
+		line-height: 1;
+	}
+
+	.xq-step__num,
+	.xq-step__simple-num {
+		font-size: 12px;
+		line-height: 1;
+	}
+
+	/* ---- 标题 / 描述 ---- */
+	.xq-step__main--horizontal {
+		align-items: center;
+		margin-top: 8px;
+		min-width: 0;
+	}
+
+	.xq-step__title {
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.5;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-step__title--process,
+	.xq-step__title--finish,
+	.xq-step__title--success {
+		font-weight: bold;
+	}
+
+	.xq-step__title--wait {
+		color: var(--xq-text-color-tips, #909399);
+		font-weight: normal;
+	}
+
+	.xq-step__title--error {
+		color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-step__description {
+		margin-top: 2px;
+		font-size: var(--xq-font-size-xs, 10px);
+		line-height: 1.5;
+		color: var(--xq-text-color-secondary, #606266);
+	}
+
+	.xq-step__description--wait {
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	/* ---- 竖向 ---- */
+	.xq-step--vertical {
+		flex-direction: row;
+	}
+
+	.xq-step__body--vertical {
+		flex-direction: row;
+	}
+
+	.xq-step__head--vertical {
+		position: relative;
+		flex-direction: column;
+		align-items: center;
+		align-self: stretch;
+	}
+
+	.xq-step__line--vertical {
+		left: 50%;
+		width: 2px;
+		height: auto;
+		bottom: 0;
+		margin-left: -1px;
+	}
+
+	.xq-step__main--vertical {
+		flex: 1;
+		margin-left: 10px;
+		margin-bottom: 16px;
+		padding-bottom: 4px;
+		min-width: 0;
+	}
+
+	/* ---- simple 简洁风格 ---- */
+	.xq-step--simple {
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.xq-step--simple .xq-step__title {
+		margin-left: 6px;
+		margin-right: 10px;
+		font-size: var(--xq-font-size-sm, 12px);
+		font-weight: normal;
+		white-space: nowrap;
+		overflow: hidden;
+	}
+
+	.xq-step__arrow {
+		position: relative;
+		flex: 1;
+		height: 10px;
+		margin-right: 10px;
+	}
+
+	/* 箭头用双边框 + 旋转实现，兼容不支持 clip-path 的端 */
+	.xq-step__arrow::before {
+		content: '';
+		position: absolute;
+		right: 4px;
+		top: 1px;
+		width: 7px;
+		height: 7px;
+		border-top-width: 1px;
+		border-top-style: solid;
+		border-top-color: var(--xq-text-color-tips, #909399);
+		border-right-width: 1px;
+		border-right-style: solid;
+		border-right-color: var(--xq-text-color-tips, #909399);
+		transform: rotate(45deg);
+	}
+</style>

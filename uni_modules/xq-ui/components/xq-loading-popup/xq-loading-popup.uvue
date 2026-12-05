@@ -1,0 +1,100 @@
+<template>
+	<xq-popup :show="show" position="center" :mask="mask" :mask-closable="false" :width="width">
+		<view :class="panelClasses">
+			<xq-loading :type="type" :size="size" />
+			<text v-if="text !== ''" :class="textClasses">{{ text }}</text>
+		</view>
+	</xq-popup>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import type { XqLoadingPopupTextPosition } from './types'
+
+	defineOptions({ name: 'xq-loading-popup' })
+
+	interface Props {
+		/** 是否显示 */
+		show?: boolean
+		/** 加载图标类型 */
+		type?: 'ring' | 'bars' | 'dots'
+		/** 图标颜色，主题色名或色值 */
+		color?: string
+		/** 图标尺寸，数字按 px */
+		size?: number
+		/** 提示文字 */
+		text?: string
+		/** 文字位置 */
+		textPosition?: XqLoadingPopupTextPosition
+		/** 是否显示遮罩 */
+		mask?: boolean
+		/** 弹窗宽度，数字按 px */
+		width?: number
+		/** 追加到面板的类名 */
+		customClass?: string
+		/** 追加到面板的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		show: false,
+		type: 'ring',
+		color: '',
+		size: 36,
+		text: '',
+		textPosition: 'bottom',
+		mask: true,
+		width: 140,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const panelClasses = computed<string>(() => {
+		return [
+			'xq-loading-popup',
+			props.textPosition === 'right' ? 'xq-loading-popup--row' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const textClasses = computed<string>(() => {
+		return [
+			'xq-loading-popup__text',
+			props.textPosition === 'right' ? 'xq-loading-popup__text--row' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+</script>
+
+<style lang="scss">
+	.xq-loading-popup {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		padding: 24px 16px;
+		/* 对齐 xq-popup center 的 min-height：内容不足时面板撑满，图标/文字保持居中不留底部空白 */
+		min-height: 100px;
+	}
+
+	.xq-loading-popup--row {
+		flex-direction: row;
+	}
+
+	.xq-loading-popup__text {
+		margin-top: 12px;
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+		text-align: center;
+	}
+
+	.xq-loading-popup__text--row {
+		margin-top: 0;
+		margin-left: 12px;
+		text-align: left;
+	}
+</style>

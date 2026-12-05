@@ -1,0 +1,518 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<view v-if="showValueTop" class="xq-slider__value-row">
+			<text class="xq-slider__value-text">{{ valueText }}</text>
+		</view>
+		<view v-if="showEdgeTop" class="xq-slider__edge-row">
+			<text class="xq-slider__edge-text">{{ min }}</text>
+			<text class="xq-slider__edge-text">{{ max }}</text>
+		</view>
+
+		<view class="xq-slider__body">
+			<view
+				class="xq-slider__track-wrap"
+				@touchstart="onTouchStart"
+				@touchmove.stop="onTouchMove"
+				@touchend="onTouchEnd"
+				@touchcancel="onTouchEnd"
+			>
+				<view class="xq-slider__track" :style="trackStyle">
+					<view class="xq-slider__inner" :style="innerStyle"></view>
+				</view>
+				<view v-for="(p, idx) in stopPercents" :key="'stop' + idx" class="xq-slider__stop" :style="`left: ${p}%;`"></view>
+				<view
+					v-for="(m, idx) in markItems"
+					:key="'mark' + idx"
+					class="xq-slider__mark-dot"
+					:style="`left: ${m.percent}%;`"
+				></view>
+				<view
+					v-for="(p, idx) in thumbPercents"
+					:key="'thumb' + idx"
+					:class="thumbClasses"
+					:style="thumbStyle(p)"
+				>
+					<view v-if="!hasThumbSlot" class="xq-slider__thumb-dot" :style="thumbDotStyle"></view>
+					<slot v-else />
+				</view>
+			</view>
+			<view v-if="showValueRight" class="xq-slider__value" :style="valueBoxStyle">
+				<text class="xq-slider__value-text">{{ valueText }}</text>
+			</view>
+		</view>
+
+		<view v-if="showValueBottom" class="xq-slider__value-row xq-slider__value-row--bottom">
+			<text class="xq-slider__value-text">{{ valueText }}</text>
+		</view>
+		<view v-if="showEdgeBottom" class="xq-slider__edge-row">
+			<text class="xq-slider__edge-text">{{ min }}</text>
+			<text class="xq-slider__edge-text">{{ max }}</text>
+		</view>
+		<view v-if="markItems.length > 0" class="xq-slider__marks-row">
+			<view v-for="(m, idx) in markItems" :key="'mlabel' + idx" class="xq-slider__mark" :style="`left: ${m.percent}%;`">
+				<text class="xq-slider__mark-text" :style="m.style">{{ m.label }}</text>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, onMounted, ref } from 'vue'
+	import { getRect } from '../../libs/function/getRect'
+	import { useFormInject } from '../../libs/hooks/useFormInject'
+	import type { XqSliderEdgeValuePosition, XqSliderMarks, XqSliderSize, XqSliderValuePosition } from './types'
+
+	defineOptions({ name: 'xq-slider' })
+
+	interface XqSliderMarkItem {
+		percent: number
+		label: string
+		style: string
+	}
+
+	interface Props {
+		/** 当前数值；range 为 true 时是 [最小值, 最大值] 数组 */
+		modelValue?: number | number[]
+		/** 最小值 */
+		min?: number
+		/** 最大值 */
+		max?: number
+		/** 步长，拖动与点击时按步长取整；<=0 按 1 处理 */
+		step?: number
+		/** 范围选择（双滑块），绑定值为数组 */
+		range?: boolean
+		/** 是否禁用 */
+		disabled?: boolean
+		/** 是否显示当前数值 */
+		showValue?: boolean
+		/** 当前数值显示位置 */
+		valuePosition?: XqSliderValuePosition
+		/** 是否显示两端边界值 */
+		showEdgeValue?: boolean
+		/** 边界值显示位置 */
+		edgeValuePosition?: XqSliderEdgeValuePosition
+		/** 是否显示步长间断点（步数超过 30 时不渲染） */
+		showStops?: boolean
+		/** 标记：key 为数值（须在 [min, max] 内），value 为文本或 { label, style } */
+		marks?: XqSliderMarks | null
+		/** 尺寸 */
+		size?: XqSliderSize
+		/** 滑块按钮直径（px），0 时按 size 推导 */
+		blockSize?: number
+		/** 轨道高度（px），0 时按 size 推导 */
+		trackHeight?: number
+		/** 已激活轨道颜色，默认取主题色 */
+		activeColor?: string
+		/** 轨道背景颜色，默认取边框色 */
+		inactiveColor?: string
+		/** 滑块按钮颜色，默认白色 */
+		blockColor?: string
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: 0,
+		min: 0,
+		max: 100,
+		step: 1,
+		range: false,
+		disabled: false,
+		showValue: false,
+		valuePosition: 'right',
+		showEdgeValue: false,
+		edgeValuePosition: 'top',
+		showStops: false,
+		marks: null,
+		size: 'normal',
+		blockSize: 0,
+		trackHeight: 0,
+		activeColor: '',
+		inactiveColor: '',
+		blockColor: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: number | number[]): void
+		(e: 'changing', value: number | number[]): void
+		(e: 'change', value: number | number[]): void
+		(e: 'start'): void
+		(e: 'end', value: number | number[]): void
+	}>()
+
+	/** 表单上下文：size、disabled 继承 / change 触发校验（不在 form-item 内时无影响） */
+	const { size: formSize, disabled: formDisabled, notifyChange } = useFormInject()
+
+	/** 生效禁用态：自身 prop 或继承自 form */
+	const isDisabled = computed<boolean>(() => props.disabled || formDisabled.value === true)
+
+	/** 生效尺寸：自身 prop 优先，其次继承 form-item / form */
+	const activeSize = computed<XqSliderSize>(() => {
+		if (props.size !== 'normal' || formSize.value === undefined) return props.size
+		return formSize.value === '' ? props.size : (formSize.value as XqSliderSize)
+	})
+
+	const instance = getCurrentInstance()
+	const trackWidth = ref(0)
+	const lastLeft = ref(0)
+	/** range 模式下当前拖动的滑块索引：0-最小值滑块，1-最大值滑块 */
+	const activeIndex = ref(0)
+	/** 本次触摸是否已成功定位（拿到轨道左缘），用于决定是否继续处理 move/end */
+	const dragging = ref(false)
+
+	const clampNum = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
+
+	const stepValue = computed<number>(() => (props.step > 0 ? props.step : 1))
+
+	const stepDecimals = computed<number>(() => {
+		const s = `${stepValue.value}`
+		const i = s.indexOf('.')
+		return i === -1 ? 0 : s.length - i - 1
+	})
+
+	const span = computed<number>(() => Math.max(props.max - props.min, stepValue.value))
+
+	/** 归一化后的当前值：单滑块 [v]，range 为升序 [lo, hi] */
+	const values = computed<number[]>(() => {
+		if (props.range) {
+			const mv = props.modelValue
+			const raw = Array.isArray(mv) ? mv : [props.min, props.max]
+			const a = clampNum(Number(raw[0]), props.min, props.max)
+			const b = clampNum(Number(raw[1]), props.min, props.max)
+			return a <= b ? [a, b] : [b, a]
+		}
+		const mv = props.modelValue
+		const v = Array.isArray(mv) ? Number(mv[0]) : Number(mv)
+		return [clampNum(Number.isNaN(v) ? props.min : v, props.min, props.max)]
+	})
+
+	const thumbPercents = computed<number[]>(() => values.value.map((v) => clampNum(((v - props.min) / span.value) * 100, 0, 100)))
+
+	/** 激活轨道：单滑块从起点 0 填充到滑块处；range 在两个滑块之间 */
+	const innerStyle = computed<string>(() => {
+		const color = props.activeColor === '' ? 'var(--xq-color-primary, #4080ff)' : props.activeColor
+		const percents = thumbPercents.value
+		const left = props.range ? percents[0] : 0
+		const width = props.range ? Math.max(percents[1] - percents[0], 0) : percents[0]
+		return `left: ${left}%; width: ${width}%; background-color: ${color};`
+	})
+
+	const trackStyle = computed<string>(() => {
+		const h = props.trackHeight > 0 ? props.trackHeight : activeSize.value === 'small' ? 3 : 4
+		const bg = props.inactiveColor === '' ? 'var(--xq-border-color, #dcdfe6)' : props.inactiveColor
+		return `height: ${h}px; background-color: ${bg};`
+	})
+
+	const blockPx = computed<number>(() => {
+		if (props.blockSize > 0) return props.blockSize
+		return activeSize.value === 'small' ? 16 : 20
+	})
+
+	const thumbStyle = (percent: number): string => {
+		const half = blockPx.value / 2
+		return `left: ${percent}%; width: ${blockPx.value}px; height: ${blockPx.value}px; margin-left: -${half}px; margin-top: -${half}px;`
+	}
+
+	const thumbDotStyle = computed<string>(() => {
+		const border = isDisabled.value
+			? 'var(--xq-color-info-disabled, #c8c9cc)'
+			: props.activeColor === '' ? 'var(--xq-color-primary, #4080ff)' : props.activeColor
+		const bg = props.blockColor === '' ? 'var(--xq-bg-color-white, #ffffff)' : props.blockColor
+		return `width: ${blockPx.value}px; height: ${blockPx.value}px; background-color: ${bg}; border-color: ${border};`
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-slider', `xq-slider--${activeSize.value}`, isDisabled.value ? 'xq-slider--disabled' : '', props.customClass]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const slots = defineSlots<{ default?: () => unknown }>()
+	const hasThumbSlot = computed<boolean>(() => slots.default !== undefined)
+
+	const thumbClasses = computed<string>(() => 'xq-slider__thumb')
+
+	const showValueTop = computed<boolean>(() => props.showValue && props.valuePosition === 'top')
+	const showValueRight = computed<boolean>(() => props.showValue && props.valuePosition === 'right')
+	const showValueBottom = computed<boolean>(() => props.showValue && props.valuePosition === 'bottom')
+	const showEdgeTop = computed<boolean>(() => props.showEdgeValue && props.edgeValuePosition === 'top')
+	const showEdgeBottom = computed<boolean>(() => props.showEdgeValue && props.edgeValuePosition === 'bottom')
+
+	const valueText = computed<string>(() => {
+		const v = values.value
+		if (v.length > 1) return `${v[0]} - ${v[1]}`
+		return `${v[0]}`
+	})
+
+	const valueBoxStyle = computed<string>(() => {
+		// 按文本长度预留宽度，避免 "20 - 100" 这类长文本被截断；拖动期间宽度保持稳定
+		const width = Math.max(36, valueText.value.length * 8 + 8)
+		return `width: ${width}px;`
+	})
+
+	/** 步长间断点位置（去掉两端，避免与滑块/边缘重叠）；步数 > 30 不渲染 */
+	const stopPercents = computed<number[]>(() => {
+		if (!props.showStops) return []
+		const count = Math.round(span.value / stepValue.value)
+		if (count <= 1 || count > 30) return []
+		const arr: number[] = []
+		for (let k = 1; k < count; k++) {
+			arr.push(clampNum(((k * stepValue.value) / span.value) * 100, 0, 100))
+		}
+		return arr
+	})
+
+	const markItems = computed<XqSliderMarkItem[]>(() => {
+		const list: XqSliderMarkItem[] = []
+		const marks = props.marks
+		if (marks == null) return list
+		marks.forEach((val, key) => {
+			const v = clampNum(key, props.min, props.max)
+			const isString = typeof val === 'string'
+			const label = isString ? `${val}` : (val as { label: string }).label
+			const style = isString ? '' : ((val as { style?: string }).style ?? '')
+			list.push({
+				percent: clampNum(((v - props.min) / span.value) * 100, 0, 100),
+				label,
+				style,
+			})
+		})
+		list.sort((a, b) => a.percent - b.percent)
+		return list
+	})
+
+	onMounted(() => {
+		queryTrack()
+	})
+
+	const queryTrack = () => {
+		getRect('.xq-slider__track-wrap', instance)
+			.then((rect) => {
+				if (rect && !Array.isArray(rect)) {
+					trackWidth.value = rect.width
+					lastLeft.value = rect.left
+				}
+			})
+			.catch(() => {})
+	}
+
+	/** 由横坐标换算数值（已按 step 取整并夹取到 [min, max]） */
+	const calcValue = (clientX: number): number => {
+		const offset = clampNum(clientX - lastLeft.value, 0, trackWidth.value)
+		const raw = props.min + (offset / trackWidth.value) * span.value
+		const aligned = Math.round((raw - props.min) / stepValue.value) * stepValue.value + props.min
+		return Number(clampNum(aligned, props.min, props.max).toFixed(stepDecimals.value))
+	}
+
+	/** 应用新值：range 模式只动 activeIndex 对应滑块，且不越过另一个滑块 */
+	const applyValue = (v: number): number | number[] => {
+		if (!props.range) return v
+		const arr = values.value.slice()
+		if (activeIndex.value === 0) {
+			arr[0] = Math.min(v, arr[1])
+		} else {
+			arr[1] = Math.max(v, arr[0])
+		}
+		return arr
+	}
+
+	const emitValue = (value: number | number[], event: 'changing' | 'change') => {
+		emit('update:modelValue', value)
+		emit(event, value)
+		if (event === 'change') notifyChange()
+	}
+
+	const firstTouchX = (event: TouchEvent): number => {
+		const touch =
+			event.touches && event.touches.length > 0
+				? event.touches[0]
+				: event.changedTouches && event.changedTouches.length > 0
+					? event.changedTouches[0]
+					: null
+		return touch ? touch.clientX : Number.NaN
+	}
+
+	const onTouchStart = (event: TouchEvent) => {
+		if (isDisabled.value) return
+		const x = firstTouchX(event)
+		if (Number.isNaN(x)) return
+		queryTrack()
+		// rect 查询是异步的，先用当前滑块位置反推轨道左缘，保证点击轨道立即生效
+		if (trackWidth.value <= 0 || lastLeft.value <= 0) {
+			const index = props.range ? 1 : 0
+			const offset = (thumbPercents.value[index] / 100) * trackWidth.value
+			lastLeft.value = x - offset
+			activeIndex.value = index
+		}
+		if (trackWidth.value <= 0 || lastLeft.value <= 0) return
+		dragging.value = true
+		// range 模式选最近的滑块
+		if (props.range) {
+			const raw = props.min + (clampNum(x - lastLeft.value, 0, trackWidth.value) / trackWidth.value) * span.value
+			activeIndex.value = Math.abs(raw - values.value[0]) <= Math.abs(raw - values.value[1]) ? 0 : 1
+		}
+		emit('start')
+		emitValue(applyValue(calcValue(x)), 'change')
+	}
+
+	const onTouchMove = (event: TouchEvent) => {
+		if (isDisabled.value || !dragging.value) return
+		const x = firstTouchX(event)
+		if (Number.isNaN(x)) return
+		emitValue(applyValue(calcValue(x)), 'changing')
+	}
+
+	const onTouchEnd = (event: TouchEvent) => {
+		if (isDisabled.value || !dragging.value) return
+		dragging.value = false
+		const x = firstTouchX(event)
+		const final = Number.isNaN(x) ? (props.range ? values.value.slice() : values.value[0]) : applyValue(calcValue(x))
+		emitValue(final, 'change')
+		emit('end', final)
+	}
+</script>
+
+<style lang="scss">
+	.xq-slider {
+		display: flex;
+		flex-direction: column;
+		/* uni-app x 的 view 默认 overflow hidden，滑块与顶部/底部数值、marks 标签会超出根节点，需显式放开 */
+		overflow: visible;
+	}
+
+	.xq-slider--disabled {
+		opacity: 0.55;
+	}
+
+	.xq-slider__value-row {
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+		margin-bottom: 4px;
+	}
+
+	.xq-slider__value-row--bottom {
+		margin-bottom: 0;
+		margin-top: 4px;
+	}
+
+	.xq-slider__value {
+		display: flex;
+		flex-direction: row;
+		justify-content: flex-end;
+		margin-left: 10px;
+	}
+
+	.xq-slider__value-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.xq-slider__edge-row {
+		display: flex;
+		flex-direction: row;
+		justify-content: space-between;
+		margin-bottom: 4px;
+	}
+
+	.xq-slider__edge-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-secondary, #909399);
+	}
+
+	.xq-slider__body {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-slider__track-wrap {
+		position: relative;
+		flex: 1;
+		height: 30px;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		/* 滑块两端会各探出半个按钮宽度，必须放开裁剪 */
+		overflow: visible;
+	}
+
+	.xq-slider__track {
+		position: relative;
+		width: 100%;
+		border-radius: var(--xq-border-radius-round, 999px);
+		overflow: hidden;
+	}
+
+	.xq-slider__inner {
+		position: absolute;
+		top: 0;
+		left: 0;
+		height: 100%;
+		border-radius: var(--xq-border-radius-round, 999px);
+	}
+
+	.xq-slider__stop {
+		position: absolute;
+		top: 50%;
+		width: 4px;
+		height: 4px;
+		margin-left: -2px;
+		margin-top: -2px;
+		border-radius: var(--xq-border-radius-round, 999px);
+		background-color: var(--xq-bg-color-white, #ffffff);
+		opacity: 0.9;
+	}
+
+	.xq-slider__mark-dot {
+		position: absolute;
+		top: 50%;
+		width: 8px;
+		height: 8px;
+		margin-left: -4px;
+		margin-top: -4px;
+		border-radius: var(--xq-border-radius-round, 999px);
+		background-color: var(--xq-bg-color-white, #ffffff);
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-slider__thumb {
+		position: absolute;
+		top: 50%;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.xq-slider__thumb-dot {
+		border-radius: var(--xq-border-radius-round, 999px);
+		background-color: var(--xq-bg-color-white, #ffffff);
+		border-width: 2px;
+		border-style: solid;
+		border-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-slider__marks-row {
+		position: relative;
+		height: 18px;
+		margin-top: 2px;
+	}
+
+	.xq-slider__mark {
+		position: absolute;
+		top: 0;
+		transform: translateX(-50%);
+	}
+
+	.xq-slider__mark-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-secondary, #909399);
+	}
+</style>

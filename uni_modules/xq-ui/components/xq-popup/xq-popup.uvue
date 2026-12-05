@@ -1,0 +1,768 @@
+<template>
+	<!-- inline 模式：不进浮层，直接作为普通内容嵌入页面流 -->
+	<view v-if="isInline" :class="inlineClasses" :style="inlineStyle">
+		<slot></slot>
+	</view>
+
+	<!-- 弹窗模式：APP 端走 root-portal 脱离页面裁剪 -->
+	<!-- #ifdef APP-ANDROID || APP-IOS || APP-HARMONY -->
+	<root-portal v-else-if="inited" :style="rootStyle">
+		<view :class="containerClasses" @touchmove.stop="onRootTouchMove">
+			<view v-if="mask" :class="maskClasses" :style="maskStyle" @click.stop="onMaskClick"></view>
+			<view :class="contentClasses" :style="contentStyle" @click.stop="onContentClick">
+				<view v-if="showDragBar" :class="dragClasses" :style="dragStyle" @touchstart="onDragTouchStart" @touchmove.stop="onDragTouchMove" @touchend="onDragTouchEnd" @touchcancel="onDragTouchEnd">
+					<slot name="drag">
+						<view class="xq-popup__drag-bar"></view>
+					</slot>
+				</view>
+				<view :class="bodyClasses" :style="bodyStyle" @click.stop="onBodyClick" @touchstart="onBodyTouchStart" @touchmove="onBodyTouchMove" @touchend="onBodyTouchEnd" @touchcancel="onBodyTouchEnd">
+					<slot></slot>
+				</view>
+				<view v-if="closeable" :class="closeClasses" @click.stop="onCloseClick">
+					<xq-icon :name="closeIcon" :size="closeIconSize" :custom-style="closeIconStyle"></xq-icon>
+				</view>
+			</view>
+		</view>
+	</root-portal>
+	<!-- #endif -->
+	<!-- #ifndef APP-ANDROID || APP-IOS || APP-HARMONY -->
+	<view v-else-if="inited" :class="containerClasses" :style="rootStyle" @touchmove.stop="onRootTouchMove">
+		<view v-if="mask" :class="maskClasses" :style="maskStyle" @click.stop="onMaskClick"></view>
+		<view :class="contentClasses" :style="contentStyle" @click.stop="onContentClick">
+			<view v-if="showDragBar" :class="dragClasses" :style="dragStyle" @touchstart="onDragTouchStart" @touchmove.stop="onDragTouchMove" @touchend="onDragTouchEnd" @touchcancel="onDragTouchEnd">
+				<slot name="drag">
+					<view class="xq-popup__drag-bar"></view>
+				</slot>
+			</view>
+			<view :class="bodyClasses" :style="bodyStyle" @click.stop="onBodyClick" @touchstart="onBodyTouchStart" @touchmove="onBodyTouchMove" @touchend="onBodyTouchEnd" @touchcancel="onBodyTouchEnd">
+				<slot></slot>
+			</view>
+			<view v-if="closeable" :class="closeClasses" @click.stop="onCloseClick">
+				<xq-icon :name="closeIcon" :size="closeIconSize" :custom-style="closeIconStyle"></xq-icon>
+			</view>
+		</view>
+	</view>
+	<!-- #endif -->
+</template>
+
+<script setup lang="ts">
+	import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { toStyle } from '../../libs/function/styleUtils'
+	import { zIndexFor } from '../../libs/config/zIndex'
+	import { useSafeArea, useWindowInfo } from '../../libs/hooks/useWindowInfo'
+	import type { XqPopupBeforeClose, XqPopupCloseIconPos, XqPopupMode, XqPopupPosition } from './types'
+
+	defineOptions({ name: 'xq-popup' })
+
+	interface Props {
+		/** 是否显示（v-model:show） */
+		show?: boolean
+		/** 弹出方向：left | right | top | bottom | center；inline 直接嵌入页面流 */
+		mode?: XqPopupMode
+		/**
+		 * 弹出方向（mode 的兼容别名，不含 inline）
+		 * @deprecated 请改用 `mode`
+		 */
+		position?: XqPopupPosition
+		/** 是否显示遮罩 */
+		mask?: boolean
+		/** 点击遮罩是否关闭 */
+		maskCloseAble?: boolean
+		/**
+		 * 点击遮罩是否关闭（maskCloseAble 的兼容别名）
+		 * @deprecated 请改用 `mask-close-able`
+		 */
+		maskClosable?: boolean
+		/** 抽屉宽度（mode=left|right）或高度（mode=top|bottom）；数字按 px，支持 auto / 百分比 */
+		length?: string | number
+		/** 弹窗宽度；设置后优先于 length */
+		width?: string
+		/** 弹窗高度；设置后优先于 length（center 默认 auto，由内容撑开） */
+		height?: string
+		/** 是否开启缩放动画，只在 mode=center 时有效 */
+		zoom?: boolean
+		/** 底部安全区适配：mode=bottom|left|right 时加 padding-bottom */
+		safeAreaInsetBottom?: boolean
+		/** 顶部安全区适配：mode=top|left|right 时加 padding-top 避让状态栏 */
+		safeAreaInsetTop?: boolean
+		/** 圆角值，数字按 px；大于 0 时组件加 overflow:hidden 裁角 */
+		borderRadius?: string | number
+		/**
+		 * 是否圆角（borderRadius 的兼容开关：true 取 12，false 取 0）
+		 * @deprecated 请改用 `border-radius`
+		 */
+		round?: boolean
+		/** 弹窗层级；留空走全局 zIndex.popup */
+		zIndex?: string | number
+		/** 是否显示关闭图标 */
+		closeable?: boolean
+		/** 关闭图标名称（xq-icon 内置图标名或图片地址） */
+		closeIcon?: string
+		/** 关闭图标位置 */
+		closeIconPos?: XqPopupCloseIconPos
+		/**
+		 * 关闭图标位置（closeIconPos 的别名）
+		 */
+		closeIconPosition?: XqPopupCloseIconPos
+		/** 关闭图标颜色；留空取提示文字色 */
+		closeIconColor?: string
+		/** 关闭图标大小，数字按 px */
+		closeIconSize?: string | number
+		/** 中部弹出时的纵向偏移：正值下移、负值上移；支持 px / 百分比 */
+		marginTop?: string | number
+		/** 弹窗背景色；留空走主题变量 --xq-bg-color-white */
+		bgColor?: string
+		/** 遮罩自定义样式（键统一连字符） */
+		maskCustomStyle?: Record<string, string>
+		/** 动画时长，单位 ms；0 无过渡 */
+		duration?: string | number
+		/** 是否显示顶部拖拽条把手（仅 mode=bottom 有效），同时作为下拉关闭手势的把手 */
+		showDragBar?: boolean
+		/** 是否开启「内容区」下拉关闭（仅 mode=bottom 有效）；不影响把手 */
+		closeOnSlideDown?: boolean
+		/** 触发下拉关闭的纵向位移阈值，单位 px（把手与内容区共用） */
+		slideDownThreshold?: number
+		/** 内容区滚动容器 id；不传时视为「已在顶部」 */
+		scrollId?: string
+		/** 关闭前拦截：返回 false 或 Promise<false> 取消本次关闭（只拦截组件内部的关闭路径） */
+		beforeClose?: XqPopupBeforeClose
+		/** 内部参数：true 时关闭由本组件回写 v-model；false 时只派发 close，由父层自行回写 */
+		popup?: boolean
+		/** 追加到弹窗内容节点的类名 */
+		customClass?: string
+		/** 追加到弹窗内容节点的内联样式 */
+		customStyle?: string
+		/**
+		 * 面板最大高度（数字按 px）。兼容旧用法
+		 * @deprecated 请改用 `height`
+		 */
+		maxHeight?: string | number
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		show: false,
+		mode: 'bottom',
+		position: 'bottom',
+		mask: true,
+		maskCloseAble: true,
+		maskClosable: true,
+		length: 'auto',
+		width: '',
+		height: '',
+		zoom: true,
+		safeAreaInsetBottom: true,
+		safeAreaInsetTop: true,
+		borderRadius: 0,
+		round: true,
+		zIndex: '',
+		closeable: false,
+		closeIcon: 'close',
+		closeIconPos: 'top-right',
+		closeIconPosition: 'top-right',
+		closeIconColor: '',
+		closeIconSize: 16,
+		marginTop: 0,
+		bgColor: '',
+		maskCustomStyle: () => ({}),
+		duration: 300,
+		showDragBar: false,
+		closeOnSlideDown: false,
+		slideDownThreshold: 40,
+		scrollId: '',
+		beforeClose: undefined,
+		popup: true,
+		customClass: '',
+		customStyle: '',
+		maxHeight: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:show', value: boolean): void
+		/** 开始打开（起始态已绘制、终态写入前） */
+		(e: 'open'): void
+		/** 打开动画结束 */
+		(e: 'opened'): void
+		/** 开始收起（终态已写回起始值） */
+		(e: 'close'): void
+		/** 收起动画结束、节点卸载 */
+		(e: 'closed'): void
+		(e: 'clickMask'): void
+	}>()
+	// ---------- 派生状态 ----------
+
+	const { bottom: safeBottom } = useSafeArea()
+	const { statusBarHeight } = useWindowInfo()
+
+	/** inline 模式只渲染内容本身 */
+	const isInline = computed<boolean>(() => props.mode === 'inline')
+
+	/** 兼容旧用法：显式传了 position（不等于默认值）时以 position 为准 */
+	const useLegacyPosition = computed<boolean>(() => props.position !== 'bottom')
+
+	/** 实际弹出方向 */
+	const realMode = computed<string>(() => (useLegacyPosition.value ? props.position : props.mode))
+
+	const isHorizontal = computed<boolean>(() => realMode.value === 'left' || realMode.value === 'right')
+	const isCenter = computed<boolean>(() => realMode.value === 'center')
+
+	/** 点击遮罩是否关闭：两个别名任一为 false 即不关闭 */
+	const maskCloseableValue = computed<boolean>(() => props.maskCloseAble && props.maskClosable)
+
+	/** 显式设置了 borderRadius 才生效；round 是兼容开关 */
+	const hasRadius = computed<boolean>(() => props.borderRadius !== 0 && props.borderRadius !== '0')
+	const radiusPx = computed<string>(() => (hasRadius.value ? addUnit(props.borderRadius) : props.round ? '12px' : '0px'))
+
+	const durationValue = computed<number>(() => {
+		const n = Number(props.duration)
+		return isNaN(n) ? 300 : Math.max(0, n)
+	})
+
+	const zIndexValue = computed<string>(() => {
+		const raw = String(props.zIndex).trim()
+		return raw === '' ? String(zIndexFor('popup')) : raw
+	})
+
+	/** 把手只在 bottom 模式渲染 */
+	const showDragBar = computed<boolean>(() => props.showDragBar && realMode.value === 'bottom')
+
+	/** 内容区下拉关闭只在 bottom 模式生效 */
+	const slideCloseEnabled = computed<boolean>(() => realMode.value === 'bottom' && props.closeOnSlideDown)
+
+	/** 数字补 px；字符串（auto / 百分比 / 带单位）原样 */
+	const toSize = (value: string | number): string => addUnit(value)
+
+	// ---------- 样式计算 ----------
+
+	const inlineClasses = computed<string>(() => ['xq-popup--inline', props.customClass].filter(Boolean).join(' '))
+
+	const inlineStyle = computed<string>(() => {
+		return toStyle(
+			{ width: props.width !== '' ? toSize(props.width) : '100%' },
+			{ 'border-radius': radiusPx.value },
+			{ 'background-color': props.bgColor !== '' ? props.bgColor : 'var(--xq-bg-color-white, #ffffff)' },
+			{ overflow: hasRadius.value || props.round ? 'hidden' : '' },
+			props.customStyle,
+		)
+	})
+
+	const rootStyle = computed<string>(() => toStyle({ 'z-index': zIndexValue.value }))
+
+	const containerClasses = computed<string>(() => ['xq-popup', `xq-popup--${realMode.value}`].join(' '))
+
+	const maskClasses = computed<string>(() => 'xq-popup__mask')
+
+	const maskStyle = computed<string>(() =>
+		toStyle({ opacity: visible.value ? 1 : 0, 'transition-duration': `${durationValue.value}ms` }, props.maskCustomStyle),
+	)
+
+	const contentClasses = computed<string>(() => {
+		return [
+			'xq-popup__content',
+			`xq-popup__content--${realMode.value}`,
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	/** 抽屉尺寸：width/height 优先于 length；center 默认宽高按内容 */
+	const sizeStyle = computed<string>(() => {
+		const map: Record<string, string> = {}
+		if (isHorizontal.value) {
+			map.width = props.width !== '' ? toSize(props.width) : toSize(props.length)
+			map.height = '100%'
+		} else if (isCenter.value) {
+			if (props.width !== '') map.width = toSize(props.width)
+			if (props.height !== '') map.height = toSize(props.height)
+		} else {
+			map.height = props.height !== '' ? toSize(props.height) : toSize(props.length)
+			map.width = '100%'
+		}
+		if (props.maxHeight !== '') map['max-height'] = toSize(props.maxHeight)
+		return toStyle(map)
+	})
+
+	/** 圆角只加在朝向屏幕内侧的那条边 */
+	const radiusStyle = computed<string>(() => {
+		if (radiusPx.value === '0px') return ''
+		const r = radiusPx.value
+		if (realMode.value === 'left') return `border-top-right-radius: ${r}; border-bottom-right-radius: ${r};`
+		if (realMode.value === 'right') return `border-top-left-radius: ${r}; border-bottom-left-radius: ${r};`
+		if (realMode.value === 'top') return `border-bottom-left-radius: ${r}; border-bottom-right-radius: ${r};`
+		if (realMode.value === 'bottom') return `border-top-left-radius: ${r}; border-top-right-radius: ${r};`
+		return `border-radius: ${r};`
+	})
+
+	/** 进场起始态 / 退场终态（visible=false）；终态统一 translate(0) scale(1) */
+	const contentTransform = computed<string>(() => {
+		if (visible.value) return 'translate(0, 0) scale(1)'
+		if (isCenter.value) return props.zoom ? 'scale(0.85)' : 'translate(0, 0)'
+		if (realMode.value === 'left') return 'translateX(-100%)'
+		if (realMode.value === 'right') return 'translateX(100%)'
+		if (realMode.value === 'top') return 'translateY(-100%)'
+		return 'translateY(100%)'
+	})
+
+	const contentStyle = computed<string>(() => {
+		const map: Record<string, string> = {
+			'transition-duration': `${durationValue.value}ms`,
+			background: props.bgColor !== '' ? props.bgColor : 'var(--xq-bg-color-white, #ffffff)',
+			overflow: radiusPx.value !== '0px' ? 'hidden' : 'visible',
+			transform: contentTransform.value,
+			opacity: isCenter.value && !visible.value ? '0' : '1',
+		}
+		if (isCenter.value && props.marginTop !== 0 && props.marginTop !== '0') {
+			map['margin-top'] = toSize(props.marginTop)
+		}
+		// 安全区：仅当对应高度 > 0 且对应方向贴边时加 padding
+		if (props.safeAreaInsetBottom && safeBottom.value > 0 && !isCenter.value && realMode.value !== 'top') {
+			map['padding-bottom'] = `${safeBottom.value}px`
+		}
+		if (props.safeAreaInsetTop && statusBarHeight.value > 0 && !isCenter.value && realMode.value !== 'bottom') {
+			map['padding-top'] = `${statusBarHeight.value}px`
+		}
+		return toStyle(map, sizeStyle.value, radiusStyle.value, props.customStyle)
+	})
+
+	const bodyClasses = computed<string>(() => ['xq-popup__body', showDragBar.value ? 'xq-popup__body--drag' : ''].join(' '))
+
+	const bodyStyle = computed<string>(() => toStyle({ transform: dragOffset.value > 0 ? `translateY(${dragOffset.value}px)` : '' }))
+
+	const dragClasses = computed<string>(() => 'xq-popup__drag')
+
+	const dragStyle = computed<string>(() => toStyle({ transform: dragOffset.value > 0 ? `translateY(${dragOffset.value}px)` : '' }))
+
+	/** 关闭图标位置：closeIconPosition 优先，其次 closeIconPos */
+	const closePosValue = computed<string>(() => (props.closeIconPosition !== 'top-right' ? props.closeIconPosition : props.closeIconPos))
+
+	const closeClasses = computed<string>(() => ['xq-popup__close', `xq-popup__close--${closePosValue.value}`].join(' '))
+
+	const closeIconStyle = computed<string>(() => (props.closeIconColor !== '' ? `color: ${props.closeIconColor};` : ''))
+
+	// ---------- 显隐状态机 ----------
+
+	/** 节点是否挂载 */
+	const inited = ref(false)
+	/** 是否处于终态（已滑入 / 已淡入） */
+	const visible = ref(false)
+	/** 是否正在播放关闭动画 */
+	const closing = ref(false)
+	/** beforeClose 异步判定进行中 */
+	const closeGuardActive = ref(false)
+
+	let openTimer: ReturnType<typeof setTimeout> | null = null
+	let closeTimer: ReturnType<typeof setTimeout> | null = null
+	/** 每次 finishClose 递增，用来作废尚未触发的 opened */
+	let closeSeq = 0
+
+	const clearOpenTimer = () => {
+		if (openTimer !== null) {
+			clearTimeout(openTimer)
+			openTimer = null
+		}
+	}
+
+	const clearCloseTimer = () => {
+		if (closeTimer !== null) {
+			clearTimeout(closeTimer)
+			closeTimer = null
+		}
+	}
+
+	const scheduleOpened = () => {
+		const seq = closeSeq
+		const delay = durationValue.value
+		const fire = () => {
+			openTimer = null
+			if (seq !== closeSeq || !visible.value) return
+			emit('opened')
+		}
+		if (delay <= 0) {
+			fire()
+			return
+		}
+		openTimer = setTimeout(fire, delay)
+	}
+
+	const doOpen = () => {
+		if (closing.value) {
+			// 关闭动画途中被重新打开：直接停在终态，不重放进场
+			clearCloseTimer()
+			closing.value = false
+			visible.value = true
+			emit('open')
+			scheduleOpened()
+			return
+		}
+		if (inited.value) return
+		clearOpenTimer()
+		inited.value = true
+		visible.value = false
+		emit('open')
+		// 起始态先绘制一帧，再切终态触发过渡
+		nextTick(() => {
+			// #ifdef APP-ANDROID || APP-IOS || APP-HARMONY
+			visible.value = true
+			scheduleOpened()
+			// #endif
+			// #ifndef APP-ANDROID || APP-IOS || APP-HARMONY
+			openTimer = setTimeout(() => {
+				visible.value = true
+				scheduleOpened()
+			}, 50)
+			// #endif
+		})
+	}
+
+	const finishClose = () => {
+		closeTimer = null
+		closing.value = false
+		inited.value = false
+		closeSeq += 1
+		emit('closed')
+	}
+
+	/** 播放关闭动画，动画结束后卸载节点 */
+	const doClose = () => {
+		if (!inited.value) return
+		if (!visible.value) {
+			// 还没滑入就被关闭：直接卸载
+			clearOpenTimer()
+			inited.value = false
+			closeSeq += 1
+			return
+		}
+		if (closing.value) return
+		clearOpenTimer()
+		clearCloseTimer()
+		closing.value = true
+		visible.value = false
+		emit('close')
+		const delay = durationValue.value
+		if (delay <= 0) {
+			finishClose()
+			return
+		}
+		closeTimer = setTimeout(finishClose, delay)
+	}
+
+	watch(
+		() => props.show,
+		(value) => {
+			if (isInline.value) return
+			if (value) {
+				doOpen()
+			} else {
+				doClose()
+			}
+		},
+		{ immediate: true },
+	)
+
+	onBeforeUnmount(() => {
+		clearOpenTimer()
+		clearCloseTimer()
+	})
+
+	// ---------- 关闭路径 ----------
+
+	const proceedClose = () => {
+		if (closing.value || !inited.value) return
+		if (props.popup) {
+			// 由父层回写 show=false，watch 触发 doClose
+			emit('update:show', false)
+			return
+		}
+		// 受控关闭：只派发 close，由父层回写 v-model 驱动退场
+		emit('close')
+		doClose()
+	}
+
+	/** 内部关闭：先过 beforeClose，再按 popup 决定回写 v-model 还是只派发 close */
+	const requestClose = () => {
+		if (closing.value || !inited.value || closeGuardActive.value) return
+		const guard = props.beforeClose
+		if (guard === undefined) {
+			proceedClose()
+			return
+		}
+		let result: boolean | Promise<boolean> | void
+		try {
+			result = guard()
+		} catch (e) {
+			// 拦截器抛错按放行处理，避免卡死在打开态
+			proceedClose()
+			return
+		}
+		if (result !== undefined && result !== null && typeof (result as Promise<boolean>).then === 'function') {
+			closeGuardActive.value = true
+			;(result as Promise<boolean>).then(
+				(ok) => {
+					closeGuardActive.value = false
+					if (ok === false) return
+					proceedClose()
+				},
+				() => {
+					closeGuardActive.value = false
+				},
+			)
+			return
+		}
+		if (result === false) return
+		proceedClose()
+	}
+
+	// ---------- 事件处理 ----------
+
+	const onMaskClick = () => {
+		emit('clickMask')
+		if (!maskCloseableValue.value) return
+		requestClose()
+	}
+
+	/** center 模式下内容盒之外的区域等同遮罩（遮罩关闭时才生效） */
+	const onContentClick = () => {
+		if (!isCenter.value || !maskCloseableValue.value) return
+		requestClose()
+	}
+
+	const onCloseClick = () => {
+		requestClose()
+	}
+
+	const onRootTouchMove = () => {
+		// 阻止触摸移动穿透到页面滚动容器（.stop 已生效，此处仅占位）
+	}
+
+	/** 内容区点击不冒泡到 content（center 模式下 content 的点击等同遮罩） */
+	const onBodyClick = () => {
+		// 仅阻止冒泡
+	}
+
+	// ---------- 下拉关闭手势 ----------
+
+	/** 内容区滚动容器的 scrollTop（由消费方在 scroll-view 的 @scroll 里经 setScrollTop 同步） */
+	const scrollTop = ref(0)
+	const dragOffset = ref(0)
+	let dragging = false
+	let dragStartY = 0
+
+	const thresholdPx = computed<number>(() => {
+		const n = Number(props.slideDownThreshold)
+		return isNaN(n) || n <= 0 ? 40 : n
+	})
+
+	/** 未传 scrollId 视为已在顶部 */
+	const isAtTop = computed<boolean>(() => (props.scrollId === '' ? true : scrollTop.value <= 0))
+
+	const startDrag = (event: UniTouchEvent) => {
+		dragging = true
+		dragStartY = event.touches[0].clientY
+		dragOffset.value = 0
+	}
+
+	const moveDrag = (event: UniTouchEvent) => {
+		if (!dragging) return
+		const y = event.touches[0].clientY
+		const distance = y - dragStartY
+		dragOffset.value = distance > 0 ? distance : 0
+	}
+
+	const endDrag = () => {
+		if (!dragging) return
+		dragging = false
+		const distance = dragOffset.value
+		dragOffset.value = 0
+		if (distance >= thresholdPx.value) {
+			requestClose()
+		}
+	}
+
+	/** 把手：一经渲染恒可下拉关闭 */
+	const onDragTouchStart = (event: UniTouchEvent) => {
+		if (closing.value) return
+		startDrag(event)
+	}
+
+	const onDragTouchMove = (event: UniTouchEvent) => {
+		moveDrag(event)
+	}
+
+	const onDragTouchEnd = () => {
+		endDrag()
+	}
+
+	/** 内容区：仅在开启下拉关闭且已滚到顶部时接管 */
+	const onBodyTouchStart = (event: UniTouchEvent) => {
+		if (!slideCloseEnabled.value || !isAtTop.value || closing.value) return
+		startDrag(event)
+	}
+
+	const onBodyTouchMove = (event: UniTouchEvent) => {
+		if (!dragging) return
+		if (!isAtTop.value) {
+			dragging = false
+			dragOffset.value = 0
+			return
+		}
+		moveDrag(event)
+	}
+
+	const onBodyTouchEnd = () => {
+		endDrag()
+	}
+
+	/** 供消费方在 scroll-view 的 @scroll 里调用：同步滚动位置，决定内容区下拉手势归属 */
+	const setScrollTop = (top: number) => {
+		scrollTop.value = top
+	}
+
+	defineExpose({ setScrollTop })
+</script>
+
+<style lang="scss">
+	/* ---------- inline ---------- */
+	.xq-popup--inline {
+		display: flex;
+		flex-direction: column;
+		position: relative;
+	}
+
+	/* ---------- 容器（全屏层） ---------- */
+	.xq-popup {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+
+	.xq-popup--bottom {
+		justify-content: flex-end;
+	}
+
+	.xq-popup--top {
+		justify-content: flex-start;
+	}
+
+	.xq-popup--left {
+		flex-direction: row;
+		justify-content: flex-start;
+	}
+
+	.xq-popup--right {
+		flex-direction: row;
+		justify-content: flex-end;
+	}
+
+	.xq-popup--center {
+		align-items: center;
+		justify-content: center;
+	}
+
+	/* ---------- 遮罩 ---------- */
+	.xq-popup__mask {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		background-color: var(--xq-mask-color, rgba(0, 0, 0, 0.4));
+		transition-property: opacity;
+		transition-timing-function: ease-out;
+	}
+
+	/* ---------- 内容 ---------- */
+	.xq-popup__content {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		box-sizing: border-box;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		transition-property: transform, opacity;
+		transition-timing-function: ease-out;
+	}
+
+	.xq-popup__content--bottom {
+		width: 100%;
+	}
+
+	.xq-popup__content--top {
+		width: 100%;
+	}
+
+	.xq-popup__content--left {
+		height: 100%;
+	}
+
+	.xq-popup__content--right {
+		height: 100%;
+	}
+
+	.xq-popup__content--center {
+		min-width: 100px;
+		min-height: 100px;
+	}
+
+	.xq-popup__body {
+		display: flex;
+		flex-direction: column;
+		position: relative;
+	}
+
+	.xq-popup__body--drag {
+		/* 把手占位后内容区从把手下方开始 */
+	}
+
+	/* ---------- 拖拽条把手 ---------- */
+	.xq-popup__drag {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		padding: 10px 0 6px 0;
+	}
+
+	.xq-popup__drag-bar {
+		width: 36px;
+		height: 4px;
+		border-radius: 2px;
+		background-color: var(--xq-border-color, #dcdfe6);
+	}
+
+	/* ---------- 关闭图标（自带 padding 命中区，z-index 压住内容） ---------- */
+	.xq-popup__close {
+		position: absolute;
+		z-index: 9;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		width: 32px;
+		height: 32px;
+	}
+
+	.xq-popup__close--top-left {
+		top: 8px;
+		left: 8px;
+	}
+
+	.xq-popup__close--top-right {
+		top: 8px;
+		right: 8px;
+	}
+
+	.xq-popup__close--bottom-left {
+		bottom: 8px;
+		left: 8px;
+	}
+
+	.xq-popup__close--bottom-right {
+		bottom: 8px;
+		right: 8px;
+	}
+</style>

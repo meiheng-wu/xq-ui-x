@@ -1,0 +1,41 @@
+<template>
+	<view :class="menuClasses" :style="customStyle">
+		<slot />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+
+	defineOptions({ name: 'xq-dropdown-menu' })
+
+	interface Props {
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		customClass: '',
+		customStyle: '',
+	})
+
+	defineSlots<{
+		default?: () => unknown
+	}>()
+
+	const menuClasses = computed<string>(() => {
+		return ['xq-dropdown-menu', props.customClass].filter(Boolean).join(' ')
+	})
+</script>
+
+<style lang="scss">
+	.xq-dropdown-menu {
+		display: flex;
+		flex-direction: column;
+		box-sizing: border-box;
+		padding-top: 5px;
+		padding-bottom: 5px;
+	}
+</style>

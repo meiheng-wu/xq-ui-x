@@ -1,0 +1,433 @@
+<template>
+	<view :class="rootClasses">
+		<view :class="barClasses" :style="barStyle">
+			<view class="xq-navbar__left">
+				<view v-if="showBack" class="xq-navbar__back" @click.stop="onBack">
+					<xq-icon :name="backIconName" :size="backIconSize" :color="backIconColorResolved" :bold="true" />
+				</view>
+				<text v-if="showBackText" :class="backTextClasses" :style="backTextStyle">{{ backText }}</text>
+				<slot name="left"></slot>
+			</view>
+
+			<view v-if="showCenter" :class="centerClasses" :style="centerStyle">
+				<template v-if="hasCenterSlot"><slot name="center"></slot></template>
+				<template v-else-if="hasDefaultSlot"><slot></slot></template>
+				<text v-else-if="title !== ''" :class="titleClasses" :style="titleStyle">{{ title }}</text>
+			</view>
+
+			<view v-if="showRight" class="xq-navbar__right">
+				<slot name="right"></slot>
+			</view>
+		</view>
+		<view v-if="isPlaceholder" class="xq-navbar__placeholder" :style="placeholderStyle"></view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, nextTick, onMounted, ref, useSlots, watch } from 'vue'
+	import { useWindowInfo } from '../../libs/hooks/useWindowInfo'
+	import { os } from '../../libs/function/sys'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import { getRect } from '../../libs/function/getRect'
+	import { zIndexFor } from '../../libs/config/zIndex'
+	import type { XqNavbarBackground, XqNavbarCenterAlign, XqNavbarPlaceholder } from './types'
+	import type { XqRect } from '../../types/global'
+
+	defineOptions({ name: 'xq-navbar' })
+
+	interface Props {
+		/** 导航栏本体高度（不含状态栏，内部自动叠加），数字按 px；不传时小程序端固定 iOS 44 / Android 48，其它端 44 */
+		height?: string | number
+		/** 返回图标颜色，主题色名或色值 */
+		backIconColor?: string
+		/** 返回图标名称，xq-icon 内置图标名 */
+		backIconName?: string
+		/** 返回图标大小，数字按 px */
+		backIconSize?: string | number
+		/** 返回图标右侧的辅助文字，如「返回」 */
+		backText?: string
+		/** 辅助文字颜色，主题色名或色值 */
+		backTextColor?: string
+		/** 导航栏标题，空串隐藏标题文字 */
+		title?: string
+		/** 标题区域最大宽度，数字按 px，超出省略号 */
+		titleWidth?: string | number
+		/** 标题颜色，主题色名或色值 */
+		titleColor?: string
+		/** 标题字号，数字按 px */
+		titleSize?: string | number
+		/** 是否显示左侧返回图标和辅助文字 */
+		isBack?: boolean
+		/** 是否固定在顶部 */
+		isFixed?: boolean
+		/** 固定吸顶时的 z-index */
+		zIndex?: string | number
+		/** 导航栏背景设置：backgroundColor 纯色 / backgroundImage 渐变 / background 背景图（App 与小程序含状态栏区域） */
+		background?: XqNavbarBackground
+		/** 是否显示底部边框 */
+		borderBottom?: boolean
+		/** 沉浸式：仅在 fixed 下生效，去掉占位塌陷进页面 */
+		immersive?: boolean
+		/** 标题是否加粗 */
+		titleBold?: boolean
+		/** 自定义返回逻辑：传入后点击返回只执行该函数，不再返回上一页 */
+		customBack?: () => void
+		/** (xq 扩展) 背景色快捷方式，主题色名或色值，优先级低于 background */
+		bgColor?: string
+		/** (xq 扩展) 占位模式：auto 在文档流占位等高，none 不占位 */
+		placeholder?: XqNavbarPlaceholder
+		/** (xq 扩展) 中间内容水平对齐：center 相对整条导航栏居中（自动补偿两侧宽度差），left 紧贴左侧内容排列 */
+		centerAlign?: XqNavbarCenterAlign
+		/** (xq 扩展) 追加到根节点的类名 */
+		customClass?: string
+		/** (xq 扩展) 追加到根节点的内联样式 */
+		customStyle?: string
+		/** (xq 兼容) isBack 的旧写法别名，isBack 优先 */
+		back?: boolean
+		/** (xq 兼容) isFixed 的旧写法别名，isFixed 优先 */
+		fixed?: boolean
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		backIconColor: '',
+		backIconName: 'arrow-left',
+		backIconSize: 16,
+		backText: '',
+		backTextColor: '',
+		title: '',
+		titleWidth: 250,
+		titleColor: '',
+		titleSize: 16,
+		isBack: undefined,
+		zIndex: '',
+		background: () => ({}),
+		isFixed: undefined,
+		borderBottom: true,
+		immersive: false,
+		titleBold: false,
+		customBack: undefined,
+		bgColor: '',
+		placeholder: 'auto',
+		centerAlign: 'center',
+		customClass: '',
+		customStyle: '',
+		back: undefined,
+		fixed: undefined,
+	})
+
+	const emit = defineEmits<{
+		(e: 'back'): void
+	}>()
+
+	const slots = useSlots()
+
+	const { statusBarHeight } = useWindowInfo()
+
+	/** 是否渲染返回区域：isBack 优先，旧写法 back 兜底 */
+	const showBack = computed<boolean>(() => {
+		if (props.isBack !== undefined) return props.isBack
+		if (props.back !== undefined) return props.back
+		return true
+	})
+
+	const showBackText = computed<boolean>(() => {
+		return showBack.value && props.backText !== ''
+	})
+
+	/** 是否渲染中间区域：标题非空，或 center / default 插槽有内容 */
+	const showCenter = computed<boolean>(() => {
+		return props.title !== '' || hasCenterSlot.value || hasDefaultSlot.value
+	})
+
+	const hasCenterSlot = computed<boolean>(() => !!slots.center)
+
+	const hasDefaultSlot = computed<boolean>(() => !!slots.default)
+
+	const hasLeftSlot = computed<boolean>(() => !!slots.left)
+
+	const hasRightSlot = computed<boolean>(() => !!slots.right)
+
+	/** 是否固定吸顶：isFixed 优先，旧写法 fixed 兜底 */
+	const isFixedValue = computed<boolean>(() => {
+		if (props.isFixed !== undefined) return props.isFixed
+		if (props.fixed !== undefined) return props.fixed
+		return true
+	})
+
+	/** 占位条件：fixed 且未沉浸且 placeholder=auto（非 fixed 时组件本身在文档流） */
+	const isPlaceholder = computed<boolean>(() => {
+		return isFixedValue.value && !props.immersive && props.placeholder === 'auto'
+	})
+
+	/** 右侧是否渲染节点：无内容时收起，避免中间区域失去右缘导致布局塌向左侧 */
+	const showRight = computed<boolean>(() => {
+		return hasRightSlot.value || props.title !== '' || hasCenterSlot.value || hasDefaultSlot.value
+	})
+
+	/** 导航栏本体高度：显式传入全端生效；不传时小程序受右侧胶囊影响取 iOS 44 / Android 48，其它端 44 */
+	const contentHeight = computed<number>(() => {
+		if (props.height !== undefined) {
+			const raw = Number(props.height)
+			if (!Number.isNaN(raw) && raw > 0) return raw
+		}
+		// #ifdef MP
+		return os() === 'ios' ? 44 : 48
+		// #endif
+		return 44
+	})
+
+	/** 总高度（状态栏 + 本体），用于占位 */
+	const totalHeight = computed<number>(() => {
+		return statusBarHeight.value + contentHeight.value
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-navbar', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const barClasses = computed<string>(() => {
+		return [
+			'xq-navbar__bar',
+			isFixedValue.value ? 'xq-navbar__bar--fixed' : '',
+			props.borderBottom ? 'xq-navbar__bar--border' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const barStyle = computed<string>(() => {
+		const styles: string[] = [`height: ${totalHeight.value}px;`, `padding-top: ${statusBarHeight.value}px;`]
+		const bg = props.background || ({} as XqNavbarBackground)
+		if (props.bgColor !== '') {
+			styles.push(`background-color: ${resolveThemeColor(props.bgColor)};`)
+		} else if (bg.backgroundColor) {
+			styles.push(`background-color: ${resolveThemeColor(bg.backgroundColor)};`)
+		}
+		if (bg.backgroundImage) styles.push(`background-image: ${bg.backgroundImage};`)
+		if (bg.background) styles.push(`background: ${bg.background};`)
+		if (bg.backgroundSize) styles.push(`background-size: ${bg.backgroundSize};`)
+		if (isFixedValue.value) {
+			styles.push(`z-index: ${String(props.zIndex).trim() === '' ? zIndexFor('navbar') : Number(props.zIndex)};`)
+		}
+		if (props.customStyle !== '') {
+			styles.push(props.customStyle)
+		}
+		return styles.join(' ')
+	})
+
+	const backIconColorResolved = computed<string>(() => {
+		if (props.backIconColor !== '') return resolveThemeColor(props.backIconColor)
+		return ''
+	})
+
+	const backTextClasses = computed<string>(() => {
+		return ['xq-navbar__back-text'].join(' ')
+	})
+
+	const backTextStyle = computed<string>(() => {
+		return props.backTextColor === '' ? '' : `color: ${resolveThemeColor(props.backTextColor)};`
+	})
+
+	const titleClasses = computed<string>(() => {
+		return ['xq-navbar__title'].join(' ')
+	})
+
+	const titleStyle = computed<string>(() => {
+		const styles: string[] = []
+		if (props.titleColor !== '') styles.push(`color: ${resolveThemeColor(props.titleColor)};`)
+		if (Number(props.titleSize) !== 16) styles.push(`font-size: ${Number(props.titleSize)}px;`)
+		if (props.titleBold) styles.push('font-weight: bold;')
+		const tw = Number(props.titleWidth)
+		// 超出按 titleWidth 省略；窄屏下由 flex 收缩（min-width:0）+ 容器 overflow:hidden 兜底，不溢出
+		if (!Number.isNaN(tw) && tw > 0) styles.push(`max-width: ${tw}px;`)
+		return styles.join(' ')
+	})
+
+	const placeholderStyle = computed<string>(() => {
+		return `height: ${totalHeight.value}px;`
+	})
+
+	// ---- 中间区域对齐 ----
+	// center：两侧自然宽度，中间 flex:1 占满剩余空间；中间区域自身中点 = (W + L - R)/2，
+	// 相对整条导航栏中点偏移 (L - R)/2：右侧更宽时补左 padding，左侧更宽时补右 padding，
+	// 补偿后中间内容相对整条导航栏绝对居中（补偿量不超过中间区域自身实测宽度，避免溢出）。
+	// left：中间区域仍 flex:1 占满剩余空间，内容紧贴左侧内容排列，不做补偿。
+	const instance = getCurrentInstance()
+	const padLeft = ref<number>(0)
+	const padRight = ref<number>(0)
+
+	const centerClasses = computed<string>(() => {
+		return [
+			'xq-navbar__center',
+			props.centerAlign === 'left' ? 'xq-navbar__center--left' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const centerStyle = computed<string>(() => {
+		const styles: string[] = []
+		if (padLeft.value > 0) styles.push(`padding-left: ${padLeft.value}px;`)
+		if (padRight.value > 0) styles.push(`padding-right: ${padRight.value}px;`)
+		return styles.join(' ')
+	})
+
+	let measureRetried = false
+
+	const measure = async (): Promise<void> => {
+		if (!showCenter.value || props.centerAlign === 'left') {
+			padLeft.value = 0
+			padRight.value = 0
+			return
+		}
+		const [barRect, leftRect, rightRect] = (await Promise.all([
+			getRect('.xq-navbar__bar', instance),
+			getRect('.xq-navbar__left', instance),
+			getRect('.xq-navbar__right', instance),
+		])) as [XqRect | null, XqRect | null, XqRect | null]
+		// 布局未就绪（插槽内容尚未完成排版，宽度为 0）时延迟重测一次，避免拿到 stale 0 宽导致补偿失效
+		if (!barRect || !leftRect || barRect.width <= 0 || leftRect.width <= 0) {
+			if (!measureRetried) {
+				measureRetried = true
+				setTimeout(() => {
+					measure()
+				}, 300)
+			}
+			return
+		}
+		// 右侧无内容时节点不渲染，按宽度 0 参与
+		const rightWidth = rightRect?.width ?? 0
+		const centerWidth = Math.max(0, barRect.width - leftRect.width - rightWidth)
+		const diff = rightWidth - leftRect.width
+		// 两侧宽度差超出中间可容纳宽度时无法完全补偿（补偿会把内容挤出裁剪），
+		// 退回「中带内居中」；可容纳时补 |diff|，使内容相对整条导航栏绝对居中
+		if (centerWidth <= 0 || Math.abs(diff) > centerWidth) {
+			padLeft.value = 0
+			padRight.value = 0
+			return
+		}
+		padLeft.value = Math.max(0, diff)
+		padRight.value = Math.max(0, -diff)
+	}
+
+	onMounted(() => {
+		nextTick(() => measure())
+	})
+
+	watch(
+		[showBack, showBackText, showCenter, hasLeftSlot, hasRightSlot, () => props.centerAlign],
+		() => {
+			nextTick(() => measure())
+		},
+	)
+
+	/** 手动触发中间区域居中补偿重测（左右插槽内容动态变化时调用） */
+	defineExpose({ measure })
+
+	/**
+	 * 返回逻辑：customBack 存在只执行自定义函数；否则派发 back 事件并返回上一页
+	 * （无上一页时不动作，避免首页报错）。
+	 */
+	const onBack = () => {
+		if (props.customBack) {
+			props.customBack()
+			return
+		}
+		emit('back')
+		const pages = getCurrentPages()
+		if (pages.length > 1) {
+			uni.navigateBack({})
+		}
+	}
+</script>
+
+<style lang="scss">
+	.xq-navbar {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+
+	.xq-navbar__bar {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		width: 100%;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-navbar__bar--fixed {
+		position: fixed;
+		top: 0;
+		right: 0;
+		left: 0;
+	}
+
+	.xq-navbar__bar--border {
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.xq-navbar__left {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		box-sizing: border-box;
+	}
+
+	.xq-navbar__back {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 32px;
+		height: 32px;
+	}
+
+	.xq-navbar__back-text {
+		margin-left: 2px;
+		font-size: 14px;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-navbar__center {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex: 1;
+		min-width: 0;
+		height: 100%;
+		overflow: hidden;
+		box-sizing: border-box;
+	}
+
+	.xq-navbar__center--left {
+		justify-content: flex-start;
+	}
+
+	.xq-navbar__title {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		max-width: 100%;
+		min-width: 0;
+		font-size: 16px;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-navbar__right {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		box-sizing: border-box;
+	}
+
+	.xq-navbar__placeholder {
+		width: 100%;
+	}
+</style>

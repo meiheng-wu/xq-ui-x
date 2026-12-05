@@ -1,0 +1,354 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle">
+		<view :class="boxClasses" :style="boxStyle" @click="onBoxClick">
+			<view v-if="indeterminate" class="xq-checkbox__bar" :style="barStyle" />
+			<xq-icon v-else-if="isChecked" name="check" :size="markSize" color="#ffffff" />
+		</view>
+		<view v-if="label !== '' || hasSlot" class="xq-checkbox__label-wrap" @click="onLabelClick">
+			<text :class="labelClasses" :style="labelStyle"><slot>{{ label }}</slot></text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, inject, ref, useSlots, watch } from 'vue'
+	import type { Ref } from 'vue'
+	import type { XqCheckboxName } from '../xq-checkbox-group/types'
+	import type { XqCheckboxShape, XqCheckboxSize } from './types'
+
+	defineOptions({ name: 'xq-checkbox' })
+
+	interface CheckboxGroupContext {
+		value: Ref<XqCheckboxName[]>
+		disabled: Ref<boolean>
+		shape: Ref<XqCheckboxShape | ''>
+		size: Ref<XqCheckboxSize | ''>
+		activeColor: Ref<string>
+		iconSize: Ref<string | number>
+		labelSize: Ref<string | number>
+		labelDisabled: Ref<boolean>
+		width: Ref<string | number>
+		toggle: (value: XqCheckboxName) => boolean
+	}
+
+	interface Props {
+		/** 独立使用时的绑定值（v-model） */
+		modelValue?: boolean | string | number
+		/** 独立使用时选中对应的值 */
+		trueValue?: boolean | string | number
+		/** 独立使用时未选中对应的值 */
+		falseValue?: boolean | string | number
+		/** 非受控初始选中态（未绑定 v-model 时生效） */
+		checked?: boolean
+		/** 组内选中值（string / number），优先于 name；布尔值请用 name */
+		value?: string | number
+		/** 组内标识，未传 value 时生效 */
+		name?: XqCheckboxName
+		/** 右侧文字，也可用默认插槽 */
+		label?: string
+		/** 是否禁用 */
+		disabled?: boolean
+		/** 形状，空串时继承 group，组外默认 square */
+		shape?: XqCheckboxShape | ''
+		/** 尺寸：预设档位或数值（px），空串时继承 group */
+		size?: XqCheckboxSize | ''
+		/** 选中颜色，空串时继承 group，最终回退主题色 */
+		activeColor?: string
+		/** 勾选框尺寸（px），优先于 size 推导 */
+		iconSize?: string | number
+		/** 文字字号（px），优先于 size 推导 */
+		labelSize?: string | number
+		/** 文字颜色 */
+		labelColor?: string
+		/** 禁止点击文字切换，仅点勾选框生效 */
+		labelDisabled?: boolean
+		/** 带边框 */
+		border?: boolean
+		/** 半选态（仅样式，不影响取值） */
+		indeterminate?: boolean
+		/** 每项宽度，空串时继承 group */
+		width?: string | number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: false,
+		trueValue: true,
+		falseValue: false,
+		checked: false,
+		name: '',
+		label: '',
+		disabled: false,
+		shape: '',
+		size: '',
+		activeColor: '',
+		iconSize: '',
+		labelSize: '',
+		labelColor: '',
+		labelDisabled: false,
+		border: false,
+		indeterminate: false,
+		width: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: boolean | string | number): void
+		(e: 'change', checked: boolean, name: XqCheckboxName): void
+	}>()
+
+	const slots = useSlots()
+	const hasSlot = computed<boolean>(() => !!slots.default)
+
+	const group = inject<CheckboxGroupContext | null>('xqCheckboxGroup', null)
+
+	/** 组内匹配值：value 优先于 name */
+	const matchValue = computed<XqCheckboxName>(() => {
+		const v = props.value
+		if (v !== undefined) return v
+		return props.name
+	})
+
+	const innerChecked = ref<boolean>(props.checked || props.modelValue === props.trueValue)
+
+	watch(
+		() => props.modelValue,
+		(mv) => {
+			if (group === null) innerChecked.value = mv === props.trueValue
+		},
+	)
+
+	const isChecked = computed<boolean>(() => {
+		if (group !== null) return group.value.value.indexOf(matchValue.value) > -1
+		return innerChecked.value
+	})
+
+	const isDisabled = computed<boolean>(() => props.disabled || (group !== null && group.disabled.value))
+
+	const resolvedShape = computed<XqCheckboxShape>(() => {
+		if (props.shape !== '') return props.shape
+		if (group !== null && group.shape.value !== '') return group.shape.value
+		return 'square'
+	})
+
+	const resolvedSize = computed<XqCheckboxSize>(() => {
+		if (props.size !== '') return props.size
+		if (group !== null && group.size.value !== '') return group.size.value
+		return 'default'
+	})
+
+	const toPx = (value: string | number): number => {
+		if (typeof value === 'number') return value
+		const n = parseFloat(value)
+		return isNaN(n) ? 0 : n
+	}
+
+	/** 勾选框边长：iconSize > size 推导（数值档 0.6 倍并 clamp） */
+	const iconPx = computed<number>(() => {
+		const explicit = props.iconSize !== '' ? props.iconSize : group !== null ? group.iconSize.value : ''
+		if (explicit !== '') {
+			const n = toPx(explicit)
+			if (n > 0) return n
+		}
+		const s = resolvedSize.value
+		if (typeof s === 'number') return Math.min(Math.max(s * 0.6, 12), 40)
+		if (s === 'small') return 14
+		if (s === 'large') return 22
+		return 18
+	})
+
+	/** 文字字号：labelSize > size 推导（数值档 0.8 倍并 clamp） */
+	const labelPx = computed<number>(() => {
+		const explicit = props.labelSize !== '' ? props.labelSize : group !== null ? group.labelSize.value : ''
+		if (explicit !== '') {
+			const n = toPx(explicit)
+			if (n > 0) return n
+		}
+		const s = resolvedSize.value
+		if (typeof s === 'number') return Math.min(Math.max(s * 0.8, 12), 32)
+		if (s === 'small') return 12
+		if (s === 'large') return 16
+		return 14
+	})
+
+	const resolvedActiveColor = computed<string>(() => {
+		if (props.activeColor !== '') return props.activeColor
+		if (group !== null && group.activeColor.value !== '') return group.activeColor.value
+		return ''
+	})
+
+	const resolvedLabelDisabled = computed<boolean>(() => {
+		if (props.labelDisabled) return true
+		return group !== null && group.labelDisabled.value
+	})
+
+	const resolvedWidth = computed<string | number>(() => {
+		if (props.width !== '') return props.width
+		if (group !== null && group.width.value !== '') return group.width.value
+		return ''
+	})
+
+	const rootClasses = computed<string>(() => {
+		const active = isChecked.value || props.indeterminate
+		return [
+			'xq-checkbox',
+			props.border ? 'xq-checkbox--border' : '',
+			props.border && active && resolvedActiveColor.value === '' ? 'xq-checkbox--border-checked' : '',
+			isDisabled.value ? 'xq-checkbox--disabled' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		const styles: string[] = []
+		const w = resolvedWidth.value
+		if (w !== '') styles.push(`width: ${typeof w === 'number' ? `${w}px` : w};`)
+		if (props.border && (isChecked.value || props.indeterminate) && resolvedActiveColor.value !== '') {
+			styles.push(`border-color: ${resolvedActiveColor.value};`)
+		}
+		if (props.customStyle !== '') styles.push(props.customStyle)
+		return styles.join(' ')
+	})
+
+	const boxClasses = computed<string>(() => {
+		const active = isChecked.value || props.indeterminate
+		return ['xq-checkbox__box', active && resolvedActiveColor.value === '' ? 'xq-checkbox__box--checked' : '']
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const boxStyle = computed<string>(() => {
+		const size = iconPx.value
+		const radius = resolvedShape.value === 'circle' ? size / 2 : 3
+		const styles: string[] = [
+			`width: ${size}px;`,
+			`height: ${size}px;`,
+			`border-radius: ${radius}px;`,
+		]
+		if ((isChecked.value || props.indeterminate) && resolvedActiveColor.value !== '') {
+			styles.push(`background-color: ${resolvedActiveColor.value};`)
+			styles.push(`border-color: ${resolvedActiveColor.value};`)
+		}
+		return styles.join(' ')
+	})
+
+	const labelClasses = computed<string>(() => {
+		const active = isChecked.value || props.indeterminate
+		return ['xq-checkbox__label', active ? 'xq-checkbox__label--checked' : ''].filter(Boolean).join(' ')
+	})
+
+	const labelStyle = computed<string>(() => {
+		const styles: string[] = [`font-size: ${labelPx.value}px;`]
+		if (props.labelColor !== '') {
+			styles.push(`color: ${props.labelColor};`)
+		} else if (isChecked.value && resolvedActiveColor.value !== '') {
+			styles.push(`color: ${resolvedActiveColor.value};`)
+		}
+		return styles.join(' ')
+	})
+
+	const markSize = computed<number>(() => Math.max(8, Math.round(iconPx.value * 0.72)))
+
+	const barStyle = computed<string>(() => {
+		const w = Math.max(6, Math.round(iconPx.value * 0.56))
+		return `width: ${w}px; height: 2px; border-radius: 1px; background-color: #ffffff;`
+	})
+
+	const toggle = (): void => {
+		if (isDisabled.value) return
+		const next = !isChecked.value
+		if (group !== null) {
+			const changed = group.toggle(matchValue.value)
+			if (changed) emit('change', next, matchValue.value)
+			return
+		}
+		innerChecked.value = next
+		emit('update:modelValue', next ? props.trueValue : props.falseValue)
+		emit('change', next, matchValue.value)
+	}
+
+	const onBoxClick = (): void => {
+		toggle()
+	}
+
+	const onLabelClick = (): void => {
+		if (resolvedLabelDisabled.value) return
+		toggle()
+	}
+
+	/** 外部可通过 ref 调用：toggle（等价于点击；在 group 内时走 group 的 min/max 裁决） */
+	defineExpose({
+		toggle,
+	})
+
+</script>
+
+<style lang="scss">
+	.xq-checkbox {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-right: 16px;
+		margin-bottom: 8px;
+	}
+
+	.xq-checkbox--disabled {
+		opacity: 0.5;
+	}
+
+	.xq-checkbox--border {
+		box-sizing: border-box;
+		padding: 6px 10px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: 4px;
+	}
+
+	.xq-checkbox--border-checked {
+		border-color: var(--xq-color-primary, #4080ff);
+		background-color: var(--xq-color-primary-light, #ecf5ff);
+	}
+
+	.xq-checkbox__box {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-checkbox__box--checked {
+		border-color: var(--xq-color-primary, #4080ff);
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-checkbox__bar {
+		background-color: #ffffff;
+	}
+
+	.xq-checkbox__label-wrap {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-left: 8px;
+	}
+
+	.xq-checkbox__label {
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-checkbox__label--checked {
+		color: var(--xq-color-primary, #4080ff);
+	}
+</style>

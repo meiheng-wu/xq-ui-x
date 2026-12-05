@@ -1,0 +1,193 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<view :class="artClasses">
+			<view class="xq-no-network__cloud"></view>
+			<view class="xq-no-network__slash"></view>
+		</view>
+		<text :class="textClasses">{{ text }}</text>
+		<text v-if="description !== ''" :class="descClasses">{{ description }}</text>
+		<view v-if="retryText !== ''" :class="retryClasses" @click="onRetry">
+			<text :class="retryTextClasses">{{ retryText }}</text>
+		</view>
+		<slot></slot>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import type { XqNoNetworkSize } from './types'
+	import { useLocale } from '../../libs/hooks/useLocale'
+
+	defineOptions({ name: 'xq-no-network' })
+
+	const { t } = useLocale('xqNoNetwork')
+
+	interface Props {
+		/** 主文案 */
+		text?: string
+		/** 副文案 */
+		description?: string
+		/** 重试按钮文字，为空不显示 */
+		retryText?: string
+		/** 尺寸 */
+		size?: XqNoNetworkSize
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		// undefined = 未传，走内置文案；显式传 '' 可隐藏对应内容
+		text: undefined,
+		description: undefined,
+		retryText: undefined,
+		size: 'normal',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'retry'): void
+	}>()
+
+	/** 文案：props 优先，未传时取内置文案 */
+	const text = computed<string>(() => props.text ?? t('tips'))
+	const description = computed<string>(() => props.description ?? t('description'))
+	const retryText = computed<string>(() => props.retryText ?? t('retry'))
+
+	const rootClasses = computed<string>(() => {
+		return [
+			'xq-no-network',
+			`xq-no-network--${props.size}`,
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const artClasses = computed<string>(() => {
+		return ['xq-no-network__art', `xq-no-network__art--${props.size}`].join(' ')
+	})
+
+	const textClasses = computed<string>(() => {
+		return ['xq-no-network__text', `xq-no-network__text--${props.size}`].join(' ')
+	})
+
+	const descClasses = computed<string>(() => {
+		return ['xq-no-network__desc', `xq-no-network__desc--${props.size}`].join(' ')
+	})
+
+	const retryClasses = computed<string>(() => {
+		return ['xq-no-network__retry'].join(' ')
+	})
+
+	const retryTextClasses = computed<string>(() => {
+		return ['xq-no-network__retry-text'].join(' ')
+	})
+
+	const onRetry = () => {
+		emit('retry')
+	}
+</script>
+
+<style lang="scss">
+	.xq-no-network {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		box-sizing: border-box;
+		width: 100%;
+		padding: 32px 24px;
+	}
+
+	.xq-no-network__art {
+		position: relative;
+		width: 72px;
+		height: 48px;
+		margin-bottom: 16px;
+	}
+
+	.xq-no-network__cloud {
+		position: absolute;
+		top: 8px;
+		left: 8px;
+		width: 48px;
+		height: 24px;
+		background-color: var(--xq-bg-color, #f3f4f6);
+		border-width: 2px;
+		border-style: solid;
+		border-color: var(--xq-text-color-tips, #909399);
+		border-radius: 999px;
+	}
+
+	.xq-no-network__slash {
+		position: absolute;
+		right: 4px;
+		bottom: 2px;
+		width: 36px;
+		height: 3px;
+		background-color: var(--xq-color-error, #fa5151);
+		transform: rotate(-45deg);
+		border-radius: 999px;
+	}
+
+	.xq-no-network__text {
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+		text-align: center;
+	}
+
+	.xq-no-network__text--small {
+		font-size: var(--xq-font-size-base, 14px);
+	}
+
+	.xq-no-network__text--normal {
+		font-size: var(--xq-font-size-lg, 16px);
+	}
+
+	.xq-no-network__text--large {
+		font-size: var(--xq-font-size-xl, 18px);
+	}
+
+	.xq-no-network__desc {
+		margin-top: 8px;
+		color: var(--xq-text-color-tips, #909399);
+		text-align: center;
+	}
+
+	.xq-no-network__desc--small {
+		font-size: var(--xq-font-size-xs, 10px);
+	}
+
+	.xq-no-network__desc--normal {
+		font-size: var(--xq-font-size-sm, 12px);
+	}
+
+	.xq-no-network__desc--large {
+		font-size: var(--xq-font-size-base, 14px);
+	}
+
+	.xq-no-network__retry {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		min-width: 96px;
+		height: 36px;
+		margin-top: 20px;
+		padding-left: 20px;
+		padding-right: 20px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-color-primary, #4080ff);
+		border-radius: var(--xq-border-radius-round, 999px);
+		background-color: rgba(0, 0, 0, 0);
+	}
+
+	.xq-no-network__retry-text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-color-primary, #4080ff);
+	}
+</style>

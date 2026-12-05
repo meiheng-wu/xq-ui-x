@@ -1,0 +1,118 @@
+<template>
+	<view :class="classes" :style="customStyle">
+		<view :class="lineClasses" :style="leftLineStyle" />
+		<text v-if="hasContent" :class="textClasses" :style="textStyle"><slot>{{ text }}</slot></text>
+		<view :class="lineClasses" :style="rightLineStyle" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, useSlots } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { getUnit, resolveThemeColor } from '../../libs/function/color'
+	import type { XqDividerContentPosition } from './types'
+
+	interface Props {
+		/** 分割线文本 */
+		text?: string
+		/** 文本位置 */
+		contentPosition?: XqDividerContentPosition
+		/** 是否虚线 */
+		dashed?: boolean
+		/** 线条颜色，可传主题色名或任意色值；不传使用分隔线默认色 */
+		lineColor?: string
+		/** 文本颜色，可传主题色名或任意色值 */
+		textColor?: string
+		/** 文本字号 */
+		textSize?: string | number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		text: '',
+		contentPosition: 'center',
+		dashed: false,
+		lineColor: '',
+		textColor: '',
+		textSize: 'inherit',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const slots = useSlots()
+
+	const hasContent = computed<boolean>(() => !!props.text || !!slots.default)
+
+	const classes = computed<string>(() => {
+		return ['xq-divider', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const lineClasses = computed<string>(() => {
+		return ['xq-divider__line', props.dashed ? 'xq-divider__line--dashed' : ''].filter(Boolean).join(' ')
+	})
+
+	// 左右两条线的宽度比例
+	const ratio = computed<number[]>(() => {
+		switch (props.contentPosition) {
+			case 'left':
+				return [1, 9]
+			case 'right':
+				return [9, 1]
+			default:
+				return [5, 5]
+		}
+	})
+
+	const lineColor = computed<string>(() => {
+		return props.lineColor ? `border-bottom-color: ${resolveThemeColor(props.lineColor)}` : ''
+	})
+
+	const leftLineStyle = computed<string>(() => `flex: ${ratio.value[0]}; ${lineColor.value}`)
+	const rightLineStyle = computed<string>(() => `flex: ${ratio.value[1]}; ${lineColor.value}`)
+
+	const textStyle = computed<string>(() => {
+		const list: string[] = []
+		if (props.textColor) {
+			list.push(`color: ${resolveThemeColor(props.textColor)}`)
+		}
+		if (props.textSize !== 'inherit') {
+			list.push(`font-size: ${addUnit(props.textSize, getUnit())}`)
+		}
+		return list.join('; ')
+	})
+
+	const textClasses = computed<string>(() => {
+		return props.textColor ? 'xq-divider__text xq-divider__text--custom' : 'xq-divider__text'
+	})
+</script>
+
+<style lang="scss">
+	.xq-divider {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		width: 100%;
+		margin: 16px 0;
+	}
+
+	.xq-divider__line {
+		flex: 1;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-divider-color, #e4e7ed);
+	}
+
+	.xq-divider__line--dashed {
+		border-bottom-style: dashed;
+	}
+
+	.xq-divider__text {
+		margin: 0 12px;
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 1.4;
+		color: var(--xq-text-color-tips, #909399);
+	}
+</style>

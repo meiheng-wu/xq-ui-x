@@ -1,0 +1,411 @@
+<template>
+	<view v-if="visible" :class="rootClasses" :style="rootStyle">
+		<view v-if="state.mask" class="xq-toast__mask" @click="onMaskClick" />
+		<view :class="boxClasses">
+			<image v-if="showImg" class="xq-toast__img" :src="imgSrc" mode="aspectFit" />
+			<view v-else-if="isLoading" class="xq-toast__ring" :style="loadingRingStyle" />
+			<text v-else-if="iconGlyph !== ''" :class="iconClasses" :style="iconStyle">{{ iconGlyph }}</text>
+			<text v-if="toastTitle !== ''" :class="titleClasses">{{ toastTitle }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, onMounted, onUnmounted, ref } from 'vue'
+	import { getIconCode, ICON_FONT_FAMILY } from '../../libs/icon/codes'
+	import { registerToastInstance } from '../../libs/hooks/useToast'
+	import { queryParams } from '../../libs/function/queryParams'
+	import { mitt } from '../../libs/util/emitter'
+	import {
+		XQ_TOAST_EVENT_HIDE,
+		XQ_TOAST_EVENT_SHOW,
+		XQ_TOAST_GLOBAL_EVENT_HIDE,
+		XQ_TOAST_GLOBAL_EVENT_SHOW,
+		type XqToastPayload,
+	} from './service'
+
+	defineOptions({ name: 'xq-toast' })
+
+	interface Props {
+		/** 监听全局事件（useToast 默认发全局事件）；页面级实例传 false 监听页面事件 */
+		global?: boolean
+		/** 层级 */
+		zIndex?: number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+		/** 常驻加载态：置 true 后每次 show 都切换为 loading 且不自动关闭 */
+		loading?: boolean
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		global: false,
+		zIndex: 1000,
+		customClass: '',
+		customStyle: '',
+		loading: false,
+	})
+
+	const visible = ref(false)
+	const state = ref<XqToastPayload>({ title: '' })
+	let timer = -1
+
+	const clearTimer = () => {
+		if (timer !== -1) {
+			clearTimeout(timer)
+			timer = -1
+		}
+	}
+
+	/** 把 url 补全为根路径并拼上 params 查询参数 */
+	const buildJumpUrl = (rawUrl: string, params?: Record<string, unknown> | null): string => {
+		let url = rawUrl.charAt(0) === '/' ? rawUrl : `/${rawUrl}`
+		const kv = params && typeof params === 'object' ? Object.keys(params).length : 0
+		if (kv > 0) {
+			const query = queryParams(params, url.indexOf('?') !== -1 ? false : true)
+			if (query !== '') url = url + (url.indexOf('?') !== -1 ? '&' : '') + (query.replace(/^\?/, '') || '')
+		}
+		return url
+	}
+
+	/** duration 到期后的收尾：callback → url 跳转 / back 返回 */
+	const timeEnd = () => {
+		const cfg = state.value
+		if (typeof cfg.callback === 'function') {
+			cfg.callback()
+		}
+		if (cfg.url !== undefined && cfg.url !== '') {
+			const url = buildJumpUrl(cfg.url, cfg.params)
+			if (cfg.isTab) {
+				uni.switchTab({ url })
+			} else {
+				uni.navigateTo({ url })
+			}
+		} else if (cfg.back) {
+			uni.navigateBack({ delta: 1 })
+		}
+	}
+
+	/** show(options)：与组件 props（customClass / customStyle / zIndex / loading）按调用参数优先合并 */
+	const show = (payload: Partial<XqToastPayload> | string) => {
+		const opts = normalizeToastOptions(payload)
+		onShow({
+			...opts,
+			customClass: opts.customClass ?? props.customClass,
+			customStyle: opts.customStyle ?? props.customStyle,
+			zIndex: opts.zIndex ?? props.zIndex,
+			loading: opts.loading ?? props.loading,
+		})
+	}
+
+	const onShow = (payload: XqToastPayload) => {
+		state.value = { ...payload }
+		visible.value = true
+		clearTimer()
+		const isAlways = props.loading || state.value.loading === true || state.value.type === 'loading'
+		const d = payload.duration === undefined ? 1500 : payload.duration
+		// loading 常驻、实例常驻或 duration <= 0 时不自动关闭，需 close()
+		if (isAlways || d <= 0) {
+			return
+		}
+		timer = setTimeout(() => {
+			visible.value = false
+			timer = -1
+			// 自动关闭后收尾（手动 close 不触发 callback / 跳转）
+			timeEnd()
+		}, d)
+	}
+
+	const onHide = () => {
+		clearTimer()
+		visible.value = false
+	}
+
+	/** hide()（别名 close()）手动关闭，不触发 callback / 跳转 */
+	const hide = () => {
+		onHide()
+	}
+
+	const onMaskClick = () => {
+		// 开启遮罩时点击遮罩关闭
+		if (state.value.mask) {
+			onHide()
+		}
+	}
+
+	// 组件 ref 直接调用：show(options) / hide() / close()
+	defineExpose({ show, hide, close: hide })
+
+	let offShow: (() => void) | null = null
+	let offHide: (() => void) | null = null
+
+	onMounted(() => {
+		registerToastInstance(1)
+		const bus = mitt()
+		const showEvent = props.global ? XQ_TOAST_GLOBAL_EVENT_SHOW : XQ_TOAST_EVENT_SHOW
+		const hideEvent = props.global ? XQ_TOAST_GLOBAL_EVENT_HIDE : XQ_TOAST_EVENT_HIDE
+		offShow = bus.on(showEvent, onShow)
+		offHide = bus.on(hideEvent, onHide)
+	})
+
+	onUnmounted(() => {
+		registerToastInstance(-1)
+		offShow?.()
+		offHide?.()
+		offShow = null
+		offHide = null
+		clearTimer()
+	})
+
+	const position = computed<string>(() => state.value.position ?? 'center')
+
+	/** 根节点类名：BEM 块 + 位置修饰符 + customClass（props 作为默认，被 show(options) 覆盖） */
+	const rootClasses = computed<string>(() => {
+		return ['xq-toast', `xq-toast--${position.value}`, state.value.customClass ?? props.customClass]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	/** 根节点内联样式：zIndex + customStyle（payload 优先，其次 props） */
+	const rootStyle = computed<string>(() => {
+		const z = state.value.zIndex ?? props.zIndex
+		const custom = state.value.customStyle ?? props.customStyle
+		return [z !== undefined && z !== '' ? `z-index: ${z};` : '', custom ?? ''].filter(Boolean).join(' ')
+	})
+
+	const toastTitle = computed<string>(() => state.value.title ?? '')
+
+	const imgSrc = computed<string>(() => {
+		const v = state.value.icon
+		return typeof v === 'string' && v !== '' ? v : ''
+	})
+
+	/** 内置类型图标：success/error/warning/info 有图标；primary/default 无图标 */
+	const iconGlyph = computed<string>(() => {
+		if (state.value.icon === false || imgSrc.value !== '') return ''
+		const t = state.value.type
+		if (t === 'success') return getIconCode('check')
+		if (t === 'error') return getIconCode('close')
+		if (t === 'warning') return getIconCode('warning')
+		if (t === 'info') return getIconCode('info')
+		return ''
+	})
+
+	/** 常驻加载态：loading 标记优先，其次 type=loading */
+	const isLoading = computed<boolean>(() => state.value.loading === true || state.value.type === 'loading')
+
+	/** 图标态（图标 / 转圈 / 图片）纵向排列 */
+	const hasVisual = computed<boolean>(() => iconGlyph.value !== '' || isLoading.value || showImg.value)
+
+	/** 自定义图片仅在非内置类型图标时展示 */
+	const showImg = computed<boolean>(() => imgSrc.value !== '' && iconGlyph.value === '' && !isLoading.value)
+
+	const themeType = computed<string>(() => state.value.type ?? 'default')
+
+	const boxClasses = computed<string>(() => {
+		return ['xq-toast__box', `xq-toast__box--${themeType.value}`, hasVisual.value ? 'xq-toast__box--icon' : '']
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const iconClasses = computed<string>(() => {
+		return ['xq-toast__icon', `xq-toast__icon--${themeType.value}`].filter(Boolean).join(' ')
+	})
+
+	const iconStyle = computed<string>(() => `font-family: ${ICON_FONT_FAMILY};`)
+
+	/** loading 转圈主题色：default / loading 类型保持白色，其它主题用对应色 */
+	const loadingRingStyle = computed<string>(() => {
+		const t = themeType.value
+		const colorVar =
+			t === 'success' || t === 'error' || t === 'warning' || t === 'info' || t === 'primary'
+				? `var(--xq-color-${t}, #4080ff)`
+				: ''
+		return colorVar === '' ? '' : `border-bottom-color: ${colorVar};`
+	})
+
+	const titleClasses = computed<string>(() => {
+		return [
+			'xq-toast__title',
+			`xq-toast__title--${themeType.value}`,
+			hasVisual.value ? 'xq-toast__title--icon' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+</script>
+
+<style lang="scss">
+	.xq-toast {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+	}
+
+	/* #ifndef APP-ANDROID || APP-HARMONY */
+	/* 无遮罩时整层不拦截点击（App 端无点击绑定的视图本身不消费触摸，无需该属性） */
+	.xq-toast {
+		pointer-events: none;
+	}
+
+	.xq-toast__mask,
+	.xq-toast__box {
+		pointer-events: auto;
+	}
+	/* #endif */
+
+	.xq-toast--top {
+		justify-content: flex-start;
+		padding-top: 120px;
+	}
+
+	.xq-toast--bottom {
+		justify-content: flex-end;
+		padding-bottom: 120px;
+	}
+
+	.xq-toast__mask {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		background-color: var(--xq-mask-color, rgba(0, 0, 0, 0.4));
+	}
+
+	.xq-toast__box {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		max-width: 320px;
+		padding: 10px 16px;
+		border-radius: var(--xq-border-radius-base, 6px);
+		border-width: 1px;
+		border-style: solid;
+		border-color: rgba(0, 0, 0, 0);
+		background-color: rgba(0, 0, 0, 0.75);
+	}
+
+	.xq-toast__box--icon {
+		flex-direction: column;
+		padding: 20px 16px;
+	}
+
+	/* 主题色样式（浅色底 + 主题色文字），default 保持深色胶囊 */
+	.xq-toast__box--primary {
+		background-color: var(--xq-color-primary-light, #eaf2ff);
+		border-color: var(--xq-color-primary-light, #eaf2ff);
+	}
+
+	.xq-toast__box--success {
+		background-color: var(--xq-color-success-light, #e6f8ee);
+		border-color: var(--xq-color-success-light, #e6f8ee);
+	}
+
+	.xq-toast__box--error {
+		background-color: var(--xq-color-error-light, #feecec);
+		border-color: var(--xq-color-error-light, #feecec);
+	}
+
+	.xq-toast__box--warning {
+		background-color: var(--xq-color-warning-light, #fff4e5);
+		border-color: var(--xq-color-warning-light, #fff4e5);
+	}
+
+	.xq-toast__box--info {
+		background-color: var(--xq-color-info-light, #f4f4f5);
+		border-color: var(--xq-color-info-light, #f4f4f5);
+	}
+
+	.xq-toast__img {
+		width: 36px;
+		height: 36px;
+		margin-bottom: 8px;
+	}
+
+	.xq-toast__icon {
+		font-size: 36px;
+		line-height: 1;
+		color: #ffffff;
+	}
+
+	.xq-toast__icon--primary {
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-toast__icon--success {
+		color: var(--xq-color-success, #18b668);
+	}
+
+	.xq-toast__icon--error {
+		color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-toast__icon--warning {
+		color: var(--xq-color-warning, #ff9f1a);
+	}
+
+	.xq-toast__icon--info {
+		color: var(--xq-color-info, #909399);
+	}
+
+	.xq-toast__ring {
+		box-sizing: border-box;
+		width: 28px;
+		height: 28px;
+		border-width: 3px;
+		border-style: solid;
+		border-color: rgba(255, 255, 255, 0.9);
+		border-top-color: rgba(0, 0, 0, 0);
+		border-radius: var(--xq-border-radius-round, 999px);
+		animation: xq-toast-spin 0.8s linear infinite;
+	}
+
+	.xq-toast__title {
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 1.4;
+		/* default / loading / none（深色胶囊）为白字，主题色场景由下方变体覆盖 */
+		color: #ffffff;
+	}
+
+	.xq-toast__title--primary {
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-toast__title--success {
+		color: var(--xq-color-success, #18b668);
+	}
+
+	.xq-toast__title--error {
+		color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-toast__title--warning {
+		color: var(--xq-color-warning, #ff9f1a);
+	}
+
+	.xq-toast__title--info {
+		color: var(--xq-color-info, #909399);
+	}
+
+	.xq-toast__title--icon {
+		margin-top: 8px;
+		text-align: center;
+	}
+
+	@keyframes xq-toast-spin {
+		from {
+			transform: rotate(0deg);
+		}
+		to {
+			transform: rotate(360deg);
+		}
+	}
+</style>

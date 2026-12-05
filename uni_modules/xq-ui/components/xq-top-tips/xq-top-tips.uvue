@@ -1,0 +1,175 @@
+<template>
+	<view v-if="visible" :key="animKey" :class="rootClasses" :style="rootStyle">
+		<text :class="textClasses">{{ title }}</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref } from 'vue'
+	import { useWindowInfo } from '../../libs/hooks/useWindowInfo'
+	import { os } from '../../libs/function/sys'
+	import { zIndexFor } from '../../libs/config/zIndex'
+	import type { XqTopTipsOptions, XqTopTipsType } from './types'
+
+	defineOptions({ name: 'xq-top-tips' })
+
+	interface Props {
+		/** 顶部避让总高度（含状态栏），数字按 px；0 时自动取「状态栏 + 平台默认导航栏高度」 */
+		navbarHeight?: number | string
+		/** 提示条层级；数字按 px 单位处理为纯数值 z-index */
+		zIndex?: number | string
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		navbarHeight: 0,
+		zIndex: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'show'): void
+		(e: 'close'): void
+	}>()
+
+	const { statusBarHeight } = useWindowInfo()
+
+	// 蒸汽模式无 :class 数组/过渡系统，入场动画用一次性 keyframes（小程序端常驻 transition 不可靠，各端统一此方案）
+	const animKey = ref(0)
+	const title = ref('')
+	const visible = ref(false)
+	const lastType = ref<XqTopTipsType>('primary')
+	let lastDuration = 2000
+	let timer: ReturnType<typeof setTimeout> | null = null
+
+	const clearTimer = () => {
+		if (timer !== null) {
+			clearTimeout(timer)
+			timer = null
+		}
+	}
+
+	/** 顶部避让高度：显式 navbarHeight 优先，否则状态栏 + 平台默认导航栏高度 */
+	const offsetTop = computed<number>(() => {
+		const raw = Number(props.navbarHeight)
+		if (!Number.isNaN(raw) && raw > 0) return raw
+		let body = 44
+		// #ifdef MP
+		body = os() === 'ios' ? 44 : 48
+		// #endif
+		return statusBarHeight.value + body
+	})
+
+	const zIndexValue = computed<string>(() => {
+		const raw = String(props.zIndex).trim()
+		return raw === '' ? String(zIndexFor('topTips')) : raw
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-top-tips', `xq-top-tips--${lastType.value}`, props.customClass].filter(Boolean).join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		const styles: string[] = [
+			`top: ${offsetTop.value}px;`,
+			`animation-name: xq-top-tips-slide-down;`,
+			`animation-duration: 300ms;`,
+			`animation-timing-function: ease-out;`,
+			`animation-fill-mode: forwards;`,
+			`animation-iteration-count: 1;`,
+			`z-index: ${visible.value ? zIndexValue.value : '-1'};`,
+		]
+		if (props.customStyle !== '') {
+			styles.push(props.customStyle)
+		}
+		return styles.join(' ')
+	})
+
+	const textClasses = computed<string>(() => {
+		return ['xq-top-tips__text'].join(' ')
+	})
+
+	/**
+	 * 弹出顶部提示。重复调用会清掉上一个定时器并重新计时；
+	 * 未传 type / duration 时沿用上一次的值（首次 primary / 2000ms）。
+	 */
+	const show = (options: XqTopTipsOptions) => {
+		title.value = options.title
+		if (options.type !== undefined) lastType.value = options.type
+		if (options.duration !== undefined) lastDuration = options.duration
+		clearTimer()
+		// 重放入场动画：key 自增强制重建节点
+		animKey.value += 1
+		visible.value = true
+		emit('show')
+		if (lastDuration > 0) {
+			timer = setTimeout(() => {
+				visible.value = false
+				timer = null
+				emit('close')
+			}, lastDuration)
+		}
+	}
+
+	/** 立即收起提示 */
+	const hide = () => {
+		clearTimer()
+		visible.value = false
+	}
+
+	defineExpose({ show, hide })
+</script>
+
+<style lang="scss">
+	.xq-top-tips {
+		position: fixed;
+		right: 0;
+		left: 0;
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+		box-sizing: border-box;
+		padding: 10px 16px;
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-top-tips--primary {
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-top-tips--success {
+		background-color: var(--xq-color-success, #18b668);
+	}
+
+	.xq-top-tips--warning {
+		background-color: var(--xq-color-warning, #ff9f1a);
+	}
+
+	.xq-top-tips--error {
+		background-color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-top-tips--info {
+		background-color: var(--xq-color-info, #909399);
+	}
+
+	.xq-top-tips__text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	@keyframes xq-top-tips-slide-down {
+		from {
+			transform: translateY(-100%);
+			opacity: 0.6;
+		}
+		to {
+			transform: translateY(0);
+			opacity: 1;
+		}
+	}
+</style>

@@ -1,0 +1,183 @@
+<template>
+	<view :class="classes" :style="rootStyle">
+		<slot />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, onUnmounted, watch } from 'vue'
+	import configProvider from '../../libs/util/config-provider'
+	import { config, setConfig } from '../../libs/config/config'
+	import { setZIndexBase, zIndexBaseRef } from '../../libs/config/zIndex'
+	import type { XqProviderDarkMode, XqProviderSize } from './types'
+
+	/**
+	 * 配置注入容器：把当前主题的类名（xq-theme-xxx）与运行时 CSS 变量下发到根节点；
+	 * 并在初始化与属性变化时调用全局 setTheme / setDarkMode / setLocale，
+	 * 同步全局 size 与 z-index 基准。适合放在应用或页面根部，
+	 * 让子内容与组件库共用同一套主题、暗黑模式、语言、尺寸与层级基准。
+	 *
+	 * - 预设主题靠类名命中 theme/index.scss 里的类块；
+	 * - 用户通过 `color` 自定义的色板靠内联 `--xq-*` 下发（编译期不可知，只能运行时给）。
+	 * - darkMode 只接受 light / dark / auto，其他值忽略；空串表示不干预当前模式。
+	 * - theme-change / mode-change 由全局状态变化触发，首次挂载不补发初始值。
+	 */
+	defineOptions({ name: 'xq-config-provider' })
+
+	interface Props {
+		/** 追加类名 */
+		customClass?: string
+		/** 追加内联样式 */
+		customStyle?: string
+		/** 暗黑模式：'light' | 'dark' | 'auto'；空串不干预当前模式，非法值忽略 */
+		darkMode?: string
+		/** 当前主题名称，空串不干预 */
+		currentTheme?: string
+		/** 国际化当前语言名称（如 zh-CN / en-US），空串不干预 */
+		currentLocale?: string
+		/** 全局组件尺寸，写入全局 config.size */
+		size?: XqProviderSize | ''
+		/** 全局 z-index 基准，弹层类组件按差值整体平移 */
+		zIndex?: string | number
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		customClass: '',
+		customStyle: '',
+		darkMode: '',
+		currentTheme: '',
+		currentLocale: '',
+		size: '',
+		zIndex: '',
+	})
+
+	const emit = defineEmits<{
+		/** 主题变化时触发，携带新主题名（首次挂载不补发初始值） */
+		(e: 'themeChange', themeName: string): void
+		/** 暗黑模式变化时触发，携带新模式名（首次挂载不补发初始值） */
+		(e: 'modeChange', mode: string): void
+	}>()
+
+	/** 根节点载荷（类名 + 内联变量），主题 / 暗黑切换时由全局状态驱动自动更新 */
+	const rootClassName = computed<string>(() => {
+		const theme = configProvider.currentThemeRef.value
+		const name = theme?.name || 'xq'
+		const mode = configProvider.isDarkRef.value ? 'dark' : 'light'
+		return `xq-theme-${name} xq-theme-mode-${mode}`
+	})
+
+	const rootCssText = computed<string>(() => configProvider.cssTextRef.value)
+
+	const classes = computed<string>(() => {
+		return ['xq-config-provider', rootClassName.value, props.customClass].filter(Boolean).join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		const base = rootCssText.value
+		return props.customStyle ? `${base};${props.customStyle}` : base
+	})
+
+	/**
+	 * 事件透传：初始化时记快照，之后每次全局变化与旧值比对，
+	 * 只有「新旧值都存在且不同」才派发。
+	 * 仅修改 currentLocale 不触发事件。
+	 */
+	let lastThemeName: string | null = configProvider.getCurrentTheme()?.name ?? null
+	let lastMode: string | null = configProvider.getDarkMode() ?? null
+
+	const offTheme = configProvider.onThemeChange((name: string) => {
+		if (lastThemeName !== null && lastThemeName !== name) {
+			emit('themeChange', name)
+		}
+		lastThemeName = name
+	})
+	const offMode = configProvider.onModeChange((mode: string) => {
+		if (lastMode !== null && lastMode !== mode) {
+			emit('modeChange', mode)
+		}
+		lastMode = mode
+	})
+
+	// 卸载时解绑全局监听，避免页面反复进出累积监听器
+	onUnmounted(() => {
+		offTheme()
+		offMode()
+	})
+
+	/** 与全局状态一致才跳过，避免重复写入（挂载与变化都先比对） */
+	const applyDarkMode = (value: string) => {
+		if (value !== 'light' && value !== 'dark' && value !== 'auto') return
+		if (configProvider.getDarkMode() === value) return
+		configProvider.setDarkMode(value as XqProviderDarkMode)
+	}
+
+	const applyTheme = (value: string) => {
+		if (value === '') return
+		const current = configProvider.getCurrentTheme()
+		if (current != null && current.name === value) return
+		configProvider.setTheme(value)
+	}
+
+	const applyLocale = (value: string) => {
+		if (value === '') return
+		// 语言包未初始化时先懒加载内置包，保证单独使用 Provider 也能切语言
+		if (!configProvider.getLocales().length) {
+			configProvider.initLocales()
+		}
+		const current = configProvider.getCurrentLocale()
+		if (current != null && current.name === value) return
+		configProvider.setLocale(value)
+	}
+
+	const applySize = (value: XqProviderSize | '') => {
+		if (value === '') return
+		if (config.size === value) return
+		setConfig({ size: value })
+	}
+
+	const applyZIndex = (value: string | number) => {
+		if (value === '' || value === null || value === undefined) return
+		const n = Math.floor(Number(value))
+		if (!Number.isFinite(n) || n <= 0) return
+		if (n === zIndexBaseRef.value) return
+		setZIndexBase(n)
+		config.zIndexBase = n
+	}
+
+	// 挂载时先比对再写入（只有属性值与当前状态不一致才设置）
+	applyDarkMode(props.darkMode)
+	applyTheme(props.currentTheme)
+	applyLocale(props.currentLocale)
+	applySize(props.size)
+	applyZIndex(props.zIndex)
+
+	// 属性变化时同样先比对再写入
+	watch(
+		() => props.darkMode,
+		(v) => applyDarkMode(v),
+	)
+	watch(
+		() => props.currentTheme,
+		(v) => applyTheme(v),
+	)
+	watch(
+		() => props.currentLocale,
+		(v) => applyLocale(v),
+	)
+	watch(
+		() => props.size,
+		(v) => applySize(v),
+	)
+	watch(
+		() => props.zIndex,
+		(v) => applyZIndex(v),
+	)
+</script>
+
+<style lang="scss">
+	.xq-config-provider {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+	}
+</style>

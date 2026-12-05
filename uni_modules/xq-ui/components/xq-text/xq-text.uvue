@@ -1,0 +1,309 @@
+<template>
+	<view v-if="show && (prefixIcon !== '' || suffixIcon !== '')" :class="rootClasses" :style="flexStyle" @click="onClick">
+		<xq-icon
+			v-if="prefixIcon !== ''"
+			:name="prefixIcon"
+			:size="resolvedIconSize"
+			:color="resolvedColor === '' ? undefined : resolvedColor"
+			:custom-class="iconAlignClass"
+		></xq-icon>
+		<text :class="classes" :style="textStyle">
+			<slot>{{ displayText }}</slot>
+		</text>
+		<xq-icon
+			v-if="suffixIcon !== ''"
+			:name="suffixIcon"
+			:size="resolvedIconSize"
+			:color="resolvedColor === '' ? undefined : resolvedColor"
+			:custom-class="iconAlignClass"
+		></xq-icon>
+	</view>
+	<text v-else-if="show" :class="classes" :style="textStyle" @click="onClick">
+		<slot>{{ displayText }}</slot>
+	</text>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import { formatPrice, formatName } from '../../libs/function/format'
+	import { timeFormat } from '../../libs/function/timeFormat'
+	import test from '../../libs/function/test'
+	import type { XqTextAlign, XqTextDecoration, XqTextIconAlign, XqTextMode, XqTextType, XqTextWordWrap } from './types'
+
+	defineOptions({ name: 'xq-text' })
+
+	interface Props {
+		/** 显示的值；price/phone/name/date 模式下为原始值 */
+		text?: string | number
+		/** 主题色类型；非空时忽略 color */
+		type?: XqTextType
+		/** 是否显示 */
+		show?: boolean
+		/** 文本处理模式：text 普通 / price 价格 / phone 手机号 / name 姓名 / date 日期 / link 链接 */
+		mode?: XqTextMode
+		/** 格式化规则：date 模式为时间格式（如 yyyy-mm-dd）；phone/name 模式传 encrypt 星号加密 */
+		format?: string
+		/** 链接地址（mode=link 展示用；跳转请配合 click 事件或 xq-link） */
+		href?: string
+		/** 点击时拨打电话（mode=phone 时生效） */
+		call?: boolean
+		/** 前置图标（xq-icon 图标名） */
+		prefixIcon?: string
+		/** 后置图标（xq-icon 图标名） */
+		suffixIcon?: string
+		/** 图标大小；缺省随文字字号 */
+		iconSize?: string | number
+		/** 图标与文字的垂直对齐方式 */
+		iconAlign?: XqTextIconAlign
+		/** 字号，预设档位或数字（按全局单位补全） */
+		size?: string | number
+		/** 文字颜色，支持主题色名；type 非空时被忽略 */
+		color?: string
+		/** 是否加粗 */
+		bold?: boolean
+		/** 是否块状，独占一行 */
+		block?: boolean
+		/** 最大行数，超出省略；0 不限制 */
+		lines?: number
+		/** 文字装饰 */
+		decoration?: XqTextDecoration
+		/** 外边距，数字按全局单位补全 */
+		margin?: string | number
+		/** 行高，数字按全局单位补全 */
+		lineHeight?: string | number
+		/** 对齐方式（有图标走 flex 布局、或 block 时生效） */
+		align?: XqTextAlign
+		/** 换行方式 */
+		wordWrap?: XqTextWordWrap
+		/** 是否可选中复制 */
+		selectable?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		text: '',
+		type: '',
+		show: true,
+		mode: 'text',
+		format: '',
+		href: '',
+		call: false,
+		prefixIcon: '',
+		suffixIcon: '',
+		iconSize: '',
+		iconAlign: 'center',
+		size: 'base',
+		color: '',
+		bold: false,
+		block: false,
+		lines: 0,
+		decoration: 'none',
+		margin: '',
+		lineHeight: '',
+		align: 'left',
+		wordWrap: 'normal',
+		selectable: false,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		/** 点击文本（mode=phone 且 call=true 时已先拨号） */
+		(e: 'click', event: UniPointerEvent): void
+	}>()
+
+	const sizeValue = computed<string>(() => {
+		const preset: Record<string, number> = {
+			xs: 10,
+			sm: 12,
+			base: 14,
+			md: 15,
+			lg: 16,
+			xl: 18,
+			xxl: 22,
+		}
+		const key = String(props.size)
+		const presetValue = preset[key]
+		if (presetValue !== undefined) return `${presetValue}px`
+		return addUnit(props.size)
+	})
+
+	const resolvedIconSize = computed<string>(() => {
+		if (props.iconSize !== '') return addUnit(props.iconSize)
+		return sizeValue.value
+	})
+
+	/** type 优先于 color；均支持主题色名 */
+	const resolvedColor = computed<string>(() => {
+		if (props.type !== '') return resolveThemeColor(props.type)
+		if (props.color !== '') return resolveThemeColor(props.color)
+		return ''
+	})
+
+	/** 是否走 flex 包裹布局（有图标时） */
+	const hasIcon = computed<boolean>(() => props.prefixIcon !== '' || props.suffixIcon !== '')
+
+	const rootClasses = computed<string>(() => {
+		return [
+			'xq-text-flex',
+			`xq-text-flex--${props.iconAlign}`,
+			`xq-text-flex--${props.align}`,
+			props.block ? 'xq-text-flex--block' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	/** 图标对齐：center 由 flex 容器完成；top/bottom 用相对偏移微调 */
+	const iconAlignClass = computed<string>(() => {
+		if (props.iconAlign === 'top') return 'xq-text-flex__icon--top'
+		if (props.iconAlign === 'bottom') return 'xq-text-flex__icon--bottom'
+		return ''
+	})
+
+	const flexStyle = computed<string>(() => {
+		const styles: string[] = []
+		if (props.margin !== '') styles.push(`margin: ${addUnit(props.margin)};`)
+		if (props.customStyle !== '') styles.push(props.customStyle)
+		return styles.join(' ')
+	})
+
+	/** 格式化后的展示文本 */
+	const displayText = computed<string>(() => {
+		const raw = props.text
+		if (props.mode === 'price') {
+			const num = typeof raw === 'number' ? raw : Number(raw)
+			if (Number.isNaN(num)) return String(raw)
+			return formatPrice(num, 2)
+		}
+		if (props.mode === 'phone') {
+			const str = String(raw)
+			if (props.format === 'encrypt' && test.mobile(str)) {
+				return `${str.slice(0, 3)}****${str.slice(-4)}`
+			}
+			return str
+		}
+		if (props.mode === 'name') {
+			const str = String(raw)
+			return props.format === 'encrypt' ? formatName(str) : str
+		}
+		if (props.mode === 'date') {
+			const fmt = props.format !== '' ? props.format : 'yyyy-mm-dd'
+			return timeFormat(typeof raw === 'number' ? raw : String(raw), fmt)
+		}
+		if (props.mode === 'link') {
+			return props.href !== '' && raw === '' ? props.href : String(raw)
+		}
+		return String(raw)
+	})
+
+	const classes = computed<string>(() => {
+		return ['xq-text', `xq-text--${props.align}`, props.block ? 'xq-text--block' : '', hasIcon.value ? '' : props.customClass]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const textStyle = computed<string>(() => {
+		const styles: string[] = [`font-size: ${sizeValue.value};`]
+		if (resolvedColor.value !== '') styles.push(`color: ${resolvedColor.value};`)
+		if (props.bold) styles.push('font-weight: bold;')
+		if (!hasIcon.value && props.margin !== '') styles.push(`margin: ${addUnit(props.margin)};`)
+		if (props.lineHeight !== '') styles.push(`line-height: ${addUnit(props.lineHeight)};`)
+		if (props.decoration === 'underline') styles.push('text-decoration: underline;')
+		if (props.decoration === 'line-through') styles.push('text-decoration: line-through;')
+		if (props.wordWrap === 'break-word') styles.push('word-wrap: break-word;')
+		if (props.lines > 0) {
+			styles.push(`lines: ${props.lines};`, 'overflow: hidden;')
+			if (props.lines === 1) {
+				styles.push('white-space: nowrap;', 'text-overflow: ellipsis;')
+			}
+		}
+		if (!hasIcon.value && props.customStyle !== '') styles.push(props.customStyle)
+		return styles.join(' ')
+	})
+
+	const onClick = (event: UniPointerEvent) => {
+		// 手机号模式 + call：点击拨号
+		if (props.mode === 'phone' && props.call && test.mobile(String(props.text))) {
+			uni.makePhoneCall({ phoneNumber: String(props.text) })
+		}
+		emit('click', event)
+	}
+</script>
+
+<style lang="scss">
+	.xq-text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-text--block {
+		/* App 端 display 仅支持 flex / none，块级占满用 width:100% 的 text 天然满足 */
+		/* #ifndef APP */
+		display: block;
+		/* #endif */
+		width: 100%;
+	}
+
+	.xq-text--left {
+		text-align: left;
+	}
+
+	.xq-text--center {
+		text-align: center;
+	}
+
+	.xq-text--right {
+		text-align: right;
+	}
+
+	/* 有图标时的 flex 包裹布局：图标与文字垂直对齐 */
+	.xq-text-flex {
+		display: flex;
+		flex-direction: row;
+	}
+
+	.xq-text-flex--center {
+		align-items: center;
+	}
+
+	.xq-text-flex--top {
+		align-items: flex-start;
+	}
+
+	.xq-text-flex--bottom {
+		align-items: flex-end;
+	}
+
+	.xq-text-flex--left {
+		justify-content: flex-start;
+	}
+
+	.xq-text-flex--center-j {
+		justify-content: center;
+	}
+
+	.xq-text-flex--right {
+		justify-content: flex-end;
+	}
+
+	.xq-text-flex--block {
+		width: 100%;
+	}
+
+	.xq-text-flex__icon--top {
+		position: relative;
+		top: -2px;
+	}
+
+	.xq-text-flex__icon--bottom {
+		position: relative;
+		top: 2px;
+	}
+</style>

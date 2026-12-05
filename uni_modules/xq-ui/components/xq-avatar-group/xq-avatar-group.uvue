@@ -1,0 +1,134 @@
+<template>
+	<view :class="classes" :style="rootStyle">
+		<slot />
+		<view v-if="collapsedCount > 0" class="xq-avatar-group__more" :style="moreStyle">
+			<text class="xq-avatar-group__more-text">+{{ collapsedCount }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, provide, ref } from 'vue'
+	import type { ComputedRef } from 'vue'
+	import type { XqAvatarGroupShape } from './types'
+
+	defineOptions({ name: 'xq-avatar-group' })
+
+	interface Props {
+		/** 最多展示的头像数量，超出折叠为 +N；0 不限制 */
+		max?: number
+		/** 折叠徽标背景色，支持主题色名与任意色值 */
+		moreBgColor?: string
+		/** 折叠徽标文字颜色 */
+		moreColor?: string
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		max: 0,
+		moreBgColor: '',
+		moreColor: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	/**
+	 * 组内头像注册：App 端无后代 / 伪类选择器，由 JS 分配组内位置与层级。
+	 * 头像在 setup 阶段同步注册（顺序即插槽顺序），拿到 first / middle / last / single。
+	 */
+	const childUids = ref<number[]>([])
+	let uidSeed = 1
+
+	const register = (): {
+		uid: number
+		position: ComputedRef<string>
+		collapsed: ComputedRef<boolean>
+		zIndex: ComputedRef<number>
+	} => {
+		const uid = uidSeed++
+		childUids.value.push(uid)
+		const position = computed<string>(() => {
+			const arr = childUids.value
+			const idx = arr.indexOf(uid)
+			if (idx === -1 || arr.length <= 1) return 'single'
+			if (idx === 0) return 'first'
+			if (idx === arr.length - 1) return 'last'
+			return 'middle'
+		})
+		/** 超出 max 的头像隐藏（visibility，不改变布局宽度，保证 +N 位置稳定） */
+		const collapsed = computed<boolean>(() => {
+			const arr = childUids.value
+			const idx = arr.indexOf(uid)
+			return props.max > 0 && arr.length > props.max && idx >= props.max
+		})
+		/** 前面的头像盖住后面（z-index 从首个头像开始递减） */
+		const zIndex = computed<number>(() => {
+			const arr = childUids.value
+			const idx = arr.indexOf(uid)
+			return arr.length - idx
+		})
+		return { uid, position, collapsed, zIndex }
+	}
+
+	const unregister = (uid: number): void => {
+		childUids.value = childUids.value.filter((v) => v !== uid)
+	}
+
+	provide('xqAvatarGroup', { register, unregister })
+
+	const collapsedCount = computed<number>(() => {
+		if (props.max <= 0) return 0
+		const total = childUids.value.length
+		return total > props.max ? total - props.max : 0
+	})
+
+	const classes = computed<string>(() => {
+		return ['xq-avatar-group', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		return props.customStyle
+	})
+
+	const moreStyle = computed<string>(() => {
+		const styles: string[] = []
+		if (props.moreBgColor !== '') {
+			styles.push(`background-color: ${props.moreBgColor};`)
+		}
+		if (props.moreColor !== '') {
+			styles.push(`color: ${props.moreColor};`)
+		}
+		return styles.join(' ')
+	})
+</script>
+
+<style lang="scss">
+	/* 头像组：组内头像负 margin 重叠（由子头像注入 margin-left 实现），
+	   组件根节点 overflow: visible，折叠徽标凸出在最后。 */
+	.xq-avatar-group {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		overflow: visible;
+	}
+
+	.xq-avatar-group__more {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 40px;
+		height: 40px;
+		margin-left: -8px;
+		border-radius: 999px;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.xq-avatar-group__more-text {
+		font-size: 14px;
+		color: var(--xq-text-color-content, #606266);
+	}
+</style>

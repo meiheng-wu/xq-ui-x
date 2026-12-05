@@ -1,0 +1,568 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle">
+		<!-- 线形：轨道 + 填充，文字可内显 -->
+		<view v-if="isLine" class="xq-progress__bar" :style="trackStyle">
+			<view :class="innerClasses" :style="innerStyle">
+				<view v-if="showStripes" :class="stripeClasses" :style="stripeStyle"></view>
+				<view v-if="showTextContent && textInside" class="xq-progress__inner-content">
+					<slot v-if="hasDefaultSlot" :percentage="clamped" />
+					<xq-icon v-else-if="statusIconName !== ''" :name="statusIconName" :size="textFontSize" color="#ffffff" />
+					<text v-else class="xq-progress__inner-text" :style="textStyle">{{ displayText }}</text>
+				</view>
+			</view>
+		</view>
+		<view v-if="isLine && showTextContent && !textInside" class="xq-progress__text-wrap">
+			<slot v-if="hasDefaultSlot" :percentage="clamped" />
+			<xq-icon v-else-if="statusIconName !== ''" :name="statusIconName" :size="textFontSize" :color="statusColorName" />
+			<text v-else class="xq-progress__text" :style="textStyle">{{ displayText }}</text>
+		</view>
+
+		<!-- 环形 / 仪表盘：半弧旋转 + 半平面裁剪（无 canvas / conic） -->
+		<view v-if="!isLine" class="xq-progress__ring" :style="ringStyle"></view>
+		<view v-if="!isLine" class="xq-progress__arcs" :style="arcsStyle">
+			<view class="xq-progress__mask" :style="maskRightStyle">
+				<view class="xq-progress__arc" :style="arcStyle(false)"></view>
+			</view>
+			<view class="xq-progress__mask" :style="maskLeftStyle">
+				<view class="xq-progress__arc" :style="arcStyle(true)"></view>
+			</view>
+			<view v-if="showDots" class="xq-progress__dot" :style="startDotStyle"></view>
+			<view v-if="showDots" class="xq-progress__dot" :style="headDotStyle"></view>
+		</view>
+		<view v-if="!isLine" class="xq-progress__center">
+			<slot v-if="hasDefaultSlot" :percentage="clamped" />
+			<xq-icon v-else-if="showTextContent && statusIconName !== ''" :name="statusIconName" :size="centerIconSize" :color="statusColorName" />
+			<text v-else-if="showTextContent" class="xq-progress__center-text" :style="centerTextStyle">{{ displayText }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import type {
+		XqProgressColor,
+		XqProgressColorStop,
+		XqProgressLinecap,
+		XqProgressShape,
+		XqProgressStatus,
+		XqProgressType,
+	} from './types'
+
+	defineOptions({ name: 'xq-progress' })
+
+	interface Props {
+		/** 进度百分比，0-100，超出范围会被钳制 */
+		percentage?: number
+		/** 形态：line 线形 / circle 环形 / dashboard 仪表盘形 */
+		type?: XqProgressType
+		/** 进度条宽度（线形为高度、环形为环线粗细），单位 px */
+		strokeWidth?: number
+		/** 百分比文字内置在进度条内（仅线形可用） */
+		textInside?: boolean
+		/** 当前状态：success / exception / warning，设置后覆盖 color 并显示状态图标 */
+		status?: XqProgressStatus
+		/** 是否为动画（不确定）进度条，仅线形可用 */
+		indeterminate?: boolean
+		/** 动画周期（秒），作用于不确定进度与条纹流动 */
+		duration?: number
+		/** 进度条颜色：主题色名 / 色值 / 函数(百分比) / 色标数组 */
+		color?: XqProgressColor
+		/** 环形与仪表盘的直径，单位 px */
+		width?: number
+		/** 是否显示百分比文字（有默认插槽时以插槽内容代替） */
+		showText?: boolean
+		/** 环形与仪表盘两端形状：round 圆头 / butt / square 平头 */
+		strokeLinecap?: XqProgressLinecap
+		/** 自定义文字内容，接收百分比 */
+		format?: ((percentage: number) => string) | null
+		/** 是否显示条纹（线形） */
+		striped?: boolean
+		/** 条纹是否流动（线形） */
+		stripedFlow?: boolean
+		/** 线形端部形状：round 两端胶囊 / square 小圆角 */
+		shape?: XqProgressShape
+		/** 轨道颜色，主题色名或色值 */
+		trackColor?: string
+		/** 轨道颜色（inactiveColor 别名），优先于 trackColor */
+		inactiveColor?: string
+		/** 填充色单色别名，color 为空时生效 */
+		activeColor?: string
+		/** 组件背景色 */
+		bgColor?: string
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		percentage: 0,
+		type: 'line',
+		strokeWidth: 6,
+		textInside: false,
+		status: '',
+		indeterminate: false,
+		duration: 3,
+		color: '',
+		width: 126,
+		showText: true,
+		strokeLinecap: 'round',
+		format: null,
+		striped: false,
+		stripedFlow: false,
+		shape: 'round',
+		trackColor: '',
+		inactiveColor: '',
+		activeColor: '',
+		bgColor: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const slots = defineSlots<{ default?: (props: { percentage: number }) => unknown }>()
+	const hasDefaultSlot = computed<boolean>(() => slots.default !== undefined)
+
+	/** 百分比钳制到 0-100，非法值按 0 处理 */
+	const clamped = computed<number>(() => {
+		const value = Number(props.percentage)
+		if (Number.isNaN(value)) return 0
+		return Math.min(100, Math.max(0, value))
+	})
+
+	const isLine = computed<boolean>(() => props.type === 'line')
+	const isDashboard = computed<boolean>(() => props.type === 'dashboard')
+
+	const isIndeterminate = computed<boolean>(() => props.indeterminate && isLine.value)
+
+	/** 有 showText 或默认插槽才渲染文字区 */
+	const showTextContent = computed<boolean>(() => props.showText || hasDefaultSlot.value)
+
+	/* ------------------------------ 颜色 ------------------------------ */
+
+	const statusColorValue = computed<string>(() => {
+		if (props.status === 'success') return 'var(--xq-color-success, #18b668)'
+		if (props.status === 'exception') return 'var(--xq-color-error, #fa5151)'
+		if (props.status === 'warning') return 'var(--xq-color-warning, #ff9f1a)'
+		return ''
+	})
+
+	/** xq-icon 用主题色名，交给组件内部解析 */
+	const statusColorName = computed<string>(() => {
+		if (props.status === 'success') return 'success'
+		if (props.status === 'exception') return 'error'
+		if (props.status === 'warning') return 'warning'
+		return ''
+	})
+
+	const statusIconName = computed<string>(() => {
+		if (props.status === '') return ''
+		if (props.status === 'warning') return 'warning'
+		// 线形用圆形状态图标，环形用轻量对勾 / 叉，避免中心拥挤
+		if (isLine.value) return props.status === 'success' ? 'check-circle' : 'close-circle'
+		return props.status === 'success' ? 'check' : 'close'
+	})
+
+	/** 色标数组归一化：字符串项按数组均分定位，对象项取自身 percentage */
+	const colorStops = computed<XqProgressColorStop[]>(() => {
+		const list: XqProgressColorStop[] = []
+		const value = props.color
+		if (!Array.isArray(value) || value.length === 0) return list
+		const span = 100 / value.length
+		value.forEach((item, index) => {
+			if (typeof item === 'string') {
+				list.push({ color: resolveThemeColor(item), percentage: (index + 1) * span })
+				return
+			}
+			if (typeof item.color === 'string') {
+				const pos = typeof item.percentage === 'number' ? item.percentage : (index + 1) * span
+				list.push({ color: resolveThemeColor(item.color), percentage: pos })
+			}
+		})
+		list.sort((a, b) => (a.percentage ?? 0) - (b.percentage ?? 0))
+		return list
+	})
+
+	/** 取当前百分比对应的填充色（数组按分段取色） */
+	const resolveFillColor = (percent: number): string => {
+		if (props.status !== '') return statusColorValue.value
+		const value = props.color
+		if (typeof value === 'function') return value(percent)
+		if (typeof value === 'string' && value !== '') return resolveThemeColor(value)
+		const stops = colorStops.value
+		if (stops.length > 0) {
+			for (let i = 0; i < stops.length; i++) {
+				const stop = stops[i]
+				if ((stop.percentage ?? 100) > percent) return stop.color
+			}
+			return stops[stops.length - 1].color
+		}
+		if (props.activeColor !== '') return resolveThemeColor(props.activeColor)
+		return 'var(--xq-color-primary, #4080ff)'
+	}
+
+	const fillColor = computed<string>(() => resolveFillColor(clamped.value))
+
+	const trackColorValue = computed<string>(() => {
+		if (props.inactiveColor !== '') return resolveThemeColor(props.inactiveColor)
+		if (props.trackColor !== '') return resolveThemeColor(props.trackColor)
+		return 'var(--xq-bg-color-gray-light, #f1f1f1)'
+	})
+
+	/* ------------------------------ 文字 ------------------------------ */
+
+	const displayText = computed<string>(() => {
+		const format = props.format
+		if (format) return format(clamped.value)
+		return `${Math.round(clamped.value)}%`
+	})
+
+	const trackHeight = computed<number>(() => (props.strokeWidth > 0 ? props.strokeWidth : 6))
+
+	/** 线形文字字号：随粗细微调（12 + strokeWidth * 0.4） */
+	const textFontSize = computed<number>(() => Math.round(12 + trackHeight.value * 0.4))
+
+	const textStyle = computed<string>(() => `font-size: ${textFontSize.value}px;`)
+
+	/* ------------------------------ 线形 ------------------------------ */
+
+	/** 线形端部圆角：round 胶囊 / square 3px 小圆角 */
+	const barRadius = computed<number>(() => (props.shape === 'square' ? 3 : trackHeight.value / 2))
+
+	const trackStyle = computed<string>(() => {
+		return `height: ${trackHeight.value}px; border-radius: ${barRadius.value}px; background-color: ${trackColorValue.value};`
+	})
+
+	const innerClasses = computed<string>(() => {
+		return ['xq-progress__inner', isIndeterminate.value ? 'xq-progress__inner--indeterminate' : ''].filter(Boolean).join(' ')
+	})
+
+	const innerStyle = computed<string>(() => {
+		const list: string[] = []
+		list.push(`width: ${isIndeterminate.value ? 100 : clamped.value}%`)
+		list.push(`border-radius: ${barRadius.value}px`)
+		const color = fillColor.value
+		// 函数 / 字符串返回渐变时走 background-image，纯色走 background-color
+		if (color.indexOf('gradient') !== -1) list.push(`background-image: ${color}`)
+		else list.push(`background-color: ${color}`)
+		if (isIndeterminate.value) list.push(`animation-duration: ${props.duration}s`)
+		return `${list.join('; ')};`
+	})
+
+	const showStripes = computed<boolean>(() => isLine.value && (props.striped || props.stripedFlow))
+
+	const stripeClasses = computed<string>(() => {
+		return ['xq-progress__stripes', props.stripedFlow ? 'xq-progress__stripes--flow' : ''].filter(Boolean).join(' ')
+	})
+
+	const stripeStyle = computed<string>(() => {
+		const list: string[] = [`border-radius: ${barRadius.value}px`]
+		if (props.stripedFlow) list.push(`animation-duration: ${props.duration}s`)
+		return `${list.join('; ')};`
+	})
+
+	/* --------------------------- 环形 / 仪表盘 --------------------------- */
+
+	const circleSize = computed<number>(() => (props.width > 0 ? props.width : 126))
+
+	const circleStroke = computed<number>(() => {
+		const max = circleSize.value / 2 - 1
+		const value = props.strokeWidth > 0 ? props.strokeWidth : 6
+		return Math.min(value, max > 1 ? max : 1)
+	})
+
+	/** 仪表盘只画 270°（0.75 圈），内部进度按比例折算 */
+	const localPercent = computed<number>(() => (isDashboard.value ? clamped.value * 0.75 : clamped.value))
+
+	/** 根节点样式：线形铺满父宽；环形按直径定尺寸；bgColor / customStyle 统一叠加 */
+	const rootStyle = computed<string>(() => {
+		const list: string[] = []
+		if (!isLine.value) {
+			list.push(`width: ${circleSize.value}px`)
+			list.push(`height: ${circleSize.value}px`)
+		}
+		if (props.bgColor !== '') list.push(`background-color: ${props.bgColor}`)
+		if (props.customStyle !== '') list.push(props.customStyle)
+		return list.length > 0 ? `${list.join('; ')};` : ''
+	})
+
+	const ringStyle = computed<string>(() => {
+		return `width: ${circleSize.value}px; height: ${circleSize.value}px; border-width: ${circleStroke.value}px; border-color: ${trackColorValue.value};`
+	})
+
+	/** 仪表盘整体顺时针转 225°，使本地 0° 落在左下角，底部留 90° 缺口 */
+	const arcsStyle = computed<string>(() => {
+		const list: string[] = [`width: ${circleSize.value}px`, `height: ${circleSize.value}px`]
+		if (isDashboard.value) list.push('transform: rotate(225deg)')
+		return `${list.join('; ')};`
+	})
+
+	const maskRightStyle = computed<string>(() => {
+		const half = circleSize.value / 2
+		return `left: ${half}px; width: ${half}px; height: ${circleSize.value}px;`
+	})
+
+	const maskLeftStyle = computed<string>(() => {
+		const half = circleSize.value / 2
+		return `left: 0; width: ${half}px; height: ${circleSize.value}px;`
+	})
+
+	/**
+	 * 半弧旋转角（顺时针角度）：
+	 * 底图是 top+right 两边框拼成的 180° 弧，占据 -45°~135°；
+	 * 右半区负责 0~50%，左半区负责 50~100%，由半平面容器裁剪出已画部分。
+	 */
+	const arcStyle = (isLeft: boolean): string => {
+		const sweep = 3.6 * localPercent.value
+		const deg = isLeft ? 45 + Math.max(0, sweep - 180) : Math.min(sweep, 180) - 135
+		const left = isLeft ? 0 : -circleSize.value / 2
+		const half = circleSize.value / 2
+		return (
+			`left: ${left}px; width: ${circleSize.value}px; height: ${circleSize.value}px;` +
+			` border-width: ${circleStroke.value}px;` +
+			` border-color: ${fillColor.value} ${fillColor.value} transparent transparent;` +
+			` border-radius: ${half}px; transform: rotate(${deg}deg);`
+		)
+	}
+
+	/** 两端圆头：边框弧切出来是平头，用同色圆点补出 round 端帽 */
+	const showDots = computed<boolean>(() => !isLine.value && props.strokeLinecap === 'round' && clamped.value > 0)
+
+	const dotStyleAt = (angleDeg: number): string => {
+		const radius = circleSize.value / 2 - circleStroke.value / 2
+		const rad = (angleDeg * Math.PI) / 180
+		const cx = circleSize.value / 2 + radius * Math.sin(rad)
+		const cy = circleSize.value / 2 - radius * Math.cos(rad)
+		const half = circleStroke.value / 2
+		return (
+			`left: ${(cx - half).toFixed(2)}px; top: ${(cy - half).toFixed(2)}px;` +
+			` width: ${circleStroke.value}px; height: ${circleStroke.value}px;` +
+			` border-radius: ${half}px; background-color: ${fillColor.value};`
+		)
+	}
+
+	const startDotStyle = computed<string>(() => dotStyleAt(0))
+
+	const headDotStyle = computed<string>(() => dotStyleAt(3.6 * localPercent.value))
+
+	const centerTextSize = computed<number>(() => Math.round(circleSize.value * 0.111111 + 2))
+
+	const centerIconSize = computed<number>(() => centerTextSize.value + 2)
+
+	const centerTextStyle = computed<string>(() => {
+		return `font-size: ${centerTextSize.value}px; color: ${fillColor.value};`
+	})
+
+	/* ------------------------------ 根节点 ------------------------------ */
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-progress', `xq-progress--${props.type}`, props.customClass].filter(Boolean).join(' ')
+	})
+</script>
+
+<style lang="scss">
+	.xq-progress {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		width: 100%;
+	}
+
+	/* 环形 / 仪表盘根节点：尺寸由内联样式给定 */
+	.xq-progress--circle,
+	.xq-progress--dashboard {
+		position: relative;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		overflow: visible;
+	}
+
+	/* ------------------------------ 线形 ------------------------------ */
+
+	.xq-progress__bar {
+		position: relative;
+		display: flex;
+		flex-direction: row;
+		flex: 1;
+		overflow: hidden;
+	}
+
+	.xq-progress__inner {
+		position: absolute;
+		top: 0;
+		left: 0;
+		height: 100%;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-end;
+	}
+
+	.xq-progress__inner-content {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 0 5px;
+	}
+
+	.xq-progress__inner-text {
+		font-size: 12px;
+		line-height: 1;
+		color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-progress__text-wrap {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		margin-left: 8px;
+	}
+
+	.xq-progress__text {
+		font-size: 14px;
+		line-height: 1.2;
+		text-align: right;
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.xq-progress__stripes {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+	}
+
+	/* 条纹与流动动画：App 端不支持斜向重复渐变，降级为纯色填充 */
+	/* #ifndef APP-ANDROID || APP-IOS || APP-HARMONY */
+	.xq-progress__stripes {
+		background-image: repeating-linear-gradient(
+			45deg,
+			rgba(255, 255, 255, 0.22) 0,
+			rgba(255, 255, 255, 0.22) 6px,
+			rgba(255, 255, 255, 0) 6px,
+			rgba(255, 255, 255, 0) 12px
+		);
+	}
+
+	.xq-progress__stripes--flow {
+		animation-name: xq-progress-striped-flow;
+		animation-timing-function: linear;
+		animation-iteration-count: infinite;
+		animation-duration: 3s;
+	}
+
+	@keyframes xq-progress-striped-flow {
+		0% {
+			background-position: 0 0;
+		}
+		100% {
+			background-position: 20px 0;
+		}
+	}
+
+	/* 宽度过渡：小程序端瞬时切换，H5 有 0.6s 缓动 */
+	.xq-progress__inner {
+		transition-property: width;
+		transition-duration: 0.6s;
+		transition-timing-function: ease;
+	}
+
+	/* 不确定进度：整条来回滑动 */
+	.xq-progress__inner--indeterminate {
+		animation-name: xq-progress-indeterminate;
+		animation-timing-function: linear;
+		animation-iteration-count: infinite;
+		animation-duration: 3s;
+	}
+
+	@keyframes xq-progress-indeterminate {
+		0% {
+			left: -100%;
+		}
+		100% {
+			left: 100%;
+		}
+	}
+	/* #endif */
+
+	/* App 端不支持 left 位移动画，不确定进度降级为呼吸透明度 */
+	/* #ifdef APP-ANDROID || APP-IOS || APP-HARMONY */
+	.xq-progress__inner--indeterminate {
+		left: 0;
+		width: 100%;
+		animation-name: xq-progress-breathe;
+		animation-timing-function: ease-in-out;
+		animation-iteration-count: infinite;
+		animation-duration: 3s;
+	}
+
+	@keyframes xq-progress-breathe {
+		0% {
+			opacity: 1;
+		}
+		50% {
+			opacity: 0.35;
+		}
+		100% {
+			opacity: 1;
+		}
+	}
+	/* #endif */
+
+	/* --------------------------- 环形 / 仪表盘 --------------------------- */
+
+	.xq-progress__ring {
+		position: absolute;
+		top: 0;
+		left: 0;
+		border-style: solid;
+		border-radius: 999px;
+		box-sizing: border-box;
+	}
+
+	.xq-progress__arcs {
+		position: absolute;
+		top: 0;
+		left: 0;
+	}
+
+	.xq-progress__mask {
+		position: absolute;
+		top: 0;
+		overflow: hidden;
+	}
+
+	.xq-progress__arc {
+		position: absolute;
+		top: 0;
+		border-style: solid;
+		box-sizing: border-box;
+		border-color: transparent;
+	}
+
+	.xq-progress__dot {
+		position: absolute;
+	}
+
+	.xq-progress__center {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		height: 100%;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.xq-progress__center-text {
+		font-size: 16px;
+		line-height: 1.2;
+		color: var(--xq-color-primary, #4080ff);
+	}
+</style>

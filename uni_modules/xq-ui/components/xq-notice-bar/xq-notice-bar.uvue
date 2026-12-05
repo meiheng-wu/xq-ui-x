@@ -1,0 +1,651 @@
+<template>
+	<view v-if="isShow" :class="rootClasses" :style="rootStyle">
+		<!-- 左侧音量图标 -->
+		<view v-if="volumeIcon" class="xq-notice-bar__left">
+			<xq-icon name="volume-up" :size="volumeSize" :color="contentColor" />
+		</view>
+
+		<!-- 水平衔接滚动：拼接文本无缝滚动 -->
+		<view v-if="isRowMode" class="xq-notice-bar__box" @click="onClick(0)">
+			<view class="xq-notice-bar__row" :style="rowContentStyle">
+				<text class="xq-notice-bar__text" :style="textStyle">{{ rowText }}</text>
+			</view>
+		</view>
+
+		<!-- 智能步进：未超宽定时切换，超宽左对齐停留后跑马灯，滚完垂直过渡切下一条 -->
+		<view v-else-if="isStepMode" class="xq-notice-bar__box" @click="onClick(stepIndex)">
+			<view class="xq-notice-bar__stage">
+				<text v-if="stepPhase === 'waiting'" class="xq-notice-bar__text xq-notice-bar__step-cur" :style="textStyle">{{ stepText }}</text>
+				<view v-else-if="stepPhase === 'marquee'" class="xq-notice-bar__marquee" :style="marqueeStyle">
+					<text class="xq-notice-bar__text xq-notice-bar__marquee-text" :style="textStyle">{{ stepText }}</text>
+				</view>
+				<template v-else>
+					<view
+						v-if="!switchFromOverflow"
+						class="xq-notice-bar__switch-item xq-notice-bar__switch-item--out"
+						:style="stepOutStyle"
+					>
+						<text class="xq-notice-bar__text" :style="textStyle">{{ stepText }}</text>
+					</view>
+					<view class="xq-notice-bar__switch-item xq-notice-bar__switch-item--in" :style="stepInStyle">
+						<text class="xq-notice-bar__text" :style="textStyle">{{ stepNextText }}</text>
+					</view>
+				</template>
+			</view>
+		</view>
+
+		<!-- 步进滚动（水平非衔接 / 垂直）：swiper 逐条切换 -->
+		<swiper
+			v-else
+			class="xq-notice-bar__swiper"
+			:vertical="isVertical"
+			:circular="true"
+			:autoplay="autoplay && playState === 'play' && list.length > 1"
+			:interval="swiperInterval"
+			:disable-touch="disableTouch"
+			@change="onSwiperChange"
+		>
+			<swiper-item v-for="(item, idx) in list" :key="idx" class="xq-notice-bar__swiper-item">
+				<view class="xq-notice-bar__swiper-cell" @click="onClick(idx)">
+					<text class="xq-notice-bar__text" :style="textStyle">{{ item }}</text>
+				</view>
+			</swiper-item>
+		</swiper>
+
+		<!-- 右侧图标 -->
+		<view v-if="moreIcon || closeIcon" class="xq-notice-bar__right">
+			<xq-icon v-if="moreIcon" name="arrow-right" :size="16" :color="contentColor" @click="onGetMore" />
+			<xq-icon v-if="closeIcon" name="close" :size="16" :color="contentColor" @click="onClose" />
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import { getRect } from '../../libs/function/getRect'
+	import type { XqNoticeBarMode, XqNoticeBarPlayState, XqNoticeBarType } from './types'
+
+	defineOptions({ name: 'xq-notice-bar' })
+
+	interface Props {
+		/** 滚动内容数组 */
+		list?: string[]
+		/** 显示主题：primary / success / error / info / warning / none（none 无背景） */
+		type?: XqNoticeBarType
+		/** 滚动模式：horizontal 水平衔接 / vertical 垂直步进 / step 智能步进（超宽跑马灯 + 垂直切换） */
+		mode?: XqNoticeBarMode
+		/** 水平方向是否衔接滚动（垂直固定 swiper 步进） */
+		isCircular?: boolean
+		/** 是否显示左侧音量图标 */
+		volumeIcon?: boolean
+		/** 音量图标大小（px） */
+		volumeSize?: number | string
+		/** 是否显示右侧箭头（触发 getMore） */
+		moreIcon?: boolean
+		/** 是否显示右侧关闭图标（触发 close） */
+		closeIcon?: boolean
+		/** 是否自动播放 */
+		autoplay?: boolean
+		/** 播放状态：play 播放 / paused 暂停 */
+		playState?: XqNoticeBarPlayState
+		/** 文字颜色，主题色名或色值，图标同色 */
+		color?: string
+		/** 背景颜色，优先于 type 主题背景 */
+		bgColor?: string
+		/** 字体大小（px） */
+		fontSize?: number | string
+		/** 水平衔接滚动速度，每秒滚动像素（衔接模式与 step 跑马灯共用） */
+		speed?: number | string
+		/** 步进滚动周期时长 ms（仅 swiper 模式生效） */
+		duration?: number | string
+		/** 是否禁止手动滑动切换（仅 swiper 模式生效） */
+		disableTouch?: boolean
+		/** step 模式：未超宽时每条停留时长 ms */
+		stepDuration?: number | string
+		/** step 模式：超宽文本开始跑马灯前的停留时长 ms（默认 3000 即 3 秒） */
+		marqueeDelay?: number | string
+		/** step 模式：垂直切换过渡动画时长 ms */
+		switchDuration?: number | string
+		/** 圆角 */
+		borderRadius?: number | string
+		/** 内边距 */
+		padding?: string | number
+		/** 是否显示 */
+		show?: boolean
+		/** 列表为空时是否隐藏 */
+		noListHidden?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		list: () => [],
+		type: 'warning',
+		mode: 'horizontal',
+		isCircular: true,
+		volumeIcon: true,
+		volumeSize: 17,
+		moreIcon: false,
+		closeIcon: false,
+		autoplay: true,
+		playState: 'play',
+		color: '',
+		bgColor: '',
+		fontSize: 14,
+		speed: 80,
+		duration: 2000,
+		disableTouch: true,
+		stepDuration: 3000,
+		marqueeDelay: 3000,
+		switchDuration: 300,
+		borderRadius: 0,
+		padding: '9px 12px',
+		show: true,
+		noListHidden: true,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'click', index: number): void
+		(e: 'close'): void
+		(e: 'getMore'): void
+		(e: 'end'): void
+	}>()
+
+	/** 组件实例（须在 setup 顶层捕获，异步回调里取不到） */
+	const instance = getCurrentInstance()
+
+	/** 衔接滚动文本（中文逗号拼接，「，」拼接） */
+	const rowText = computed<string>(() => props.list.join('，'))
+
+	/** 水平衔接模式 */
+	const isRowMode = computed<boolean>(() => props.mode === 'horizontal' && props.isCircular)
+
+	/** 智能步进模式 */
+	const isStepMode = computed<boolean>(() => props.mode === 'step')
+
+	/** 垂直模式（swiper 纵向） */
+	const isVertical = computed<boolean>(() => props.mode === 'vertical')
+
+	/** swiper 轮播间隔（ms），duration 兼容字符串 */
+	const swiperInterval = computed<number>(() => Number(props.duration) || 2000)
+
+	/** 文字/图标颜色：color > none 主题内容色 > 主题色 */
+	const contentColor = computed<string>(() => {
+		if (props.color !== '') return resolveThemeColor(props.color)
+		if (props.type === 'none') return 'var(--xq-text-color-content, #606266)'
+		return resolveThemeColor(props.type)
+	})
+
+	/** 背景：bgColor > none 透明 > 主题浅色 */
+	const bgStyle = computed<string>(() => {
+		if (props.bgColor !== '') return `background-color: ${resolveThemeColor(props.bgColor)};`
+		if (props.type === 'none') return 'background-color: transparent;'
+		return `background-color: var(--xq-color-${props.type}-light, #fff4e5);`
+	})
+
+	const rootClasses = computed<string>(() => {
+		return [
+			'xq-notice-bar',
+			props.type === 'none' ? 'xq-notice-bar--none' : `xq-notice-bar--${props.type}`,
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		return [
+			bgStyle.value,
+			props.borderRadius !== 0 ? `border-radius: ${addUnit(props.borderRadius)};` : '',
+			`padding: ${addUnit(props.padding)};`,
+			props.customStyle,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const textStyle = computed<string>(() => {
+		return [`color: ${contentColor.value};`, `font-size: ${addUnit(props.fontSize)};`].join(' ')
+	})
+
+	/** 水平衔接动画时长：文本宽（含 padding-left 100% 即容器宽）/ speed = 秒数 */
+	const animationDuration = ref<string>('10s')
+	/** 动画播放状态（change 内动态控制播放/暂停） */
+	const animationPlayState = ref<string>('running')
+
+	const rowContentStyle = computed<string>(() => {
+		return [`animation-duration: ${animationDuration.value};`, `animation-play-state: ${animationPlayState.value};`].join(' ')
+	})
+
+	/** 测量滚动文本宽度，计算衔接动画时长 */
+	const initSize = () => {
+		if (!isRowMode.value || rowText.value === '') return
+		nextTick(async () => {
+			const rect = (await getRect('.xq-notice-bar__row', instance)) as { width?: number } | null
+			const width = rect?.width ?? 0
+			if (width > 0) {
+				const speed = Number(props.speed) || 80
+				animationDuration.value = `${(width / speed).toFixed(2)}s`
+			}
+			// App 端需先暂停再启动动画，速度修改才能生效
+			animationPlayState.value = 'paused'
+			setTimeout(() => {
+				animationPlayState.value = props.playState === 'play' && props.autoplay ? 'running' : 'paused'
+			}, 20)
+		})
+	}
+
+	watch(
+		() => [props.list, props.speed],
+		() => {
+			initSize()
+		},
+		{ deep: true },
+	)
+
+	watch(
+		() => props.playState,
+		(val: XqNoticeBarPlayState) => {
+			animationPlayState.value = val === 'play' ? 'running' : 'paused'
+			pauseResumeStep(val)
+		},
+	)
+
+	onMounted(() => {
+		initSize()
+		if (isStepMode.value) scheduleStep()
+	})
+
+	onUnmounted(() => {
+		clearPhaseTimer()
+	})
+
+	const onClick = (index: number) => {
+		// 衔接模式恒为 0（拼接整条），步进模式为真实下标
+		emit('click', index)
+	}
+
+	const onClose = () => {
+		emit('close')
+	}
+
+	const onGetMore = () => {
+		emit('getMore')
+	}
+
+	const onSwiperChange = (event: { detail: { current: number } }) => {
+		if (event.detail.current === props.list.length - 1) {
+			emit('end')
+		}
+	}
+
+	/** 显示控制：show=false 或（noListHidden 且 list 为空）时隐藏 */
+	const isShow = computed<boolean>(() => {
+		if (!props.show) return false
+		if (props.noListHidden && props.list.length === 0) return false
+		return true
+	})
+
+	/* ==================== step 智能步进模式 ==================== */
+
+	/** 当前条目下标 */
+	const stepIndex = ref<number>(0)
+	/** 阶段：waiting 停留 / marquee 跑马灯 / switch 垂直切换 */
+	const stepPhase = ref<'waiting' | 'marquee' | 'switch'>('waiting')
+	/** 切换期预渲染的下一条文本 */
+	const stepNextText = ref<string>('')
+	/** 当前文本是否超出容器宽度 */
+	const isOverflow = ref<boolean>(false)
+	/** 动画是否冻结（playState=paused） */
+	const animPaused = ref<boolean>(props.playState === 'paused')
+	/** 跑马灯时长（s） */
+	const marqueeSeconds = ref<number>(1)
+	/** 切换起始时上一条是否处于跑马灯滚出状态（决定要不要播滑出动画） */
+	const switchFromOverflow = ref<boolean>(false)
+
+	/** 容器宽 / 文本宽（px） */
+	let stageWidth = 0
+	let textWidth = 0
+	/** 阶段定时器与续播记录 */
+	let phaseTimer = -1
+	let phaseStart = 0
+	let phaseDuration = 0
+	let remaining = 0
+	let pendingAction: (() => void) | null = null
+
+	const stepText = computed<string>(() => props.list[stepIndex.value] ?? '')
+
+	const switchDurationMs = computed<number>(() => Number(props.switchDuration) || 300)
+
+	/** 跑马灯容器内联样式：只放 duration / play-state（animation 简写必须留在类里，内联简写在 H5 不生效） */
+	const marqueeStyle = computed<string>(() => {
+		const play = animPaused.value ? 'paused' : 'running'
+		return `animation-duration: ${marqueeSeconds.value}s; animation-play-state: ${play};`
+	})
+
+	/** 切换期：当前条向上滑出（未超宽时） */
+	const stepOutStyle = computed<string>(() => {
+		const play = animPaused.value ? 'paused' : 'running'
+		return `animation-duration: ${switchDurationMs.value}ms; animation-play-state: ${play};`
+	})
+
+	/** 切换期：下一条自底部滑入 */
+	const stepInStyle = computed<string>(() => {
+		const play = animPaused.value ? 'paused' : 'running'
+		return `animation-duration: ${switchDurationMs.value}ms; animation-play-state: ${play};`
+	})
+
+	const clearPhaseTimer = () => {
+		if (phaseTimer !== -1) {
+			clearTimeout(phaseTimer)
+			phaseTimer = -1
+		}
+	}
+
+	/** 进入一个阶段并调度阶段结束动作；暂停态只记录不启动 */
+	const runPhase = (phase: 'waiting' | 'marquee' | 'switch', durationMs: number, action: () => void) => {
+		stepPhase.value = phase
+		pendingAction = action
+		phaseDuration = durationMs
+		phaseStart = Date.now()
+		clearPhaseTimer()
+		if (animPaused.value) {
+			remaining = durationMs
+			return
+		}
+		phaseTimer = setTimeout(() => {
+			phaseTimer = -1
+			action()
+		}, durationMs)
+	}
+
+	/** 测量容器与文本宽度，判断是否超宽 */
+	const measureStep = async (): Promise<void> => {
+		await nextTick()
+		const stage = (await getRect('.xq-notice-bar__stage', instance)) as { width?: number } | null
+		const text = (await getRect('.xq-notice-bar__step-cur', instance)) as { width?: number } | null
+		stageWidth = stage?.width ?? 0
+		textWidth = text?.width ?? 0
+		isOverflow.value = stageWidth > 0 && textWidth > stageWidth
+	}
+
+	/** 按当前条目状态进入 waiting 阶段：未超宽定时切换，超宽延迟后跑马灯 */
+	const scheduleStep = () => {
+		if (!isStepMode.value || props.list.length === 0) return
+		measureStep().then(() => {
+			if (!props.autoplay) return
+			const stepMs = Number(props.stepDuration) || 3000
+			const delayMs = Number(props.marqueeDelay) || 3000
+			if (isOverflow.value) {
+				runPhase('waiting', delayMs, startMarquee)
+			} else {
+				if (props.list.length <= 1) return
+				runPhase('waiting', stepMs, startSwitch)
+			}
+		})
+	}
+
+	/** 开始跑马灯：从文本当前展示位置（左对齐、右侧裁切）直接向左滚，滚过自身宽度即最后一个字离开视野 */
+	const startMarquee = () => {
+		const speed = Number(props.speed) || 80
+		marqueeSeconds.value = Math.max(textWidth / speed, 0.5)
+		runPhase('marquee', marqueeSeconds.value * 1000 + 100, startSwitch)
+	}
+
+	/** 进入垂直切换过渡：旧条滑出（或保持滚出）、新条自下滑入 */
+	const startSwitch = () => {
+		const total = props.list.length
+		if (total === 0) return
+		if (total <= 1) {
+			commitSwitch()
+			return
+		}
+		switchFromOverflow.value = isOverflow.value
+		stepNextText.value = props.list[(stepIndex.value + 1) % total] ?? ''
+		runPhase('switch', switchDurationMs.value, commitSwitch)
+	}
+
+	/** 提交切换：推进下标，回到第一条时触发 end */
+	const commitSwitch = () => {
+		const total = props.list.length
+		if (total === 0) return
+		const next = (stepIndex.value + 1) % total
+		stepIndex.value = next
+		if (next === 0) emit('end')
+		stepPhase.value = 'waiting'
+		scheduleStep()
+	}
+
+	/** 暂停：冻结动画并记录剩余等待时间 */
+	const pauseFlow = () => {
+		animPaused.value = true
+		if (phaseTimer !== -1) {
+			remaining = Math.max(phaseDuration - (Date.now() - phaseStart), 0)
+			clearPhaseTimer()
+		}
+	}
+
+	/** 恢复：以剩余时间续播 */
+	const resumeFlow = () => {
+		animPaused.value = false
+		if (pendingAction === null) return
+		const wait = remaining > 0 ? remaining : phaseDuration
+		remaining = 0
+		phaseStart = Date.now()
+		phaseDuration = wait
+		clearPhaseTimer()
+		phaseTimer = setTimeout(() => {
+			phaseTimer = -1
+			pendingAction?.()
+		}, wait)
+	}
+
+	const pauseResumeStep = (val: XqNoticeBarPlayState) => {
+		if (!isStepMode.value) return
+		if (val === 'paused') {
+			pauseFlow()
+		} else {
+			resumeFlow()
+		}
+	}
+
+	/** step 模式入参变化（含模式切走）：清理调度后回到第一条重新安排 */
+	const resetStep = () => {
+		clearPhaseTimer()
+		pendingAction = null
+		remaining = 0
+		if (!isStepMode.value) return
+		stepIndex.value = 0
+		stepPhase.value = 'waiting'
+		stepNextText.value = ''
+		animPaused.value = props.playState === 'paused'
+		scheduleStep()
+	}
+
+	watch(
+		() => [props.list, props.mode, props.speed, props.stepDuration, props.marqueeDelay, props.autoplay],
+		() => {
+			resetStep()
+		},
+		{ deep: true },
+	)
+
+	/** 外部可通过 ref 调用：暂停 / 恢复滚动，手动关闭 */
+	defineExpose({
+		pause: pauseFlow,
+		resume: resumeFlow,
+		close: onClose,
+	})
+
+</script>
+
+<style lang="scss">
+	.xq-notice-bar {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		overflow: hidden;
+	}
+
+	.xq-notice-bar__left {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-right: 8px;
+	}
+
+	.xq-notice-bar__right {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-left: 8px;
+	}
+
+	/* 水平衔接滚动区 */
+	.xq-notice-bar__box {
+		flex: 1;
+		display: flex;
+		flex-direction: row;
+		overflow: hidden;
+	}
+
+	.xq-notice-bar__row {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: nowrap;
+		/* 先偏移一个容器宽，滚动后与开头无缝衔接 */
+		padding-left: 100%;
+		animation: xq-notice-bar-loop 10s linear infinite;
+	}
+
+	/* 步进 swiper 区（垂直必须有固定高度） */
+	.xq-notice-bar__swiper {
+		flex: 1;
+		height: 18px;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		overflow: hidden;
+	}
+
+	.xq-notice-bar__swiper-item {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		overflow: hidden;
+	}
+
+	.xq-notice-bar__swiper-cell {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex: 1;
+		overflow: hidden;
+	}
+
+	/* 智能步进舞台：固定一行高，垂直切换的裁剪边界 */
+	.xq-notice-bar__stage {
+		position: relative;
+		flex: 1;
+		height: 18px;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		overflow: hidden;
+	}
+
+	/* 当前条文本：不收缩，保持自然宽度以便测量超宽 */
+	.xq-notice-bar__step-cur {
+		flex-shrink: 0;
+	}
+
+	/* 跑马灯载体：动画作用在 view 上（text 行内元素 transform 不可靠）；无偏移，从文本当前展示位置直接向左滚 */
+	.xq-notice-bar__marquee {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		animation: xq-notice-bar-marquee 10s linear forwards;
+	}
+
+	.xq-notice-bar__marquee-text {
+		flex-shrink: 0;
+	}
+
+	/* 切换期叠层：两条文本绝对定位重合，一条滑出一条滑入 */
+	.xq-notice-bar__switch-item {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		overflow: hidden;
+	}
+
+	.xq-notice-bar__switch-item--out {
+		animation: xq-notice-bar-step-out 300ms ease forwards;
+	}
+
+	.xq-notice-bar__switch-item--in {
+		animation: xq-notice-bar-step-in 300ms ease forwards;
+	}
+
+	.xq-notice-bar__text {
+		lines: 1;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		line-height: 18px;
+	}
+
+	@keyframes xq-notice-bar-loop {
+		0% {
+			transform: translate3d(0, 0, 0);
+		}
+
+		100% {
+			transform: translate3d(-100%, 0, 0);
+		}
+	}
+
+	/* step 模式：跑马灯（无起点偏移，位移自身宽度即最后一个字完全滚出左边界） */
+	@keyframes xq-notice-bar-marquee {
+		0% {
+			transform: translate3d(0, 0, 0);
+		}
+
+		100% {
+			transform: translate3d(-100%, 0, 0);
+		}
+	}
+
+	/* step 模式：下一条自底部滑入 */
+	@keyframes xq-notice-bar-step-in {
+		0% {
+			transform: translate3d(0, 18px, 0);
+		}
+
+		100% {
+			transform: translate3d(0, 0, 0);
+		}
+	}
+
+	/* step 模式：当前条向上滑出 */
+	@keyframes xq-notice-bar-step-out {
+		0% {
+			transform: translate3d(0, 0, 0);
+		}
+
+		100% {
+			transform: translate3d(0, -18px, 0);
+		}
+	}
+</style>

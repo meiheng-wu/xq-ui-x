@@ -1,0 +1,331 @@
+<template>
+	<!-- APP 端走原生 root-portal 脱离页面裁剪挂到窗口根节点；小程序 / H5 不套传送层，
+		overlay 根节点自带 position: fixed + 内联 z-index，与 xq-modal / xq-full-screen 同构
+		（微信端已验证该结构可压住页面内容）。套 fixed 传送兜底 view 会在微信端让整层
+		退回 DOM 顺序绘制——遮罩只盖住 DOM 序在前的内容，后面的卡片全部浮在遮罩与气泡之上。 -->
+	<xq-root-portal v-if="IS_APP" custom-class="xq-tour-host">
+		<slot></slot>
+		<xq-tour-overlay
+			v-if="dataMode && modelValue"
+			:key="stepIndex"
+			:step="activeStep"
+			:index="stepIndex"
+			:total="total"
+			:defaults="defaults"
+			:refresh-key="refreshKey"
+			:custom-class="customClass"
+			:custom-style="customStyle"
+			@prev="handlePrev"
+			@next="handleNext"
+			@close="handleClose"
+		>
+			<!-- 插槽转发不要用 <template v-if> 包裹：uni-app x 编译到小程序会把它转成
+				<view wx:if> 静态包装节点，overlay 里 $slots.default / $slots.indicators 恒为真，
+				默认内容（描述文案 / 1/3 指示器）就永远不渲染了。v-if 直接放在内容 view 上，
+				插槽为空时整个占位不进虚拟树，$slots 判断才准确。 -->
+			<view v-if="hasStepSlot">
+				<slot name="step"></slot>
+			</view>
+			<view v-if="hasIndicatorsSlot" slot="indicators">
+				<slot name="indicators" :current="stepIndex" :total="total"></slot>
+			</view>
+		</xq-tour-overlay>
+	</xq-root-portal>
+	<view v-else class="xq-tour-host">
+		<slot></slot>
+		<xq-tour-overlay
+			v-if="dataMode && modelValue"
+			:key="stepIndex"
+			:step="activeStep"
+			:index="stepIndex"
+			:total="total"
+			:defaults="defaults"
+			:refresh-key="refreshKey"
+			:custom-class="customClass"
+			:custom-style="customStyle"
+			@prev="handlePrev"
+			@next="handleNext"
+			@close="handleClose"
+		>
+			<view v-if="hasStepSlot">
+				<slot name="step"></slot>
+			</view>
+			<view v-if="hasIndicatorsSlot" slot="indicators">
+				<slot name="indicators" :current="stepIndex" :total="total"></slot>
+			</view>
+		</xq-tour-overlay>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, provide, ref, useSlots, watch } from 'vue'
+	import XqTourOverlay from '../xq-tour-overlay/xq-tour-overlay.uvue'
+	import XqRootPortal from '../xq-root-portal/xq-root-portal.uvue'
+	import type {
+		XqTourButtonProps,
+		XqTourDefaults,
+		XqTourMask,
+		XqTourPlacement,
+		XqTourProvide,
+		XqTourStep,
+		XqTourType,
+	} from './types'
+
+	defineOptions({ name: 'xq-tour' })
+
+	/** 编译期常量：APP 端走原生 root-portal，其余端直接渲染。初值 true——单测不处理条件编译，
+		两个赋值顺序执行后终值为 false（正好走小程序/H5 分支）；APP 编译只保留 #ifdef 赋值仍为 true。 */
+	let IS_APP = true
+	// #ifdef APP-ANDROID || APP-IOS || APP-HARMONY
+	IS_APP = true
+	// #endif
+	// #ifndef APP-ANDROID || APP-IOS || APP-HARMONY
+	IS_APP = false
+	// #endif
+
+	interface Props {
+		/** 是否打开引导（v-model） */
+		modelValue?: boolean
+		/** 当前步骤索引（v-model:current，0 起） */
+		current?: number
+		/** 数据驱动的步骤列表；传入后以数据模式渲染（与子组件 xq-tour-step 二选一） */
+		steps?: XqTourStep[]
+		/** 气泡主题：default 白底 / primary 主色底 */
+		type?: XqTourType
+		/** 默认气泡位置 */
+		placement?: XqTourPlacement
+		/** 遮罩：false 关闭遮罩；对象可配置颜色 / 追加样式 / 点击关闭 */
+		mask?: boolean | XqTourMask
+		/** 遮罩挖空区域相对目标的留白（px） */
+		gap?: number
+		/** 气泡相对目标的额外间距（px），实际距离为 gap + offset */
+		offset?: number
+		/** 是否显示箭头 */
+		showArrow?: boolean
+		/** 是否显示关闭按钮 */
+		showClose?: boolean
+		/** 关闭图标（xq-icon 的 name） */
+		closeIcon?: string
+		/** 是否显示「上一步」按钮（第一步自动置灰） */
+		showPrev?: boolean
+		/** 气泡宽度（px，超出窗口宽度时自动收敛） */
+		width?: number
+		/** 层级；留空走全局 zIndex.popup */
+		zIndex?: number
+		/** 目标区域是否可点击（遮罩挖空处点击穿透到页面） */
+		targetAreaClickable?: boolean
+		/** 目标不在视口内时自动滚动到视口 */
+		scrollIntoView?: boolean
+		/** 「上一步」按钮配置 */
+		prevButtonProps?: XqTourButtonProps
+		/** 「下一步」/「完成」按钮配置 */
+		nextButtonProps?: XqTourButtonProps
+		/** 追加到气泡的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: false,
+		current: 0,
+		steps: () => [],
+		type: 'default',
+		placement: 'bottom',
+		mask: true,
+		gap: 6,
+		offset: 8,
+		showArrow: true,
+		showClose: true,
+		closeIcon: 'close',
+		showPrev: true,
+		width: 280,
+		zIndex: 0,
+		targetAreaClickable: true,
+		scrollIntoView: true,
+		prevButtonProps: () => ({}),
+		nextButtonProps: () => ({}),
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: boolean): void
+		(e: 'update:current', value: number): void
+		/** 引导打开 */
+		(e: 'open'): void
+		/** 步骤切换 */
+		(e: 'change', current: number): void
+		/** 关闭（含完成时关闭） */
+		(e: 'close', current: number): void
+		/** 走完最后一步 */
+		(e: 'finish'): void
+	}>()
+
+	const slots = useSlots()
+	const hasStepSlot = computed<boolean>(() => !!slots.step)
+	const hasIndicatorsSlot = computed<boolean>(() => !!slots.indicators)
+
+	/** 数据驱动模式：steps 非空即启用（此时忽略子组件） */
+	const dataMode = computed<boolean>(() => props.steps.length > 0)
+
+	/** 子步骤注册表（子组件模式） */
+	const registeredIndexes = ref<number[]>([])
+	/** 当前步骤索引 */
+	const stepIndex = ref(0)
+	/** 测量刷新标识：递增后气泡重新测量定位 */
+	const refreshKey = ref(0)
+
+	const total = computed<number>(() => (dataMode.value ? props.steps.length : registeredIndexes.value.length))
+
+	const clampIndex = (index: number): number => {
+		const max = total.value - 1
+		if (max < 0) return 0
+		if (index < 0) return 0
+		if (index > max) return max
+		return index
+	}
+
+	const activeStep = computed<XqTourStep>(() => {
+		if (!dataMode.value) return {}
+		const list = props.steps
+		const index = clampIndex(stepIndex.value)
+		return index < list.length ? list[index] : {}
+	})
+
+	/** Tour 级默认配置，下发给气泡 / 子步骤（步骤级同名配置优先） */
+	const defaults = computed<XqTourDefaults>(() => ({
+		type: props.type,
+		placement: props.placement,
+		mask: props.mask,
+		gap: props.gap,
+		offset: props.offset,
+		showArrow: props.showArrow,
+		showClose: props.showClose,
+		closeIcon: props.closeIcon,
+		showPrev: props.showPrev,
+		width: props.width,
+		zIndex: props.zIndex,
+		targetAreaClickable: props.targetAreaClickable,
+		scrollIntoView: props.scrollIntoView,
+		prevButtonProps: props.prevButtonProps,
+		nextButtonProps: props.nextButtonProps,
+		contentStyle: '',
+	}))
+
+	// ---------- 步骤流转 ----------
+	const goTo = (index: number) => {
+		const next = clampIndex(index)
+		if (next === stepIndex.value) return
+		stepIndex.value = next
+		emit('update:current', next)
+		emit('change', next)
+	}
+
+	const handlePrev = () => {
+		if (stepIndex.value <= 0) return
+		goTo(stepIndex.value - 1)
+	}
+
+	const handleNext = () => {
+		if (total.value > 0 && stepIndex.value >= total.value - 1) {
+			emit('finish')
+			close()
+			return
+		}
+		goTo(stepIndex.value + 1)
+	}
+
+	const close = () => {
+		if (!props.modelValue) return
+		emit('update:modelValue', false)
+		emit('close', stepIndex.value)
+	}
+
+	const handleClose = () => {
+		close()
+	}
+
+	const open = () => {
+		if (props.modelValue) {
+			refreshKey.value += 1
+			return
+		}
+		stepIndex.value = clampIndex(props.current)
+		emit('update:modelValue', true)
+		emit('open')
+	}
+
+	/** 手动触发重新测量（布局 / 滚动变化后调用） */
+	const refresh = () => {
+		refreshKey.value += 1
+	}
+
+	// ---------- 子步骤注册 ----------
+
+	const registerStep = (): number => {
+		const used = new Set(registeredIndexes.value)
+		let index = 0
+		while (used.has(index)) index += 1
+		registeredIndexes.value.push(index)
+		return index
+	}
+
+	const unregisterStep = (index: number): void => {
+		const i = registeredIndexes.value.indexOf(index)
+		if (i > -1) registeredIndexes.value.splice(i, 1)
+	}
+
+	provide('xqTour', {
+		isOpen: () => props.modelValue,
+		activeIndex: () => stepIndex.value,
+		total: () => total.value,
+		defaults: () => defaults.value,
+		refreshKey: () => refreshKey.value,
+		registerStep,
+		unregisterStep,
+		goPrev: handlePrev,
+		goNext: handleNext,
+		requestClose: close,
+	} satisfies XqTourProvide)
+
+	// ---------- 外部状态同步 ----------
+
+	watch(
+		() => props.modelValue,
+		(value) => {
+			if (!value) return
+			stepIndex.value = clampIndex(props.current)
+			refreshKey.value += 1
+			emit('open')
+		},
+		{ immediate: true },
+	)
+
+	watch(
+		() => props.current,
+		(value) => {
+			if (typeof value !== 'number') return
+			const next = clampIndex(value)
+			if (next !== stepIndex.value) stepIndex.value = next
+		},
+	)
+
+	// 子步骤注册晚于父组件挂载：数组变化后收敛越界索引
+	watch(total, (value) => {
+		if (value <= 0) return
+		if (stepIndex.value > value - 1) {
+			stepIndex.value = value - 1
+			emit('update:current', stepIndex.value)
+		}
+	})
+
+	defineExpose({ open, close, next: handleNext, prev: handlePrev, refresh })
+</script>
+
+<style lang="scss">
+	.xq-tour-host {
+		display: flex;
+		flex-direction: column;
+	}
+</style>

@@ -1,0 +1,45 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle"></view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+
+	defineOptions({ name: 'xq-gap' })
+
+	interface Props {
+		/** 高度，数字按 px */
+		height?: number
+		/** 背景色，主题色名或色值；为空透明 */
+		bgColor?: string
+		/** 追加到根节点的类名 */
+		customClass?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		height: 12,
+		bgColor: '',
+		customClass: '',
+	})
+
+	const bgColorValue = computed<string>(() => {
+		if (props.bgColor === '') return 'rgba(0, 0, 0, 0)'
+		return props.bgColor
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-gap', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		return `height: ${props.height}px; background-color: ${bgColorValue.value};`
+	})
+</script>
+
+<style lang="scss">
+	.xq-gap {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+</style>

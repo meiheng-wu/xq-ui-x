@@ -1,0 +1,351 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<!-- 标题 / 操作区：title 或 extra 任一存在时渲染 -->
+		<view v-if="hasHeader" class="xq-descriptions__header" :style="`margin-bottom: ${headerMarginBottom}`">
+			<view class="xq-descriptions__title">
+				<slot v-if="hasTitleSlot" name="title"></slot>
+				<text v-else class="xq-descriptions__title-text" :style="`font-size: ${titleFontSize}`">{{ title }}</text>
+			</view>
+			<view class="xq-descriptions__extra">
+				<slot v-if="hasExtraSlot" name="extra"></slot>
+				<text v-else class="xq-descriptions__extra-text">{{ extra }}</text>
+			</view>
+		</view>
+		<view class="xq-descriptions__body">
+			<!-- default 插槽原位放置子项，子项按注册时的分配结果自渲染（flex-wrap 流式） -->
+			<slot></slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, provide, ref, useSlots } from 'vue'
+	import type {
+		XqDescriptionsAlign,
+		XqDescriptionsItemDef,
+		XqDescriptionsProvide,
+		XqDescriptionsSize,
+	} from './types'
+
+	defineOptions({ name: 'xq-descriptions' })
+
+	interface Props {
+		/** 是否带有边框 */
+		border?: boolean
+		/** 一行 Descriptions Item 的数量 */
+		column?: number
+		/** 排列的方向 */
+		direction?: 'horizontal' | 'vertical'
+		/** 列表的尺寸 */
+		size?: XqDescriptionsSize
+		/** 标题文本，显示在左上方 */
+		title?: string
+		/** 操作区文本，显示在右上方 */
+		extra?: string
+		/** 每一列的标签宽度（无 border 时包含标签与内容） */
+		labelWidth?: string | number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		border: false,
+		column: 3,
+		direction: 'horizontal',
+		size: 'normal',
+		title: '',
+		extra: '',
+		labelWidth: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const slots = useSlots()
+
+	/** 插槽存在性（蒸汽模式模板内 $slots 判定不可靠，与 xq-table 同策略） */
+	const hasTitleSlot = computed<boolean>(() => !!slots.title)
+	const hasExtraSlot = computed<boolean>(() => !!slots.extra)
+	const hasHeader = computed<boolean>(
+		() => props.title !== '' || props.extra !== '' || hasTitleSlot.value || hasExtraSlot.value
+	)
+
+	/* ================= 子项注册（模式同 xq-table-column） ================= */
+
+	const items = ref<XqDescriptionsItemDef[]>([])
+
+	const normalizeNum = (v: string | number | undefined, fallback: number): number => {
+		const n = typeof v === 'number' ? v : parseFloat(v as string)
+		return isNaN(n) || n <= 0 ? fallback : n
+	}
+
+	const registerItem = (item: XqDescriptionsItemDef): void => {
+		const idx = items.value.findIndex((it) => it.key === item.key)
+		if (idx > -1) {
+			items.value.splice(idx, 1, item)
+		} else {
+			items.value.push(item)
+		}
+	}
+
+	const unregisterItem = (key: string): void => {
+		const idx = items.value.findIndex((it) => it.key === key)
+		if (idx > -1) items.value.splice(idx, 1)
+	}
+
+	const columnFinal = computed<number>(() => Math.max(1, Math.floor(normalizeNum(props.column, 3))))
+
+	/**
+	 * 行分配：
+	 * - count 为当前行剩余列数的游标；span 溢出游标时截断为 count
+	 * - rowspan > 1 的子项给后续行预扣列数（rowspanTemp），被占的列以 colStart 偏移跳过
+	 * - 仅最后一个子项补满整行剩余列（lastSpan = column - totalSpan % column）
+	 */
+	const layout = computed<{ def: XqDescriptionsItemDef; span: number; colStart: number; row: number; rowspan: number; rowEnd: boolean; lineStart: boolean; rowBelow: boolean }[]>(() => {
+		const spanOf: Record<string, number> = {}
+		const colStartOf: Record<string, number> = {}
+		const rowOf: Record<string, number> = {}
+		const rowEndOf: Record<string, boolean> = {}
+		const lineStartOf: Record<string, boolean> = {}
+		const rowspanOf: Record<string, number> = {}
+		let totalSpan = 0
+		let count = columnFinal.value
+		let rowNo = 0
+		// flex 流实际换行后的「视觉行首」：前格恰好排满一行时为 true（rowspan 占位偏移只加在行首格）
+		let nextLineStart = true
+		const rowspanTemp: number[] = [0]
+
+		items.value.forEach((item, index) => {
+			const span = Math.max(1, Math.floor(normalizeSpan(item.span)))
+			const rowspan = Math.max(1, Math.floor(normalizeSpan(item.rowspan)))
+
+			if (rowspan > 1) {
+				for (let i = 1; i < rowspan; i++) {
+					rowspanTemp[rowNo + i] = rowspanTemp[rowNo + i] || 0
+					rowspanTemp[rowNo + i]++
+					totalSpan++
+				}
+			}
+			rowspanOf[item.key] = rowspan
+			if (rowspanTemp[rowNo] > 0) {
+				count -= rowspanTemp[rowNo]
+				rowspanTemp[rowNo] = 0
+			}
+
+			// 起始列 = 当行已消耗格数（含 rowspan 占位扣减）
+			const colStart = columnFinal.value - count
+			const isLineStart = nextLineStart
+			lineStartOf[item.key] = isLineStart
+
+			if (index === items.value.length - 1) {
+				// 最后一项补齐当行剩余格。公式 lastSpan = column - totalSpan % column
+				// 在无 rowspan 时与 count 恒等；含 rowspan 时 totalSum 混入跨行占位导致失真，min 取正确值
+				const lastSpan = columnFinal.value - (totalSpan % columnFinal.value)
+				spanOf[item.key] = Math.max(1, Math.min(lastSpan, count))
+				colStartOf[item.key] = colStart
+				rowOf[item.key] = rowNo
+				rowEndOf[item.key] = true
+				return
+			}
+
+			totalSpan += span > count ? count : span
+			if (span < count) {
+				count -= span
+				spanOf[item.key] = span
+				colStartOf[item.key] = colStart
+				rowOf[item.key] = rowNo
+				rowEndOf[item.key] = false
+				// 同行还有剩余格，下一格不是行首
+				nextLineStart = false
+			} else {
+				spanOf[item.key] = count
+				colStartOf[item.key] = colStart
+				rowOf[item.key] = rowNo
+				rowEndOf[item.key] = true
+				nextLineStart = true
+				rowNo++
+				count = columnFinal.value
+			}
+		})
+
+		return items.value.map((def) => {
+			const rs = rowspanOf[def.key] ?? 1
+			return {
+				def,
+				span: spanOf[def.key] as number,
+				colStart: colStartOf[def.key] as number,
+				row: rowOf[def.key] as number,
+				rowspan: rs,
+				rowEnd: rowEndOf[def.key] === true,
+				lineStart: lineStartOf[def.key] === true,
+				// 跨行格：rowspan 是否延伸到下一行（border 横向合并时主格抑制底边框）
+				rowBelow: rs > 1,
+			}
+		})
+	})
+
+	const normalizeSpan = (v: number | string): number => {
+		const n = typeof v === 'number' ? v : parseFloat(v)
+		return isNaN(n) ? 1 : n
+	}
+
+	/** key -> 分配结果 */
+	const layoutByKey = computed<Record<string, { span: number; colStart: number; row: number; rowspan: number; rowEnd: boolean; lineStart: boolean; rowBelow: boolean }>>(() => {
+		const map: Record<string, { span: number; colStart: number; row: number; rowspan: number; rowEnd: boolean; lineStart: boolean; rowBelow: boolean }> = {}
+		layout.value.forEach((it) => {
+			map[it.def.key] = { span: it.span, colStart: it.colStart, row: it.row, rowspan: it.rowspan, rowEnd: it.rowEnd, lineStart: it.lineStart, rowBelow: it.rowBelow }
+		})
+		return map
+	})
+
+	const isRowEnd = (key: string): boolean => layoutByKey.value[key]?.rowEnd === true
+
+	/** 格子位置：colStart 起始列、lineStart 视觉行首、rowStart/rowEnd 行首行尾、firstRow/lastRow 首末行、rowBelow 跨行是否延续到下一行（边框折叠/合并用） */
+	const edgeInfoOf = (key: string): { colStart: number; lineStart: boolean; rowStart: boolean; rowEnd: boolean; firstRow: boolean; lastRow: boolean; rowBelow: boolean } => {
+		const info = layoutByKey.value[key]
+		if (!info) return { colStart: 0, lineStart: true, rowStart: true, rowEnd: true, firstRow: true, lastRow: true, rowBelow: false }
+		const totalRows = layout.value.reduce((m, it) => Math.max(m, it.row), 0) + 1
+		return {
+			colStart: info.colStart,
+			lineStart: info.lineStart,
+			rowStart: info.colStart === 0,
+			rowEnd: info.rowEnd,
+			firstRow: info.row === 0,
+			lastRow: info.row === totalRows - 1,
+			rowBelow: info.rowBelow,
+		}
+	}
+
+	/**
+	 * 前导占位段信息：占位段在 [0, colStart) 区间补位时，该区间上第 row-1 行
+	 * （上一行）是否存在跨行格延续到本行——存在则说明占位段紧跟合并大格侧面，
+	 * 其「下边框」实际是合并大格在本行的收底边，须由占位段补出。
+	 * 实现：找上一行占据 [0, colStart) 的跨行格，其 rowspan 覆盖到本行及以下时 borderBottom=true。
+	 */
+	const spacerInfoOf = (key: string): { borderBottom: boolean } => {
+		const info = layoutByKey.value[key]
+		if (!info) return { borderBottom: false }
+		const { colStart, row } = info
+		if (row === 0) return { borderBottom: false }
+		let borderBottom = false
+		layout.value.forEach((it) => {
+			if (it.row >= row) return
+			// 该格覆盖行区间 [it.row, it.row+rowspan)，列区间 [it.colStart, it.colStart+it.span)
+			const rowEndExcl = it.row + it.rowspan
+			const colEndExcl = it.colStart + it.span
+			const coversRow = row >= it.row + 1 && row < rowEndExcl
+			const coversCol = it.colStart < colStart && colEndExcl > 0 && colEndExcl <= colStart + 0.0001
+			if (coversRow && coversCol && row + 1 >= rowEndExcl) borderBottom = true
+		})
+		return { borderBottom }
+	}
+
+	/**
+	 * 主格最终宽度：普通格与中间行尾格均为 span/col；
+	 * 最后一项按 lastSpan/col 补齐整行剩余格。
+	 */
+	const widthOf = (key: string): string => {
+		const info = layoutByKey.value[key]
+		if (!info) return '100%'
+		const ratio = info.span / columnFinal.value
+		return `${(ratio * 100).toFixed(4)}%`
+	}
+
+	/**
+	 * 根格总宽：border 横向时子项根格 = 标签格 + 内容格 + 前导占位段（colStart 列），
+	 * 总宽须为 (colStart+span)/col，前导段经占位格补出，标签/内容格各按 1/(colStart+span) 份内分；
+	 * 其余情形（无边框 / 垂直）根格仅承载内容，与 widthOf 一致。
+	 */
+	const rootWidthOf = (key: string): string => {
+		const info = layoutByKey.value[key]
+		if (!info) return '100%'
+		const cells = info.colStart + info.span
+		const ratio = cells / columnFinal.value
+		return `${(ratio * 100).toFixed(4)}%`
+	}
+
+	/** 宽度字符串化：数字或纯数字字符串补 px（静态属性 label-width="76" 传入为字符串），带单位原样 */
+	const normalizeWidth = (v: string | number): string => {
+		if (typeof v === 'number') return `${v}px`
+		const s = v.trim()
+		return /^[0-9]+(\.[0-9]+)?$/.test(s) ? `${s}px` : s
+	}
+
+	provide('xqDescriptions', {
+		border: props.border,
+		direction: props.direction,
+		column: columnFinal.value,
+		size: props.size,
+		labelWidth: props.labelWidth === '' ? '' : normalizeWidth(props.labelWidth),
+		isRowEnd,
+		widthOf,
+		rootWidthOf,
+		edgeInfoOf,
+		spacerInfoOf,
+		registerItem,
+		unregisterItem,
+	} satisfies XqDescriptionsProvide)
+
+	/* ================= 类名 / 样式（蒸汽模式：尺寸梯度走内联样式，无后代选择器） ================= */
+
+	const rootClasses = computed<string>(() => {
+		return [
+			'xq-descriptions',
+			props.border ? 'xq-descriptions--border' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	/** size 梯度：header 间距 large 20 / default 16 / small 12；标题字号 large 16 / default 16 / small 14 */
+	const headerMarginBottom = computed<string>(() => (props.size === 'small' ? '12px' : props.size === 'large' ? '20px' : '16px'))
+	const titleFontSize = computed<string>(() => (props.size === 'small' ? 'var(--xq-font-size-base, 14px)' : 'var(--xq-font-size-lg, 16px)'))
+</script>
+<style lang="scss">
+	.xq-descriptions {
+		display: flex;
+		flex-direction: column;
+		box-sizing: border-box;
+		width: 100%;
+	}
+
+	.xq-descriptions__header {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 16px;
+	}
+
+	.xq-descriptions__title {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-descriptions__title-text {
+		font-size: var(--xq-font-size-lg, 16px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-descriptions__extra {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.xq-descriptions__extra-text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-descriptions__body {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		width: 100%;
+	}
+</style>

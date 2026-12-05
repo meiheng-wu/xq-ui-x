@@ -1,0 +1,112 @@
+<template>
+	<view :id="anchorId" class="xq-index-item">
+		<view :class="headerClasses" :style="headerStyle">
+			<text class="xq-index-item__index" :style="indexStyle">{{ index }}</text>
+		</view>
+		<view class="xq-index-item__body">
+			<slot></slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, inject, onMounted, onUnmounted, ref } from 'vue'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import type { XqIndexListProvide } from '../xq-index-list/types'
+
+	defineOptions({ name: 'xq-index-item' })
+
+	interface Props {
+		/** 索引字符，如 A、B、C */
+		index: string
+		/** 索引标题颜色，主题色名或色值 */
+		color?: string
+		/** 分组标题是否吸顶固定在滚动容器顶部（父级 xq-index-list 的 stickyHeader 开启时生效） */
+		sticky?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		index: '',
+		color: '',
+		sticky: true,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const instance = getCurrentInstance()
+
+	const indexList = inject<XqIndexListProvide | null>('xqIndexList', null)
+
+	const anchorId = ref('')
+
+	onMounted(() => {
+		if (indexList !== null) {
+			anchorId.value = indexList.registerItem(props.index)
+		}
+	})
+
+	onUnmounted(() => {
+		if (anchorId.value !== '') indexList?.unregisterItem(anchorId.value)
+	})
+
+	const colorValue = computed<string>(() => {
+		if (props.color === '') return 'var(--xq-text-color-tips, #909399)'
+		return resolveThemeColor(props.color)
+	})
+
+	const headerStyle = computed<string>(() => {
+		return props.customStyle === '' ? '' : props.customStyle
+	})
+
+	const indexStyle = computed<string>(() => {
+		if (props.color === '') return ''
+		return `color: ${colorValue.value};`
+	})
+
+	const headerClasses = computed<string>(() => {
+		return ['xq-index-item__header', props.sticky ? 'xq-index-item__header--sticky' : ''].filter(Boolean).join(' ')
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-index-item', props.customClass].filter(Boolean).join(' ')
+	})
+</script>
+
+<style lang="scss">
+	.xq-index-item {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+
+	.xq-index-item__header {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 8px 16px;
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	/* 分组标题吸顶：滚动容器内固定，下一分组标题到来时顶开切换 */
+	.xq-index-item__header--sticky {
+		position: sticky;
+		top: 0;
+		z-index: 5;
+	}
+
+	.xq-index-item__index {
+		font-size: var(--xq-font-size-sm, 12px);
+		font-weight: bold;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-index-item__body {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+</style>

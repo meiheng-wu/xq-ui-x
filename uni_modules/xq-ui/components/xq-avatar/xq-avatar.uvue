@@ -1,0 +1,259 @@
+<template>
+	<view :class="classes" :style="rootStyle" @click="onClick">
+		<image v-if="showImage" :class="imageClasses" :src="src" :mode="fit" @error="onError" />
+		<text v-else-if="label !== ''" :class="textClasses" :style="textStyle">{{ label }}</text>
+		<xq-icon v-else-if="resolvedIcon !== ''" :name="resolvedIcon" :size="iconSize" color="inherit" :custom-class="iconClasses" />
+		<slot v-else></slot>
+		<view v-if="dot" class="xq-avatar__dot"></view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, inject, onUnmounted, ref, watch } from 'vue'
+	import type { ComputedRef } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import type { XqAvatarFit, XqAvatarShape, XqAvatarSize } from './types'
+
+	defineOptions({ name: 'xq-avatar' })
+
+	interface Props {
+		/** 头像图片地址 */
+		src?: string
+		/** 无图片时展示的文字，默认取 text 前两个字符 */
+		text?: string
+		/** 展示类型为图标：无 src / text / 插槽内容时的兜底（内置图标名，默认 user） */
+		icon?: string
+		/** 尺寸，支持预设值或数字（按全局单位补全） */
+		size?: string | number
+		/** 形状 */
+		shape?: XqAvatarShape
+		/** 图片适应方式，同 uni image 的 mode */
+		fit?: XqAvatarFit
+		/** 背景色，支持主题色名（primary 等）与任意色值 */
+		bgColor?: string
+		/** 文字/图标颜色，支持主题色名与任意色值；文字头像未传时默认白色 */
+		color?: string
+		/** 右上角红点 */
+		dot?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		src: '',
+		text: '',
+		icon: 'user',
+		size: 'normal',
+		shape: 'circle',
+		fit: 'aspectFill',
+		bgColor: '',
+		color: '',
+		dot: false,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		/** 点击头像 */
+		(e: 'click', event: UniPointerEvent): void
+		/** 图片加载失败（组件内部已回退为文字 / 图标） */
+		(e: 'error', event: UniImageErrorEvent): void
+	}>()
+
+	const slots = defineSlots<{ default?: () => unknown }>()
+
+	/** 图片加载失败后回退到文字 / 图标 */
+	const failed = ref(false)
+
+	const showImage = computed<boolean>(() => props.src !== '' && !failed.value)
+
+	/** 尺寸预设（px） */
+	const sizePx = computed<number>(() => {
+		const preset: Record<string, number> = {
+			mini: 24,
+			small: 32,
+			normal: 40,
+			large: 56,
+		}
+		const key = String(props.size)
+		const presetValue = preset[key]
+		return presetValue !== undefined ? presetValue : 0
+	})
+
+	const sizeValue = computed<string>(() => {
+		if (sizePx.value > 0) return `${sizePx.value}px`
+		return addUnit(props.size)
+	})
+
+	/** 文字字号随尺寸等比缩放（约 0.4 倍，限制在 10~28px） */
+	const fontSize = computed<string>(() => {
+		const px = sizePx.value > 0 ? sizePx.value : Number(props.size) || 40
+		const scaled = Math.round(px * 0.4)
+		const clamped = Math.min(28, Math.max(10, scaled))
+		return `${clamped}px`
+	})
+
+	/** 文字最多取前两个字符 */
+	const label = computed<string>(() => {
+		const raw = props.text.trim()
+		if (raw === '') return ''
+		return raw.length > 2 ? raw.slice(0, 2) : raw
+	})
+
+	/** 兜底图标：未传 icon（空串）表示明确禁用；有插槽内容时也不显示 */
+	const resolvedIcon = computed<string>(() => {
+		if (slots.default !== undefined) return ''
+		return props.icon
+	})
+
+	const iconSize = computed<string>(() => fontSize.value)
+
+	const hasCustomColor = computed<boolean>(() => props.color !== '')
+
+	const classes = computed<string>(() => {
+		return [
+			'xq-avatar',
+			`xq-avatar--${props.shape}`,
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const imageClasses = computed<string>(() => {
+		return ['xq-avatar__image', `xq-avatar__image--${props.shape}`].join(' ')
+	})
+
+	const textClasses = computed<string>(() => {
+		return ['xq-avatar__text', `xq-avatar__text--${props.shape}`].join(' ')
+	})
+
+	const iconClasses = computed<string>(() => {
+		return 'xq-avatar__icon'
+	})
+
+	const rootStyle = computed<string>(() => {
+		const styles: string[] = [`width: ${sizeValue.value};`, `height: ${sizeValue.value};`]
+		if (props.bgColor !== '') styles.push(`background-color: ${resolveThemeColor(props.bgColor)};`)
+		if (props.customStyle !== '') styles.push(props.customStyle)
+		return styles.join(' ')
+	})
+
+	const textStyle = computed<string>(() => {
+		// 文字头像：设置了背景色时默认白字，保证任意主题下可读
+		const color = hasCustomColor.value
+			? resolveThemeColor(props.color)
+			: props.bgColor !== ''
+				? '#ffffff'
+				: ''
+		return color === '' ? `font-size: ${fontSize.value};` : `font-size: ${fontSize.value}; color: ${color};`
+	})
+
+	const onClick = (event: UniPointerEvent): void => {
+		emit('click', event)
+	}
+
+	const onError = (event: UniImageErrorEvent) => {
+		failed.value = true
+		emit('error', event)
+	}
+
+	/** 头像组上下文：注册拿组内位置与是否折叠（xq-avatar-group 提供） */
+	interface XqAvatarGroupCtx {
+		register: () => { uid: number; position: ComputedRef<string>; collapsed: ComputedRef<boolean>; zIndex: ComputedRef<number> }
+		unregister: (uid: number) => void
+	}
+	const avatarGroup = inject<XqAvatarGroupCtx | null>('xqAvatarGroup', null)
+	const groupPosition = ref<string>('')
+	const groupCollapsed = ref<boolean>(false)
+	const groupZIndex = ref<number>(0)
+
+	if (avatarGroup !== null) {
+		const { uid, position, collapsed, zIndex } = avatarGroup.register()
+		groupPosition.value = position.value
+		groupCollapsed.value = collapsed.value
+		groupZIndex.value = zIndex.value
+		watch(position, (v) => {
+			groupPosition.value = v
+		})
+		watch(collapsed, (v) => {
+			groupCollapsed.value = v
+		})
+		watch(zIndex, (v) => {
+			groupZIndex.value = v
+		})
+		onUnmounted(() => {
+			avatarGroup.unregister(uid)
+		})
+	}
+
+	/** 组内位置样式：负 margin 重叠 + 层级（前面的头像盖住后面） */
+	const groupStyle = computed<string>(() => {
+		if (avatarGroup === null) return ''
+		const styles: string[] = []
+		if (groupZIndex.value > 0) styles.push(`z-index: ${groupZIndex.value};`)
+		if (groupPosition.value === 'middle' || groupPosition.value === 'last') {
+			styles.push('margin-left: -8px;')
+		}
+		if (groupCollapsed.value) styles.push('visibility: hidden;')
+		return styles.join(' ')
+	})
+</script>
+
+<style lang="scss">
+	.xq-avatar {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		position: relative;
+		overflow: hidden;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.xq-avatar--circle {
+		border-radius: 999px;
+	}
+
+	.xq-avatar--square {
+		border-radius: var(--xq-border-radius-base, 6px);
+	}
+
+	.xq-avatar__image {
+		width: 100%;
+		height: 100%;
+	}
+
+	.xq-avatar__image--circle {
+		border-radius: 999px;
+	}
+
+	.xq-avatar__image--square {
+		border-radius: var(--xq-border-radius-base, 6px);
+	}
+
+	.xq-avatar__text {
+		line-height: 1;
+	}
+
+	.xq-avatar__text--circle {
+		text-align: center;
+	}
+
+	.xq-avatar__icon {
+		color: var(--xq-text-color-light, #c0c4cc);
+	}
+
+	.xq-avatar__dot {
+		position: absolute;
+		top: 0;
+		right: 0;
+		width: 8px;
+		height: 8px;
+		border-radius: 4px;
+		background-color: var(--xq-color-error, #fa5151);
+	}
+</style>

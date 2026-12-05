@@ -1,0 +1,1105 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle">
+		<!-- 锁滚动层：有遮罩时整屏铺一块，.stop 吞掉 touchmove，防止滚动穿透到页面 -->
+		<view v-if="scrollLocked" :class="lockClasses" @touchmove.stop="onLockTouchMove"></view>
+		<!-- 遮罩：目标区域四块拼出挖空；无目标（居中）时整屏一层 -->
+		<!-- 上下与整屏块用 right/bottom 锚定视口边缘，不依赖可能过期的 windowWidth/Height 数值 -->
+		<template v-if="maskEnabled">
+			<view v-if="hole === null" :class="maskClasses" :style="maskFullStyle" @click="onMaskClick"></view>
+			<template v-else>
+				<view :class="maskClasses" :style="maskTopStyle" @click="onMaskClick"></view>
+				<view :class="maskClasses" :style="maskBottomStyle" @click="onMaskClick"></view>
+				<view :class="maskClasses" :style="maskLeftStyle" @click="onMaskClick"></view>
+				<view :class="maskClasses" :style="maskRightStyle" @click="onMaskClick"></view>
+			</template>
+			<!-- targetAreaClickable=false：挖空处再盖一层透明壳，拦住对目标的点击 -->
+			<view v-if="holeCoverStyle !== ''" class="xq-tour__hole-cover" :style="holeCoverStyle"></view>
+		</template>
+
+		<!-- 气泡 -->
+		<view class="xq-tour__bubble" :class="bubbleClasses" :style="bubbleStyle">
+			<view v-if="arrowEnabled" class="xq-tour__arrow" :style="arrowStyle"></view>
+			<view v-if="hasHeader" class="xq-tour__header">
+				<view class="xq-tour__title-wrap">
+					<slot name="header">
+						<text v-if="titleValue !== ''" class="xq-tour__title" :style="titleStyle">{{ titleValue }}</text>
+					</slot>
+				</view>
+				<view v-if="showCloseValue" class="xq-tour__close" @click="onClose">
+					<xq-icon :name="closeIconValue" :size="14" :color="closeIconColor" />
+				</view>
+			</view>
+			<view class="xq-tour__body" :style="contentStyleValue">
+				<slot>
+					<text class="xq-tour__desc" :style="descStyle">{{ descriptionValue }}</text>
+				</slot>
+			</view>
+			<view class="xq-tour__footer">
+				<view class="xq-tour__indicator-wrap">
+					<slot name="indicators" :current="index" :total="total">
+						<text class="xq-tour__indicator" :style="indicatorStyle">{{ index + 1 }} / {{ total }}</text>
+					</slot>
+				</view>
+				<view class="xq-tour__actions">
+					<xq-button
+						v-if="showPrevValue"
+						size="mini"
+						:type="prevBtnType"
+						:plain="btnPlain"
+						:color="btnColor"
+						:disabled="index <= 0 || prevBtnDisabled"
+						:custom-style="prevBtnStyle"
+						@click="onPrev"
+					>{{ prevTextValue }}</xq-button>
+					<xq-button
+						size="mini"
+						:type="nextBtnType"
+						:color="btnColor"
+						:text-color="nextBtnTextColor"
+						:disabled="nextBtnDisabled"
+						@click="onNext"
+					>{{ nextTextValue }}</xq-button>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, useSlots, watch } from 'vue'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import { getRect } from '../../libs/function/getRect'
+	import { toStyle } from '../../libs/function/styleUtils'
+	import { zIndexFor } from '../../libs/config/zIndex'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import { useWindowInfo } from '../../libs/hooks/useWindowInfo'
+	import type { XqRect } from '../../types/global'
+	import type {
+		XqTourButtonProps,
+		XqTourDefaults,
+		XqTourMask,
+		XqTourRect,
+		XqTourStep,
+		XqTourType,
+	} from '../xq-tour/types'
+
+	defineOptions({ name: 'xq-tour-overlay' })
+
+	interface Props {
+		/** 步骤配置（标题 / 描述 / 目标 / 位置等） */
+		step?: XqTourStep
+		/** 当前步骤索引（0 起） */
+		index?: number
+		/** 步骤总数 */
+		total?: number
+		/** Tour 下发的默认配置，步骤级同名字段优先 */
+		defaults?: XqTourDefaults
+		/** 测量刷新标识：变化后重新测量目标与气泡尺寸 */
+		refreshKey?: number
+		/** 追加到气泡的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		step: () => ({} as XqTourStep),
+		index: 0,
+		total: 1,
+		defaults: () => ({} as XqTourDefaults),
+		refreshKey: 0,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'prev'): void
+		(e: 'next'): void
+		(e: 'close'): void
+	}>()
+
+	const instance = getCurrentInstance()
+	const slots = useSlots()
+	const { windowWidth, windowHeight } = useWindowInfo()
+	const { t } = useLocale('xqTour')
+
+	/** 气泡与视口的最小留白 */
+	const EDGE = 12
+
+	const clamp = (value: number, min: number, max: number): number => {
+		if (max < min) return min
+		if (value < min) return min
+		if (value > max) return max
+		return value
+	}
+
+	const num = (value: number | undefined, fallback: number): number =>
+		typeof value === 'number' && !isNaN(value) ? value : fallback
+
+	// ---------- 配置解析（步骤级 → Tour 级 → 内置默认） ----------
+
+	const placementValue = computed<string>(() => {
+		const p = props.step.placement
+		const d = props.defaults.placement
+		return (p !== undefined ? p : d !== undefined ? d : 'bottom') as string
+	})
+
+	const typeValue = computed<XqTourType>(() => {
+		const v = props.step.type !== undefined ? props.step.type : props.defaults.type
+		return v === 'primary' ? 'primary' : 'default'
+	})
+
+	const isPrimary = computed<boolean>(() => typeValue.value === 'primary')
+
+	const gapValue = computed<number>(() => num(props.step.gap, num(props.defaults.gap, 6)))
+
+	const offsetValue = computed<number>(() => num(props.step.offset, num(props.defaults.offset, 8)))
+
+	const showArrowValue = computed<boolean>(() => {
+		const v = props.step.showArrow
+		return v !== undefined ? v : props.defaults.showArrow !== false
+	})
+
+	const showCloseValue = computed<boolean>(() => {
+		const v = props.step.showClose
+		return v !== undefined ? v : props.defaults.showClose !== false
+	})
+
+	const closeIconValue = computed<string>(() => {
+		const v = props.step.closeIcon
+		if (typeof v === 'string' && v !== '') return v
+		const d = props.defaults.closeIcon
+		return typeof d === 'string' && d !== '' ? d : 'close'
+	})
+
+	const showPrevValue = computed<boolean>(() => {
+		const v = props.step.showPrev
+		return v !== undefined ? v : props.defaults.showPrev !== false
+	})
+
+	const scrollIntoViewValue = computed<boolean>(() => props.defaults.scrollIntoView !== false)
+
+	const targetAreaClickableValue = computed<boolean>(() => props.defaults.targetAreaClickable !== false)
+
+	const widthValue = computed<number>(() => {
+		const w = num(props.defaults.width, 280)
+		return Math.min(w, Math.max(160, windowWidth.value - 24))
+	})
+
+	const zIndexValue = computed<number>(() => {
+		const z = props.defaults.zIndex
+		return typeof z === 'number' && z > 0 ? z : zIndexFor('popup')
+	})
+
+	const titleValue = computed<string>(() => (typeof props.step.title === 'string' ? props.step.title : ''))
+	const descriptionValue = computed<string>(() =>
+		typeof props.step.description === 'string' ? props.step.description : '',
+	)
+	const contentStyleValue = computed<string>(() => {
+		const style = props.step.contentStyle
+		if (typeof style === 'string' && style !== '') return style
+		return props.defaults.contentStyle ?? ''
+	})
+
+	/** 头部是否渲染：有标题 / header 插槽 / 关闭按钮任一项 */
+	const hasHeader = computed<boolean>(
+		() => titleValue.value !== '' || !!slots.header || showCloseValue.value,
+	)
+
+	// ---------- 遮罩配置 ----------
+
+	const maskConfig = computed<XqTourMask | null>(() => {
+		const stepMask = props.step.mask
+		const tourMask = props.defaults.mask
+		const raw = stepMask !== undefined ? stepMask : tourMask
+		if (raw === false) return null
+		if (raw === true || raw === undefined) return {}
+		return raw as XqTourMask
+	})
+
+	const maskEnabled = computed<boolean>(() => maskConfig.value !== null)
+
+	const maskColor = computed<string>(() => {
+		const cfg = maskConfig.value
+		const color = cfg === null ? '' : cfg.color ?? ''
+		return color !== '' ? color : 'var(--xq-mask-color, rgba(0, 0, 0, 0.4))'
+	})
+
+	const maskExtraStyle = computed<string>(() => {
+		const cfg = maskConfig.value
+		return cfg === null ? '' : cfg.style ?? ''
+	})
+
+	const maskClickable = computed<boolean>(() => {
+		const cfg = maskConfig.value
+		return cfg !== null && cfg.clickable === true
+	})
+
+	/** 锁滚动：引导打开期间页面不许滚（用户默认预期遮罩=模态），锁定层负责吞掉 touchmove */
+	const scrollLocked = computed<boolean>(() => maskEnabled.value)
+
+	const lockClasses = computed<string>(() => (scrollLocked.value ? 'xq-tour__lock' : ''))
+
+	/**
+	 * 遮罩与锁定层职责分开：锁定层只负责 `.stop` 吞 touchmove（防滚动穿透），
+	 * 遮罩自身保持不吃事件（ otherwise 整层拦 touch 会让 H5 滚轮也失效）。
+	 * 仅当 clickable 时遮罩才接管点击。
+	 */
+	const maskClasses = computed<string>(() =>
+		['xq-tour__mask', maskClickable.value ? 'xq-tour__mask--clickable' : ''].filter(Boolean).join(' '),
+	)
+
+	// ---------- 按钮 ----------
+
+	const stepPrevProps = computed<XqTourButtonProps>(() => props.step.prevButtonProps ?? {})
+	const stepNextProps = computed<XqTourButtonProps>(() => props.step.nextButtonProps ?? {})
+	const tourPrevProps = computed<XqTourButtonProps>(() => props.defaults.prevButtonProps ?? {})
+	const tourNextProps = computed<XqTourButtonProps>(() => props.defaults.nextButtonProps ?? {})
+
+	const isLast = computed<boolean>(() => props.index >= props.total - 1)
+
+	const pickText = (stepText: string | undefined, tourText: string | undefined, fallback: string): string => {
+		if (typeof stepText === 'string' && stepText !== '') return stepText
+		if (typeof tourText === 'string' && tourText !== '') return tourText
+		return fallback
+	}
+
+	const prevTextValue = computed<string>(() =>
+		pickText(stepPrevProps.value.text, tourPrevProps.value.text, t('prev')),
+	)
+
+	const nextTextValue = computed<string>(() =>
+		pickText(stepNextProps.value.text, tourNextProps.value.text, isLast.value ? t('finish') : t('next')),
+	)
+
+	const prevBtnType = computed<string>(() => {
+		const v = stepPrevProps.value.type ?? tourPrevProps.value.type
+		return typeof v === 'string' && v !== '' ? v : 'default'
+	})
+
+	const nextBtnType = computed<string>(() => {
+		const v = stepNextProps.value.type ?? tourNextProps.value.type
+		if (typeof v === 'string' && v !== '') return v
+		return isPrimary.value ? 'default' : 'primary'
+	})
+
+	const prevBtnDisabled = computed<boolean>(() => stepPrevProps.value.disabled === true || tourPrevProps.value.disabled === true)
+	const nextBtnDisabled = computed<boolean>(() => stepNextProps.value.disabled === true || tourNextProps.value.disabled === true)
+
+	/** primary 主题下上一步为白色镂空按钮 */
+	const btnPlain = computed<boolean>(() => isPrimary.value || (stepPrevProps.value.plain ?? tourPrevProps.value.plain) === true)
+	const btnColor = computed<string>(() => (isPrimary.value ? '#ffffff' : ''))
+	const nextBtnTextColor = computed<string>(() => (isPrimary.value ? 'var(--xq-color-primary, #4080ff)' : ''))
+	const prevBtnStyle = computed<string>(() =>
+		isPrimary.value ? 'margin-right: 8px; border-color: rgba(255, 255, 255, 0.6);' : 'margin-right: 8px;',
+	)
+
+	// ---------- 测量 ----------
+
+	/** 目标矩形（视口坐标） */
+	const targetRect = ref<XqTourRect | null>(null)
+	/** 气泡实测高度（定位依赖它做上 / 下翻转与居中） */
+	const bubbleHeight = ref(0)
+	/** 测量完成，可以按最终位置显示气泡 */
+	const positioned = ref(false)
+	/** 测量批次，异步回来的旧结果一律丢弃 */
+	let measureSeq = 0
+
+	/** H5 端导航栏占位高度：页面坐标 + windowTop 才是 fixed 坐标（App / 小程序无此偏移） */
+	const windowTop = ref(0)
+	// #ifdef WEB
+	if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+		const readWindowTop = () => {
+			const raw = getComputedStyle(document.documentElement).getPropertyValue('--window-top')
+			const matched = raw.match(/(-?\d+(?:\.\d+)?)px/)
+			windowTop.value = matched ? parseFloat(matched[1]) : 0
+		}
+		readWindowTop()
+		window.addEventListener('resize', readWindowTop)
+		onBeforeUnmount(() => {
+			window.removeEventListener('resize', readWindowTop)
+		})
+	}
+	// #endif
+
+	/** SelectorQuery 中与视口滚动相关的最小结构（selectViewport / scrollOffset 并非所有端的类型声明都有） */
+	interface ViewportScrollQuery {
+		selectViewport?: () => {
+			scrollOffset: (cb: (res: { scrollTop?: number } | null) => void) => { exec: () => void }
+		}
+	}
+
+	/** 选择器查询返回的矩形（各端字段一致） */
+	type SelectorRect = { left: number; top: number; width: number; height: number }
+
+	/** 微信小程序原生选择器 API（仅 #ifdef MP 分支使用；链式调用 createSelectorQuery().select().boundingClientRect().exec()） */
+	interface WxSelectorApi {
+		createSelectorQuery: () => {
+			select: (selector: string) => {
+				boundingClientRect: (cb: (rect: SelectorRect | null) => void) => { exec: () => void }
+			}
+		}
+	}
+
+	const readScrollTop = (): Promise<number> => {
+		return new Promise((resolve) => {
+			try {
+				// selectViewport / scrollOffset 并非所有端的 SelectorQuery 类型声明里都有，按结构收窄
+				const query = uni.createSelectorQuery() as unknown as ViewportScrollQuery
+				if (typeof query.selectViewport !== 'function') {
+					resolve(0)
+					return
+				}
+				query
+					.selectViewport()
+					.scrollOffset((res: { scrollTop?: number } | null) => {
+						resolve(res && typeof res.scrollTop === 'number' ? res.scrollTop : 0)
+					})
+					.exec()
+			} catch (e) {
+				resolve(0)
+			}
+		})
+	}
+
+	const scrollPageTo = (scrollTop: number, duration: number): Promise<void> => {
+		return new Promise((resolve) => {
+			try {
+				// uni.pageScrollTo 在部分端的类型声明缺失，按结构收窄后调用
+				;(uni as unknown as { pageScrollTo: (opt: { scrollTop: number; duration: number; success?: () => void; fail?: () => void }) => void }).pageScrollTo({
+					scrollTop,
+					duration,
+					success: () => resolve(),
+					fail: () => resolve(),
+				})
+			} catch (e) {
+				resolve()
+			}
+		})
+	}
+
+	/** getRect 结果归一成单个矩形 */
+	const pickRect = (res: XqRect | XqRect[] | null): XqRect | null => {
+		if (res === null) return null
+		if (Array.isArray(res)) return res.length > 0 ? res[0] : null
+		return res
+	}
+
+	/**
+	 * 沿 Vue 组件父链逐级 `.in(scope)` 查询。
+	 * 微信小程序官方语义：页面级 `wx.createSelectorQuery()` **不进入自定义组件**，
+	 * 目标（如 demo 页里的 `#tour-upload`）几乎总是落在某个组件的 wxml 里，
+	 * 只有带着「目标所在组件」的 scope 才查得到——所以从 overlay 自身一路向上找，
+	 * 直到命中或到根。每级独立 exec，查到即返回。
+	 */
+	const queryByInstanceChain = async (selector: string): Promise<XqRect | null> => {
+		let current: unknown = instance
+		let depth = 0
+		while (current !== null && current !== undefined && depth < 12) {
+			try {
+				const found = pickRect(await getRect(selector, current))
+				if (found !== null) return found
+			} catch (e) {
+				// 该级查询失败继续向上
+			}
+			current = (current as { parent?: unknown } | null)?.parent ?? null
+			depth += 1
+		}
+		return null
+	}
+
+	/**
+	 * 按选择器取目标矩形。
+	 * 顺序：页面级（H5 / App 命中）→ 自身 `.in()` → Vue 父链逐级 → 小程序原生页面级兜底。
+	 * 小程序的关键路径是父链查询：目标组件往往是 overlay 的祖父级（页面 → demo 组件 → tour → overlay）。
+	 */
+	const querySelectorRect = async (selector: string): Promise<XqRect | null> => {
+		try {
+			const pageLevel = pickRect(await getRect(selector))
+			if (pageLevel !== null) return pageLevel
+		} catch (e) {
+			// 查询失败继续往下兜
+		}
+		if (instance !== null) {
+			try {
+				const inComponent = pickRect(await getRect(selector, instance))
+				if (inComponent !== null) return inComponent
+			} catch (e) {
+				// 同上
+			}
+			const viaChain = await queryByInstanceChain(selector)
+			if (viaChain !== null) return viaChain
+		}
+		// #ifdef MP
+		const wxa = (globalThis as unknown as { wx?: WxSelectorApi }).wx
+		if (wxa !== undefined && wxa !== null && typeof wxa.createSelectorQuery === 'function') {
+			const native = await new Promise<XqRect | null>((resolve) => {
+				try {
+					wxa
+						.createSelectorQuery()
+						.select(selector)
+						.boundingClientRect((res: SelectorRect | null) => {
+							if (res === null) {
+								resolve(null)
+								return
+							}
+							// 微信返回的 rect 含 right / bottom；类型上只声明了 4 个必需字段，这里显式补齐为 XqRect
+							resolve({
+								left: res.left,
+								top: res.top,
+								width: res.width,
+								height: res.height,
+								right: res.left + res.width,
+								bottom: res.top + res.height,
+							})
+						})
+						.exec()
+				} catch (e) {
+					resolve(null)
+				}
+			})
+			if (native !== null) return native
+		}
+		// #endif
+		return null
+	}
+
+	/** 解析目标：选择器走页面级查询，矩形对象直接使用（视口坐标） */
+	const queryTarget = async (target: string | XqTourRect | undefined): Promise<XqTourRect | null> => {
+		if (target === undefined || target === null || target === '') return null
+		if (typeof target !== 'string') {
+			return { left: target.left, top: target.top, width: target.width, height: target.height }
+		}
+		const rect = await querySelectorRect(target)
+		if (rect === null) return null
+		return {
+			left: rect.left,
+			top: rect.top + windowTop.value,
+			width: rect.width,
+			height: rect.height,
+		}
+	}
+
+	/**
+	 * @param reveal 是否需要「先隐藏再淡入」（步骤切换时用；滚动重测时保持可见，避免闪烁）
+	 * @param autoScroll 目标不在视口内时是否自动滚动到视口（仅步骤切换 / 手动 refresh 时用，
+	 *   否则会和用户自己的滚动打架）
+	 */
+	const measure = async (reveal = true, autoScroll = true) => {
+		const seq = ++measureSeq
+		if (reveal) positioned.value = false
+		let rect = await queryTarget(props.step.target)
+		if (seq !== measureSeq) return
+		// 目标不在视口内：滚动到视口中部后重新测量
+		if (rect !== null && autoScroll && scrollIntoViewValue.value) {
+			const height = windowHeight.value
+			if (rect.top < 0 || rect.top + rect.height > height) {
+				const current = await readScrollTop()
+				if (seq !== measureSeq) return
+				const next = Math.max(0, current + rect.top - (height - rect.height) / 2)
+				if (Math.abs(next - current) > 1) {
+					await scrollPageTo(next, 200)
+					if (seq !== measureSeq) return
+					const again = await queryTarget(props.step.target)
+					if (again !== null) rect = again
+				}
+			}
+		}
+		targetRect.value = rect
+		await nextTick()
+		if (seq !== measureSeq) return
+		const res = await getRect('.xq-tour__bubble', instance)
+		if (seq !== measureSeq) return
+		const bubble = Array.isArray(res) ? (res.length > 0 ? res[0] : null) : res
+		if (bubble !== null && bubble.height > 0) bubbleHeight.value = bubble.height
+		else if (bubbleHeight.value <= 0) bubbleHeight.value = 96
+		positioned.value = true
+	}
+
+	/** 选择器形式的目标会随页面滚动而变化；直接传矩形对象的属于静态坐标，不用盯 */
+	const targetIsDynamic = computed<boolean>(
+		() => typeof props.step.target === 'string' && props.step.target !== '',
+	)
+
+	/** 目标矩形是否真的变了（0.5px 内视为没动，避免亚像素抖动无限重排） */
+	const rectChanged = (a: XqTourRect | null, b: XqTourRect | null): boolean => {
+		if (a === null || b === null) return a !== b
+		return (
+			Math.abs(a.left - b.left) > 0.5 ||
+			Math.abs(a.top - b.top) > 0.5 ||
+			Math.abs(a.width - b.width) > 0.5 ||
+			Math.abs(a.height - b.height) > 0.5
+		)
+	}
+
+	/** 静默同步目标矩形：只挪位置，不重量气泡尺寸（滚动中反复量气泡会闪、也慢） */
+	let syncing = false
+
+	const syncTarget = async () => {
+		if (syncing || !targetIsDynamic.value) return
+		const target = props.step.target
+		syncing = true
+		try {
+			const rect = await queryTarget(target)
+			if (props.step.target !== target) return
+			if (rect === null) return
+			if (!rectChanged(targetRect.value, rect)) return
+			targetRect.value = rect
+		} finally {
+			syncing = false
+		}
+	}
+
+	// #ifndef WEB
+	/**
+	 * 小程序 / App 在页面里的 scroll-view 上收不到 scroll 事件，只能低频轮询跟随：
+	 * 120ms 一次且只查目标（不查气泡），页面没滚动时一次查询就结束。
+	 */
+	let pollTimer: ReturnType<typeof setInterval> | null = null
+
+	const startPoll = () => {
+		stopPoll()
+		pollTimer = setInterval(() => {
+			syncTarget()
+		}, 120)
+	}
+
+	const stopPoll = () => {
+		if (pollTimer !== null) {
+			clearInterval(pollTimer)
+			pollTimer = null
+		}
+	}
+	// #endif
+
+	onMounted(() => {
+		measure()
+		// 布局常常晚一步（scroll-view / 自定义组件异步挂载、字体回流），补两次静默重测
+		setTimeout(() => {
+			measure(false, false)
+		}, 120)
+		setTimeout(() => {
+			measure(false, false)
+		}, 360)
+		// #ifndef WEB
+		startPoll()
+		// #endif
+	})
+
+	// ---------- H5 滚轮阻挡与转发 ----------
+
+	// #ifdef WEB
+	const SCROLLABLE = /(auto|scroll|overlay)/
+
+	/** 找到视口坐标下方真正可滚动的页面容器（跳过引导自身节点） */
+	const findScrollable = (x: number, y: number): HTMLElement | null => {
+		if (typeof document === 'undefined' || typeof document.elementsFromPoint !== 'function') return null
+		const stack = document.elementsFromPoint(x, y)
+		for (let i = 0; i < stack.length; i++) {
+			const start = stack[i] as HTMLElement
+			if (start.closest('.xq-tour') !== null) continue
+			let node: HTMLElement | null = start
+			while (node !== null && node !== document.body && node !== document.documentElement) {
+				const style = getComputedStyle(node)
+				if (SCROLLABLE.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1) return node
+				node = node.parentElement
+			}
+		}
+		return null
+	}
+
+	/**
+	 * 锁滚动模式下（默认），引导打开期间页面不许滚：
+	 * pointer-events:none 的遮罩拦不住滚轮，必须 document 捕获阶段全局 preventDefault；
+	 * 只有气泡上的滚轮需要转发给下方滚动容器（否则气泡区域内也滚不动）。
+	 * mask=false（非模态）时不拦任何滚轮，页面照常滚。
+	 */
+	const onWheel = (event: WheelEvent) => {
+		if (event.deltaY === 0 && event.deltaX === 0) return
+		const target = event.target as HTMLElement | null
+		const inBubble = target !== null && typeof target.closest === 'function' && target.closest('.xq-tour__bubble') !== null
+		if (!scrollLocked.value && !inBubble) return
+		event.preventDefault()
+		if (inBubble) {
+			const container = findScrollable(event.clientX, event.clientY)
+			if (container !== null) {
+				container.scrollTop += event.deltaY
+				container.scrollLeft += event.deltaX
+				return
+			}
+			window.scrollBy(event.deltaX, event.deltaY)
+		}
+	}
+
+	/** 滚动重测的节流句柄 */
+	let scrollTimer: ReturnType<typeof setTimeout> | null = null
+
+	/** 页面滚动后目标位置变了：静默重测（不淡入、不与用户滚动抢滚动条） */
+	const onAnyScroll = () => {
+		if (scrollTimer !== null) clearTimeout(scrollTimer)
+		scrollTimer = setTimeout(() => {
+			scrollTimer = null
+			measure(false, false)
+		}, 32)
+	}
+
+	onMounted(() => {
+		// 挂 document 捕获阶段：覆盖遮罩、挖空区与 passthrough 全部区域
+		if (typeof document !== 'undefined') {
+			document.addEventListener('wheel', onWheel, { passive: false, capture: true })
+			// scroll 不冒泡，只能在捕获阶段监听，才能收到任意滚动容器的滚动
+			document.addEventListener('scroll', onAnyScroll, true)
+		}
+	})
+
+	onBeforeUnmount(() => {
+		if (typeof document !== 'undefined') {
+			document.removeEventListener('wheel', onWheel, { capture: true } as EventListenerOptions)
+			document.removeEventListener('scroll', onAnyScroll, true)
+		}
+		if (scrollTimer !== null) {
+			clearTimeout(scrollTimer)
+			scrollTimer = null
+		}
+	})
+	// #endif
+
+	// #ifndef WEB
+	onBeforeUnmount(() => {
+		stopPoll()
+	})
+	// #endif
+
+	watch(
+		() => [
+			props.refreshKey,
+			props.index,
+			props.step.target,
+			props.step.placement,
+			props.step.title,
+			props.step.description,
+		],
+		() => {
+			measure()
+		},
+	)
+
+	// ---------- 挖空区域 ----------
+
+	interface TourHole {
+		left: number
+		top: number
+		right: number
+		bottom: number
+		width: number
+		height: number
+	}
+
+	const hole = computed<TourHole | null>(() => {
+		const rect = targetRect.value
+		if (rect === null) return null
+		const g = gapValue.value
+		const w = windowWidth.value
+		const h = windowHeight.value
+		const left = clamp(rect.left - g, 0, w)
+		const top = clamp(rect.top - g, 0, h)
+		const right = clamp(rect.left + rect.width + g, 0, w)
+		const bottom = clamp(rect.top + rect.height + g, 0, h)
+		return {
+			left,
+			top,
+			right,
+			bottom,
+			width: Math.max(0, right - left),
+			height: Math.max(0, bottom - top),
+		}
+	})
+
+	const maskFullStyle = computed<string>(() =>
+		toStyle(
+			{
+				left: '0px',
+				top: '0px',
+				right: '0px',
+				bottom: '0px',
+				'background-color': maskColor.value,
+				'overscroll-behavior': 'contain',
+			},
+			maskExtraStyle.value,
+		),
+	)
+
+	/** 上 / 下两块横向贯通（right 锚到视口右缘），左右两块夹在中间，四块拼出挖空 */
+	const maskTopStyle = computed<string>(() => {
+		const h = hole.value
+		return h === null
+			? ''
+			: toStyle(
+					{
+						left: '0px',
+						top: '0px',
+						right: '0px',
+						height: `${Math.max(0, h.top)}px`,
+						'background-color': maskColor.value,
+					},
+					maskExtraStyle.value,
+				)
+	})
+
+	const maskBottomStyle = computed<string>(() => {
+		const h = hole.value
+		return h === null
+			? ''
+			: toStyle(
+					{
+						left: '0px',
+						right: '0px',
+						bottom: '0px',
+						height: `${Math.max(0, windowHeight.value - h.bottom)}px`,
+						'background-color': maskColor.value,
+					},
+					maskExtraStyle.value,
+				)
+	})
+
+	const maskLeftStyle = computed<string>(() => {
+		const h = hole.value
+		return h === null
+			? ''
+			: toStyle(
+					{
+						left: '0px',
+						top: `${h.top}px`,
+						width: `${Math.max(0, h.left)}px`,
+						height: `${Math.max(0, h.height)}px`,
+						'background-color': maskColor.value,
+					},
+					maskExtraStyle.value,
+				)
+	})
+
+	const maskRightStyle = computed<string>(() => {
+		const h = hole.value
+		return h === null
+			? ''
+			: toStyle(
+					{
+						left: `${h.right}px`,
+						top: `${h.top}px`,
+						right: '0px',
+						height: `${Math.max(0, h.height)}px`,
+						'background-color': maskColor.value,
+					},
+					maskExtraStyle.value,
+				)
+	})
+
+	/**
+	 * 挖空处的透明挡板：targetAreaClickable=false 时才需要。
+	 * 遮罩本身已经不吃事件（页面要能滚），挡住目标点击就得单独补一层。
+	 */
+	const holeCoverStyle = computed<string>(() => {
+		if (!maskEnabled.value || targetAreaClickableValue.value) return ''
+		const h = hole.value
+		if (h === null) return ''
+		return toStyle({
+			left: `${h.left}px`,
+			top: `${h.top}px`,
+			width: `${h.width}px`,
+			height: `${h.height}px`,
+		})
+	})
+
+	// ---------- 气泡定位 ----------
+
+	interface TourPosition {
+		side: string
+		left: number
+		top: number
+	}
+
+	const position = computed<TourPosition>(() => {
+		const w = widthValue.value
+		const h = bubbleHeight.value
+		const winW = windowWidth.value
+		const winH = windowHeight.value
+		const rect = targetRect.value
+		const distance = gapValue.value + offsetValue.value
+		const maxLeft = Math.max(EDGE, winW - w - EDGE)
+		const maxTop = Math.max(EDGE, winH - h - EDGE)
+
+		if (rect === null || placementValue.value === 'center') {
+			return {
+				side: 'center',
+				left: clamp((winW - w) / 2, EDGE, maxLeft),
+				top: clamp((winH - h) / 2, EDGE, maxTop),
+			}
+		}
+
+		const segments = placementValue.value.split('-')
+		let side = segments[0]
+		const align = segments.length > 1 ? segments[1] : 'center'
+		const spaceTop = rect.top - distance - EDGE
+		const spaceBottom = winH - (rect.top + rect.height) - distance - EDGE
+		const spaceLeft = rect.left - distance - EDGE
+		const spaceRight = winW - (rect.left + rect.width) - distance - EDGE
+
+		// 所选方向放不下且反向更宽裕时翻转到反向
+		if (side === 'top' && h > spaceTop && spaceBottom > spaceTop) side = 'bottom'
+		else if (side === 'bottom' && h > spaceBottom && spaceTop > spaceBottom) side = 'top'
+		else if (side === 'left' && w > spaceLeft && spaceRight > spaceLeft) side = 'right'
+		else if (side === 'right' && w > spaceRight && spaceLeft > spaceRight) side = 'left'
+
+		let left = 0
+		let top = 0
+		if (side === 'top' || side === 'bottom') {
+			if (align === 'start') left = rect.left
+			else if (align === 'end') left = rect.left + rect.width - w
+			else left = rect.left + rect.width / 2 - w / 2
+			top = side === 'bottom' ? rect.top + rect.height + distance : rect.top - distance - h
+		} else {
+			if (align === 'start') top = rect.top
+			else if (align === 'end') top = rect.top + rect.height - h
+			else top = rect.top + rect.height / 2 - h / 2
+			left = side === 'right' ? rect.left + rect.width + distance : rect.left - distance - w
+		}
+		return { side, left: clamp(left, EDGE, maxLeft), top: clamp(top, EDGE, maxTop) }
+	})
+
+	const arrowEnabled = computed<boolean>(() => showArrowValue.value && position.value.side !== 'center')
+
+	const ARROW_SIZE = 10
+
+	const arrowStyle = computed<string>(() => {
+		const rect = targetRect.value
+		const pos = position.value
+		const w = widthValue.value
+		const h = bubbleHeight.value
+		const half = ARROW_SIZE / 2
+		const bg = isPrimary.value ? resolveThemeColor('primary') : 'var(--xq-bg-color-white, #ffffff)'
+		const base = { width: `${ARROW_SIZE}px`, height: `${ARROW_SIZE}px`, 'background-color': bg }
+		if (rect === null) return toStyle(base)
+		const centerX = rect.left + rect.width / 2
+		const centerY = rect.top + rect.height / 2
+		if (pos.side === 'bottom') {
+			const x = clamp(centerX - pos.left - half, EDGE, w - ARROW_SIZE - EDGE)
+			return toStyle(base, { left: `${x}px`, top: `${-half}px` })
+		}
+		if (pos.side === 'top') {
+			const x = clamp(centerX - pos.left - half, EDGE, w - ARROW_SIZE - EDGE)
+			return toStyle(base, { left: `${x}px`, bottom: `${-half}px` })
+		}
+		const y = clamp(centerY - pos.top - half, EDGE, Math.max(EDGE, h - ARROW_SIZE - EDGE))
+		if (pos.side === 'right') return toStyle(base, { top: `${y}px`, left: `${-half}px` })
+		return toStyle(base, { top: `${y}px`, right: `${-half}px` })
+	})
+
+	const rootClasses = computed<string>(() =>
+		// 整层不拦事件，滚动锁定由子节点（xq-tour__lock / 气泡 / clickable 遮罩）负责
+		['xq-tour', 'xq-tour--passthrough'].join(' '),
+	)
+
+	const rootStyle = computed<string>(() =>
+		toStyle({ 'z-index': String(zIndexValue.value) }, props.customStyle),
+	)
+
+	const bubbleClasses = computed<string>(() =>
+		[isPrimary.value ? 'xq-tour__bubble--primary' : '', props.customClass].filter(Boolean).join(' '),
+	)
+
+	const bubbleStyle = computed<string>(() =>
+		toStyle({
+			left: `${position.value.left}px`,
+			top: `${position.value.top}px`,
+			width: `${widthValue.value}px`,
+			opacity: positioned.value ? '1' : '0',
+		}),
+	)
+
+	// ---------- 主题色 ----------
+
+	const titleStyle = computed<string>(() =>
+		toStyle({ color: isPrimary.value ? '#ffffff' : 'var(--xq-text-color, #303133)' }),
+	)
+
+	const descStyle = computed<string>(() =>
+		toStyle({ color: isPrimary.value ? 'rgba(255, 255, 255, 0.88)' : 'var(--xq-text-color-content, #606266)' }),
+	)
+
+	const indicatorStyle = computed<string>(() =>
+		toStyle({ color: isPrimary.value ? 'rgba(255, 255, 255, 0.78)' : 'var(--xq-text-color-tips, #909399)' }),
+	)
+
+	const closeIconColor = computed<string>(() =>
+		isPrimary.value ? '#ffffff' : 'var(--xq-text-color-tips, #909399)',
+	)
+
+	// ---------- 交互 ----------
+
+	const onPrev = () => {
+		if (props.index <= 0) return
+		emit('prev')
+	}
+
+	const onNext = () => {
+		emit('next')
+	}
+
+	const onClose = () => {
+		emit('close')
+	}
+
+	const onMaskClick = () => {
+		if (!maskClickable.value) return
+		emit('close')
+	}
+
+	/** 锁滚动层：模板上的 .stop 负责断开冒泡链，这里无需额外逻辑 */
+	const onLockTouchMove = () => {}
+
+	defineExpose({ measure })
+</script>
+
+<style lang="scss">
+	.xq-tour {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+	}
+
+	/* #ifndef APP-ANDROID || APP-HARMONY */
+	/* 整层本身不吃触点：可交互的只有锁定层、挖空挡板、clickable 遮罩与气泡 */
+	.xq-tour--passthrough {
+		pointer-events: none;
+	}
+	/* #endif */
+
+	.xq-tour__mask {
+		position: absolute;
+		pointer-events: none;
+		/* 层内显式排序：小程序里兄弟节点的绘制顺序不如 H5 稳定，靠 z-index 兜底 */
+		z-index: 1;
+	}
+
+	/**
+	 * 锁滚动层：透明铺满整屏，吃掉遮罩区域的所有 touchmove（模板 .stop 断冒泡），
+	 * 页面的 scroll-view / 页面级滚动都收不到手势，引导期间页面不会滚走。
+	 * pointer-events 必须为 auto —— 这是专门负责拦触摸的一层。
+	 */
+	.xq-tour__lock {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		z-index: 0;
+		pointer-events: auto;
+		/* #ifdef WEB */
+		overscroll-behavior: contain;
+		/* #endif */
+	}
+
+	/* 只有显式要求「点击遮罩关闭」时才接管触点（代价是这一层会拦住页面滚动） */
+	.xq-tour__mask--clickable {
+		pointer-events: auto;
+	}
+
+	.xq-tour__hole-cover {
+		position: absolute;
+		pointer-events: auto;
+		z-index: 2;
+	}
+
+	.xq-tour__bubble {
+		position: absolute;
+		display: flex;
+		flex-direction: column;
+		box-sizing: border-box;
+		padding: 12px 14px;
+		border-radius: 10px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
+		pointer-events: auto;
+		z-index: 3;
+	}
+
+	.xq-tour__bubble--primary {
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-tour__arrow {
+		position: absolute;
+		transform: rotate(45deg);
+	}
+
+	.xq-tour__header {
+		display: flex;
+		flex-direction: row;
+		align-items: flex-start;
+	}
+
+	.xq-tour__title-wrap {
+		display: flex;
+		flex-direction: row;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.xq-tour__title {
+		flex: 1;
+		min-width: 0;
+		font-size: 15px;
+		font-weight: 600;
+		line-height: 21px;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-tour__close {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 20px;
+		height: 20px;
+		margin-left: 6px;
+	}
+
+	.xq-tour__body {
+		display: flex;
+		flex-direction: column;
+		margin-top: 8px;
+	}
+
+	.xq-tour__desc {
+		font-size: 13px;
+		line-height: 20px;
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.xq-tour__footer {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 12px;
+	}
+
+	.xq-tour__indicator-wrap {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-right: 8px;
+	}
+
+	.xq-tour__indicator {
+		font-size: 12px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-tour__actions {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+</style>

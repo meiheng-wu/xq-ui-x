@@ -1,0 +1,307 @@
+<template>
+	<view v-if="visible" :class="rootClasses" :style="rootStyle">
+		<view :class="contentClasses">
+			<text v-if="iconGlyph !== ''" :class="iconClasses" :style="iconStyle">{{ iconGlyph }}</text>
+			<view :class="textsClasses" @click="onContentClick">
+				<text v-if="titleText !== ''" :class="titleClasses" :style="titleStyle">{{ titleText }}</text>
+				<text v-if="descText !== ''" :class="descClasses" :style="descStyle">{{ descText }}</text>
+			</view>
+		</view>
+		<text v-if="closeable" :class="closeClasses" :style="closeStyle" @click.stop="onClose">{{ closeTextValue }}</text>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import { getIconCode, ICON_FONT_FAMILY } from '../../libs/icon/codes'
+	import { toStyle } from '../../libs/function/styleUtils'
+	import type { XqAlertTipsEffect, XqAlertTipsType } from './types'
+
+	defineOptions({ name: 'xq-alert-tips' })
+
+	interface Props {
+		/** 提示文字（标题） */
+		title?: string
+		/** 辅助性文字（描述），非空时标题加粗 */
+		description?: string
+		/** 类型，决定配色 */
+		type?: XqAlertTipsType
+		/** 外观：light 淡底 / plain 描边 / dark 实底（xq 扩展） */
+		effect?: XqAlertTipsEffect
+		/** 是否可关闭；点击只派发 close 事件，由外部控制 show 完成隐藏 */
+		closeable?: boolean
+		/** 关闭按钮自定义文本，非空时替换关闭图标 */
+		closeText?: string
+		/** 是否显示类型图标；icon 传图标名 / unicode 字符时覆盖默认图标 */
+		showIcon?: boolean
+		/** 是否居中排版（xq 扩展） */
+		center?: boolean
+		/** 是否显示（受控） */
+		show?: boolean
+		/** 文字颜色覆盖（只改标题 / 描述 / 默认图标色，不改背景与边框） */
+		color?: string
+		/** 背景颜色覆盖 */
+		bgColor?: string
+		/** 边框颜色覆盖 */
+		borderColor?: string
+		/** 左侧图标名（iconCodes 键）或 unicode 字符，覆盖主题默认图标 */
+		icon?: string
+		/** 图标大小（px） */
+		iconSize?: number
+		/** 图标样式对象（显式 color 优先于 type 推导色） */
+		iconStyle?: Record<string, unknown>
+		/** 标题样式对象 */
+		titleStyle?: Record<string, unknown>
+		/** 描述文字样式对象 */
+		descStyle?: Record<string, unknown>
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		title: '',
+		description: '',
+		type: 'warning',
+		effect: 'light',
+		closeable: false,
+		closeText: '',
+		showIcon: false,
+		center: false,
+		show: true,
+		color: '',
+		bgColor: '',
+		borderColor: '',
+		icon: '',
+		iconSize: 16,
+		iconStyle: () => ({}),
+		titleStyle: () => ({}),
+		descStyle: () => ({}),
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'click'): void
+		(e: 'close'): void
+	}>()
+
+	const visible = computed<boolean>(() => props.show && (props.title !== '' || props.description !== ''))
+
+	/** 类型对应的主题 CSS 变量名（带后备值），蒸汽模式下全部走内联样式 */
+	const palette = computed<{ main: string; light: string }>(() => {
+		const map: Record<string, { main: string; light: string }> = {
+			primary: {
+				main: 'var(--xq-color-primary, #4080ff)',
+				light: 'var(--xq-color-primary-light, #eaf2ff)',
+			},
+			success: {
+				main: 'var(--xq-color-success, #18b668)',
+				light: 'var(--xq-color-success-light, #e8f8f0)',
+			},
+			warning: {
+				main: 'var(--xq-color-warning, #ff9f1a)',
+				light: 'var(--xq-color-warning-light, #fff4e5)',
+			},
+			error: {
+				main: 'var(--xq-color-error, #fa5151)',
+				light: 'var(--xq-color-error-light, #feecec)',
+			},
+			info: {
+				main: 'var(--xq-color-info, #909399)',
+				light: 'var(--xq-color-info-light, #f4f4f5)',
+			},
+		}
+		return map[props.type] ?? map.warning
+	})
+
+	/** 主题默认图标：success / error / warning / info 各有字形，primary 复用 info */
+	const iconGlyph = computed<string>(() => {
+		if (!props.showIcon) return ''
+		if (props.icon !== '') return getIconCode(props.icon)
+		const map: Record<string, string> = {
+			primary: 'info',
+			success: 'check-circle',
+			warning: 'warning',
+			error: 'close-circle',
+			info: 'info',
+		}
+		return getIconCode(map[props.type] ?? 'info')
+	})
+
+	/** 图标样式：字体族 + 大小 + 主题色；iconStyle 显式 color 优先（后合并覆盖） */
+	const iconStyle = computed<string>(() => {
+		return toStyle(
+			{ fontFamily: ICON_FONT_FAMILY, fontSize: `${props.iconSize}px`, color: palette.value.main },
+			props.iconStyle ?? null,
+		)
+	})
+
+	const titleText = computed<string>(() => props.title)
+
+	const descText = computed<string>(() => props.description)
+
+	const closeTextValue = computed<string>(() => (props.closeText !== '' ? props.closeText : '✕'))
+
+	const hasDesc = computed<boolean>(() => props.description !== '')
+
+	/** 文字基础色：color 覆盖 → dark 实底用白色 → 常规正文字色 */
+	const textColor = computed<string>(() => {
+		if (props.color !== '') return props.color
+		return props.effect === 'dark' ? 'var(--xq-bg-color-white, #ffffff)' : 'var(--xq-text-color, #303133)'
+	})
+
+	const titleStyle = computed<string>(() => toStyle({ color: textColor.value }, props.titleStyle ?? null))
+
+	const descStyle = computed<string>(() => toStyle({ color: textColor.value }, props.descStyle ?? null))
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-alert-tips', props.center ? 'xq-alert-tips--center' : '', props.customClass]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		const styles: string[] = []
+		// 背景：bgColor 覆盖优先，其次按 effect 取色
+		if (props.bgColor !== '') {
+			styles.push(`background-color: ${props.bgColor};`)
+		} else if (props.effect === 'light') {
+			styles.push(`background-color: ${palette.value.light};`)
+		} else if (props.effect === 'plain') {
+			styles.push('background-color: rgba(0, 0, 0, 0);')
+		} else {
+			styles.push(`background-color: ${palette.value.main};`)
+		}
+		// 边框：borderColor 覆盖优先；plain 描边外观默认取主题色
+		if (props.borderColor !== '') {
+			styles.push(`border-width: 1px; border-style: solid; border-color: ${props.borderColor};`)
+		} else if (props.effect === 'plain') {
+			styles.push(`border-width: 1px; border-style: solid; border-color: ${palette.value.main};`)
+		}
+		if (props.customStyle !== '') {
+			styles.push(props.customStyle)
+		}
+		return styles.join(' ')
+	})
+
+	const contentClasses = computed<string>(() => {
+		return ['xq-alert-tips__content', props.center ? 'xq-alert-tips__content--center' : '']
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const iconClasses = computed<string>(() => {
+		return ['xq-alert-tips__icon', props.center ? 'xq-alert-tips__icon--center' : ''].filter(Boolean).join(' ')
+	})
+
+	const textsClasses = computed<string>(() => {
+		return ['xq-alert-tips__texts', props.center ? 'xq-alert-tips__texts--center' : ''].filter(Boolean).join(' ')
+	})
+
+	const titleClasses = computed<string>(() => {
+		return ['xq-alert-tips__title', hasDesc.value ? 'xq-alert-tips__title--bold' : '']
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const descClasses = computed<string>(() => 'xq-alert-tips__desc')
+
+	const closeClasses = computed<string>(() => {
+		return ['xq-alert-tips__close', props.center ? 'xq-alert-tips__close--center' : ''].filter(Boolean).join(' ')
+	})
+
+	const closeStyle = computed<string>(() => {
+		return props.effect === 'dark'
+			? 'color: var(--xq-bg-color-white, #ffffff);'
+			: 'color: var(--xq-text-color-tips, #909399);'
+	})
+
+	/** 点击提示内容（标题 / 描述区域）触发；关闭按钮与图标不冒泡 */
+	const onContentClick = () => {
+		emit('click')
+	}
+
+	/** 只派发 close，组件不自行隐藏；外部监听后把 show 置 false（受控） */
+	const onClose = () => {
+		emit('close')
+	}
+</script>
+
+<style lang="scss">
+	.xq-alert-tips {
+		display: flex;
+		flex-direction: row;
+		align-items: flex-start;
+		box-sizing: border-box;
+		width: 100%;
+		padding: 10px 12px;
+		border-radius: var(--xq-border-radius-base, 6px);
+	}
+
+	.xq-alert-tips--center {
+		flex-direction: column;
+		align-items: center;
+	}
+
+	.xq-alert-tips__content {
+		display: flex;
+		flex-direction: row;
+		align-items: flex-start;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.xq-alert-tips__content--center {
+		flex-direction: column;
+		align-items: center;
+	}
+
+	.xq-alert-tips__icon {
+		margin-right: 8px;
+		line-height: 1.4;
+	}
+
+	.xq-alert-tips__icon--center {
+		margin-right: 0;
+		margin-bottom: 4px;
+	}
+
+	.xq-alert-tips__texts {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.xq-alert-tips__texts--center {
+		align-items: center;
+	}
+
+	.xq-alert-tips__title {
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 1.5;
+	}
+
+	.xq-alert-tips__title--bold {
+		font-weight: 500;
+	}
+
+	.xq-alert-tips__desc {
+		margin-top: 4px;
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.5;
+	}
+
+	.xq-alert-tips__close {
+		margin-left: 8px;
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.5;
+	}
+
+	.xq-alert-tips__close--center {
+		margin-left: 0;
+		margin-top: 8px;
+	}
+</style>

@@ -1,0 +1,167 @@
+﻿<template>
+	<text v-if="isText" :class="classes" :style="textStyle" @click="onClick" @touchstart="onTouchstart"><slot>{{ unicodeChar }}</slot></text>
+	<image
+		v-else-if="isImage"
+		:class="classes"
+		:style="`${imageStyle}${customStyle ? `; ${customStyle}` : ''}`"
+		:src="name"
+		:mode="imgMode"
+		@click="onClick"
+		@touchstart="onTouchstart"
+	/>
+</template>
+
+<script setup lang="ts">
+	import { computed, useSlots } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { getUnit, resolveThemeColor } from '../../libs/function/color'
+	import { getIconCode, ICON_FONT_FAMILY } from '../../libs/icon/codes'
+	import type { XqIconImgMode, XqIconType } from './types'
+
+	interface Props {
+		/**
+		 * 图标名称：传内置图标名（如 `home`、`star`）时渲染字体图标；
+		 * 传入图片地址（含 `/` 或以 `data:` 开头）时渲染为 image。
+		 */
+		name?: string
+		/** 字体图标的 unicode 字符；优先级低于默认插槽，高于 name 的码点表查找 */
+		unicode?: string
+		/** 自定义字体图标库的字体族名；传入后覆盖内置图标字体 */
+		customPrefix?: string
+		/** 自定义字体族名（customPrefix 的别名，兼容旧用法） */
+		fontFamily?: string
+		/** 主题色类型，控制图标颜色；传入 color 时优先使用 color */
+		type?: XqIconType
+		/** 自定义颜色，可传主题色名（primary 等）或任意色值 */
+		color?: string
+		/** 字号，数字按全局单位补 px；默认 inherit 表示跟随父级字号 */
+		size?: string | number
+		/** 是否加粗 */
+		bold?: boolean
+		/** 垂直微调距离，用于解决部分场景不居中的问题 */
+		top?: string | number
+		/** 图片宽度，不传时回退到 size */
+		width?: string | number
+		/** 图片高度，不传时回退到 size */
+		height?: string | number
+		/** 图片裁剪模式 */
+		imgMode?: XqIconImgMode
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		name: '',
+		unicode: '',
+		customPrefix: '',
+		fontFamily: '',
+		type: 'default',
+		color: '',
+		size: 'inherit',
+		bold: false,
+		top: 0,
+		width: '',
+		height: '',
+		imgMode: 'widthFix',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'click', event: UniPointerEvent): void
+		(e: 'touchstart', event: UniTouchEvent): void
+	}>()
+
+	const slots = useSlots()
+
+	/** 含 / 或以 data: 开头视为图片地址 */
+	const isImage = computed<boolean>(() => {
+		const name = props.name || ''
+		return name.indexOf('/') !== -1 || name.indexOf('data:') === 0
+	})
+
+	/** name 命中内置码点表时的 unicode 字符；不在图标集内为空串 */
+	const builtinUnicode = computed<string>(() => {
+		return isImage.value ? '' : getIconCode(props.name)
+	})
+
+	/** 最终渲染的字符：unicode 属性优先，其次按 name 查码点表 */
+	const unicodeChar = computed<string>(() => props.unicode || builtinUnicode.value)
+
+	const isText = computed<boolean>(() => {
+		return !isImage.value && (!!props.unicode || !!slots.default || !!builtinUnicode.value)
+	})
+
+	const classes = computed<string>(() => {
+		return ['xq-icon', isImage.value ? 'xq-icon--image' : 'xq-icon--text', props.customClass]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const unit = getUnit()
+
+	/** 字体族：自定义前缀 / fontFamily 优先；插槽自定义字符时交给使用者指定字体 */
+	const fontFamilyName = computed<string>(() => {
+		if (props.customPrefix) return props.customPrefix
+		if (props.fontFamily) return props.fontFamily
+		return !slots.default && builtinUnicode.value ? ICON_FONT_FAMILY : ''
+	})
+
+	const textStyle = computed<string>(() => {
+		const list: string[] = []
+		if (props.size !== 'inherit') {
+			list.push(`font-size: ${addUnit(props.size, unit)}`)
+		}
+		// 主题色名先解析成 CSS 变量，避免 App 端把它当作非法色值
+		const color = props.color || (props.type !== 'default' ? resolveThemeColor(props.type) : '')
+		if (color) {
+			list.push(`color: ${resolveThemeColor(color)}`)
+		}
+		if (props.bold) {
+			list.push('font-weight: bold')
+		}
+		if (props.top !== 0 && props.top !== '0') {
+			list.push(`position: relative; top: ${addUnit(props.top, unit)}`)
+		}
+		if (fontFamilyName.value) {
+			list.push(`font-family: ${fontFamilyName.value}`)
+		}
+		if (props.customStyle) {
+			list.push(props.customStyle)
+		}
+		return list.join('; ')
+	})
+
+	const imageStyle = computed<string>(() => {
+		const size = props.width || props.height || (props.size === 'inherit' ? '' : props.size)
+		const list: string[] = []
+		if (props.width || size) {
+			list.push(`width: ${addUnit(props.width || size, unit)}`)
+		}
+		if (props.height || size) {
+			list.push(`height: ${addUnit(props.height || size, unit)}`)
+		}
+		return list.join('; ')
+	})
+
+	const onClick = (event: UniPointerEvent) => {
+		emit('click', event)
+	}
+
+	const onTouchstart = (event: UniTouchEvent) => {
+		emit('touchstart', event)
+	}
+</script>
+
+<style lang="scss">
+	.xq-icon {
+		line-height: 1;
+	}
+
+	/* App 端不支持 font-size: inherit，size 为 inherit 时不写字号 */
+	.xq-icon--text {
+		color: var(--xq-text-color, #303133);
+	}
+</style>

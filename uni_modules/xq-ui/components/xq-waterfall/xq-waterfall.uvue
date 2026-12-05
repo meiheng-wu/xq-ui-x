@@ -1,0 +1,533 @@
+<template>
+	<!-- #ifdef APP -->
+	<!-- App 端：官方原生 waterflow（Android/iOS 4.41+、HarmonyOS 4.81+），基于回收复用，长列表性能好。
+	     默认高度为内容高度（不滚动，与降级版一致）；业务需要滚动复用时自行设置高度（如 flex:1）。 -->
+	<waterflow
+		ref="rootEl"
+		:class="rootClasses"
+		:cross-axis-count="safeColumn"
+		:cross-axis-gap="gutter"
+		:main-axis-gap="cellGap"
+	>
+		<flow-item
+			v-for="(item, index) in items"
+			:key="cellKey(index)"
+			:type="hasImage(item) ? 1 : 2"
+		>
+			<view :id="cellDomId(index)" class="xq-waterfall__flowcell">
+				<slot name="item" :item="item" :column="predictedColumn(index)" :index="index" :image-height="estimateImageHeight(item)">
+					<text v-if="item.title !== undefined && item.title !== ''" class="xq-waterfall__title">{{ item.title }}</text>
+					<text v-if="item.desc !== undefined && item.desc !== ''" class="xq-waterfall__desc">{{ item.desc }}</text>
+				</slot>
+			</view>
+		</flow-item>
+	</waterflow>
+	<!-- #endif -->
+	<!-- #ifndef APP -->
+	<!-- 非 App 端（Web / 小程序）降级：自研分列实现，接口与 App 端保持一致 -->
+	<view
+		ref="rootEl"
+		:class="rootClasses"
+		:style="rootStyle"
+	>
+		<view
+			v-for="(col, colIndex) in columns"
+			:key="colIndex"
+			class="xq-waterfall__column"
+			:style="columnStyle(colIndex)"
+		>
+			<view
+				v-for="cell in col"
+				:key="cell._id"
+				:id="cellDomId(cell.index)"
+				class="xq-waterfall__cell"
+				:style="cellStyle"
+			>
+				<!-- 作用域插槽：业务侧自定义卡片内容，未提供时渲染默认卡片；image-height 为按列宽预估的图片高度，可用于占位 -->
+				<slot
+					name="item"
+					:item="cell.item"
+					:column="cell.column"
+					:index="cell.index"
+					:image-height="estimateImageHeight(cell.item)"
+				>
+					<text v-if="cell.item.title !== undefined && cell.item.title !== ''" class="xq-waterfall__title">{{ cell.item.title }}</text>
+					<text v-if="cell.item.desc !== undefined && cell.item.desc !== ''" class="xq-waterfall__desc">{{ cell.item.desc }}</text>
+				</slot>
+			</view>
+		</view>
+	</view>
+	<!-- #endif -->
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, nextTick, onMounted, ref, watch } from 'vue'
+	import type { XqWaterfallItem } from './types'
+	import { getRect } from '../../libs/function/getRect'
+	import { guid } from '../../libs/function/guid'
+
+	defineOptions({ name: 'xq-waterfall' })
+
+	interface Props {
+		/** 数据源。推荐整体替换或 push 追加；原地修改已有项（如异步加载出图片）后请调用 remeasure() */
+		items?: XqWaterfallItem[]
+		/** 列数（小于 1 时按 1 处理） */
+		column?: number
+		/** 列间距，数字按 px */
+		gutter?: number
+		/** 单元格纵向间距，数字按 px */
+		cellGap?: number
+		/**
+		 * 高度分配模式：
+		 * - 'measure'：渲染后测量真实高度再均衡（精确；追加时只测新增单元格，旧单元格不重排）
+		 * - 'pre-allocate'：按 imageHeight 预估分配（无测量抖动，要求每项图片高度一致）
+		 */
+		mode?: 'measure' | 'pre-allocate'
+		/** 预估模式下的图片高度，数字按 px */
+		imageHeight?: number
+		/** 追加到根节点的类名 */
+		customClass?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		items: () => [],
+		column: 2,
+		gutter: 12,
+		cellGap: 12,
+		mode: 'measure',
+		imageHeight: 120,
+		customClass: '',
+	})
+
+	const emit = defineEmits<{
+		/** 每列累计内容高度变化时触发（px，不含单元格纵向间距；App 端为预估/测量近似值，真实列高由原生引擎决定） */
+		(e: 'column-heights', heights: number[]): void
+	}>()
+
+	interface Cell {
+		_id: string
+		item: XqWaterfallItem
+		column: number
+		index: number
+	}
+
+	const instance = getCurrentInstance()
+
+	// —— 两套实现共用的状态：App 端用于插槽 column 预测与 column-heights 估算，降级端用于真实布局 ——
+	const columns = ref<Cell[][]>([])
+	const colHeights = ref<number[]>([])
+	/** 已同步到视图的数据引用（判定纯追加 / 全量重建） */
+	const committed = ref<XqWaterfallItem[]>([])
+	/** 按下标持久化的单元格 id：keyless 项不再每次生成新 id，v-for/DOM 复用稳定 */
+	const ids = ref<string[]>([])
+	/** 单元格 id -> 测得高度（measure 模式增量累积，重排时直接命中缓存） */
+	const measured = ref<Map<string, number>>(new Map<string, number>())
+	/** 下标 -> 预测列号（App 端插槽 column 的取值来源） */
+	const predicted = ref<number[]>([])
+
+	let measureTimer = -1
+	/** 'update' 模式下累计的高度变更单元格数，满一列数触发一次重排 */
+	let pendingChanges = 0
+	/** 根节点实测宽度（px），用于按图片宽高比精确预估高度；0 表示未知 */
+	const rootWidth = ref<number>(0)
+	/** 根节点元素引用：UniElement 直读测量（App/Web），不依赖 SelectorQuery（uni-app x Web 构建没有该 API） */
+	const rootEl = ref<UniElement | null>(null)
+
+	const safeColumn = computed<number>(() => {
+		const c = Math.floor(props.column)
+		return c >= 1 ? c : 1
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-waterfall', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const rootStyle = computed<string>(() => '')
+
+	const hasImage = (item: XqWaterfallItem): boolean => {
+		return item.image !== undefined && item.image !== ''
+	}
+
+	const cellKey = (index: number): string => {
+		return index < ids.value.length ? ids.value[index] : `wf-idx-${index}`
+	}
+
+	const cellDomId = (index: number): string => `xqw-${cellKey(index)}`
+
+	const predictedColumn = (index: number): number => {
+		return index < predicted.value.length ? predicted.value[index] : 0
+	}
+
+	/** 按列宽与图片宽高比预估图片高度（供插槽占位用）；未知时返回 0 */
+	const estimateImageHeight = (item: XqWaterfallItem): number => {
+		const iw = item.imgWidth
+		const ih = item.imgHeight
+		if (iw === undefined || ih === undefined || iw <= 0 || ih <= 0 || rootWidth.value <= 0) return 0
+		const colW = (rootWidth.value - props.gutter * (safeColumn.value - 1)) / safeColumn.value
+		return Math.max(0, Math.round((colW * ih) / iw))
+	}
+
+	/**
+	 * 预估单项高度：
+	 * - 提供了 imgWidth/imgHeight 时按「列宽 × 宽高比」精确预估（消除图片加载前后的布局跳动）
+	 * - 否则有图按 imageHeight、无图按 0 兜底
+	 */
+	const estimateHeight = (item: XqWaterfallItem): number => {
+		if (!hasImage(item)) return 0
+		const est = estimateImageHeight(item)
+		return est > 0 ? est : props.imageHeight
+	}
+
+	/** 测量根节点宽度；首次拿到宽度后按新预估重排一次 */
+	const applyRootWidth = (w: number): void => {
+		if (w <= 0 || w === rootWidth.value) return
+		const first = rootWidth.value === 0
+		rootWidth.value = w
+		if (first && props.items.length > 0) rebuildLayout()
+	}
+
+	const measureRootWidth = (): void => {
+		const root = rootEl.value
+		if (root !== null) {
+			try {
+				applyRootWidth(Math.round(root.getBoundingClientRect().width))
+				return
+			} catch (e) {
+				// 落到 SelectorQuery 兜底
+			}
+		}
+		getRect('.xq-waterfall', instance).then((rect) => {
+			if (rect === null || Array.isArray(rect)) return
+			applyRootWidth(Math.round(rect.width))
+		}).catch(() => {})
+	}
+
+	onMounted(() => {
+		nextTick(() => measureRootWidth())
+	})
+
+	/** 单元格已知高度：优先测量缓存，否则预估 */
+	const knownHeight = (cell: Cell): number => {
+		const h = measured.value.get(cell._id)
+		return h !== undefined && h !== null ? h : estimateHeight(cell.item)
+	}
+
+	const minIndex = (arr: number[]): number => {
+		let idx = 0
+		for (let i = 1; i < arr.length; i++) {
+			if (arr[i] < arr[idx]) idx = i
+		}
+		return idx
+	}
+
+	const ensureIds = (count: number): void => {
+		while (ids.value.length < count) ids.value.push(guid())
+	}
+
+	/** 派发列高（累计值去掉尾部单元格间距，并钳制非负） */
+	const emitHeights = (): void => {
+		const out: number[] = []
+		for (let i = 0; i < colHeights.value.length; i++) {
+			out.push(Math.max(0, Math.round(colHeights.value[i] - props.cellGap)))
+		}
+		emit('column-heights', out)
+	}
+
+	/** 全量重排：按当前 items 依序放入最矮列（测量缓存直接命中，不丢精度） */
+	const rebuildLayout = (): void => {
+		const list = props.items
+		const n = safeColumn.value
+		ensureIds(list.length)
+		const cols: Cell[][] = []
+		const heights: number[] = []
+		const pred: number[] = []
+		for (let c = 0; c < n; c++) {
+			cols.push([])
+			heights.push(0)
+		}
+		for (let i = 0; i < list.length; i++) {
+			const item = list[i]
+			const target = minIndex(heights)
+			const cell: Cell = { _id: ids.value[i], item, column: target, index: i }
+			cols[target].push(cell)
+			heights[target] += knownHeight(cell) + props.cellGap
+			pred.push(target)
+		}
+		columns.value = cols
+		colHeights.value = heights
+		predicted.value = pred
+		emitHeights()
+	}
+
+	/** 增量放置：只把 list[from..] 追加进当前最矮列，老单元格不动（无重排抖动） */
+	const appendItems = (from: number): void => {
+		const n = safeColumn.value
+		if (columns.value.length !== n) {
+			// 列数被外部改动等异常场景，兜底全量重建
+			fullRebuild()
+			return
+		}
+		ensureIds(props.items.length)
+		const list = props.items
+		for (let i = from; i < list.length; i++) {
+			const item = list[i]
+			const target = minIndex(colHeights.value)
+			const cell: Cell = { _id: ids.value[i], item, column: target, index: i }
+			columns.value[target].push(cell)
+			colHeights.value[target] += knownHeight(cell) + props.cellGap
+			while (predicted.value.length < i) predicted.value.push(0)
+			predicted.value[i] = target
+		}
+		emitHeights()
+		// 关键：更新已同步记录，否则下次 sync 前缀判定仍通过，同一批数据会被重复追加渲染
+		commit()
+		if (props.mode === 'measure') {
+			const newIds: string[] = []
+			for (let i = from; i < list.length && i < ids.value.length; i++) newIds.push(ids.value[i])
+			if (newIds.length > 0) scheduleMeasure(newIds, 'append')
+		}
+	}
+
+	const commit = (): void => {
+		const list = props.items
+		const copy: XqWaterfallItem[] = []
+		for (let i = 0; i < list.length; i++) copy.push(list[i])
+		committed.value = copy
+	}
+
+	const allIds = (): string[] => {
+		const out: string[] = []
+		const n = Math.min(props.items.length, ids.value.length)
+		for (let i = 0; i < n; i++) out.push(ids.value[i])
+		return out
+	}
+
+	/** 全量重建 + 安排整表测量（measure 模式） */
+	const fullRebuild = (): void => {
+		commit()
+		rebuildLayout()
+		if (props.mode === 'measure' && props.items.length > 0) {
+			scheduleMeasure(allIds(), 'rebalance')
+		}
+	}
+
+	/** 数据同步入口：判定纯追加（前缀引用一致）或全量重建；原地修改等价项时无操作 */
+	const sync = (): void => {
+		const list = props.items
+		const prev = committed.value
+		if (list.length < prev.length) {
+			fullRebuild()
+			return
+		}
+		if (list.length === prev.length) {
+			let same = true
+			for (let i = 0; i < list.length; i++) {
+				if (list[i] !== prev[i]) {
+					same = false
+					break
+				}
+			}
+			// 数据无变化且列结构已初始化时才跳过，保证空数据也会初始化出空列
+			if (same && columns.value.length === safeColumn.value) return
+			fullRebuild()
+			return
+		}
+		for (let i = 0; i < prev.length; i++) {
+			if (list[i] !== prev[i]) {
+				fullRebuild()
+				return
+			}
+		}
+		appendItems(prev.length)
+	}
+
+	/** 增量后按当前列内单元格重算列高（不移动单元格） */
+	const recomputeHeights = (): void => {
+		const n = safeColumn.value
+		const heights: number[] = []
+		for (let c = 0; c < n; c++) heights.push(0)
+		for (let c = 0; c < columns.value.length && c < n; c++) {
+			const col = columns.value[c]
+			for (let i = 0; i < col.length; i++) {
+				heights[c] += knownHeight(col[i]) + props.cellGap
+			}
+		}
+		colHeights.value = heights
+		emitHeights()
+	}
+
+	interface RectLike {
+		height: number
+	}
+	interface QueryBuilder {
+		in: (c: unknown) => QueryBuilder
+		select: (s: string) => QueryBuilder
+		boundingClientRect: (cb: (r: RectLike) => void) => QueryBuilder
+		exec: (cb?: (res: RectLike[]) => void) => void
+	}
+
+	/**
+	 * 批量测量单元格高度：
+	 * - 首选 UniElement 直读（rootRef.querySelectorAll + getBoundingClientRect），App/Web 全可用；
+	 *   注意 uni-app x 的 Web 构建没有 uni.createSelectorQuery，SelectorQuery 仅作 mp 端兜底
+	 * - 节点缺失或测量失败时该项返回 -1（由调用方回退预估）
+	 */
+	const measureHeights = (idsToMeasure: string[]): Promise<number[]> => {
+		return new Promise<number[]>((resolve) => {
+			const out: number[] = []
+			for (let i = 0; i < idsToMeasure.length; i++) out.push(-1)
+			const root = rootEl.value
+			if (root !== null) {
+				try {
+					let els = root.querySelectorAll('.xq-waterfall__cell')
+					if (els.length === 0) els = root.querySelectorAll('.xq-waterfall__flowcell')
+					const map = new Map<string, number>()
+					for (let i = 0; i < els.length; i++) {
+						const el = els[i]
+						const elId = el.getAttribute('id')
+						if (elId === null || elId === undefined || elId.length <= 4 || !elId.startsWith('xqw-')) continue
+						const rect = el.getBoundingClientRect()
+						if (rect.height > 0) map.set(elId.slice(4), rect.height)
+					}
+					for (let i = 0; i < idsToMeasure.length; i++) {
+						const h = map.get(idsToMeasure[i])
+						if (h !== undefined && h !== null) out[i] = h
+					}
+					resolve(out)
+					return
+				} catch (e) {
+					// UniElement 不可用时落到 SelectorQuery 兜底
+				}
+			}
+			try {
+				let query = (uni.createSelectorQuery() as unknown) as QueryBuilder
+				const proxy = instance !== null && instance !== undefined ? ((instance as { proxy?: unknown }).proxy ?? instance) : null
+				if (proxy !== null) query = query.in(proxy)
+				for (let i = 0; i < idsToMeasure.length; i++) {
+					query.select(`#xqw-${idsToMeasure[i]}`).boundingClientRect(() => {})
+				}
+				query.exec((res?: RectLike[]) => {
+					if (res !== null && res !== undefined) {
+						for (let i = 0; i < idsToMeasure.length && i < res.length; i++) {
+							const r = res[i]
+							if (r !== null && r !== undefined && r.height > 0) out[i] = r.height
+						}
+					}
+					resolve(out)
+				})
+			} catch (e) {
+				resolve(out)
+			}
+		})
+	}
+
+	/**
+	 * 测量应用模式：
+	 * - 'rebalance'：整表测量后全量重排（仅初始挂载 / 列数等配置变化）
+	 * - 'append'：增量测量新单元格，只更新列高，绝不移动老单元格
+	 * - 'update'：图片加载等高度变化，更新列高；变更累计满一列数才重排一次
+	 */
+	const applyMeasure = (idsToMeasure: string[], mode: string): void => {
+		measureHeights(idsToMeasure).then((heights) => {
+			let changed = 0
+			for (let i = 0; i < idsToMeasure.length; i++) {
+				const h = heights[i]
+				if (h <= 0) continue
+				const prev = measured.value.get(idsToMeasure[i])
+				if (prev === undefined || prev === null || Math.abs(prev - h) > 1) changed++
+				measured.value.set(idsToMeasure[i], h)
+			}
+			if (mode === 'rebalance') {
+				pendingChanges = 0
+				rebuildLayout()
+				return
+			}
+			// 高度无任何变化：跳过重算与派发，避免无效重渲染
+			if (changed === 0) return
+			if (mode === 'append') {
+				recomputeHeights()
+				return
+			}
+			// 'update'：变更累计满一列数才整体重排，其余只更新列高
+			// （每张图片加载只算高度，不重排，主线程不被全量 diff 打满）
+			pendingChanges += changed
+			if (pendingChanges >= safeColumn.value) {
+				pendingChanges = 0
+				rebuildLayout()
+			} else {
+				recomputeHeights()
+			}
+		})
+	}
+
+	const scheduleMeasure = (idsToMeasure: string[], mode: string): void => {
+		if (measureTimer >= 0) clearTimeout(measureTimer)
+		measureTimer = setTimeout(() => {
+			measureTimer = -1
+			applyMeasure(idsToMeasure, mode)
+		}, 50)
+	}
+
+	// —— 对外行为 ——
+	watch(() => props.items, () => sync(), { immediate: true })
+	// 原地 push / splice 只改长度不改引用，靠 length 监听触发；sync 幂等，双触发安全
+	watch(() => props.items.length, () => sync())
+	watch(() => props.column, () => fullRebuild())
+	watch(() => props.cellGap, () => fullRebuild())
+	watch(() => props.imageHeight, () => fullRebuild())
+	watch(() => props.mode, () => fullRebuild())
+
+	/** 手动触发一次测量（图片异步加载完成等场景调用；pre-allocate 模式为空操作）。
+	 *  只更新列高；高度变更累计满一列数才重排一次，避免逐图全量重渲染 */
+	const remeasure = (): void => {
+		if (props.mode !== 'measure') return
+		applyMeasure(allIds(), 'update')
+	}
+
+	defineExpose({ remeasure })
+
+	// —— 降级端（非 App）布局样式 ——
+	const columnStyle = (colIndex: number): string => {
+		const base = 'flex: 1;'
+		return colIndex === safeColumn.value - 1 ? base : `${base} margin-right: ${props.gutter}px;`
+	}
+
+	const cellStyle = computed<string>(() => {
+		return `margin-bottom: ${props.cellGap}px;`
+	})
+</script>
+
+<style lang="scss">
+	.xq-waterfall {
+		display: flex;
+		flex-direction: row;
+		align-items: flex-start;
+		width: 100%;
+	}
+
+	.xq-waterfall__column {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+	}
+
+	.xq-waterfall__cell {
+		box-sizing: border-box;
+	}
+
+	/* App 端 flow-item 内容容器：宽度由 waterflow 决定，无需设置 */
+	.xq-waterfall__flowcell {
+		/* placeholder */
+	}
+
+	.xq-waterfall__title {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-waterfall__desc {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+		margin-top: 4px;
+	}
+</style>

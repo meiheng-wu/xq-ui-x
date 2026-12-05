@@ -1,0 +1,1325 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<!-- 快捷选项 -->
+		<scroll-view v-if="shortcutList.length > 0" class="xq-date-picker-pane__shortcuts" scroll-y>
+			<view
+				v-for="(item, index) in shortcutList"
+				:key="'s' + index"
+				:class="shortcutClasses(item.value)"
+				@click.stop="onShortcut(item.value)"
+			>
+				<text :class="shortcutTextClasses(item.value)">{{ item.label }}</text>
+			</view>
+		</scroll-view>
+
+		<!-- 主区域：单面板 / 双面板 -->
+		<view :class="mainClasses">
+			<!-- 左（或唯一）面板 -->
+			<view class="xq-date-picker-pane__panel">
+				<view class="xq-date-picker-pane__header">
+					<view v-if="!showRightPanel || unlinkPanels" class="xq-date-picker-pane__header-btn" @click.stop="onPrev('left')">
+						<slot name="prev-month"><text class="xq-date-picker-pane__header-arrow">‹</text></slot>
+					</view>
+					<view v-else class="xq-date-picker-pane__header-btn"></view>
+					<view class="xq-date-picker-pane__header-center">
+						<text
+							v-if="leftView !== 'year'"
+							:class="headerLabelClasses('year', 'left')"
+							@click.stop="onSwitchView('year', 'left')"
+						>{{ yearLabel(leftYear) }}</text>
+						<text v-else class="xq-date-picker-pane__header-label xq-date-picker-pane__header-label--active">{{ leftYearRangeLabel }}</text>
+						<text
+							v-if="leftView === 'date'"
+							:class="headerLabelClasses('month', 'left')"
+							@click.stop="onSwitchView('month', 'left')"
+						>{{ monthLabel(leftMonth) }}</text>
+						<text v-else-if="leftView === 'month'" class="xq-date-picker-pane__header-label xq-date-picker-pane__header-label--active">{{ monthLabel(leftMonth) }}</text>
+					</view>
+					<view class="xq-date-picker-pane__header-btn" @click.stop="onNext('left')">
+						<slot name="next-month"><text class="xq-date-picker-pane__header-arrow">›</text></slot>
+					</view>
+				</view>
+
+				<!-- 左：日期视图 -->
+				<template v-if="leftView === 'date'">
+					<view class="xq-date-picker-pane__week-header">
+						<text v-for="(w, i) in weekLabels" :key="'lw' + i" class="xq-date-picker-pane__week-label">{{ w }}</text>
+					</view>
+					<view class="xq-date-picker-pane__grid">
+						<view
+							v-for="(cell, index) in leftCells"
+							:key="'ld' + index"
+							:class="dateCellClasses(cell)"
+							@click.stop="onSelectDateCell(cell)"
+						>
+							<slot name="cell" :cell="cell">
+								<text :class="dateTextClasses(cell)">{{ cell.day }}</text>
+							</slot>
+						</view>
+					</view>
+				</template>
+
+				<!-- 左：月份视图 -->
+				<template v-else-if="leftView === 'month'">
+					<view class="xq-date-picker-pane__card-grid">
+						<view
+							v-for="cell in leftCells"
+							:key="'lm' + cell.month"
+							:class="monthCellClasses(cell)"
+							@click.stop="onSelectMonthCell(cell)"
+						>
+							<text :class="monthTextClasses(cell)">{{ monthLabel(cell.month) }}</text>
+						</view>
+					</view>
+				</template>
+
+				<!-- 左：年份视图 -->
+				<template v-else>
+					<view class="xq-date-picker-pane__card-grid">
+						<view
+							v-for="cell in leftCells"
+							:key="'ly' + cell.year"
+							:class="yearCellClasses(cell)"
+							@click.stop="onSelectYearCell(cell)"
+						>
+							<text :class="yearTextClasses(cell)">{{ cell.year }}</text>
+						</view>
+					</view>
+				</template>
+			</view>
+
+			<!-- 右面板（仅范围双面板模式） -->
+			<view v-if="showRightPanel" class="xq-date-picker-pane__panel xq-date-picker-pane__panel--right">
+				<view class="xq-date-picker-pane__header">
+					<view class="xq-date-picker-pane__header-btn" @click.stop="onPrev('right')">
+						<slot name="prev-month"><text class="xq-date-picker-pane__header-arrow">‹</text></slot>
+					</view>
+					<view class="xq-date-picker-pane__header-center">
+						<text
+							v-if="rightView !== 'year'"
+							:class="headerLabelClasses('year', 'right')"
+							@click.stop="onSwitchView('year', 'right')"
+						>{{ yearLabel(rightYear) }}</text>
+						<text v-else class="xq-date-picker-pane__header-label xq-date-picker-pane__header-label--active">{{ rightYearRangeLabel }}</text>
+						<text
+							v-if="rightView === 'date'"
+							:class="headerLabelClasses('month', 'right')"
+							@click.stop="onSwitchView('month', 'right')"
+						>{{ monthLabel(rightMonth) }}</text>
+						<text v-else-if="rightView === 'month'" class="xq-date-picker-pane__header-label xq-date-picker-pane__header-label--active">{{ monthLabel(rightMonth) }}</text>
+					</view>
+					<view v-if="unlinkPanels" class="xq-date-picker-pane__header-btn" @click.stop="onNext('right')">
+						<slot name="next-month"><text class="xq-date-picker-pane__header-arrow">›</text></slot>
+					</view>
+					<view v-else class="xq-date-picker-pane__header-btn"></view>
+				</view>
+
+				<!-- 右：日期视图 -->
+				<template v-if="rightView === 'date'">
+					<view class="xq-date-picker-pane__week-header">
+						<text v-for="(w, i) in weekLabels" :key="'rw' + i" class="xq-date-picker-pane__week-label">{{ w }}</text>
+					</view>
+					<view class="xq-date-picker-pane__grid">
+						<view
+							v-for="(cell, index) in rightCells"
+							:key="'rd' + index"
+							:class="dateCellClasses(cell)"
+							@click.stop="onSelectDateCell(cell)"
+						>
+							<slot name="cell" :cell="cell">
+								<text :class="dateTextClasses(cell)">{{ cell.day }}</text>
+							</slot>
+						</view>
+					</view>
+				</template>
+
+				<!-- 右：月份视图 -->
+				<template v-else-if="rightView === 'month'">
+					<view class="xq-date-picker-pane__card-grid">
+						<view
+							v-for="cell in rightCells"
+							:key="'rm' + cell.month"
+							:class="monthCellClasses(cell)"
+							@click.stop="onSelectMonthCell(cell)"
+						>
+							<text :class="monthTextClasses(cell)">{{ monthLabel(cell.month) }}</text>
+						</view>
+					</view>
+				</template>
+
+				<!-- 右：年份视图 -->
+				<template v-else>
+					<view class="xq-date-picker-pane__card-grid">
+						<view
+							v-for="cell in rightCells"
+							:key="'ry' + cell.year"
+							:class="yearCellClasses(cell)"
+							@click.stop="onSelectYearCell(cell)"
+						>
+							<text :class="yearTextClasses(cell)">{{ cell.year }}</text>
+						</view>
+					</view>
+				</template>
+			</view>
+		</view>
+
+		<!-- 底部操作条 -->
+		<view v-if="showFooter" class="xq-date-picker-pane__footer">
+			<text v-if="showFooterClear" class="xq-date-picker-pane__footer-clear" @click.stop="onClear">清除</text>
+			<view class="xq-date-picker-pane__footer-spacer"></view>
+			<text v-if="showConfirm" :class="confirmClasses" @click.stop="onConfirmClick">确定</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref, watch } from 'vue'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import type {
+		XqDatePickerPaneCalendarChange,
+		XqDatePickerPaneCell,
+		XqDatePickerPaneCellContext,
+		XqDatePickerPaneMonthCell,
+		XqDatePickerPaneMonthCellContext,
+		XqDatePickerPanePanelChange,
+		XqDatePickerPaneType,
+		XqDatePickerPaneValue,
+		XqDatePickerPaneView,
+		XqDatePickerPaneYearCell,
+		XqDatePickerPaneYearCellContext,
+		XqDatePickerShortcut,
+	} from './types'
+
+	defineOptions({ name: 'xq-date-picker-pane' })
+
+	const { t } = useLocale('xqDatePicker')
+
+	interface Props {
+		/** 当前值：单选 string，多选 / 范围为 string[] */
+		modelValue?: XqDatePickerPaneValue
+		/** 面板类型：date/month/year 单选，dates/months/years 多选，daterange/monthrange/yearrange 范围 */
+		type?: XqDatePickerPaneType
+		/** 打开面板时默认定位的日期，格式 YYYY-MM-DD；为空定位到今天或选中值 */
+		defaultValue?: string
+		/** 禁用整个面板 */
+		disabled?: boolean
+		/** 是否显示边框 */
+		border?: boolean
+		/** 是否显示清除按钮（有选中值时） */
+		clearable?: boolean
+		/** 是否显示底部确定按钮 */
+		showConfirm?: boolean
+		/** 是否显示底部操作条 */
+		showFooter?: boolean
+		/** 可选最小日期，格式 YYYY-MM-DD */
+		minDate?: string
+		/** 可选最大日期，格式 YYYY-MM-DD */
+		maxDate?: string
+		/** 自定义禁用判断：返回 true 禁用该日期 */
+		disabledDate?: ((date: string) => boolean) | null
+		/** 范围类型：取消左右面板联动（双面板时生效） */
+		unlinkPanels?: boolean
+		/** 范围类型：强制单面板顺序选择 */
+		singlePanel?: boolean
+		/** 自定义单元格类名（按视图层级接收日 / 月 / 年上下文） */
+		cellClassName?:
+			| ((ctx: XqDatePickerPaneCellContext) => string)
+			| ((ctx: XqDatePickerPaneMonthCellContext) => string)
+			| ((ctx: XqDatePickerPaneYearCellContext) => string)
+			| null
+		/** 快捷选项 */
+		shortcuts?: XqDatePickerShortcut[]
+		/** 星期表头文案，从周一开始 */
+		weekLabels?: string[]
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: '',
+		type: 'date',
+		defaultValue: '',
+		disabled: false,
+		border: true,
+		clearable: true,
+		showConfirm: false,
+		showFooter: true,
+		minDate: '',
+		maxDate: '',
+		disabledDate: null,
+		unlinkPanels: false,
+		singlePanel: false,
+		cellClassName: null,
+		shortcuts: () => [],
+		weekLabels: () => [],
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: XqDatePickerPaneValue): void
+		(e: 'change', value: XqDatePickerPaneValue): void
+		(e: 'panel-change', result: XqDatePickerPanePanelChange): void
+		(e: 'calendar-change', result: XqDatePickerPaneCalendarChange): void
+		(e: 'clear'): void
+		(e: 'confirm', value: XqDatePickerPaneValue): void
+	}>()
+
+	/** 星期表头：传入则原样使用，否则取内置文案（从周一开始） */
+	const weekLabels = computed<string[]>(() =>
+		props.weekLabels.length > 0
+			? props.weekLabels
+			: [t('mon'), t('tue'), t('wed'), t('thu'), t('fri'), t('sat'), t('sun')],
+	)
+
+	/** 年 / 月标签：语言包 year / month 为空串时退化为纯数字（如英文） */
+	const yearLabel = (year: number): string => {
+		const suffix = t('year')
+		return suffix === '' ? String(year) : `${year} ${suffix}`
+	}
+	const monthLabel = (month: number): string => {
+		const suffix = t('month')
+		return suffix === '' ? String(month) : `${month} ${suffix}`
+	}
+
+	// ---------- 类型派生 ----------
+
+	const isMulti = computed<boolean>(() => ['dates', 'months', 'years'].includes(props.type))
+	const isRange = computed<boolean>(() => ['daterange', 'monthrange', 'yearrange'].includes(props.type))
+	/** 范围类型的视图层级：daterange→date，monthrange→month，yearrange→year */
+	const rangeView = computed<XqDatePickerPaneView>(() => {
+		if (props.type === 'daterange') return 'date'
+		if (props.type === 'monthrange') return 'month'
+		return 'year'
+	})
+	/** 是否双面板（范围 + 未开 singlePanel） */
+	const showRightPanel = computed<boolean>(() => isRange.value && !props.singlePanel)
+
+	/** 本地选中集合：单选 0/1 项，多选 / 范围 N 项（范围恰好 2 项） */
+	const localList = ref<string[]>([])
+
+	const hasSelection = computed<boolean>(() => localList.value.length > 0)
+
+	const rangeStart = computed<string>(() => {
+		if (!isRange.value || localList.value.length < 1) return ''
+		return localList.value[0]
+	})
+
+	const rangeEnd = computed<string>(() => {
+		if (!isRange.value || localList.value.length < 2) return ''
+		return localList.value[1]
+	})
+
+	/** 范围是否已完整（恰好两端） */
+	const isRangeComplete = computed<boolean>(() => isRange.value && rangeStart.value !== '' && rangeEnd.value !== '')
+
+	// ---------- 左右视图状态 ----------
+
+	const leftView = ref<XqDatePickerPaneView>('date')
+	const leftYear = ref(0)
+	const leftMonth = ref(0)
+	const leftStartYear = ref(0)
+	const rightView = ref<XqDatePickerPaneView>('date')
+	const rightYear = ref(0)
+	const rightMonth = ref(0)
+	const rightStartYear = ref(0)
+
+	const leftYearRangeLabel = computed<string>(() => `${leftStartYear.value} - ${leftStartYear.value + 9}`)
+	const rightYearRangeLabel = computed<string>(() => `${rightStartYear.value} - ${rightStartYear.value + 9}`)
+
+	const pad = (n: number): string => (n < 10 ? `0${n}` : String(n))
+
+	const todayLabel = computed<string>(() => {
+		const now = new Date()
+		return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+	})
+
+	const shortcutList = computed<XqDatePickerShortcut[]>(() => props.shortcuts)
+
+	const rootClasses = computed<string>(() => {
+		return [
+			'xq-date-picker-pane',
+			props.border ? 'xq-date-picker-pane--border' : '',
+			props.disabled ? 'xq-date-picker-pane--disabled' : '',
+			shortcutList.value.length > 0 ? 'xq-date-picker-pane--with-shortcuts' : '',
+			props.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const mainClasses = computed<string>(() => {
+		return [
+			'xq-date-picker-pane__main',
+			showRightPanel.value ? 'xq-date-picker-pane__main--double' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	const headerLabelClasses = (target: XqDatePickerPaneView, side: string): string => {
+		const current = side === 'left' ? leftView.value : rightView.value
+		return [
+			'xq-date-picker-pane__header-label',
+			current === target ? 'xq-date-picker-pane__header-label--active' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const shortcutClasses = (value: string): string => {
+		return [
+			'xq-date-picker-pane__shortcut',
+			localList.value.includes(value) ? 'xq-date-picker-pane__shortcut--active' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const shortcutTextClasses = (value: string): string => {
+		return [
+			'xq-date-picker-pane__shortcut-text',
+			localList.value.includes(value) ? 'xq-date-picker-pane__shortcut-text--active' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	// ---------- 禁用判断 ----------
+
+	/** 日期串是否为合法 YYYY-MM-DD（空串视为合法，表示未设置） */
+	const isValidDate = (date: string): boolean => {
+		if (date === '') return true
+		return /^\d{4}-\d{2}-\d{2}$/.test(date)
+	}
+
+	const isOutOfRange = (date: string): boolean => {
+		if (props.minDate !== '' && date < props.minDate) return true
+		if (props.maxDate !== '' && date > props.maxDate) return true
+		return false
+	}
+
+	const isDisabledDate = (date: string): boolean => {
+		if (props.disabled) return true
+		if (!isValidDate(date)) return true
+		if (isOutOfRange(date)) return true
+		if (props.disabledDate !== null && props.disabledDate(date)) return true
+		return false
+	}
+
+	/** 月格禁用：min/max 按月粒度判定（整月都在范围外才禁用）；disabledDate 当月任一天可用即可选 */
+	const isDisabledMonth = (firstDay: string): boolean => {
+		if (props.disabled) return true
+		const y = Number(firstDay.slice(0, 4))
+		const m = Number(firstDay.slice(5, 7))
+		const lastDay = `${firstDay.slice(0, 7)}-${pad(new Date(y, m, 0).getDate())}`
+		if (props.minDate !== '' && lastDay < props.minDate) return true
+		if (props.maxDate !== '' && firstDay > props.maxDate) return true
+		if (props.disabledDate === null) return false
+		const days = new Date(y, m, 0).getDate()
+		for (let d = 1; d <= days; d++) {
+			const date = `${firstDay.slice(0, 7)}-${pad(d)}`
+			if (!isOutOfRange(date) && !props.disabledDate(date)) return false
+		}
+		return true
+	}
+
+	/** 年格禁用：min/max 按年粒度判定（整年都在范围外才禁用）；disabledDate 当年任一天可用即可选 */
+	const isDisabledYear = (firstDay: string): boolean => {
+		if (props.disabled) return true
+		const y = firstDay.slice(0, 4)
+		if (props.minDate !== '' && `${y}-12-31` < props.minDate) return true
+		if (props.maxDate !== '' && `${y}-01-01` > props.maxDate) return true
+		if (props.disabledDate === null) return false
+		// 按月抽检 1 日 / 15 日，避免逐年 365 次回调
+		for (let m = 1; m <= 12; m++) {
+			const first = `${y}-${pad(m)}-01`
+			const mid = `${y}-${pad(m)}-15`
+			if (!isOutOfRange(first) && !props.disabledDate(first)) return false
+			if (!isOutOfRange(mid) && !props.disabledDate(mid)) return false
+		}
+		return true
+	}
+
+	// ---------- cellClassName ----------
+
+	const customClassFor = (ctx: XqDatePickerPaneCellContext | XqDatePickerPaneMonthCellContext | XqDatePickerPaneYearCellContext): string => {
+		if (props.cellClassName === null) return ''
+		let cls = ''
+		try {
+			cls = (props.cellClassName as (c: unknown) => string)(ctx) ?? ''
+		} catch (e) {
+			cls = ''
+		}
+		return cls
+	}
+
+	// ---------- 选中判断 ----------
+
+	/** 锚定值：date / daterange 用原值；month 系用 YYYY-MM-01；year 系用 YYYY-01-01 */
+	const anchorOf = (date: string): string => {
+		if (props.type === 'monthrange' || props.type === 'months') return `${date.slice(0, 7)}-01`
+		if (props.type === 'yearrange' || props.type === 'years') return `${date.slice(0, 4)}-01-01`
+		return date
+	}
+
+	/** 值是否命中本地选中集合（范围类型走端点判断） */
+	const isSelectedKey = (date: string): boolean => {
+		if (isRange.value) return date === rangeStart.value || (rangeEnd.value !== '' && date === rangeEnd.value)
+		if (!hasSelection.value) return false
+		return localList.value.some((v) => anchorOf(v) === date)
+	}
+
+	/** 键是否落在范围区间内（不含端点） */
+	const inRangeOf = (date: string): boolean => {
+		if (!isRange.value || rangeStart.value === '' || rangeEnd.value === '') return false
+		return date > rangeStart.value && date < rangeEnd.value
+	}
+
+	// ---------- 单元格矩阵 ----------
+
+	const buildDateCells = (y: number, m: number): XqDatePickerPaneCell[] => {
+		const firstDay = new Date(y, m - 1, 1)
+		// 周一为第一列：getDay() 周日为 0，转换为周一为 0
+		const firstWeekday = (firstDay.getDay() + 6) % 7
+		const list: XqDatePickerPaneCell[] = []
+		const start = new Date(y, m - 1, 1 - firstWeekday)
+		for (let i = 0; i < 42; i++) {
+			const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
+			const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+			const isSelected = isSelectedKey(date)
+			list.push({
+				date,
+				day: d.getDate(),
+				weekday: d.getDay(),
+				isCurrentMonth: d.getMonth() + 1 === m,
+				isToday: date === todayLabel.value,
+				isSelected,
+				isDisabled: isDisabledDate(date),
+				isStart: isRange.value && date === rangeStart.value,
+				isEnd: isRange.value && rangeEnd.value !== '' && date === rangeEnd.value,
+				isInRange: inRangeOf(date),
+				customClass: customClassFor({
+					date,
+					day: d.getDate(),
+					weekday: d.getDay(),
+					isCurrentMonth: d.getMonth() + 1 === m,
+					isToday: date === todayLabel.value,
+					isSelected,
+					isDisabled: isDisabledDate(date),
+				}),
+			})
+		}
+		return list
+	}
+
+	const buildMonthCells = (y: number): XqDatePickerPaneMonthCell[] => {
+		const list: XqDatePickerPaneMonthCell[] = []
+		for (let m = 1; m <= 12; m++) {
+			const key = `${y}-${pad(m)}-01`
+			const isSelected = isSelectedKey(key)
+			list.push({
+				year: y,
+				month: m,
+				isSelected,
+				isCurrent: todayLabel.value.slice(0, 7) === `${y}-${pad(m)}`,
+				isDisabled: isDisabledMonth(key),
+				isStart: isRange.value && key === rangeStart.value,
+				isEnd: isRange.value && rangeEnd.value !== '' && key === rangeEnd.value,
+				isInRange: inRangeOf(key),
+				customClass: customClassFor({
+					year: y,
+					month: m,
+					date: key,
+					isSelected,
+					isDisabled: isDisabledMonth(key),
+				}),
+			})
+		}
+		return list
+	}
+
+	const buildYearCells = (startY: number): XqDatePickerPaneYearCell[] => {
+		const list: XqDatePickerPaneYearCell[] = []
+		for (let i = 0; i < 12; i++) {
+			const year = startY + i
+			const key = `${year}-01-01`
+			const isSelected = isSelectedKey(key)
+			list.push({
+				year,
+				isSelected,
+				isCurrent: todayLabel.value.slice(0, 4) === String(year),
+				isDisabled: isDisabledYear(key),
+				isStart: isRange.value && key === rangeStart.value,
+				isEnd: isRange.value && rangeEnd.value !== '' && key === rangeEnd.value,
+				isInRange: inRangeOf(key),
+				customClass: customClassFor({
+					year,
+					date: key,
+					isSelected,
+					isDisabled: isDisabledYear(key),
+				}),
+			})
+		}
+		return list
+	}
+
+	const leftCells = computed<XqDatePickerPaneCell[] | XqDatePickerPaneMonthCell[] | XqDatePickerPaneYearCell[]>(() => {
+		if (leftView.value === 'date') return buildDateCells(leftYear.value, leftMonth.value)
+		if (leftView.value === 'month') return buildMonthCells(leftYear.value)
+		return buildYearCells(leftStartYear.value)
+	})
+
+	const rightCells = computed<XqDatePickerPaneCell[] | XqDatePickerPaneMonthCell[] | XqDatePickerPaneYearCell[]>(() => {
+		if (rightView.value === 'date') return buildDateCells(rightYear.value, rightMonth.value)
+		if (rightView.value === 'month') return buildMonthCells(rightYear.value)
+		return buildYearCells(rightStartYear.value)
+	})
+
+	// ---------- 单元格类名 ----------
+
+	const dateCellClasses = (cell: XqDatePickerPaneCell): string => {
+		return [
+			'xq-date-picker-pane__cell',
+			cell.isSelected ? 'xq-date-picker-pane__cell--selected' : '',
+			cell.isStart || cell.isEnd ? 'xq-date-picker-pane__cell--edge' : '',
+			cell.isInRange ? 'xq-date-picker-pane__cell--in-range' : '',
+			cell.isToday && !cell.isSelected && !cell.isInRange ? 'xq-date-picker-pane__cell--today' : '',
+			!cell.isCurrentMonth ? 'xq-date-picker-pane__cell--outside' : '',
+			cell.isDisabled ? 'xq-date-picker-pane__cell--disabled' : '',
+			cell.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const dateTextClasses = (cell: XqDatePickerPaneCell): string => {
+		return [
+			'xq-date-picker-pane__cell-text',
+			cell.isSelected ? 'xq-date-picker-pane__cell-text--selected' : '',
+			cell.isToday && !cell.isSelected && !cell.isInRange ? 'xq-date-picker-pane__cell-text--today' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const monthCellClasses = (cell: XqDatePickerPaneMonthCell): string => {
+		return [
+			'xq-date-picker-pane__card-cell',
+			cell.isSelected ? 'xq-date-picker-pane__card-cell--selected' : '',
+			cell.isStart || cell.isEnd ? 'xq-date-picker-pane__card-cell--edge' : '',
+			cell.isInRange ? 'xq-date-picker-pane__card-cell--in-range' : '',
+			cell.isDisabled ? 'xq-date-picker-pane__card-cell--disabled' : '',
+			cell.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const monthTextClasses = (cell: XqDatePickerPaneMonthCell): string => {
+		return [
+			'xq-date-picker-pane__card-text',
+			cell.isCurrent && !cell.isSelected && !cell.isInRange ? 'xq-date-picker-pane__card-text--current' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const yearCellClasses = (cell: XqDatePickerPaneYearCell): string => {
+		return [
+			'xq-date-picker-pane__card-cell',
+			'xq-date-picker-pane__card-cell--year',
+			cell.isSelected ? 'xq-date-picker-pane__card-cell--selected' : '',
+			cell.isStart || cell.isEnd ? 'xq-date-picker-pane__card-cell--edge' : '',
+			cell.isInRange ? 'xq-date-picker-pane__card-cell--in-range' : '',
+			cell.isDisabled ? 'xq-date-picker-pane__card-cell--disabled' : '',
+			cell.customClass,
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	const yearTextClasses = (cell: XqDatePickerPaneYearCell): string => {
+		return [
+			'xq-date-picker-pane__card-text',
+			cell.isCurrent && !cell.isSelected && !cell.isInRange ? 'xq-date-picker-pane__card-text--current' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	}
+
+	// ---------- 底部操作条 ----------
+
+	const showFooterClear = computed<boolean>(() => props.clearable && hasSelection.value)
+
+	const confirmClasses = computed<string>(() => {
+		const disabled = !hasSelection.value || (isRange.value && !isRangeComplete.value)
+		return [
+			'xq-date-picker-pane__footer-confirm',
+			disabled ? 'xq-date-picker-pane__footer-confirm--disabled' : '',
+		]
+			.filter(Boolean)
+			.join(' ')
+	})
+
+	// ---------- 视图初始化与翻页 ----------
+
+	const baseView = (): XqDatePickerPaneView => {
+		if (isRange.value) return rangeView.value
+		if (props.type === 'month' || props.type === 'months') return 'month'
+		if (props.type === 'year' || props.type === 'years') return 'year'
+		return 'date'
+	}
+
+	/** 初始定位锚：defaultValue > 选中首值 > 今天；非法格式回退今天 */
+	const baseAnchor = (): string => {
+		if (isValidDate(props.defaultValue) && props.defaultValue !== '') return props.defaultValue
+		if (hasSelection.value && isValidDate(localList.value[0])) return anchorOf(localList.value[0])
+		return todayLabel.value
+	}
+
+	/** 右面板 = 左面板 + 一格（月 / 年 / 十年），初始化始终执行 */
+	const positionRightFromLeft = () => {
+		if (!showRightPanel.value) return
+		if (rangeView.value === 'date') {
+			const total = leftYear.value * 12 + leftMonth.value + 1
+			rightYear.value = Math.floor((total - 1) / 12)
+			rightMonth.value = ((total - 1) % 12) + 1
+		} else if (rangeView.value === 'month') {
+			rightYear.value = leftYear.value + 1
+			rightMonth.value = leftMonth.value
+		} else {
+			rightStartYear.value = leftStartYear.value + 10
+			rightYear.value = rightStartYear.value
+			rightMonth.value = leftMonth.value
+		}
+		rightView.value = leftView.value
+	}
+
+	const initViewAt = (base: string) => {
+		const y = Number(base.slice(0, 4))
+		const m = Number(base.slice(5, 7))
+		leftYear.value = y
+		leftMonth.value = m
+		leftStartYear.value = Math.floor(y / 10) * 10
+		leftView.value = baseView()
+		positionRightFromLeft()
+	}
+
+	// 选中值外部变化时同步本地集合（范围类型收到 string 视为未完成，丢弃以免误判为已有起点）
+	watch(
+		() => props.modelValue,
+		(value) => {
+			const v = value as XqDatePickerPaneValue
+			if (Array.isArray(v)) {
+				localList.value = v.filter((d) => isValidDate(d)).slice(0, isRange.value ? 2 : undefined)
+				return
+			}
+			if (isRange.value) {
+				localList.value = []
+				return
+			}
+			localList.value = v === '' || !isValidDate(v) ? [] : [v]
+		},
+		{ immediate: true },
+	)
+
+	// type 变化时重置视图层级与定位
+	watch(
+		() => props.type,
+		() => {
+			initViewAt(baseAnchor())
+		},
+	)
+
+	initViewAt(baseAnchor())
+
+	const shiftMonth = (y: number, m: number, step: number): { y: number; m: number } => {
+		const total = y * 12 + m + step
+		return { y: Math.floor((total - 1) / 12), m: ((total - 1) % 12 + 12) % 12 + 1 }
+	}
+
+	/** 联动模式下任意一侧翻页都带动整个视图组 */
+	const linked = computed<boolean>(() => showRightPanel.value && !props.unlinkPanels)
+
+	const onPrev = (side: 'left' | 'right') => {
+		if (props.disabled) return
+		const view = side === 'left' ? leftView.value : rightView.value
+		if (linked.value) {
+			// 联动：整组一起前移一格
+			if (view === 'date') {
+				const l = shiftMonth(leftYear.value, leftMonth.value, -1)
+				leftYear.value = l.y
+				leftMonth.value = l.m
+				const r = shiftMonth(rightYear.value, rightMonth.value, -1)
+				rightYear.value = r.y
+				rightMonth.value = r.m
+			} else if (view === 'month') {
+				leftYear.value -= 1
+				rightYear.value -= 1
+			} else {
+				leftStartYear.value -= 10
+				leftYear.value = leftStartYear.value
+				rightStartYear.value -= 10
+				rightYear.value = rightStartYear.value
+			}
+			emit('panel-change', { year: leftYear.value, month: leftMonth.value, mode: view })
+			return
+		}
+		// 非联动：仅移动被点击的一侧
+		if (view === 'date') {
+			const cur = side === 'left' ? { y: leftYear.value, m: leftMonth.value } : { y: rightYear.value, m: rightMonth.value }
+			const next = shiftMonth(cur.y, cur.m, -1)
+			if (side === 'left') {
+				leftYear.value = next.y
+				leftMonth.value = next.m
+			} else {
+				rightYear.value = next.y
+				rightMonth.value = next.m
+			}
+		} else if (view === 'month') {
+			if (side === 'left') {
+				leftYear.value -= 1
+			} else {
+				rightYear.value -= 1
+			}
+		} else {
+			if (side === 'left') {
+				leftStartYear.value -= 10
+				leftYear.value = leftStartYear.value
+			} else {
+				rightStartYear.value -= 10
+				rightYear.value = rightStartYear.value
+			}
+		}
+		const y = side === 'left' ? leftYear.value : rightYear.value
+		const m = side === 'left' ? leftMonth.value : rightMonth.value
+		emit('panel-change', { year: y, month: m, mode: view })
+	}
+
+	const onNext = (side: 'left' | 'right') => {
+		if (props.disabled) return
+		const view = side === 'left' ? leftView.value : rightView.value
+		if (linked.value) {
+			// 联动：整组一起后移一格
+			if (view === 'date') {
+				const l = shiftMonth(leftYear.value, leftMonth.value, 1)
+				leftYear.value = l.y
+				leftMonth.value = l.m
+				const r = shiftMonth(rightYear.value, rightMonth.value, 1)
+				rightYear.value = r.y
+				rightMonth.value = r.m
+			} else if (view === 'month') {
+				leftYear.value += 1
+				rightYear.value += 1
+			} else {
+				leftStartYear.value += 10
+				leftYear.value = leftStartYear.value
+				rightStartYear.value += 10
+				rightYear.value = rightStartYear.value
+			}
+			emit('panel-change', { year: leftYear.value, month: leftMonth.value, mode: view })
+			return
+		}
+		// 非联动：仅移动被点击的一侧
+		if (view === 'date') {
+			const cur = side === 'left' ? { y: leftYear.value, m: leftMonth.value } : { y: rightYear.value, m: rightMonth.value }
+			const next = shiftMonth(cur.y, cur.m, 1)
+			if (side === 'left') {
+				leftYear.value = next.y
+				leftMonth.value = next.m
+			} else {
+				rightYear.value = next.y
+				rightMonth.value = next.m
+			}
+		} else if (view === 'month') {
+			if (side === 'left') {
+				leftYear.value += 1
+			} else {
+				rightYear.value += 1
+			}
+		} else {
+			if (side === 'left') {
+				leftStartYear.value += 10
+				leftYear.value = leftStartYear.value
+			} else {
+				rightStartYear.value += 10
+				rightYear.value = rightStartYear.value
+			}
+		}
+		const y = side === 'left' ? leftYear.value : rightYear.value
+		const m = side === 'left' ? leftMonth.value : rightMonth.value
+		emit('panel-change', { year: y, month: m, mode: view })
+	}
+
+	const onSwitchView = (target: XqDatePickerPaneView, side: 'left' | 'right') => {
+		if (props.disabled) return
+		const current = side === 'left' ? leftView.value : rightView.value
+		if (current === target) return
+		if (side === 'left') {
+			leftView.value = target
+			if (target === 'year') leftStartYear.value = Math.floor(leftYear.value / 10) * 10
+		} else {
+			rightView.value = target
+			if (target === 'year') rightStartYear.value = Math.floor(rightYear.value / 10) * 10
+		}
+		const y = side === 'left' ? leftYear.value : rightYear.value
+		const m = side === 'left' ? leftMonth.value : rightMonth.value
+		emit('panel-change', { year: y, month: m, mode: target })
+	}
+
+	/** 单选类型下钻（范围类型视图层级固定不下钻） */
+	const drillTo = (y: number, m: number, view: XqDatePickerPaneView) => {
+		leftYear.value = y
+		leftMonth.value = m
+		leftStartYear.value = Math.floor(y / 10) * 10
+		leftView.value = view
+		emit('panel-change', { year: y, month: m, mode: view })
+	}
+
+	// ---------- 选择与回写 ----------
+
+	const commit = (list: string[]) => {
+		localList.value = list
+		if (isMulti.value || isRange.value) {
+			emit('update:modelValue', list.slice())
+			emit('change', list.slice())
+		} else {
+			emit('update:modelValue', list.length > 0 ? list[0] : '')
+			emit('change', list.length > 0 ? list[0] : '')
+		}
+	}
+
+	const onSelectDateCell = (cell: XqDatePickerPaneCell) => {
+		if (props.disabled || cell.isDisabled) return
+		const date = cell.date
+		if (props.type === 'daterange') {
+			onRangePick(date)
+			return
+		}
+		if (props.type === 'dates') {
+			toggleInList(date)
+			return
+		}
+		// 单选 date
+		commit([date])
+		// 跨月补位格点击后跟随切换视图月份
+		if (!cell.isCurrentMonth) {
+			const y = Number(date.slice(0, 4))
+			const m = Number(date.slice(5, 7))
+			drillTo(y, m, 'date')
+		}
+	}
+
+	const onSelectMonthCell = (cell: XqDatePickerPaneMonthCell) => {
+		if (props.disabled || cell.isDisabled) return
+		const value = `${cell.year}-${pad(cell.month)}-01`
+		if (props.type === 'monthrange') {
+			onRangePick(value)
+			return
+		}
+		if (props.type === 'months') {
+			toggleInList(value)
+			return
+		}
+		if (props.type === 'month') {
+			commit([value])
+			return
+		}
+		// date / dates 类型下钻：进入对应月份的日期视图
+		drillTo(cell.year, cell.month, 'date')
+	}
+
+	const onSelectYearCell = (cell: XqDatePickerPaneYearCell) => {
+		if (props.disabled || cell.isDisabled) return
+		const value = `${cell.year}-01-01`
+		if (props.type === 'yearrange') {
+			onRangePick(value)
+			return
+		}
+		if (props.type === 'years') {
+			toggleInList(value)
+			return
+		}
+		if (props.type === 'year') {
+			commit([value])
+			return
+		}
+		// 下钻：年份 → 月份视图
+		drillTo(cell.year, leftMonth.value, 'month')
+	}
+
+	const toggleInList = (value: string) => {
+		const list = localList.value.slice()
+		const idx = list.indexOf(value)
+		if (idx >= 0) {
+			list.splice(idx, 1)
+		} else {
+			list.push(value)
+			list.sort()
+		}
+		commit(list)
+	}
+
+	// ---------- 范围选择状态机 ----------
+
+	const onRangePick = (date: string) => {
+		const anchor = anchorOf(date)
+		if (rangeStart.value === '' || rangeEnd.value !== '') {
+			// 开始新一轮选择
+			localList.value = [anchor]
+			emit('calendar-change', { rangeStart: anchor, rangeEnd: '', selecting: true })
+			return
+		}
+		if (anchor === rangeStart.value) {
+			// 重复点起点：清空重选
+			localList.value = []
+			emit('calendar-change', { rangeStart: '', rangeEnd: '', selecting: false })
+			return
+		}
+		// 选终点：起止交换保证 start <= end
+		const start = rangeStart.value
+		const list = start < anchor ? [start, anchor] : [anchor, start]
+		commit(list)
+		emit('calendar-change', { rangeStart: list[0], rangeEnd: list[1], selecting: false })
+	}
+
+	// ---------- 快捷 / 清除 / 确定 ----------
+
+	const onShortcut = (value: string) => {
+		if (props.disabled || isDisabledDate(value)) return
+		if (isMulti.value) {
+			toggleInList(value)
+			return
+		}
+		commit([value])
+		initViewAt(value)
+	}
+
+	const onClear = () => {
+		if (props.disabled) return
+		localList.value = []
+		if (isMulti.value || isRange.value) {
+			emit('update:modelValue', [])
+		} else {
+			emit('update:modelValue', '')
+		}
+		emit('clear')
+	}
+
+	const onConfirmClick = () => {
+		if (props.disabled || !hasSelection.value) return
+		// 范围未完成（只选了起点）不可确定
+		if (isRange.value && !isRangeComplete.value) return
+		if (isMulti.value || isRange.value) {
+			emit('confirm', localList.value.slice())
+			return
+		}
+		emit('confirm', localList.value[0] ?? '')
+	}
+</script>
+
+<style lang="scss">
+	.xq-date-picker-pane {
+		display: flex;
+		flex-direction: column;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		border-radius: var(--xq-border-radius-base, 6px);
+		overflow: hidden;
+	}
+
+	.xq-date-picker-pane--border {
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.xq-date-picker-pane--disabled {
+		opacity: 0.5;
+	}
+
+	/* 快捷选项列 */
+	.xq-date-picker-pane--with-shortcuts {
+		flex-direction: row;
+	}
+
+	.xq-date-picker-pane__shortcuts {
+		display: flex;
+		flex-direction: column;
+		width: 88px;
+		max-height: 340px;
+		border-right-width: 1px;
+		border-right-style: solid;
+		border-right-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.xq-date-picker-pane__shortcut {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		height: 40px;
+		padding-left: 12px;
+		padding-right: 12px;
+	}
+
+	.xq-date-picker-pane__shortcut--active {
+		background-color: var(--xq-color-primary-light, #ecf5ff);
+	}
+
+	.xq-date-picker-pane__shortcut-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.xq-date-picker-pane__shortcut-text--active {
+		color: var(--xq-color-primary, #4080ff);
+		font-weight: bold;
+	}
+
+	/* 主区域 */
+	.xq-date-picker-pane__main {
+		display: flex;
+		flex-direction: row;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.xq-date-picker-pane__main--double .xq-date-picker-pane__panel--right {
+		border-left-width: 1px;
+		border-left-style: solid;
+		border-left-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.xq-date-picker-pane__panel {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+		padding: 12px 12px 4px 12px;
+	}
+
+	.xq-date-picker-pane__header {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		height: 36px;
+		margin-bottom: 4px;
+	}
+
+	.xq-date-picker-pane__header-btn {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 36px;
+		height: 36px;
+	}
+
+	.xq-date-picker-pane__header-arrow {
+		font-size: var(--xq-font-size-xl, 18px);
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	.xq-date-picker-pane__header-center {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.xq-date-picker-pane__header-label {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+		font-weight: bold;
+	}
+
+	.xq-date-picker-pane__header-label--active {
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	/* 星期表头 */
+	.xq-date-picker-pane__week-header {
+		display: flex;
+		flex-direction: row;
+		height: 28px;
+	}
+
+	.xq-date-picker-pane__week-label {
+		flex: 1;
+		text-align: center;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	/* 日期网格 */
+	.xq-date-picker-pane__grid {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+	}
+
+	.xq-date-picker-pane__cell {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		width: 14.28%;
+		height: 36px;
+		padding: 2px;
+	}
+
+	.xq-date-picker-pane__cell-text {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 28px;
+		height: 28px;
+		border-radius: var(--xq-border-radius-round, 999px);
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-date-picker-pane__cell--today .xq-date-picker-pane__cell-text {
+		color: var(--xq-color-primary, #4080ff);
+		font-weight: bold;
+	}
+
+	.xq-date-picker-pane__cell--selected {
+		background-color: var(--xq-color-primary, #4080ff);
+		border-radius: var(--xq-border-radius-round, 999px);
+	}
+
+	.xq-date-picker-pane__cell--selected .xq-date-picker-pane__cell-text {
+		color: var(--xq-bg-color-white, #ffffff);
+		font-weight: bold;
+	}
+
+	/* 范围端点：方形圆角，与单选圆形区分 */
+	.xq-date-picker-pane__cell--edge {
+		background-color: var(--xq-color-primary, #4080ff);
+		border-radius: var(--xq-border-radius-base, 6px);
+	}
+
+	.xq-date-picker-pane__cell--edge .xq-date-picker-pane__cell-text {
+		color: var(--xq-bg-color-white, #ffffff);
+		font-weight: bold;
+	}
+
+	/* 范围中间：浅色底 */
+	.xq-date-picker-pane__cell--in-range {
+		background-color: var(--xq-color-primary-light, #ecf5ff);
+	}
+
+	.xq-date-picker-pane__cell--in-range .xq-date-picker-pane__cell-text {
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-date-picker-pane__cell--outside {
+		opacity: 0.4;
+	}
+
+	.xq-date-picker-pane__cell--disabled {
+		opacity: 0.3;
+	}
+
+	/* 月 / 年卡片网格 */
+	.xq-date-picker-pane__card-grid {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		padding-bottom: 8px;
+	}
+
+	.xq-date-picker-pane__card-cell {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		width: 25%;
+		height: 52px;
+		padding: 4px;
+	}
+
+	.xq-date-picker-pane__card-cell--year {
+		width: 33.33%;
+	}
+
+	.xq-date-picker-pane__card-text {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		width: 100%;
+		height: 36px;
+		border-radius: var(--xq-border-radius-base, 6px);
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color, #303133);
+	}
+
+	.xq-date-picker-pane__card-text--current {
+		color: var(--xq-color-primary, #4080ff);
+		font-weight: bold;
+	}
+
+	.xq-date-picker-pane__card-cell--selected .xq-date-picker-pane__card-text {
+		background-color: var(--xq-color-primary, #4080ff);
+		color: var(--xq-bg-color-white, #ffffff);
+		font-weight: bold;
+	}
+
+	.xq-date-picker-pane__card-cell--edge .xq-date-picker-pane__card-text {
+		background-color: var(--xq-color-primary, #4080ff);
+		color: var(--xq-bg-color-white, #ffffff);
+		font-weight: bold;
+	}
+
+	.xq-date-picker-pane__card-cell--in-range .xq-date-picker-pane__card-text {
+		background-color: var(--xq-color-primary-light, #ecf5ff);
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-date-picker-pane__card-cell--disabled {
+		opacity: 0.3;
+	}
+
+	/* 底部操作条 */
+	.xq-date-picker-pane__footer {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		height: 44px;
+		padding-left: 12px;
+		padding-right: 12px;
+		border-top-width: 1px;
+		border-top-style: solid;
+		border-top-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.xq-date-picker-pane__footer-clear {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-date-picker-pane__footer-spacer {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.xq-date-picker-pane__footer-confirm {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-color-primary, #4080ff);
+		font-weight: bold;
+	}
+
+	.xq-date-picker-pane__footer-confirm--disabled {
+		color: var(--xq-text-color-tips, #909399);
+	}
+</style>

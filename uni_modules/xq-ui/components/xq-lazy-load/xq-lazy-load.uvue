@@ -1,0 +1,165 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle">
+		<template v-if="visible">
+			<slot>
+				<image
+					class="xq-lazy-load__img"
+					:src="displaySrc"
+					:mode="mode"
+					:style="imgStyle"
+					@load="onLoad"
+					@error="onError"
+				/>
+				<view v-if="loading" class="xq-lazy-load__placeholder" :style="imgStyle">
+					<text class="xq-lazy-load__placeholder-text">{{ t('loading') }}</text>
+				</view>
+			</slot>
+		</template>
+		<view v-else class="xq-lazy-load__holder" :style="holderStyle"></view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, onMounted, onUnmounted, ref } from 'vue'
+	import { useLocale } from '../../libs/hooks/useLocale'
+
+	defineOptions({ name: 'xq-lazy-load' })
+
+	const { t } = useLocale('xqLazyLoad')
+
+	interface Props {
+		/** 图片地址（未提供插槽时生效） */
+		src?: string
+		/** 加载失败后的备用地址 */
+		errSrc?: string
+		/** image 的 mode */
+		mode?: string
+		/** 占位高度，数字按 px（未进入视口前占位） */
+		height?: number
+		/** 交叉阈值：相交比例超过该值触发加载 */
+		threshold?: number
+		/** 追加到根节点的类名 */
+		customClass?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		src: '',
+		errSrc: '',
+		mode: 'aspectFill',
+		height: 150,
+		threshold: 0.05,
+		customClass: '',
+	})
+
+	const emit = defineEmits<{
+		/** 图片开始加载 */
+		(e: 'loading'): void
+		/** 图片加载完成 */
+		(e: 'loaded', e: Record<string, unknown>): void
+		/** 加载失败 */
+		(e: 'error', e: Record<string, unknown>): void
+		/** 进入视口触发加载 */
+		(e: 'appear'): void
+	}>()
+
+	const visible = ref(false)
+	const loading = ref(false)
+	const loaded = ref(false)
+	const failed = ref(false)
+
+	const displaySrc = computed<string>(() => {
+		if (failed.value && props.errSrc !== '') return props.errSrc
+		return props.src
+	})
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-lazy-load', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const rootStyle = computed<string>(() => '')
+
+	const holderStyle = computed<string>(() => {
+		return `height: ${props.height}px;`
+	})
+
+	const imgStyle = computed<string>(() => {
+		return props.height > 0 ? `height: ${props.height}px;` : ''
+	})
+
+	/** 交叉观察：进入视口后渲染真实内容并断开观察 */
+	const instance = getCurrentInstance()
+	let observer: IntersectionObserver | null = null
+
+	const setupObserver = (): void => {
+		if (instance === null) return
+		observer = uni.createIntersectionObserver(instance.proxy, {
+			thresholds: [props.threshold],
+		})
+		observer
+			.relativeToViewport()
+			.observe('.xq-lazy-load', (res) => {
+				if (res.intersectionRatio > props.threshold || res.intersectionRatio === 1) {
+					visible.value = true
+					loading.value = true
+					emit('appear')
+					observer?.disconnect()
+					observer = null
+				}
+			})
+	}
+
+	const onLoad = (e: Record<string, unknown>): void => {
+		loading.value = false
+		loaded.value = true
+		emit('loaded', e)
+	}
+
+	const onError = (e: Record<string, unknown>): void => {
+		loading.value = false
+		if (failed.value === false && props.errSrc !== '') {
+			failed.value = true
+		}
+		emit('error', e)
+	}
+
+	onMounted(() => {
+		setupObserver()
+	})
+
+	onUnmounted(() => {
+		observer?.disconnect()
+		observer = null
+	})
+</script>
+
+<style lang="scss">
+	.xq-lazy-load {
+		position: relative;
+	}
+
+	.xq-lazy-load__img {
+		width: 100%;
+	}
+
+	.xq-lazy-load__holder {
+		width: 100%;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.xq-lazy-load__placeholder {
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.xq-lazy-load__placeholder-text {
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+</style>

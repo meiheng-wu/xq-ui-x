@@ -1,0 +1,200 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle" @click="onClick">
+		<slot>
+			<xq-icon v-if="isImageIcon" :name="iconName" :custom-style="iconStyleStr" />
+			<text v-else-if="iconGlyph !== ''" class="xq-back-top__icon" :style="iconStyleStr">{{ iconGlyph }}</text>
+			<text v-if="tips !== ''" class="xq-back-top__tips" :style="tipsStyle">{{ tips }}</text>
+		</slot>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed } from 'vue'
+	import { pageScrollToTop, scrollViewToTop } from '../../libs/function/scroll'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import { toStyle } from '../../libs/function/styleUtils'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { getIconCode, ICON_FONT_FAMILY } from '../../libs/icon/codes'
+	import type { XqBackTopIconStyle, XqBackTopShape } from './types'
+
+	defineOptions({ name: 'xq-back-top' })
+
+	interface Props {
+		/** 追加到根节点的内联样式，对象或字符串（最后合并，可覆盖定位 / 背景） */
+		customStyle?: Record<string, string | number> | string
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 按钮形状：square 小圆角（4px）/ circle 正圆 */
+		shape?: XqBackTopShape
+		/** 图标：内置图标名 / 图片地址 / 任意字体图标字符；arrow-upward 自动映射为 arrow-up */
+		icon?: string
+		/** 按钮下方提示文字，为空只显示图标 */
+		tips?: string
+		/** 回顶滚动时长（ms），0 表示不内置回顶（由页面在 back 事件里接管） */
+		duration?: string | number
+		/** 当前滚动距离（页面 onPageScroll / scroll-view @scroll 同步传入） */
+		scrollTop?: string | number
+		/** 滚动超过该距离显示按钮，单位 px */
+		top?: string | number
+		/** 按钮距底部距离，单位 px */
+		bottom?: string | number
+		/** 按钮距右侧距离，单位 px */
+		right?: string | number
+		/** App 端 scroll-view 容器的 id，传入时回顶作用于容器；缺省走 uni.pageScrollTo */
+		parentId?: string
+		/** 显示时的层级 */
+		zIndex?: string | number
+		/** 图标样式对象，可覆盖 color / fontSize / fontFamily 等 */
+		iconStyle?: XqBackTopIconStyle
+		/** (xq 扩展) 背景色，主题色名或色值 */
+		bgColor?: string
+		/** (xq 扩展) 图标与提示文字颜色，主题色名或色值；iconStyle.color 优先 */
+		color?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		customStyle: '',
+		customClass: '',
+		shape: 'square',
+		icon: 'arrow-upward',
+		tips: '',
+		duration: 100,
+		scrollTop: 0,
+		top: 200,
+		bottom: 100,
+		right: 20,
+		parentId: '',
+		zIndex: 9,
+		iconStyle: () => ({}),
+		bgColor: '',
+		color: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'click'): void
+		(e: 'back'): void
+	}>()
+
+	/** 图标名别名 → xq-icon 名 */
+	const ICON_ALIAS: Record<string, string> = {
+		'arrow-upward': 'arrow-up',
+	}
+
+	const iconName = computed<string>(() => ICON_ALIAS[props.icon] ?? props.icon)
+
+	/** 含 / 或以 data: 开头视为图片地址，交给 xq-icon 渲染 image */
+	const isImageIcon = computed<boolean>(() => {
+		const name = iconName.value
+		return name.indexOf('/') !== -1 || name.indexOf('data:') === 0
+	})
+
+	/** 命中内置码点时取字形；getIconCode 未命中会原样返回入参，与原串相同视为非内置 */
+	const builtinGlyph = computed<string>(() => {
+		if (isImageIcon.value) return ''
+		const code = getIconCode(iconName.value)
+		return code === iconName.value ? '' : code
+	})
+
+	/** 非内置名按原样当字符 / 自定义字体图标渲染 */
+	const iconGlyph = computed<string>(() => {
+		if (isImageIcon.value) return ''
+		return builtinGlyph.value !== '' ? builtinGlyph.value : iconName.value
+	})
+
+	/** 达到显示阈值（滚动距离需大于 top） */
+	const reached = computed<boolean>(() => Number(props.scrollTop) > Number(props.top))
+
+	/** 显隐过渡：隐藏时 z-index 置 -1 并禁掉交互，避免 v-if 挂卸丢动画 */
+	const innerZIndex = computed<number>(() => (reached.value ? Number(props.zIndex) : -1))
+
+	const rootClasses = computed<string>(() => {
+		return ['xq-back-top', `xq-back-top--${props.shape}`, props.customClass].filter(Boolean).join(' ')
+	})
+
+	const rootStyle = computed<string>(() => {
+		const base: Record<string, string | number> = {
+			right: addUnit(props.right, 'px'),
+			bottom: addUnit(props.bottom, 'px'),
+			opacity: reached.value ? 1 : 0,
+			zIndex: innerZIndex.value,
+			pointerEvents: reached.value ? 'auto' : 'none',
+		}
+		if (props.bgColor !== '') {
+			base.backgroundColor = resolveThemeColor(props.bgColor)
+		}
+		return toStyle(base, props.customStyle ?? null)
+	})
+
+	/** 图标与提示文字的颜色：color → 主题 tips 色 */
+	const colorValue = computed<string>(() => {
+		return props.color !== '' ? resolveThemeColor(props.color) : 'var(--xq-text-color-tips, #909399)'
+	})
+
+	const iconStyleStr = computed<string>(() => {
+		const extra: Record<string, string | number> = { ...(props.iconStyle ?? {}) }
+		if (typeof extra.color === 'string' && extra.color !== '') {
+			extra.color = resolveThemeColor(extra.color)
+		}
+		const base: Record<string, string | number> = isImageIcon.value
+			? { width: '18px', height: '18px' }
+			: { fontFamily: builtinGlyph.value !== '' ? ICON_FONT_FAMILY : '', fontSize: '18px' }
+		return toStyle({ ...base, color: colorValue.value }, extra)
+	})
+
+	const tipsStyle = computed<string>(() => {
+		return toStyle({ fontSize: '10px', lineHeight: '1', color: colorValue.value })
+	})
+
+	const onClick = () => {
+		// 隐藏态 pointer-events:none + z-index:-1，理论上收不到点击，这里兜底拦截
+		if (!reached.value) return
+		emit('click')
+		const duration = Number(props.duration) || 0
+		if (duration > 0) {
+			// parentId 指定容器时优先让容器回顶，取不到节点回退页面滚动
+			const handled =
+				props.parentId !== '' && scrollViewToTop(props.parentId, duration, () => pageScrollToTop(duration))
+			if (!handled) pageScrollToTop(duration)
+		}
+		emit('back')
+	}
+</script>
+
+<style lang="scss">
+	.xq-back-top {
+		position: fixed;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		box-shadow: 0 2px 8px var(--xq-shadow-color, rgba(0, 0, 0, 0.1));
+		transition: opacity 0.4s;
+	}
+
+	.xq-back-top--square {
+		min-width: 40px;
+		min-height: 40px;
+		padding: 4px 8px;
+		border-radius: 4px;
+	}
+
+	.xq-back-top--circle {
+		width: 40px;
+		height: 40px;
+		padding: 4px;
+		border-radius: 999px;
+	}
+
+	.xq-back-top__icon {
+		line-height: 1;
+	}
+
+	.xq-back-top__tips {
+		margin-top: 2px;
+	}
+</style>
