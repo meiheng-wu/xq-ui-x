@@ -5,22 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-> 本文件为唯一日志源，运行 `npm run changelog:sync` 可自动同步到插件根目录 `uni_modules/xq-ui/changelog.md`；CI 可用 `npm run changelog:check` 校验一致性。
-
-## 0.1.2（未发布）
-
-### 🐛 修复
-
-- **`XQ_VERSION` / `debugLog` 包根导出缺失修复**：两者在 `libs/config/config.ts` 已定义（文档与 `config` 字段速查均有引用），但 `libs/index.ts` 未转发，`import { XQ_VERSION, debugLog } from '@/uni_modules/xq-ui'` 实际报错。包根补齐命名导出，并附带导出 `XqConfig` / `XqDarkMode` / `XqDebugLevel` / `XqDebugMode` 配置类型
-- **暗黑模式 token 缺失修复**：32 个组件引用了 9 个主题未定义的 `--xq-*` 变量（`--xq-text-color-primary / -regular / -secondary / -placeholder / -disabled`、`--xq-border-color-light / -dark`、`--xq-color-danger`、`--xq-fill-color-light`），亮色下靠组件回退值侥幸正常，暗黑模式下回退值恒生效导致文字、边框、错误提示等颜色错误。主题亮/暗色 map 补齐这 9 个分层语义 token：亮色与组件回退值同源（亮色视觉零变化），暗色从现有暗色基线映射（`text-color-primary` → 主文字色、`-regular` → 正文色、`-secondary / -placeholder / -disabled` → 次级/占位/禁用梯度、`border-color-light` → 分隔线色、`border-color-dark` → 边框色、`color-danger` → 错误色、`fill-color-light` → 暗色表面色）。经 mixin 展开，默认亮/暗、预设主题、小程序运行期主题块、Web 强制块全作用域生效，且可被用户自定义主题覆盖
-
-### 📝 文档
-
-- `docs/COMPONENTS.md` 常用变量速查表补齐 9 个分层语义 token
-
-### 🧹 清理
-
-- 移除 `components/xq-table copy`、`components/xq-table-plus copy` 两个历史备份目录，组件目录校准为 118 个（与 0.1.1 清单口径一致）
+> 本文件为唯一日志源。提交 `CHANGELOG.md` 时由 `pre-commit` 钩子自动同步到插件根目录 `uni_modules/xq-ui/changelog.md`（`npm run hooks:install` 安装钩子）；也可手动 `npm run changelog:sync`，`npm run changelog:check` 校验一致性（`npm test` 前置执行）。
 
 ## 0.1.1（2026-12-05）
 
@@ -32,10 +17,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `$clearPersisted` 先停止监听再删键，清除后不再被下一次变更写回
   - `collectState` 以 `$state` 的 key 为准采集，getter / action 不再混入快照
 - 新增 `types/pinia.d.ts` 模块扩充：`defineStore` 第三参 `persist` 与 `$persist` / `$clearPersisted` 获得完整类型提示，配置写错编辑器直接报错
+- **`XQ_VERSION` / `debugLog` 包根导出缺失修复**：两者在 `libs/config/config.ts` 已定义（文档与 `config` 字段速查均有引用），但 `libs/index.ts` 未转发，`import { XQ_VERSION, debugLog } from '@/uni_modules/xq-ui'` 实际报错。包根补齐命名导出，并附带导出 `XqConfig` / `XqDarkMode` / `XqDebugLevel` / `XqDebugMode` 配置类型
+- **暗黑模式 token 缺失修复**：32 个组件引用了 9 个主题未定义的 `--xq-*` 变量（`--xq-text-color-primary / -regular / -secondary / -placeholder / -disabled`、`--xq-border-color-light / -dark`、`--xq-color-danger`、`--xq-fill-color-light`），亮色下靠组件回退值侥幸正常，暗黑模式下回退值恒生效导致文字、边框、错误提示等颜色错误。主题亮/暗色 map 补齐这 9 个分层语义 token：亮色与组件回退值同源（亮色视觉零变化），暗色从现有暗色基线映射（`text-color-primary` → 主文字色、`-regular` → 正文色、`-secondary / -placeholder / -disabled` → 次级/占位/禁用梯度、`border-color-light` → 分隔线色、`border-color-dark` → 边框色、`color-danger` → 错误色、`fill-color-light` → 暗色表面色）。经 mixin 展开，默认亮/暗、预设主题、小程序运行期主题块、Web 强制块全作用域生效，且可被用户自定义主题覆盖
 
 ### 📝 文档
 
+- `docs/COMPONENTS.md` 常用变量速查表补齐 9 个分层语义 token
 - 组件清单口径统一为 118 个目录；版本号全库统一为 0.1.1（修复 `XQ_VERSION`、组件文档、演示页与插件包元数据混用 0.1.0 / 0.2.0 的冲突）
+- **更新日志自动同步**：根目录 `CHANGELOG.md` 与插件根目录 `uni_modules/xq-ui/changelog.md` 不再依赖手动执行同步命令
+  - 提交时自动同步：`pre-commit` 钩子在 `CHANGELOG.md` 进入暂存区时自动同步并把结果一并加入暂存区，两份日志永远在同一次提交内一致；`npm run hooks:install` 安装（`npm install` 经 `prepare` 自动执行）
+  - 测试前置校验：`npm test` 先执行 `changelog:check`，两份日志不一致时直接失败并列出待同步文件
+
+### 🧹 清理
+
+- 移除 `components/xq-table copy`、`components/xq-table-plus copy` 两个历史备份目录，组件目录校准为 118 个
 
 ### 🔗 相关链接
 
