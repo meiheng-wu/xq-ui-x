@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 > 本文件为唯一日志源，运行 `npm run changelog:sync` 可自动同步到插件根目录 `uni_modules/xq-ui/changelog.md`；CI 可用 `npm run changelog:check` 校验一致性。
 
+## 0.1.1（2026-12-05）
+
+### 🐛 修复
+
+- **Pinia 持久化插件三缺陷修复**（内置 pinia 3.0.4 下 `$subscribe` 仅在 `$patch` 时回调）：
+  - 落盘触发改深度 `watch(() => store.$state)`，直接赋值与嵌套属性变更均可靠落盘
+  - 恢复路径改为解析后经 `store.$patch` 写回，只回填当前 store 仍声明的字段，旧版本遗留 key 不再塞进 state
+  - `$clearPersisted` 先停止监听再删键，清除后不再被下一次变更写回
+  - `collectState` 以 `$state` 的 key 为准采集，getter / action 不再混入快照
+- 新增 `types/pinia.d.ts` 模块扩充：`defineStore` 第三参 `persist` 与 `$persist` / `$clearPersisted` 获得完整类型提示，配置写错编辑器直接报错
+
+### 📝 文档
+
+- 组件清单口径统一为 118 个目录；版本号全库统一为 0.1.1（修复 `XQ_VERSION`、组件文档、演示页与插件包元数据混用 0.1.0 / 0.2.0 的冲突）
+
+### 🔗 相关链接
+
+- 文档地址：[https://meiheng-wu.github.io/xq-ui-docs/#/guide/install](https://meiheng-wu.github.io/xq-ui-docs/#/guide/install)
+- 插件市场：[https://ext.dcloud.net.cn/plugin?id=31235](https://ext.dcloud.net.cn/plugin?id=31235)
+- 源码仓库：[https://github.com/meiheng-wu/xq-ui-x](https://github.com/meiheng-wu/xq-ui-x)
+
 ## 0.1.0（2026-12-04）
 
 首个发布版本：基于 uni-app x 蒸汽模式（TS + UVUE）的全自研组件库，零第三方依赖，支持多主题、暗黑模式与多语言。

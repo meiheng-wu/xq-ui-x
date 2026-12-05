@@ -23,9 +23,17 @@
 </template>
 
 <script setup lang="ts">
-	const version = '0.1.0'
+	const version = '0.1.1'
 
 	const releases = [
+		{
+			version: '0.1.1',
+			date: '2026-12',
+			notes: [
+				'Pinia 持久化插件修复：深度 watch 落盘 / 恢复 / 清除回写',
+				'118 个组件目录清单校准，版本号全库统一为 0.1.1',
+			],
+		},
 		{
 			version: '0.1.0',
 			date: '2026-11',

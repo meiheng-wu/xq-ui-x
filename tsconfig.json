@@ -17,8 +17,9 @@
 		"paths": {
 			"@/*": ["./*"],
 			// pinia 类型：HBuilderX 内置运行时（lib/dom2/pinia）只带 pinia.mjs、没有 .d.ts，
-			// 这里借用同目录下 uniapp-cli-vite/node_modules/pinia 的 2.x 类型声明做编辑器提示
-			// （persist 插件只用 $state / $patch / $id / pinia.use，2.x 与 3.x 签名一致）。
+			// 这里借用 uniapp-cli-vite/node_modules/pinia 的 2.x 类型声明做编辑器提示。
+			// 注意：它只覆盖「类型签名」，不代表运行时行为一致——实测内置 3.0.4 的
+			// $subscribe 只在 $patch 时触发（与 2.x 不同），运行时行为以单测为准，勿以此声明推断。
 			// 换机器时改成自己的 HBuilderX 安装目录；仅影响编辑器提示，不影响编译与单测。
 			"pinia": ["D:/dev/HBuilderX/plugins/uniapp-cli-vite/node_modules/pinia/dist/pinia.d.ts"]
 		}

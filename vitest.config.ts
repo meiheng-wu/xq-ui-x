@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
+import type { Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 /**
@@ -60,8 +61,7 @@ const ifdefStripper = {
  * 位置由编译器 resolvePiniaAlias 决定，是
  * `uni-cli-shared/lib/dom2/pinia`（本机 HBuilderX 5.x 为 3.0.4）；
  * 注意 NOT `uniapp-cli-vite/node_modules/pinia`（那是无关的 2.1.7 旧副本，
- * 会导致 $state 恒空、$subscribe 不触发等假故障）。pinia 内部 `from 'vue'`
- * 是裸导入，会正常解析到项目自己的 vue（满足 peer ^3.5.11），不存在双实例。
+ * 会导致 $state 恒空、$subscribe 不触发等假故障）。
  *
  * 安装目录不写死：依次尝试 HBX_HOME 环境变量与常见安装位置，
  * 换机器 / CI 上只需设置 HBX_HOME 即可，不必改配置文件。
@@ -93,8 +93,35 @@ if (!builtinPinia) {
   )
 }
 
+/**
+ * 让内置 pinia 与项目代码使用同一份 vue（单实例）。
+ *
+ * 真实构建里 uni-app x 由编译器统一注入 vue（App 端把 `vue` 整体映射为全局 `Vue`），
+ * pinia 与业务代码天然同源。单测没有这层注入：内置 pinia 位于 HBuilderX 目录，
+ * 它内部的 `import ... from 'vue'` 会向上解析到 HBuilderX 自带的 vue（3.4.21），
+ * 而项目代码用的是自己的 vue（3.5.x），形成两套响应式——
+ * 症状是 $state 与业务 ref 不是同一份数据、$subscribe 不回调。
+ *
+ * 做法：仅当「导入者是内置 pinia 文件」且「被导入的是 vue」时，
+ * 委托 vite 以项目内的真实文件为基准重新解析，拿到与项目代码完全相同的模块 id。
+ * 不自己拼路径：vue 包的各入口（index.mjs / esm-bundler）并不齐全，拼错会解析失败。
+ */
+const PROJECT_IMPORTER = resolve(process.cwd(), 'main.ts')
+
+const alignPiniaVue: Plugin = {
+  name: 'xq-align-builtin-pinia-vue',
+  enforce: 'pre',
+  async resolveId(source, importer) {
+    if (!builtinPinia || source !== 'vue' || !importer) return null
+    if (importer.replace(/\\/g, '/') !== builtinPinia.replace(/\\/g, '/')) return null
+    const resolved = await this.resolve('vue', PROJECT_IMPORTER, { skipSelf: true })
+    return resolved ? resolved.id : null
+  },
+}
+
 export default defineConfig({
   plugins: [
+    alignPiniaVue,
     ifdefStripper,
     vue({
       include: [/\.vue$/, /\.uvue$/],

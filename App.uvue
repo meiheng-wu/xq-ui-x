@@ -1,12 +1,34 @@
 <script setup lang="ts">
 	// 主题由 main.ts 的 app.use(xqUi, { theme }) 初始化，这里不再重复调用 initTheme
 
+	// #ifdef MP-WEIXIN
+	import { registerTabBarIcons, useTheme } from '@/uni_modules/xq-ui'
+	// #endif
+
 	// #ifdef APP-ANDROID || APP-HARMONY
 	let firstBackTime = 0
 	// #endif
 
 	onLaunch(() => {
 		console.log('App Launch')
+		// #ifdef MP-WEIXIN
+		// 原生 tabBar 图标随主题染色：小程序运行时读不到 pages.json，需在此注册清单。
+		// 传入当前主题色可立即完成首次染色（冷启动已持久化非默认主题时图标不会先错一阵）。
+		const vars = (useTheme().cssVars.value || {}) as Record<string, string>
+		registerTabBarIcons(
+			[
+				{ pagePath: 'pages/example/components', iconPath: 'static/tab/components.png', selectedIconPath: 'static/tab/components-active.png' },
+				{ pagePath: 'pages/example/js', iconPath: 'static/tab/tools.png', selectedIconPath: 'static/tab/tools-active.png' },
+				{ pagePath: 'pages/example/experienceMap', iconPath: 'static/tab/experience.png', selectedIconPath: 'static/tab/experience-active.png' },
+				{ pagePath: 'pages/example/template', iconPath: 'static/tab/template.png', selectedIconPath: 'static/tab/template-active.png' },
+				{ pagePath: 'pages/example/about', iconPath: 'static/tab/about.png', selectedIconPath: 'static/tab/about-active.png' },
+			],
+			{
+				primary: vars['--xq-color-primary'] || '#4080ff',
+				tips: vars['--xq-text-color-tips'] || '#909399',
+			},
+		)
+		// #endif
 	})
 
 	onAppShow(() => {

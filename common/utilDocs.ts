@@ -890,6 +890,16 @@ export const utilDocs: Record<string, UtilDoc> = {
 					return `已切换暗黑模式，当前 isDark = ${theme.isDark.value}`
 				},
 			},
+			{
+				title: '微信小程序 tabBar 图标随主题染色',
+				desc: '原生 tabBar 图标是烤色 PNG，CSS 换不了色。H5 自动 DOM 染色；小程序端需在 App.uvue 的 onLaunch 注册图标清单（运行时读不到 pages.json），之后主题 / 暗黑切换图标自动跟随（离屏 canvas 染色 + setTabBarItem 换图）',
+				code: `// App.uvue（#ifdef MP-WEIXIN）\nimport { registerTabBarIcons, useTheme } from '@/uni_modules/xq-ui'\nonLaunch(() => {\n  const vars = useTheme().cssVars.value\n  registerTabBarIcons([\n    { pagePath: 'pages/example/components', iconPath: 'static/tab/components.png', selectedIconPath: 'static/tab/components-active.png' },\n  ], {\n    primary: vars['--xq-color-primary'] || '#4080ff',\n    tips: vars['--xq-text-color-tips'] || '#909399',\n  })\n})`,
+				run: () => {
+					const theme = useTheme()
+					const vars = theme.cssVars.value as Record<string, string>
+					return `primary = ${vars['--xq-color-primary'] || '#4080ff'} / tips = ${vars['--xq-text-color-tips'] || '#909399'}，小程序端按这两个色染 tabBar 图标`
+				},
+			},
 		],
 	},
 	useCountDown: {

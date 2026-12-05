@@ -62,7 +62,7 @@ const router = useRouter()
 
 const feedback = ref(true)
 const debug = ref(false)
-const version = 'v0.1.0'
+const version = 'v0.1.1'
 
 const showThemeSheet = ref(false)
 const showDarkSheet = ref(false)

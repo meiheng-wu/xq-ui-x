@@ -64,7 +64,7 @@ const emit = defineEmits<{
 
 const { t } = useLang()
 
-const version = ref('v0.1.0')
+const version = ref('v0.1.1')
 
 const stack = computed(() => [
 	{ title: 'Vue 3.5+', desc: t('about.stackVue') },

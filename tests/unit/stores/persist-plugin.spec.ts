@@ -136,6 +136,14 @@ describe('persistPlugin 插件本体', () => {
 		expect(JSON.parse(storage.getItem(KEY) as string).count).toBe(11)
 	})
 
+	it('落盘是同步的：改完立刻读 storage 即有值，不依赖 nextTick（改完即退出也不丢）', () => {
+		const { storage } = bootstrap()
+		const s = defineSpecStore(storage)()
+		s.count = 21
+		// 没有 await：模拟 onUnload 里写完 token 后页面立即销毁
+		expect(JSON.parse(storage.getItem(KEY) as string).count).toBe(21)
+	})
+
 	it('回归：嵌套对象属性变更也能落盘', async () => {
 		const { storage } = bootstrap()
 		const useStore = defineStore(

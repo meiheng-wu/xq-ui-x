@@ -2721,6 +2721,49 @@ const docs: Record<string, ComponentDoc> = {
 			r('getCurrentIndex', '() => number', '', '当前打开的文件索引；单文件 preview 时为 -1'),
 		],
 	},
+	fileViewer: {
+		summary:
+			'文件查看器（xq-file-preview 的查看层）：全屏浮层内按文件类型分支渲染——图片画廊（swiper 多图切换 + 张数 + 圆点指示器 + 缩放）、PDF / Office（Web 用 iframe，App / 小程序落盘后 openDocument）、文本 / 代码（自动换行或横向滚动）、Markdown（库内解析器渲染）、CSV（表格），以及失败重试 / 下载兜底。通常由 xq-file-preview 内部调用，也可独立挂载，业务侧用 v-model:visible 控制。',
+		props: [
+			r('visible', 'boolean', 'false', '是否显示（v-model:visible 双向绑定）'),
+			r('file', 'XqFileItem | null', 'null', '待预览的文件项；url / data / base64 三来源至少一项'),
+			r('gallery', 'XqFileItem[]', '[]', '图片画廊：当前文件为图片时，同列表内全部图片项（左右滑切换）；空数组表示单图'),
+			r('galleryIndex', 'number', '-1', '当前文件在画廊中的下标'),
+			r('downloadable', 'boolean', 'true', '失败 / 不支持态是否展示下载入口'),
+			r('wrap', 'boolean', 'true', '文本是否自动换行（关闭则横向滚动，适合代码）'),
+			r('zIndex', 'number', '0', '层级；0 取全局 z-index 配置（fileViewer，默认 10078）'),
+			r('customClass', 'string', "''", '追加到根节点的类名'),
+		],
+		events: [
+			r('update:visible', '(value: boolean) => void', '', '显示状态变化（v-model:visible）'),
+			r('close', '() => void', '', '查看器关闭'),
+			r('error', '(payload: XqFileErrorPayload) => void', '', '加载 / 解析失败；payload 含 file、stage（resolve / download / parse / open）、message，界面同时展示重试与下载'),
+			r('download', '(file: XqFileItem) => void', '', '点击下载；Web 端组件已自动触发浏览器下载，其他端交由业务处理'),
+			r('galleryChange', '(index: number) => void', '', '画廊切换到第 index 张图片（宿主据此更新 galleryIndex）'),
+		],
+		slots: [
+			r('viewer-top', '—', '', '顶栏右侧扩展区（xq-file-preview 透传的业务操作按钮区）'),
+		],
+		expose: [
+			r('reload', '() => void', '', '重新加载当前文件（失败重试）'),
+			r('getBranch', '() => XqFileViewerBranch', '', '当前渲染分支：image / document / text / markdown / csv / sheet / fallback'),
+		],
+	},
+	mdInline: {
+		summary:
+			'Markdown 行内节点渲染器（xq-md-inline）：渲染 parseMarkdown / parseInline 产出的 MdInline 节点数组，支持图片、行内代码、链接与粗体 / 斜体 / 删除线嵌套（递归展开，强调样式下沉到叶子文本）。是 xq-file-preview Markdown 分支的内部零件，也可独立用于自定义 Markdown 渲染。',
+		props: [
+			r('nodes', 'MdInline[]', '[]', '行内节点列表（由 parseMarkdown / parseInline 产出）'),
+			r('isBlock', 'boolean', 'true', '是否作为块级容器渲染（独占一行）'),
+			r('emphasis', 'string', "''", '继承的强调样式（bold / italic / strike / link，空格分隔），递归下沉到叶子文本'),
+			r('dark', 'boolean', 'false', '深色背景场景（如全屏查看器）：文字 / 代码 / 链接改为深底配色'),
+		],
+		events: [
+			r('link', '(url: string) => void', '', '点击链接'),
+			r('image', '(url: string) => void', '', '点击图片'),
+		],
+		slots: [],
+	},
 	swiper: {
 		summary:
 			'轮播：基于原生 swiper 封装。list 支持图片对象与纯文本字符串；指示器形态（rect/dot/round/none）与数字胶囊（showNumber）两个独立属性任意组合，数字可单独出现，numberPos 独立定位、numberStyle 自定义样式、number 插槽完全接管；七个方位 + 外部渲染 + 插槽自定义；effect3d 立体效果、card 卡片模式、垂直方向、固定式左右箭头（可配图标/插槽）、固定/跟随标题；ref 暴露 setActiveItem/prev/next。',

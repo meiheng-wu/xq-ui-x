@@ -33,9 +33,11 @@ Xq UI X/                             # 仓库根（HBuilderX 工程，uni-app x 
 │   ├── types/                       # 全局类型与全量公共类型统一出口（XqTheme / XqOptions / Xq*Props 等）
 │   └── index.ts                     # 安装入口 xqUi
 ├── components/demo-*/               # 107 个演示组件（每个组件一个演示页四件套之一）
-├── pages/                           # 43 个主包页面 + componentsA/B/C 三个分包（94 页）
+├── pages/                           # 53 个主包页面 + componentsA/B/C 三个分包（94 页）
+├── stores/                          # 应用层状态管理：Pinia 装配 + 持久化插件 + 示例 store
 ├── common/docs.ts                   # 全量组件 API 文档记录（演示页 + 文档站共用的数据源）
-├── tests/                           # vitest 单测（72 文件 / 1238 例）
+├── common/http.interceptor.ts       # HTTP 公共配置与拦截器示例
+├── tests/                           # vitest 单测（72 文件 / 1239 例）
 ├── docs/                            # 项目文档（PLAN / COMPONENTS / CHANGELOG 等）
 ├── xq-ui-docs/                      # Vue 3 + Vite 文档站（独立 npm 项目，位于仓库根，见下方「文档站」）
 └── README.md
@@ -59,7 +61,34 @@ Xq UI X/                             # 仓库根（HBuilderX 工程，uni-app x 
 
 ### 运行示例应用
 
-用 HBuilderX 打开 `Xq UI X/` 目录，运行到浏览器、真机或模拟器即可。示例应用为三页签结构：**组件**（94 个组件演示页，A/B/C 三分包）、**工具**（工具函数 / Composable 用法页）、**设置**（主题切换 / 语言切换 / 暗黑模式）。
+用 HBuilderX 打开 `Xq UI X/` 目录，运行到浏览器、真机或模拟器即可。示例应用为三页签结构：**组件**（94 个组件演示页，A/B/C 三分包）、**工具**（工具函数 / Composable 用法页，以及「状态与请求」分组下的 Pinia Store、HTTP Request 示例）、**设置**（主题切换 / 语言切换 / 暗黑模式）。
+
+### 状态管理（Pinia）
+
+uni-app x 内置 Pinia，项目**无需 npm 安装**：`import ... from 'pinia'` 由 HBuilderX 编译器自动指向内置运行时（本机为 3.0.4）。一旦项目自行安装 pinia，编译器会优先使用项目依赖。
+
+```ts
+// main.ts
+import pinia from './stores'
+app.use(pinia)
+```
+
+```ts
+// stores/user.ts —— setup store 写法，第三个参数开启持久化
+export const useUserStore = defineStore('user', () => {
+  const token = ref('')
+  return { token }
+}, {
+  persist: { pick: ['token'] },   // 定向持久化；persist: true 为全量
+})
+```
+
+持久化配置风格对齐 `pinia-plugin-persistedstate`（`pick` / `key` / `storage` 等），storage 走 `uni.setStorageSync`，App / H5 / 小程序行为一致。页面中解构 state / getter 请使用 `storeToRefs`。
+
+注意事项：
+
+- **HBuilderX 安装路径**：`tsconfig.json` 与 `vitest.config.ts` 中的 HBuilderX 路径需与本机一致，换机器时修改（或设置环境变量 `HBX_HOME`）。这两处只影响编辑器提示与单测，不影响 HBuilderX 编译。
+- **变更监听不用 `$subscribe`**：实测内置 Pinia 3.0.4 下 `$subscribe` 只在 `$patch` 时触发，直接赋值与嵌套属性变更不回调，持久化插件改用深度 `watch` 并以 `flush: 'sync'` 同步落盘。
 
 Web 产物已编译到 `Xq UI X/unpackage/dist/build/web`，可用静态服务器预览：
 

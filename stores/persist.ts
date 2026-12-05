@@ -204,12 +204,14 @@ export function persistPlugin(context: PiniaPluginContext): void {
 	// 后续变化写入 storage。
 	// 不用 store.$subscribe：内置 pinia 3.0.4 下它只在 $patch 时触发，直接赋值
 	// （store.count = 1）与嵌套属性变更都不会回调。改用深度 watch $state，已实测可靠。
+	// flush: 'sync' 让每次变更立即落盘：默认的异步批量在「改完即退出」
+	// （如 onUnload 里写 token 后马上关闭页面）时可能丢掉最后一次变更。
 	const stop = watch(
 		() => store.$state,
 		() => {
 			persistState()
 		},
-		{ deep: true }
+		{ deep: true, flush: 'sync' }
 	)
 
 	// 暴露给调用方：手动保存 / 清除。
