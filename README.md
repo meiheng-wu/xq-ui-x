@@ -4,8 +4,11 @@
 
 基于 uni-app x **蒸汽模式** 的 TS 组件库，全部自研、零第三方依赖，支持多主题 / 暗黑模式 / 国际化。
 
-- **115 个组件**（另有 `xq-table copy` / `xq-table-plus copy` 两个手动备份目录，不入库、永不修改）
-- **1095 个单元测试**（62 个测试文件，`vitest run` 全量通过）
+- 📖 文档地址：[https://meiheng-wu.github.io/xq-ui-docs/#/guide/install](https://meiheng-wu.github.io/xq-ui-docs/#/guide/install)
+- 🛒 插件市场：[https://ext.dcloud.net.cn/plugin?id=31235](https://ext.dcloud.net.cn/plugin?id=31235)
+- 💾 源码仓库：[https://github.com/meiheng-wu/xq-ui-x](https://github.com/meiheng-wu/xq-ui-x)
+- **118 个组件**
+- **1238 个单元测试**（72 个测试文件，`vitest run` 全量通过）
 - **多端编译通过**：Android / iOS / 鸿蒙（蒸汽模式 · 字节码），Web / 微信 / 支付宝等小程序（VDOM）
 - 组件库本体位于 `Xq UI X/uni_modules/xq-ui/`，符合 easycom 规范，可独立上架 DCloud 插件市场
 
@@ -23,16 +26,16 @@
 ```
 Xq UI X/                             # 仓库根（HBuilderX 工程，uni-app x 蒸汽模式）
 ├── uni_modules/xq-ui/               # 组件库本体（可独立发布插件市场；含嵌套 .git 独立历史）
-│   ├── components/                  # 115 个组件目录（xq-<name>/xq-<name>.uvue + types.ts）
+│   ├── components/                  # 118 个组件目录（xq-<name>/xq-<name>.uvue + types.ts）
 │   ├── libs/                        # config / css / function / hooks / icon / request / store / util
 │   ├── locale/                      # 内置文案（zh-CN / en-US）
 │   ├── theme/                       # SCSS 主题变量与入口
 │   ├── types/                       # 全局类型与全量公共类型统一出口（XqTheme / XqOptions / Xq*Props 等）
 │   └── index.ts                     # 安装入口 xqUi
-├── components/demo-*/               # 105 个演示组件（每个组件一个演示页四件套之一）
-├── pages/                           # 51 个主包页面 + componentsA/B/C 三个分包（92 页）
+├── components/demo-*/               # 107 个演示组件（每个组件一个演示页四件套之一）
+├── pages/                           # 43 个主包页面 + componentsA/B/C 三个分包（94 页）
 ├── common/docs.ts                   # 全量组件 API 文档记录（演示页 + 文档站共用的数据源）
-├── tests/                           # vitest 单测（62 文件 / 1095 例）
+├── tests/                           # vitest 单测（72 文件 / 1238 例）
 ├── docs/                            # 项目文档（PLAN / COMPONENTS / CHANGELOG 等）
 ├── xq-ui-docs/                      # Vue 3 + Vite 文档站（独立 npm 项目，位于仓库根，见下方「文档站」）
 └── README.md
@@ -56,7 +59,7 @@ Xq UI X/                             # 仓库根（HBuilderX 工程，uni-app x 
 
 ### 运行示例应用
 
-用 HBuilderX 打开 `Xq UI X/` 目录，运行到浏览器、真机或模拟器即可。示例应用为三页签结构：**组件**（92 个组件演示页，A/B/C 三分包）、**工具**（工具函数 / Composable 用法页）、**设置**（主题切换 / 语言切换 / 暗黑模式）。
+用 HBuilderX 打开 `Xq UI X/` 目录，运行到浏览器、真机或模拟器即可。示例应用为三页签结构：**组件**（94 个组件演示页，A/B/C 三分包）、**工具**（工具函数 / Composable 用法页）、**设置**（主题切换 / 语言切换 / 暗黑模式）。
 
 Web 产物已编译到 `Xq UI X/unpackage/dist/build/web`，可用静态服务器预览：
 
@@ -84,7 +87,7 @@ npx --yes serve -l 5173 .
 ```bash
 cd "Xq UI X"
 npm install
-npx vitest run          # 全量：1095/1095（62 文件）
+npx vitest run          # 全量：1238/1238（72 文件）
 npx vitest              # watch 模式
 ```
 
@@ -155,7 +158,7 @@ export function createApp() {
 
 ## 文档站（xq-ui-docs）
 
-Vue 3 + Vite 文档站，位于仓库根 `xq-ui-docs/`（独立 npm 项目）。组件演示代码由 `scripts/gen-examples.mjs` 从示例工程源码自动提取生成（`src/data/examples.json`），组件 API 表格读取 `common/docs.ts`（单一数据源）。
+Vue 3 + Vite 文档站，位于仓库根 `xq-ui-docs/`（独立 npm 项目）。线上地址：[https://meiheng-wu.github.io/xq-ui-docs/](https://meiheng-wu.github.io/xq-ui-docs/)。组件演示代码由 `scripts/gen-examples.mjs` 从示例工程源码自动提取生成（`src/data/examples.json`），组件 API 表格读取 `common/docs.ts`（单一数据源）。
 
 ```bash
 cd xq-ui-docs

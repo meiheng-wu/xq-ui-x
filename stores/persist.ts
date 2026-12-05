@@ -17,7 +17,7 @@
  * App / H5 / 微信小程序行为一致。数据保存在各自端的 storage 中，不跨端同步。
  */
 import type { PiniaPluginContext } from 'pinia'
-import { deepMerge } from '../uni_modules/xq-ui/libs/function/deepMerge'
+import { watch } from 'vue'
 
 /** 存储键前缀，避免与页面自身 storage 冲突 */
 const PREFIX = 'xq-pinia:'
@@ -98,6 +98,25 @@ export function setValueByPath(obj: Record<string, unknown>, path: string, value
 }
 
 /**
+ * 从 store 实例采集「真正的 state」（纯函数，可单测）。
+ *
+ * 以 store.$state 的 key 为准：它只含 state，天然不含 getter 与 action。
+ * 不能用 storeToRefs + isReadonly 来区分——实测内置 pinia 3.0.4 下
+ * storeToRefs 返回的 getter ref 不带只读标记，isReadonly 恒为 false。
+ * 按快照拷贝一份，避免把响应式代理写进 storage。
+ */
+export function collectState(store: { $state?: Record<string, unknown> }): Record<string, unknown> {
+	const result: Record<string, unknown> = {}
+	const state = store.$state
+	if (!state) return result
+	Object.keys(state).forEach((key) => {
+		const value = state[key]
+		if (value !== undefined) result[key] = value
+	})
+	return result
+}
+
+/**
  * 生成要持久化的 state 快照字符串（纯函数，可单测）。
  * 指定 pick 时按点号路径抽取；未指定时持久化全部非 undefined 字段。
  */
@@ -124,60 +143,80 @@ export function createPersistedState(
 	return (options.serialize ?? JSON.stringify)(snapshot)
 }
 
-/** 将 storage 中的旧快照合并回 store（纯函数，可单测） */
-export function hydrateStore(
-	store: Record<string, unknown>,
+/**
+ * 解析 storage 中的旧快照，返回可直接交给 store.$patch 的对象（纯函数，可单测）。
+ * 非法 JSON / 数组 / null 返回 null，调用方跳过恢复。
+ * 恢复必须走 $patch：它对 setup store 与 options store 都可靠，且不会绕过响应式。
+ */
+export function parsePersistedState(
 	raw: string,
 	options: PersistOptions = {}
-): void {
-	if (!raw) return
+): Record<string, unknown> | null {
+	if (!raw) return null
 	let parsed: unknown
 	try {
 		parsed = (options.deserialize ?? JSON.parse)(raw)
 	} catch (e) {
 		if (options.debug) console.error('[xq-pinia] persisted state parse failed:', e)
-		return
+		return null
 	}
-	if (parsed == null || typeof parsed !== 'object' || Array.isArray(parsed)) return
-	deepMerge(store, parsed as Record<string, unknown>)
+	if (parsed == null || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+	return parsed as Record<string, unknown>
 }
 
 /** Pinia 插件本体：给声明了 persist 的 store 注入持久化与恢复能力 */
 export function persistPlugin(context: PiniaPluginContext): void {
 	const { store, options } = context
-	const persistConfig = (options as { persist?: boolean | PersistOptions }).persist
+	const persistConfig = options.persist
 	// 未声明 persist 配置的 store 不做任何事
 	if (!persistConfig) return
 
 	const normalized: PersistOptions = persistConfig === true ? {} : persistConfig
 	const storage = normalized.storage ?? uniStorage
-	const deserialize = normalized.deserialize ?? JSON.parse
 	const debug = normalized.debug ?? false
 	const storageKey = PREFIX + (normalized.key ?? store.$id)
 
+	// 落盘：以 store.$state 的 key 为准采集真正的 state
 	const persistState = () => {
 		try {
-			const snapshot = createPersistedState(store.$state as Record<string, unknown>, normalized)
+			const snapshot = createPersistedState(collectState(store), normalized)
 			storage.setItem(storageKey, snapshot)
 		} catch (e) {
 			if (debug) console.error('[xq-pinia] persist failed:', e)
 		}
 	}
 
-	// 启动时恢复一次
+	// 启动时恢复一次：用 $patch 写回，对 setup / options store 都可靠且不绕过响应式
 	const raw = storage.getItem(storageKey)
 	if (raw) {
-		hydrateStore(store as unknown as Record<string, unknown>, raw, { ...normalized, deserialize })
+		const restored = parsePersistedState(raw, normalized)
+		if (restored) {
+			// 只恢复当前 store 仍然声明的字段，避免旧版本遗留的 key 被 $patch 塞进 state
+			const currentKeys = Object.keys(collectState(store))
+			const patch: Record<string, unknown> = {}
+			currentKeys.forEach((k) => {
+				if (k in restored) patch[k] = restored[k]
+			})
+			if (Object.keys(patch).length > 0) store.$patch(patch as never)
+		}
 	}
 
-	// 后续变化写入 storage
-	store.$subscribe(() => {
-		persistState()
-	})
+	// 后续变化写入 storage。
+	// 不用 store.$subscribe：内置 pinia 3.0.4 下它只在 $patch 时触发，直接赋值
+	// （store.count = 1）与嵌套属性变更都不会回调。改用深度 watch $state，已实测可靠。
+	const stop = watch(
+		() => store.$state,
+		() => {
+			persistState()
+		},
+		{ deep: true }
+	)
 
-	// 暴露给调用方：手动保存 / 清除
-	;(store as unknown as Record<string, unknown>).$persist = persistState
-	;(store as unknown as Record<string, unknown>).$clearPersisted = () => {
+	// 暴露给调用方：手动保存 / 清除。
+	// 清除必须先停止监听再删键，否则下一次 state 变化会立刻把数据重新写回 storage
+	store.$persist = persistState
+	store.$clearPersisted = () => {
+		stop()
 		storage.removeItem(storageKey)
 	}
 }

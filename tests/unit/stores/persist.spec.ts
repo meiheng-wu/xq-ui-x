@@ -1,13 +1,15 @@
 import { describe, it, expect } from 'vitest'
+import { createPinia, setActivePinia, defineStore } from 'pinia'
+import { ref, computed } from 'vue'
 import {
 	pickValue,
 	setValueByPath,
 	createPersistedState,
-	hydrateStore,
+	parsePersistedState,
+	collectState,
 	uniStorage,
 	type PersistOptions,
 } from '../../../stores/persist'
-import { deepMerge } from '../../../uni_modules/xq-ui/libs/function/deepMerge'
 
 describe('pickValue', () => {
 	it('取一级字段', () => {
@@ -86,33 +88,43 @@ describe('createPersistedState', () => {
 	})
 })
 
-describe('hydrateStore', () => {
-	it('把快照合并回 store', () => {
-		const store: Record<string, unknown> = { token: '', profile: { name: '' } }
-		hydrateStore(store, JSON.stringify({ token: 't', profile: { name: 'xq' } }))
-		expect(store.token).toBe('t')
-		expect(store.profile).toEqual({ name: 'xq' })
+describe('parsePersistedState', () => {
+	it('解析合法快照为可 patch 对象', () => {
+		const parsed = parsePersistedState(JSON.stringify({ token: 't', profile: { name: 'xq' } }))
+		expect(parsed).toEqual({ token: 't', profile: { name: 'xq' } })
 	})
 
-	it('空字符串 / 非法 JSON 静默跳过', () => {
-		const store: Record<string, unknown> = { token: 'keep' }
-		hydrateStore(store, '')
-		hydrateStore(store, '{invalid')
-		expect(store.token).toBe('keep')
+	it('空字符串 / 非法 JSON 返回 null', () => {
+		expect(parsePersistedState('')).toBeNull()
+		expect(parsePersistedState('{invalid')).toBeNull()
 	})
 
-	it('数组 / null 快照不合并', () => {
-		const store: Record<string, unknown> = { token: 'keep' }
-		hydrateStore(store, '[1,2]')
-		hydrateStore(store, 'null')
-		expect(store.token).toBe('keep')
+	it('数组 / null / 原始值快照返回 null', () => {
+		expect(parsePersistedState('[1,2]')).toBeNull()
+		expect(parsePersistedState('null')).toBeNull()
+		expect(parsePersistedState('42')).toBeNull()
 	})
 
-	it('合并不丢 store 既有字段', () => {
-		const store: Record<string, unknown> = { token: 'old', draft: 'mine' }
-		hydrateStore(store, JSON.stringify({ token: 'new' }))
-		expect(store.token).toBe('new')
-		expect(store.draft).toBe('mine')
+	it('支持自定义 deserialize', () => {
+		const parsed = parsePersistedState('a=1', { deserialize: () => ({ a: '1' }) })
+		expect(parsed).toEqual({ a: '1' })
+	})
+})
+
+describe('collectState（回归：setup store 的 $state 为空时仍能采集，且排除 getter / action）', () => {
+	it('只采集可写的 state，排除只读 getter 与 action', () => {
+		setActivePinia(createPinia())
+		const useStore = defineStore('collect-spec', () => {
+			const count = ref(0)
+			const name = ref('x')
+			const double = computed((): number => count.value * 2)
+			const inc = (): void => {
+				count.value++
+			}
+			return { count, name, double, inc }
+		})
+		const s = useStore()
+		expect(collectState(s)).toEqual({ count: 0, name: 'x' })
 	})
 })
 
@@ -132,11 +144,5 @@ describe('插件 normalize 行为（经 createPersistedState 组合验证）', (
 		const state = { a: 1, b: 2 }
 		const opts: PersistOptions = { paths: ['a'] }
 		expect(createPersistedState(state, opts)).toBe(createPersistedState(state, { pick: ['a'] }))
-	})
-
-	it('deepMerge 是 hydrate 的合并实现', () => {
-		const target = { a: { x: 1, y: 2 } }
-		deepMerge(target, { a: { y: 9 } })
-		expect(target).toEqual({ a: { x: 1, y: 9 } })
 	})
 })

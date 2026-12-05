@@ -11,14 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 首个发布版本：基于 uni-app x 蒸汽模式（TS + UVUE）的全自研组件库，零第三方依赖，支持多主题、暗黑模式与多语言。
 
+### 🔗 相关链接
+
+- 文档地址：[https://meiheng-wu.github.io/xq-ui-docs/#/guide/install](https://meiheng-wu.github.io/xq-ui-docs/#/guide/install)
+- 插件市场：[https://ext.dcloud.net.cn/plugin?id=31235](https://ext.dcloud.net.cn/plugin?id=31235)
+- 源码仓库：[https://github.com/meiheng-wu/xq-ui-x](https://github.com/meiheng-wu/xq-ui-x)
+
 ### ✨ 组件
 
-115 个组件目录全部完成，按 7 个分类提供，每个组件均有独立演示页与内联 API 表（`<demo-api>`）：
+118 个组件目录全部完成，按 7 个分类提供，每个组件均有独立演示页与内联 API 表（`<demo-api>`）：
 
 - **基础（13）**：`xq-button`、`xq-button-group`、`xq-icon`、`xq-tag`、`xq-divider`、`xq-text`、`xq-link`、`xq-image`、`xq-lazy-load`、`xq-badge`、`xq-avatar`、`xq-avatar-group`、`xq-avatar-cropper`
 - **布局（11）**：`xq-row`、`xq-col`、`xq-cell`、`xq-cell-group`、`xq-card`、`xq-grid`、`xq-gap`、`xq-section`、`xq-sticky`、`xq-status-bar`、`xq-safe-bottom`
 - **导航（14）**：`xq-navbar`、`xq-tabbar`、`xq-tabs`、`xq-subsection`、`xq-index-list`、`xq-index-item`、`xq-dropdown` / `xq-dropdown-menu` / `xq-dropdown-item`、`xq-tooltip`、`xq-pagination`、`xq-back-top`、`xq-fab`、`xq-root-portal`
-- **表单（28）**：`xq-input`、`xq-input-otp`、`xq-textarea`、`xq-search`、`xq-number-box`、`xq-switch`、`xq-checkbox` / `xq-checkbox-group`、`xq-radio` / `xq-radio-group`、`xq-slider`、`xq-picker`、`xq-time-picker`、`xq-time-select`、`xq-select`、`xq-tree-select`、`xq-calendar`、`xq-date-picker`、`xq-date-picker-pane`、`xq-keyboard`、`xq-upload`、`xq-verification-code`、`xq-color-picker`、`xq-color-picker-panel`、`xq-form` / `xq-form-item`、`xq-transfer`、`xq-rate`
+- **表单（30）**：`xq-input`、`xq-input-otp`、`xq-textarea`、`xq-search`、`xq-number-box`、`xq-switch`、`xq-checkbox` / `xq-checkbox-group`、`xq-radio` / `xq-radio-group`、`xq-slider`、`xq-picker`、`xq-time-picker`、`xq-time-select`、`xq-select`、`xq-tree-select`、`xq-calendar`、`xq-date-picker`、`xq-date-picker-pane`、`xq-keyboard`、`xq-upload`、`xq-verification-code`、`xq-color-picker`、`xq-color-picker-panel`、`xq-form` / `xq-form-item` / `xq-form-control` / `xq-form-render`、`xq-transfer`、`xq-rate`
 - **反馈（28）**：`xq-toast`、`xq-modal`、`xq-popconfirm`、`xq-action-sheet`、`xq-popup`、`xq-tour` / `xq-tour-overlay` / `xq-tour-step`、`xq-mask`、`xq-loading`、`xq-loading-popup`、`xq-skeleton`、`xq-progress`、`xq-circle-progress`、`xq-notice-bar`、`xq-steps` / `xq-step`、`xq-time-line` / `xq-time-line-item`、`xq-empty`、`xq-no-network`、`xq-alert-tips`、`xq-top-tips`、`xq-transition`、`xq-read-more`、`xq-count-down`、`xq-count-to`、`xq-statistic`
 - **数据展示（18）**：`xq-table` / `xq-table-column` / `xq-tr` / `xq-th` / `xq-td`、`xq-table-plus`、`xq-tree-table`、`xq-tree`、`xq-waterfall`、`xq-collapse` / `xq-collapse-item`、`xq-descriptions` / `xq-descriptions-item`、`xq-qrcode`、`xq-watermark`、`xq-md-inline`、`xq-file-preview` / `xq-file-viewer`
 - **特殊（4）**：`xq-swiper`、`xq-full-screen`、`xq-config-provider`、`xq-signature`
@@ -50,7 +56,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 全量 TypeScript + uni-app x 蒸汽模式，`"uni-app-x": { "vapor": true }`，要求 HBuilderX ≥ 5.25
 - 组件按 easycom 规范自动注册，入口命名导入 `import { xqUi } from '@/uni_modules/xq-ui'`
 - 演示工程三页签结构（组件 / 工具 / 设置），每个组件独立 `demo-` 示例组件与详情页
-- Vitest 单测覆盖（323+ 用例），全量回归通过
+- Vitest 单测覆盖（1238 用例 / 72 文件），全量回归通过
+- Pinia 持久化插件补齐类型：`defineStore` 第三参 `persist` 与 `$persist` / `$clearPersisted` 由 `types/pinia.d.ts` 模块扩充提供，配置写错编辑器直接报错
+- 单测直接复用 HBuilderX 内置 pinia（`uni-cli-shared/lib/dom2/pinia`），测的就是三端实际运行的实现；安装目录经 `HBX_HOME` 环境变量或常见路径探测，换机器无需改配置
+
+### 🐛 修复
+
+- **持久化漏存**：内置 pinia 3.0.4 下 `$subscribe` 仅在 `$patch` 时回调，直接赋值（`store.count = 1`）与嵌套属性变更都不落盘。改为深度 `watch(() => store.$state)`，覆盖全部变更路径
+- **恢复不可靠**：原 `deepMerge` 直接写 `$state` 代理，setup store 下可能拿不到响应式更新。改为解析后经 `store.$patch` 写回，且只回填当前 store 仍声明的字段，旧版本遗留的 key 不会被塞进 state
+- **清除后被写回**：`$clearPersisted` 先 `removeItem` 但监听仍在，下一次 state 变化立刻把数据写回。改为先停止监听再删键
+- **`collectState` 误采 getter / action**：`storeToRefs` 返回的 getter ref 在 3.0.4 下不带只读标记（`isReadonly` 恒 false），改为以 `$state` 的 key 为准采集
 
 ### ⚠️ 已知限制
 

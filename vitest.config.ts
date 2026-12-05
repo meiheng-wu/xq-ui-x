@@ -1,4 +1,6 @@
 import { defineConfig } from 'vitest/config'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import vue from '@vitejs/plugin-vue'
 
 /**
@@ -51,6 +53,46 @@ const ifdefStripper = {
   },
 }
 
+/**
+ * uni-app x 内置 pinia：项目不 npm 安装，由 HBuilderX 编译器指向内置运行时。
+ * 单测用别名复用同一份实现，保证测的就是三端实际跑的代码。
+ *
+ * 位置由编译器 resolvePiniaAlias 决定，是
+ * `uni-cli-shared/lib/dom2/pinia`（本机 HBuilderX 5.x 为 3.0.4）；
+ * 注意 NOT `uniapp-cli-vite/node_modules/pinia`（那是无关的 2.1.7 旧副本，
+ * 会导致 $state 恒空、$subscribe 不触发等假故障）。pinia 内部 `from 'vue'`
+ * 是裸导入，会正常解析到项目自己的 vue（满足 peer ^3.5.11），不存在双实例。
+ *
+ * 安装目录不写死：依次尝试 HBX_HOME 环境变量与常见安装位置，
+ * 换机器 / CI 上只需设置 HBX_HOME 即可，不必改配置文件。
+ */
+const HBX_PINIA_RELATIVE =
+  'plugins/uniapp-cli-vite/node_modules/@dcloudio/uni-cli-shared/lib/dom2/pinia/dist/pinia.mjs'
+
+const HBX_HOME_CANDIDATES = [
+  process.env.HBX_HOME,
+  'D:/dev/HBuilderX',
+  'C:/Program Files/HBuilderX',
+  'C:/Program Files (x86)/HBuilderX',
+  'D:/HBuilderX',
+].filter((root): root is string => typeof root === 'string' && root.length > 0)
+
+function resolveBuiltinPinia(): string | null {
+  for (const root of HBX_HOME_CANDIDATES) {
+    const entry = resolve(root, HBX_PINIA_RELATIVE)
+    if (existsSync(entry)) return entry
+  }
+  return null
+}
+
+const builtinPinia = resolveBuiltinPinia()
+if (!builtinPinia) {
+  console.warn(
+    '[vitest] 未找到 HBuilderX 内置 pinia，将回退到项目依赖。' +
+      '若项目未安装 pinia，请设置环境变量 HBX_HOME 指向 HBuilderX 安装目录。'
+  )
+}
+
 export default defineConfig({
   plugins: [
     ifdefStripper,
@@ -59,7 +101,10 @@ export default defineConfig({
       template: { compilerOptions: { isCustomElement: (tag: string) => UNI_TAGS.test(tag) } },
     }),
   ],
-  resolve: { extensions: ['.uvue', '.vue', '.ts', '.js', '.json', '.mjs'] },
+  resolve: {
+    extensions: ['.uvue', '.vue', '.ts', '.js', '.json', '.mjs'],
+    alias: builtinPinia ? { pinia: builtinPinia } : {},
+  },
   test: {
     environment: 'jsdom',
     globals: true,

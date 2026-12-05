@@ -8,8 +8,11 @@
  * app.use(pinia)
  * ```
  *
- * 说明：uni-app x 内置 pinia 3.0.4，项目未安装 pinia 依赖时
- * `import { createPinia } from 'pinia'` 由编译器自动指向内置运行时。
+ * 说明：uni-app x 内置 pinia，项目无需 npm 安装；
+ * `import { createPinia } from 'pinia'` 由 HBuilderX 编译器自动指向内置运行时
+ * （`@dcloudio/uni-cli-shared/lib/dom2/pinia`，本机 HBuilderX 5.x 为 3.0.4；
+ * 一旦项目自己 npm 安装 pinia，编译器会优先用项目依赖）。
+ * persistPlugin 只用 pinia.use / $state / $patch / $id 等稳定 API，2.x 与 3.x 通用。
  */
 import { createPinia } from 'pinia'
 import { persistPlugin } from './persist'
