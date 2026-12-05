@@ -735,24 +735,37 @@ const namedSlotNames = computed<string[]>(() => {
 })
 
 /**
- * 不支持动态插槽名的端（App / 微信以外的小程序；微信小程序仅 tree 模式）：
- * dynamicSlot 开启且有列写了字符串 slot 时告警一次，
- * 这些列的内容回落到静态 #cell（按 column.prop 分支），不会空白。
- * 微信小程序 plain 模式运行时支持动态插槽出口（<slot :name>），不告警；
- * tree 模式因透传模板（动态插槽名语法）触发 mp 编译器崩溃被剔除，按不支持处理。
+ * 动态插槽回落告警：列 slot 写了字符串但当前端/模式不按名分发时提示一次（内容回落静态 #cell，不会空白）。
+ * 平台矩阵（详见模板透传块注释）：
+ *   - Web：全部模式支持；
+ *   - 微信小程序：plain 模式运行时出口（<slot :name>）可用；tree 模式透传模板（动态插槽名语法）触发 mp
+ *     编译器崩溃被剔除，按不支持处理；
+ *   - App / 微信以外的小程序：全部模式不支持。
  */
-// #ifndef WEB
+const warnDynamicSlotFallback = (): void => {
+	const named = visibleColumns.value.filter((col) => typeof col.slot === 'string' && slotNameOf(col) !== '')
+	if (named.length === 0) return
+	console.warn(`[xq-table-plus] 当前端不支持动态插槽名（tree 模式仅 Web），dynamicSlot 已回落到 #cell：${named.map((col) => propOf(col)).join(', ')}`)
+}
+
+// #ifndef WEB || MP-WEIXIN
+/* App / 微信以外的小程序：全模式回落告警 */
 watch(
 	() => [props.dynamicSlot, props.columns.map((col) => col.slot)] as const,
 	() => {
 		if (!props.dynamicSlot) return
-		// #ifdef MP-WEIXIN
-		// plain 模式动态插槽出口可用，仅 tree 模式回落
-		if (!props.tree) return
-		// #endif
-		const named = visibleColumns.value.filter((col) => typeof col.slot === 'string' && slotNameOf(col) !== '')
-		if (named.length === 0) return
-		console.warn(`[xq-table-plus] 当前端不支持动态插槽名（tree 模式仅 Web），dynamicSlot 已回落到 #cell：${named.map((col) => propOf(col)).join(', ')}`)
+		warnDynamicSlotFallback()
+	},
+	{ immediate: true },
+)
+// #endif
+// #ifdef MP-WEIXIN
+/* 微信小程序：仅 tree 模式回落告警（plain 模式动态插槽出口可用，不告警） */
+watch(
+	() => [props.dynamicSlot, props.columns.map((col) => col.slot)] as const,
+	() => {
+		if (!props.dynamicSlot || !props.tree) return
+		warnDynamicSlotFallback()
 	},
 	{ immediate: true },
 )
