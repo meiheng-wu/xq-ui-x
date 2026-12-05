@@ -58,6 +58,17 @@ $xq-light: (
 
 	'background': #ffffff,
 	'surface': #f7f8fa,
+
+	/* 分层语义 token：组件按细分语义引用，亮色值与组件回退值同源 */
+	'text-color-primary': #303133,
+	'text-color-regular': #606266,
+	'text-color-secondary': #909399,
+	'text-color-placeholder': #a8abb2,
+	'text-color-disabled': #c0c4cc,
+	'border-color-light': #ebeef5,
+	'border-color-dark': #c0c4cc,
+	'color-danger': #f56c6c,
+	'fill-color-light': #f5f7fa,
 );
 
 /* ============ 暗色 ============ */
@@ -109,6 +120,17 @@ $xq-dark: (
 
 	'background': #0f1115,
 	'surface': #1c2233,
+
+	/* 分层语义 token：全部从上方暗色基础 token 映射，与亮色 key 一一对应 */
+	'text-color-primary': #f5f6f7,
+	'text-color-regular': #c5c9d1,
+	'text-color-secondary': #8a919f,
+	'text-color-placeholder': #5c6370,
+	'text-color-disabled': #5c6370,
+	'border-color-light': #2f343c,
+	'border-color-dark': #3a4251,
+	'color-danger': #ff6b6b,
+	'fill-color-light': #1c2233,
 );
 
 /* ============ 尺寸类 token（与主题无关） ============ */

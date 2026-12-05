@@ -224,7 +224,13 @@ const keyDir = (k) => kebab(k)
 
 /** README 已手写详写的组件（### xq-xxx 章节标题解析） */
 function writtenDirs() {
-	const readme = fs.readFileSync(README, 'utf8')
+	let readme = fs.readFileSync(README, 'utf8')
+	// 先剥离「自动生成」整块，只统计手写章节，避免重跑时把上一轮生成误判为手写
+	const gStart = readme.indexOf('## 组件 API 速查（自动生成）')
+	if (gStart >= 0) {
+		const gEnd = readme.indexOf('## 主题变量')
+		if (gEnd > gStart) readme = readme.slice(0, gStart) + readme.slice(gEnd)
+	}
 	const dirs = new Set()
 	for (const m of readme.matchAll(/^### (xq-[a-z0-9-]+)/gm)) {
 		dirs.add(m[1].slice(3))

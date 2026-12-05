@@ -198,6 +198,8 @@ export { isDebugMode } from './config/config'
 export { setConfig, type XqConfig, type XqSize } from './config/config'
 export { zIndexBaseRef, setZIndexBase, zIndexFor } from './config/zIndex'
 export { BASE_THEME_NAME, lightPalette, darkPalette, defaultThemes } from './config/theme-tokens'
+export { XQ_VERSION, debugLog } from './config/config'
+export type { XqConfig, XqDebugLevel, XqDebugMode, XqDarkMode } from './config/config'
 
 /** `$xq` 全局对象（挂到 `uni.$xq`，对齐 `uni.$u`） */
 export const $xq = {

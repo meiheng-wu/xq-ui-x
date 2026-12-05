@@ -305,10 +305,10 @@ app.use(xqUi, { locale: { locales: [jaJP], defaultLocale: 'ja-JP' } })
 
 | 分组 | 变量 |
 |---|---|
-| 类型色 | `--xq-color-primary / -success / -warning / -error / -info`，各带 `-dark`、`-disabled`、`-light` 派生 |
-| 文字 | `--xq-text-color`（标题）、`--xq-text-color-content`（正文）、`--xq-text-color-tips`（提示）、`--xq-text-color-light`（占位）、`--xq-text-color-inverse`（反色） |
-| 背景 | `--xq-bg-color`（页面底）、`--xq-bg-color-white`（卡片）、`--xq-bg-color-gray-light` |
-| 边框 / 分隔 | `--xq-border-color`、`--xq-divider-color`、`--xq-mask-color` |
+| 类型色 | `--xq-color-primary / -success / -warning / -error / -info`，各带 `-dark`、`-disabled`、`-light` 派生；`--xq-color-danger`（错误语义别名，同 `-error`） |
+| 文字 | `--xq-text-color`（标题）、`--xq-text-color-content`（正文）、`--xq-text-color-tips`（提示）、`--xq-text-color-light`（占位）、`--xq-text-color-inverse`（反色）；分层语义 `--xq-text-color-primary / -regular / -secondary / -placeholder / -disabled` |
+| 背景 | `--xq-bg-color`（页面底）、`--xq-bg-color-white`（卡片）、`--xq-bg-color-gray-light`；填充 `--xq-fill-color-light` |
+| 边框 / 分隔 | `--xq-border-color`、`--xq-border-color-light`（浅一档）、`--xq-border-color-dark`（深一档）、`--xq-divider-color`、`--xq-mask-color` |
 | 字号 | `--xq-font-size-xs(10px) / -sm(12px) / -base(14px) / -md(15px) / -lg(16px) / -xl(18px)` |
 | 圆角 | `--xq-border-radius-sm(4px) / -base(6px) / -lg(10px) / -round(999px)` |
 | 间距 | `--xq-spacing-xs(4px) / -sm(8px) / -md(12px) / -lg(16px) / -xl(24px)` |

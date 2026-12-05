@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 > 本文件为唯一日志源，运行 `npm run changelog:sync` 可自动同步到插件根目录 `uni_modules/xq-ui/changelog.md`；CI 可用 `npm run changelog:check` 校验一致性。
 
+## 0.1.2（未发布）
+
+### 🐛 修复
+
+- **`XQ_VERSION` / `debugLog` 包根导出缺失修复**：两者在 `libs/config/config.ts` 已定义（文档与 `config` 字段速查均有引用），但 `libs/index.ts` 未转发，`import { XQ_VERSION, debugLog } from '@/uni_modules/xq-ui'` 实际报错。包根补齐命名导出，并附带导出 `XqConfig` / `XqDarkMode` / `XqDebugLevel` / `XqDebugMode` 配置类型
+- **暗黑模式 token 缺失修复**：32 个组件引用了 9 个主题未定义的 `--xq-*` 变量（`--xq-text-color-primary / -regular / -secondary / -placeholder / -disabled`、`--xq-border-color-light / -dark`、`--xq-color-danger`、`--xq-fill-color-light`），亮色下靠组件回退值侥幸正常，暗黑模式下回退值恒生效导致文字、边框、错误提示等颜色错误。主题亮/暗色 map 补齐这 9 个分层语义 token：亮色与组件回退值同源（亮色视觉零变化），暗色从现有暗色基线映射（`text-color-primary` → 主文字色、`-regular` → 正文色、`-secondary / -placeholder / -disabled` → 次级/占位/禁用梯度、`border-color-light` → 分隔线色、`border-color-dark` → 边框色、`color-danger` → 错误色、`fill-color-light` → 暗色表面色）。经 mixin 展开，默认亮/暗、预设主题、小程序运行期主题块、Web 强制块全作用域生效，且可被用户自定义主题覆盖
+
+### 📝 文档
+
+- `docs/COMPONENTS.md` 常用变量速查表补齐 9 个分层语义 token
+
+### 🧹 清理
+
+- 移除 `components/xq-table copy`、`components/xq-table-plus copy` 两个历史备份目录，组件目录校准为 118 个（与 0.1.1 清单口径一致）
+
 ## 0.1.1（2026-12-05）
 
 ### 🐛 修复
