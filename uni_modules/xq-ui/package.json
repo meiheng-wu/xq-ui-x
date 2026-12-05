@@ -2,7 +2,7 @@
   "id": "xq-ui",
   "displayName": "Xq UI X",
   "version": "0.1.1",
-  "description": "基于 uni-app x 蒸汽模式的 TS 组件库，全部自研、零第三方依赖，支持暗黑模式与多语言",
+  "description": "基于 uni-app x 蒸汽模式的 TS 组件库，零第三方依赖，支持暗黑模式与多语言",
   "keywords": [
     "ui",
     "uniappx",

@@ -1,9 +1,6 @@
-# Changelog
+# 更新日志
 
-All notable changes to this project will be documented in this file.
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+本项目全部显著变更记录于此文件。
 
 > 本文件为唯一日志源。两个 `xq-ui:library` 标记之间是组件库（`uni_modules/xq-ui`）专属内容，提交时由 `pre-commit` 钩子自动同步到插件根目录 `uni_modules/xq-ui/changelog.md`；标记外的内容属于演示工程，不进入组件库日志。手动同步 `npm run changelog:sync`，校验 `npm run changelog:check`。
 
@@ -19,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### 📝 文档
 
 - 组件清单口径统一为 118 个目录；版本号统一为 0.1.1（修复 `XQ_VERSION` 与插件包元数据混用 0.1.0 / 0.2.0 的冲突）
+- **平台支持口径与插件元数据对齐**：README / docs/COMPONENTS.md / 文档站「接入指南 · 平台支持」及演示应用「关于」页的平台宣称收敛到插件 `package.json` 实际声明范围（App-Android、Web、微信小程序）；移除 iOS / 鸿蒙 / 支付宝 / 百度 / 抖音 / QQ 的「编译通过」「package.json 已声明」等失实表述（`package.json` 中这些平台均为 `-` 或未声明）。README「环境/目标平台」、插件 README 版本说明与已知限制同步收敛；支付宝暗黑适配说明改为「部分小程序平台」通用表述（`getSystemInfoSync().theme` 适配本身保留，属运行时兼容能力，非平台支持承诺）
+- **移除「全部自研 / 全自研」宣传话术**：两份插件 `package.json` description、两份插件 README、`changelog.md` 0.1.0 首段、仓库 README、演示应用语言包（zh-CN / en-US）「关于」页 featuresList 统一改为客观描述「零第三方依赖」；「零依赖自研」等库内技术注释（validator / xlsx / Pinia 持久化插件）为准确性描述，保留
+- **更新日志头部中文化**：`CHANGELOG.md` 与插件 `changelog.md` 移除 Keep a Changelog 英文模板（`# Changelog` / "All notable changes…" / "The format is based on…"），改为中文标题「更新日志」与中文说明；同步脚本生成的插件日志头同步改为中文（插件市场「更新记录」页不再显示英文样板）
 
 ### 🧹 清理
 
@@ -32,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.1.0（2026-12-04）
 
-首个发布版本：基于 uni-app x 蒸汽模式（TS + UVUE）的全自研组件库，零第三方依赖，支持多主题、暗黑模式与多语言。
+首个发布版本：基于 uni-app x 蒸汽模式（TS + UVUE）的组件库，零第三方依赖，支持多主题、暗黑模式与多语言。
 
 ### 🔗 相关链接
 

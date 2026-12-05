@@ -2,14 +2,14 @@
 
 # Xq UI X
 
-基于 uni-app x **蒸汽模式** 的 TS 组件库，全部自研、零第三方依赖，支持多主题 / 暗黑模式 / 国际化。
+基于 uni-app x **蒸汽模式** 的 TS 组件库，零第三方依赖，支持多主题 / 暗黑模式 / 国际化。
 
 - 📖 文档地址：[https://meiheng-wu.github.io/xq-ui-docs/#/guide/install](https://meiheng-wu.github.io/xq-ui-docs/#/guide/install)
 - 🛒 插件市场：[https://ext.dcloud.net.cn/plugin?id=31235](https://ext.dcloud.net.cn/plugin?id=31235)
 - 💾 源码仓库：[https://github.com/meiheng-wu/xq-ui-x](https://github.com/meiheng-wu/xq-ui-x)
 - **118 个组件**
 - **1238 个单元测试**（72 个测试文件，`vitest run` 全量通过）
-- **多端编译通过**：Android / iOS / 鸿蒙（蒸汽模式 · 字节码），Web / 微信 / 支付宝等小程序（VDOM）
+- **多端编译通过**：Android（蒸汽模式 · 字节码），Web / 微信小程序（VDOM）
 - 组件库本体位于 `Xq UI X/uni_modules/xq-ui/`，符合 easycom 规范，可独立上架 DCloud 插件市场
 
 ## 特性
@@ -204,16 +204,10 @@ npm run preview      # 本地预览构建产物
 | 端 | 编译器模式 | 状态 |
 | --- | --- | --- |
 | Android | 蒸汽模式 · 字节码 | ✅ 编译通过 + 真机验证 |
-| iOS | 蒸汽模式 · 字节码 | ✅ 编译通过（未真机） |
-| 鸿蒙 | 蒸汽模式 · 字节码 | ✅ 编译通过（未真机） |
 | Web | VDOM | ✅ 编译通过 + 浏览器实测 |
 | 微信小程序 | VDOM | ✅ 编译通过 |
-| 支付宝小程序 | VDOM | ✅ 编译通过 |
-| 百度 / 抖音 / QQ 小程序 | VDOM | ✅ 编译通过（`package.json` 已声明） |
 
-条件编译约定：`#ifdef APP` 为蒸汽模式三端；`#ifdef WEB` 为 Web；`#ifdef MP` 覆盖全部小程序（含支付宝）。组件库不使用单平台分支，新增小程序平台零改动。
-
-**支付宝适配要点**：支付宝不支持 `uni.getAppBaseInfo` / `uni.onThemeChange`，组件库在小程序端统一用 `uni.getSystemInfoSync().theme` 读系统主题、监听 API 缺失时静默跳过；要获取 `theme` 需在 `manifest.json` 的 `mp-alipay` 下声明 `"darkmode": true` 并提供 `theme.json`。全部依赖 DOM 的逻辑均有运行时守卫。
+条件编译约定：`#ifdef APP` 为 App 端；`#ifdef WEB` 为 Web；`#ifdef MP` 为小程序端。组件库不使用单平台分支，新增平台零改动。
 
 ## TypeScript 类型导入
 

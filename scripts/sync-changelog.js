@@ -63,7 +63,7 @@ function extractLibraryChangelog(text) {
   // 跳过标记所在行（含其后的换行），只取正文
   const bodyStart = text.indexOf('\n', startIdx) + 1;
   const body = text.slice(bodyStart, endIdx).replace(/\s+$/, '');
-  return `# Changelog\n\n${body}\n`;
+  return `# 更新日志\n\n${body}\n`;
 }
 
 const source = extractLibraryChangelog(raw);

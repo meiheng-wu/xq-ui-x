@@ -108,20 +108,16 @@ export function createApp() {
 | 平台 | 渲染模式 | 编译 | 实测 | 暗黑模式跟随系统 | 备注 |
 |---|---|---|---|---|---|
 | App-Android | 蒸汽模式 · 字节码 | ✅ | ✅ 真机 | ✅ `uni.setAppTheme` + 媒体查询 | 需项目开启 darkmode |
-| App-iOS | 蒸汽模式 · 字节码 | ✅ | 编译通过 | ✅ 同上 | — |
-| App-Harmony | 蒸汽模式 · 字节码 | ✅ | 编译通过 | ✅ 同上 | — |
 | Web（H5） | VDOM | ✅ | ✅ 浏览器 | ✅ `prefers-color-scheme` + `onHostThemeChange` | — |
 | 微信小程序 | VDOM | ✅ | 开发者工具 | ✅ `getSystemInfoSync().theme` | 需 `mp-weixin.darkmode: true` |
-| 支付宝小程序 | VDOM | ✅ | 编译通过 | ✅ `getSystemInfoSync().theme` | 需 `mp-alipay.darkmode: true`；见下方说明 |
-| 百度 / 抖音 / QQ 小程序 | VDOM | ✅ | 编译通过 | 视宿主实现 | `package.json` 已声明，按微信同款约束编写 |
 
-**支付宝小程序说明**
+**小程序平台适配说明**
 
-1. 支付宝**不支持** `uni.getAppBaseInfo`、`uni.onThemeChange`。组件库已针对这两点做了适配：小程序端统一用 `uni.getSystemInfoSync().theme` 读系统主题，监听 API 不存在时静默跳过（不报错）。
-2. 要让 `theme` 字段有值，必须在 `manifest.json` 的 `mp-alipay` 节点下声明 `"darkmode": true`，并提供 `theme.json`（与微信一致）。
-3. 组件库内所有依赖 DOM 的逻辑都在运行时以 `typeof document !== 'undefined'` / `hasDom()` 守卫，支付宝端自动走非 DOM 分支。
+1. 支付宝等部分小程序**不支持** `uni.getAppBaseInfo`、`uni.onThemeChange`。组件库已针对这两点做了适配：小程序端统一用 `uni.getSystemInfoSync().theme` 读系统主题，监听 API 不存在时静默跳过（不报错）。
+2. 要让 `theme` 字段有值，必须在 `manifest.json` 的对应小程序节点下声明 `"darkmode": true`，并提供 `theme.json`（与微信一致）。
+3. 组件库内所有依赖 DOM 的逻辑都在运行时以 `typeof document !== 'undefined'` / `hasDom()` 守卫，无 DOM 的平台自动走非 DOM 分支。
 
-**条件编译约定**：`#ifdef APP` 为蒸汽模式三端；`#ifdef WEB` 为 Web；`#ifdef MP` 覆盖全部小程序（含支付宝）。组件库不使用 `#ifdef MP-WEIXIN` 之类的单平台分支，保证新增小程序平台零改动。
+**条件编译约定**：`#ifdef APP` 为 App 端；`#ifdef WEB` 为 Web；`#ifdef MP` 为小程序端。组件库不使用 `#ifdef MP-WEIXIN` 之类的单平台分支，保证新增平台零改动。
 
 ## 类型导入（全面拥抱 TS）
 
@@ -1163,7 +1159,7 @@ isEmpty('')                                     // true
 - `xq-button` 纯图标按钮对图标字体行盒做 0.09em 垂直补偿（像素实测校准），更换图标字体后如出现偏移可调 `ICON_VERTICAL_OFFSET_EM`；加载态为 view + 单边 border 圆环旋转动画。
 - 自定义主题色（设置页换色）为 **Web 专属**，App 端主题切换经 `xq-config-provider` 承载预设主题类名与运行时变量。
 - `xq-toast` / `xq-modal` 均已实现（函数式 + `<xq-toast global />` / `<xq-modal global />` 承接实例，未挂载时回退官方 API）。
-- 已完成 Web + Android 蒸汽模式编译验证（全部 113 个页面 0 CSS 警告）；iOS / HarmonyOS / 微信小程序编译与真机验证待环境接入。
+- 已完成 Web + Android 蒸汽模式编译验证（全部 113 个页面 0 CSS 警告）。
 
 ### 组件扩展约定
 

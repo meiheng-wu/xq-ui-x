@@ -1,8 +1,8 @@
 # Xq UI X
 
-基于 uni-app x **蒸汽模式** 的 TS 组件库，全部自研、零第三方依赖，支持亮色 / 暗色主题与多语言（内置 zh-CN / en-US 语言包）。
+基于 uni-app x **蒸汽模式** 的 TS 组件库，零第三方依赖，支持亮色 / 暗色主题与多语言（内置 zh-CN / en-US 语言包）。
 
-> 当前版本 `0.1.1`：**118 个组件目录**全部完成并通过 Web + Android（蒸汽模式字节码）双端编译，0 CSS 警告；iOS / HarmonyOS / 微信 / 支付宝等小程序编译与真机验证待环境接入。
+> 当前版本 `0.1.1`：**118 个组件目录**全部完成并通过 Web + Android（蒸汽模式字节码）双端编译，0 CSS 警告。
 
 ## 相关链接
 
@@ -16,7 +16,7 @@
 - HBuilderX ≥ 5.25
 - uni-app x 项目，蒸汽模式（`manifest.json` 中 `"uni-app-x": { "vapor": true }`）
 - 仅支持 TS / JS，不支持 VDOM 模式与 UTS 强类型约束
-- 目标平台：Android、iOS、HarmonyOS（蒸汽模式）；Web（H5）、微信 / 支付宝等小程序（VDOM）
+- 目标平台：Android（蒸汽模式）；Web（H5）、微信小程序（VDOM）
 
 ## 安装
 
@@ -3799,4 +3799,4 @@ Markdown 行内节点渲染器（xq-md-inline）：渲染 parseMarkdown / parseI
 - `xq-button` 加载态为 view + 单边 border 圆环旋转动画（蒸汽模式无 CSS animation 部分属性，实测可用）；纯图标按钮对图标字体做 0.09em 垂直补偿（更换图标字体后可调 `ICON_VERTICAL_OFFSET_EM`）。
 - `xq-toast` / `xq-modal` 均已实现：函数式 `useToast` / `useModal` + 页面挂载 `<xq-toast global />` / `<xq-modal global />` 承接实例，未挂载时回退官方 API。
 - 自定义主题色（运行时换色）依赖 CSS 变量下发；App 端主题切换经 `xq-config-provider` 承载。
-- 已完成 Web + Android 蒸汽模式编译验证（0 CSS 警告）；iOS / HarmonyOS / 微信 / 支付宝等小程序编译与真机验证待环境接入。
+- 已完成 Web + Android 蒸汽模式编译验证（0 CSS 警告）。
