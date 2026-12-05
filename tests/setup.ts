@@ -22,7 +22,29 @@ const sys = {
   upx2px: (v: number) => (v * 375) / 750,
   rpx2px: (v: number) => (v * 375) / 750,
   createSelectorQuery: () => query,
-  createIntersectionObserver: () => ({ relativeTo: () => ({ observe: noop, disconnect: noop }) }),
+  createIntersectionObserver: () => ({
+    relativeTo: () => ({ observe: noop, disconnect: noop }),
+    relativeToViewport: () => ({ observe: noop, disconnect: noop }),
+  }),
+  createCanvasContext: () => ({
+    setFillStyle: noop, setStrokeStyle: noop, setLineWidth: noop, setLineCap: noop,
+    setLineJoin: noop, setMiterLimit: noop, setFontSize: noop, setGlobalAlpha: noop,
+    beginPath: noop, moveTo: noop, lineTo: noop, rect: noop, arc: noop,
+    fill: noop, stroke: noop, clearRect: noop, draw: noop, closePath: noop,
+    getContext: () => ({
+      setFillStyle: noop, setStrokeStyle: noop, setLineWidth: noop, setLineCap: noop,
+      setLineJoin: noop, setMiterLimit: noop, setFontSize: noop, setGlobalAlpha: noop,
+      beginPath: noop, moveTo: noop, lineTo: noop, rect: noop, arc: noop,
+      fill: noop, stroke: noop, clearRect: noop, draw: noop, closePath: noop,
+      strokeRect: noop, fillRect: noop, setLineDash: noop, bezierCurveTo: noop,
+      quadraticCurveTo: noop, save: noop, restore: noop, translate: noop, rotate: noop,
+      scale: noop, setTransform: noop, measureText: () => ({ width: 0 }),
+    }),
+  }),
+  createCanvasContextAsync: (o: any) => {
+    o && o.success && o.success((globalThis as any).uni.createCanvasContext())
+  },
+  canvasToTempFilePath: noop,
   getImageInfo: (o: any) => { o && o.success && o.success({ width: 100, height: 100, path: '', orientation: 'up', type: 'png' }) },
   previewImage: noop, closePreviewImage: noop, chooseImage: (o: any) => { o && o.fail && o.fail({ errMsg: 'unit-test' }) },
   uploadFile: (o: any) => { o && o.fail && o.fail({ errMsg: 'unit-test' }); return { abort: noop, onProgressUpdate: noop } },

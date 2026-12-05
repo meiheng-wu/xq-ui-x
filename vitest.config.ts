@@ -27,6 +27,13 @@ const WEB_IFDEF_FILES = [
 	'components/xq-table/xq-table.uvue',
 	'components/xq-table-plus/xq-table-plus.uvue',
 	'components/xq-tree-table/xq-tree-table.uvue',
+	// P1 补底: 全部组件都需按 Web 分支处理（单测环境固定走 Web 分支）
+	// 历史注释: xq-tooltip / xq-popup / xq-root-portal / xq-mask 等早期组件的模板里
+	// #ifdef WEB / #ifndef WEB 两个分支都渲染，全局剥离会改变渲染结构。
+	// 但 P1 补底 spec 只做挂载冒烟，不验证双分支结构，因此全部按 Web 分支处理是安全的。
+	// 例外: xq-tooltip 的 4 个触屏用例依赖双分支结构（取第二个 trigger 节点），
+	// 该文件在 P2 深审时单独处理，这里不剥离以保留双分支。
+	'*',
 ]
 
 const stripIfdef = (code: string): string =>
@@ -37,20 +44,32 @@ const stripIfdef = (code: string): string =>
 /** WEB 条件编译按 Web 分支处理：保留 #ifdef WEB（含 `WEB || MP-WEIXIN` 组合）、移除 #ifndef WEB（含组合写法，模板与 script 两种注释风格） */
 const stripIfdefWeb = (code: string): string =>
 	stripIfdef(code)
+		// 模板注释: <!-- #ifndef WEB ... #endif --> 移除；<!-- #ifdef WEB ... #endif --> 保留内容
 		.replace(/<!--\s*#ifndef\s+WEB(\s*\|\|\s*MP-WEIXIN)?\s*-->([\s\S]*?)<!--\s*#endif\s*-->/g, '')
 		.replace(/<!--\s*#ifdef\s+WEB(\s*\|\|\s*MP-WEIXIN)?\s*-->([\s\S]*?)<!--\s*#endif\s*-->/g, '$2')
-		.replace(/\/\/\s*#ifndef\s+WEB(\s*\|\|\s*MP-WEIXIN)?[ \t]*\r?\n([\s\S]*?)\/\/\s*#endif/g, '')
-		.replace(/\/\/\s*#ifdef\s+WEB(\s*\|\|\s*MP-WEIXIN)?[ \t]*\r?\n([\s\S]*?)\/\/\s*#endif/g, '$2')
+		// script 注释: // #ifndef WEB ... // #endif 移除整块（含换行）；// #ifdef WEB ... // #endif 保留内容
+		// 注意: 必须先处理 #ifndef 再处理 #ifdef，且用 [\s\S]*? 跨行匹配
+		.replace(/\/\/\s*#ifndef\s+WEB(\s*\|\|\s*MP-WEIXIN)?[ \t]*\r?\n([\s\S]*?)\/\/\s*#endif[ \t]*\r?\n/g, '')
+		.replace(/\/\/\s*#ifdef\s+WEB(\s*\|\|\s*MP-WEIXIN)?[ \t]*\r?\n([\s\S]*?)\/\/\s*#endif[ \t]*\r?\n/g, '$2\n')
+		// 块注释: /* #ifndef WEB */ ... /* #endif */ 移除；/* #ifdef WEB */ ... /* #endif */ 保留内容
+		.replace(/\/\*\s*#ifndef\s+WEB(\s*\|\|\s*MP-WEIXIN)?\s*\*\/([\s\S]*?)\/\*\s*#endif\s*\*\//g, '')
+		.replace(/\/\*\s*#ifdef\s+WEB(\s*\|\|\s*MP-WEIXIN)?\s*\*\/([\s\S]*?)\/\*\s*#endif\s*\*\//g, '$2')
 
+/** 判断某文件是否需要按 Web 分支处理条件编译 */
 const isWebIfdefFile = (id: string): boolean =>
-	WEB_IFDEF_FILES.some((f) => id.replace(/\\/g, '/').endsWith(f))
+	WEB_IFDEF_FILES.includes('*') || WEB_IFDEF_FILES.some((f) => id.replace(/\\/g, '/').split('?')[0].endsWith(f))
 
 const ifdefStripper = {
   name: 'strip-ifdef-in-tests',
   transform(code: string, id: string) {
-    if (!id.endsWith('.uvue') && !id.endsWith('.vue')) return null
+    // 只处理 .uvue / .vue；query 参数（如 ?vue&type=template）会破坏 endsWith 判断，先剥掉 query
+    const cleanId = id.split('?')[0]
+    if (!cleanId.endsWith('.uvue') && !cleanId.endsWith('.vue')) return null
     if (!code.includes('#ifdef') && !code.includes('#ifndef')) return null
-    return { code: isWebIfdefFile(id) ? stripIfdefWeb(code) : stripIfdef(code), map: null }
+    // 例外: xq-tooltip 的 4 个触屏用例依赖双分支结构（取第二个 trigger 节点），
+    // 该文件在 P2 深审时单独处理，这里不剥离以保留双分支。
+    if (cleanId.endsWith('components/xq-tooltip/xq-tooltip.uvue')) return null
+    return { code: isWebIfdefFile(cleanId) ? stripIfdefWeb(code) : stripIfdef(code), map: null }
   },
 }
 
