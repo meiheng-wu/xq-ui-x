@@ -3450,6 +3450,43 @@ const docs: Record<string, ComponentDoc> = {
 		expose: [
 			r('configProvider', '状态对象', '', '响应式主题 / 语言状态（setTheme / setDarkMode / setLocale），切换自动生效'),
 		],
+	'virtualList': {
+		summary:
+			'虚拟长列表：数据窗口化只把可视区附近的条目交给渲染层，万级数据也只渲染可视区，三端都是 O(可视区)。App 端原生 list-view（回收复用）+ sticky-section / sticky-header 原生吸顶；Web 与小程序端为 scroll-view + 自研窗口化占位降级实现，分组吸顶用 position: sticky（后一组顶替前一组）。固定行高精确定位、无跳动；groupKey 按字段分组，每组一个吸顶头；item / header 插槽自定义行与吸顶头；scrollToIndex 滚动定位；scroll / scrolltolower / scrolltoupper / item-click 事件。',
+		props: [
+			r('items', 'any[]', '[]', '数据源'),
+			r('itemKey', 'string', "''", '条目唯一 key 字段名；留空或字段缺失时按内容下标'),
+			r('itemHeight', 'string | number', '48', '单行高度，数字按 px；需与 item 插槽实际高度一致（固定行高时窗口精确、滚动不跳动）'),
+			r('height', 'string | number', "''", '列表可视高度，数字按 px；留空时撑满父容器（flex:1）'),
+			r('buffer', 'string | number', '2', '可视区外上下各多渲染的屏数'),
+			r('groupKey', 'string', "''", '分组吸顶：按该字段把相邻相同值归为一组，每组渲染一个吸顶头（header 插槽）'),
+			r('headerHeight', 'string | number', '32', '分组吸顶头高度，数字按 px；需与 header 插槽实际高度一致'),
+			r('emptyText', 'string', "'暂无数据'", '空数据时显示的文案'),
+			r('lowerThreshold', 'string | number', '50', '触底距离，数字按 px'),
+			r('upperThreshold', 'string | number', '50', '触顶距离，数字按 px'),
+			r('showScrollbar', 'boolean', 'false', '是否显示滚动条'),
+			r('bounces', 'boolean', 'true', '是否开启回弹'),
+			r('customClass / customStyle', 'string', "''", '追加到根节点'),
+		],
+		events: [
+			r('scroll', '(payload: XqVirtualListScroll) => void', '', '滚动时触发，payload 含 scrollTop / scrollLeft / scrollHeight / scrollWidth'),
+			r('scrolltolower', '() => void', '', '滚动到底部触发（距离由 lowerThreshold 决定）'),
+			r('scrolltoupper', '() => void', '', '滚动到顶部触发（距离由 upperThreshold 决定）'),
+			r('item-click', '(payload: XqVirtualListItemClick) => void', '', '点击条目内容区，payload 含 item 与全量下标 index'),
+		],
+		slots: [
+			r('item', '{ item, index }', '', '列表行内容（必写；index 为条目在完整数据源中的下标）'),
+			r('header', '{ group, index, count }', '分组值', '分组吸顶头内容；不写时默认显示分组值'),
+			r('empty', '—', '暂无数据', '空数据时的自定义空态'),
+			r('top', '—', '', '列表顶部固定内容（不参与虚拟化）'),
+			r('bottom', '—', '', '列表底部固定内容（不参与虚拟化），常放 xq-loadmore'),
+		],
+		expose: [
+			r('scrollToIndex', '(index: number) => void', '', '滚动到指定下标的条目（对齐该条顶部，越界自动钳制）'),
+			r('scrollToTop', '() => void', '', '滚动到顶部'),
+			r('refresh', '() => void', '', '重新测量可视高度并对齐滚动位置；行高 / 容器尺寸变化后调用，替换 items 无需调用'),
+		],
+	},
 	},
 }
 

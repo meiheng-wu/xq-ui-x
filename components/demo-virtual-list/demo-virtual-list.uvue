@@ -1,0 +1,287 @@
+<template>
+	<view class="demo-virtual-list">
+		<demo-section title="基础用法" description="1 万条数据只渲染可视区附近的条目，滚动流畅；item 插槽自定义每一行的内容">
+			<xq-virtual-list :items="flatItems" item-key="id" :item-height="56" :height="360" @item-click="onClick">
+				<template #item="{ item, index }">
+					<view class="demo-virtual-list__row">
+						<text class="demo-virtual-list__index">{{ index }}</text>
+						<view class="demo-virtual-list__col">
+							<text class="demo-virtual-list__title">{{ item.name }}</text>
+							<text class="demo-virtual-list__desc">{{ item.desc }}</text>
+						</view>
+						<xq-tag :text="item.tag" type="primary" size="sm" plain />
+					</view>
+				</template>
+			</xq-virtual-list>
+		</demo-section>
+
+		<demo-section title="分组吸顶" description="group-key 按字段分组，每组一个吸顶头；向上滚动时当前组头顶部吸附，后一组顶掉前一组。header 插槽自定义吸顶头">
+			<xq-virtual-list :items="groupItems" item-key="id" :item-height="52" :header-height="36" :height="420" group-key="city">
+				<template #header="{ group, count }">
+					<view class="demo-virtual-list__header">
+						<text class="demo-virtual-list__header-text">{{ group }}</text>
+						<text class="demo-virtual-list__header-count">{{ count }} 人</text>
+					</view>
+				</template>
+				<template #item="{ item }">
+					<view class="demo-virtual-list__row demo-virtual-list__row--group">
+						<xq-avatar :src="item.avatar" :size="36" />
+						<view class="demo-virtual-list__col">
+							<text class="demo-virtual-list__title">{{ item.name }}</text>
+							<text class="demo-virtual-list__desc">{{ item.city }}</text>
+						</view>
+					</view>
+				</template>
+			</xq-virtual-list>
+		</demo-section>
+
+		<demo-section title="滚动定位" description="通过 ref 调用 scrollToIndex / scrollToTop，常用于字母定位、回到顶部">
+			<view class="demo-virtual-list__toolbar">
+				<xq-button type="primary" size="sm" @click="scrollTo(5000)">滚到第 5000 条</xq-button>
+				<xq-button type="primary" size="sm" plain @click="scrollTo(9000)">滚到第 9000 条</xq-button>
+				<xq-button size="sm" plain @click="scrollToTop">回到顶部</xq-button>
+			</view>
+			<view class="demo-virtual-list__log">
+				<xq-text :text="scrollLog" size="sm" color="#909399" />
+			</view>
+			<xq-virtual-list
+				ref="listRef"
+				:items="flatItems"
+				item-key="id"
+				:item-height="48"
+				:height="300"
+				@scroll="onScroll"
+			>
+				<template #item="{ item, index }">
+					<view class="demo-virtual-list__simple">
+						<text class="demo-virtual-list__index">{{ index }}</text>
+						<text class="demo-virtual-list__title">{{ item.name }}</text>
+					</view>
+				</template>
+			</xq-virtual-list>
+		</demo-section>
+
+		<demo-section title="触底加载" description="scrolltolower 事件追加数据（concat 替换 items 后窗口自动更新），模拟分页请求">
+			<xq-virtual-list
+				:items="pagedItems"
+				item-key="id"
+				:item-height="44"
+				:height="320"
+				@scrolltolower="loadMore"
+			>
+				<template #item="{ item }">
+					<view class="demo-virtual-list__simple demo-virtual-list__simple--paging">
+						<text class="demo-virtual-list__title">{{ item.name }}</text>
+					</view>
+				</template>
+				<template #bottom>
+					<xq-loadmore :status="pagingStatus" />
+				</template>
+			</xq-virtual-list>
+		</demo-section>
+
+		<demo-section title="空状态" description="数据为空时显示 empty-text 或 empty 插槽">
+			<xq-virtual-list :items="[]" :height="160" empty-text="暂无记录" />
+		</demo-section>
+
+		<demo-api name="virtualList" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref } from 'vue'
+	import type { XqLoadmoreStatus, XqVirtualListExpose, XqVirtualListScroll } from '@/uni_modules/xq-ui'
+
+	type XqVirtualListInstance = XqVirtualListExpose
+
+	/** 条目数据模型 */
+	interface Row {
+		id: number
+		name: string
+		desc: string
+		tag: string
+		city: string
+		avatar: string
+	}
+
+	const CITIES: string[] = ['北京', '上海', '广州', '深圳', '杭州', '成都']
+	const TAGS: string[] = ['进行中', '已完成', '待处理', '已取消']
+
+	/** 生成 1 万条扁平数据 */
+	const TOTAL = 10000
+	const buildRows = (): Row[] => {
+		const list: Row[] = []
+		for (let i = 0; i < TOTAL; i++) {
+			list.push({
+				id: i,
+				name: `条目 ${i}`,
+				desc: `这是第 ${i} 条数据的描述信息`,
+				tag: TAGS[i % TAGS.length],
+				city: CITIES[i % CITIES.length],
+				avatar: '/static/logo.png',
+			})
+		}
+		return list
+	}
+	const flatItems = ref<Row[]>(buildRows())
+
+	/** 分组数据：按城市归堆（相邻相同），共 600 条、6 组，便于观察吸顶与顶替 */
+	const groupItems = ref<Row[]>((() => {
+		const list: Row[] = []
+		let id = 0
+		for (let c = 0; c < CITIES.length; c++) {
+			for (let i = 0; i < 100; i++) {
+				list.push({
+					id: id++,
+					name: `${CITIES[c]}用户 ${i + 1}`,
+					desc: '',
+					tag: '',
+					city: CITIES[c],
+					avatar: '/static/logo.png',
+				})
+			}
+		}
+		return list
+	})())
+
+	/** 基础用法：点击条目 */
+	const clickLog = ref('尚未点击')
+	const onClick = (payload: { item: Row; index: number }): void => {
+		clickLog.value = `点击了第 ${payload.index} 条：${payload.item.name}`
+	}
+
+	/** 滚动定位 */
+	const listRef = ref<XqVirtualListInstance | null>(null)
+	const scrollLog = ref('滚动列表或点击上方按钮')
+	const scrollTo = (index: number): void => {
+		listRef.value?.scrollToIndex(index)
+		scrollLog.value = `已滚动到第 ${index} 条`
+	}
+	const scrollToTop = (): void => {
+		listRef.value?.scrollToTop()
+		scrollLog.value = '已回到顶部'
+	}
+	const onScroll = (payload: XqVirtualListScroll): void => {
+		scrollLog.value = `当前滚动距离 ${Math.floor(payload.scrollTop)} px`
+	}
+
+	/** 触底加载：模拟分页，每页 100 条，最多 5 页 */
+	const PAGE_SIZE = 100
+	const MAX_PAGE = 5
+	let pageCursor = 0
+	const fetchPage = (): Row[] => {
+		const list: Row[] = []
+		for (let i = 0; i < PAGE_SIZE; i++) {
+			const id = pageCursor++
+			list.push({ id, name: `分页条目 ${id}`, desc: '', tag: '', city: '', avatar: '' })
+		}
+		return list
+	}
+	const pagedItems = ref<Row[]>(fetchPage())
+	const pagingStatus = ref<XqLoadmoreStatus>('loadmore')
+	const loadMore = (): void => {
+		if (pagingStatus.value !== 'loadmore') return
+		pagingStatus.value = 'loading'
+		setTimeout(() => {
+			pagedItems.value = pagedItems.value.concat(fetchPage())
+			pagingStatus.value = pagedItems.value.length >= PAGE_SIZE * MAX_PAGE ? 'nomore' : 'loadmore'
+		}, 600)
+	}
+</script>
+
+<style lang="scss">
+	.demo-virtual-list {
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* 行高写死并与 xq-virtual-list 的 item-height 保持一致（含 padding，box-sizing: border-box）；
+	   不要用 height: 100%——list-item 的高度由内容决定，百分比会塌成文字高度 */
+	.demo-virtual-list__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		height: 56px;
+		padding: 0 16px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	/* 分组示例：item-height=52 */
+	.demo-virtual-list__row--group {
+		height: 52px;
+	}
+
+	/* 滚动定位示例：item-height=48 */
+	.demo-virtual-list__simple {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		height: 48px;
+		padding: 0 16px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	/* 分页示例：item-height=44 */
+	.demo-virtual-list__simple--paging {
+		height: 44px;
+	}
+
+	.demo-virtual-list__col {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		margin-left: 12px;
+	}
+
+	.demo-virtual-list__index {
+		width: 48px;
+		font-size: 12px;
+		color: var(--xq-text-color-placeholder, #c0c4cc);
+	}
+
+	.demo-virtual-list__title {
+		font-size: 14px;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-virtual-list__desc {
+		margin-top: 2px;
+		font-size: 12px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-virtual-list__header {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		height: 36px;
+		padding: 0 16px;
+	}
+
+	.demo-virtual-list__header-text {
+		font-size: 13px;
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-virtual-list__header-count {
+		font-size: 12px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-virtual-list__toolbar {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 8px;
+	}
+
+	.demo-virtual-list__log {
+		display: flex;
+		flex-direction: row;
+		margin-bottom: 8px;
+	}
+</style>

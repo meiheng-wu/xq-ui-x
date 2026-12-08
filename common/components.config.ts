@@ -110,6 +110,7 @@ const list: ComponentGroup[] = [
 			{ path: '/pages/componentsB/subsection/index', key: 'subsection', icon: 'subsection', title: 'Subsection 分段器', titleEn: 'Subsection', desc: '分段选择器。', descEn: 'Segmented control.' },
 			{ path: '/pages/componentsB/section/index', key: 'section', icon: 'section', title: 'Section 章节标题', titleEn: 'Section', desc: '带"更多"的章节标题。', descEn: 'Section title with more.' },
 			{ path: '/pages/componentsB/indexList/index', key: 'index-list', icon: 'indexlist', title: 'IndexList 索引列表', titleEn: 'Index List', desc: '字母索引列表。', descEn: 'Alphabet index list.' },
+			{ path: '/pages/componentsB/virtualList/index', key: 'virtual-list', icon: 'list', title: 'VirtualList 虚拟长列表', titleEn: 'Virtual List', desc: '万级数据只渲染可视区，支持分组吸顶。', descEn: 'Renders only the visible window; grouped sticky headers.' },
 			{ path: '/pages/componentsB/dropdown/index', key: 'dropdown', icon: 'dropdown', title: 'Dropdown 下拉菜单', titleEn: 'Dropdown', desc: '按钮 / 按钮组触发的下拉菜单，command 指令派发。', descEn: 'Dropdown menu with button trigger, placement and command.' },
 			{ path: '/pages/componentsB/tooltip/index', key: 'tooltip', icon: 'dropdown', title: 'Tooltip 文字提示', titleEn: 'Tooltip', desc: '悬停 / 点按气泡提示，12 个方位与明暗主题。', descEn: 'Hover / tap tooltip with 12 placements and effects.' },
 			{ path: '/pages/componentsB/popconfirm/index', key: 'popconfirm', icon: 'dropdown', title: 'Popconfirm 气泡确认框', titleEn: 'Popconfirm', desc: '点击元素的气泡确认框，确认 / 取消按钮与自定义操作区。', descEn: 'Bubble confirm box with confirm / cancel actions.' },

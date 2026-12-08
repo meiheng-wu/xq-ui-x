@@ -1,0 +1,577 @@
+<template>
+	<view :class="rootClasses" :style="rootStyle">
+		<!-- #ifdef APP -->
+		<!-- App 端：原生 list-view（回收复用）+ sticky-section / sticky-header（原生吸顶）。
+		     组件在其上做数据窗口化，只把可视区附近的条目交给 list-view。 -->		<list-view
+			ref="listEl"
+			class="xq-virtual-list__view"
+			:lower-threshold="lowerThreshold"
+			:upper-threshold="upperThreshold"
+			:show-scrollbar="showScrollbar"
+			:bounces="bounces"
+			@scroll="onScroll"
+			@scrolltolower="onScrollToLower"
+			@scrolltoupper="onScrollToUpper"
+		>
+			<slot name="top"></slot>
+			<list-item v-if="isEmpty" class="xq-virtual-list__empty">
+				<view class="xq-virtual-list__empty-inner">
+					<slot name="empty">
+						<text class="xq-virtual-list__empty-text">{{ emptyText }}</text>
+					</slot>
+				</view>
+			</list-item>
+			<list-item v-else-if="headOffset > 0" class="xq-virtual-list__spacer">
+				<view :style="headSpacerStyle"></view>
+			</list-item>
+			<!-- 窗口内按分组切块：每块一个 sticky-section（吸顶头 + 该组窗口内条目）；未分组时为单块普通列表 -->
+			<template v-for="block in blocks">
+				<sticky-section v-if="block.group !== null" :key="'g' + block.key">
+					<sticky-header>
+						<view class="xq-virtual-list__group">
+							<slot name="header" :group="block.group" :index="block.groupIndex" :count="block.groupCount">
+								<text class="xq-virtual-list__group-text">{{ block.group }}</text>
+							</slot>
+						</view>
+					</sticky-header>
+					<list-item v-for="entry in block.entries" :key="entry.key" class="xq-virtual-list__item">
+						<view class="xq-virtual-list__item-inner" @click="onItemClick(entry.index)">
+							<slot name="item" :item="entry.item" :index="entry.index"></slot>
+						</view>
+					</list-item>
+				</sticky-section>
+				<list-item v-for="entry in block.entries" v-else :key="entry.key" class="xq-virtual-list__item">
+					<view class="xq-virtual-list__item-inner" @click="onItemClick(entry.index)">
+						<slot name="item" :item="entry.item" :index="entry.index"></slot>
+					</view>
+				</list-item>
+			</template>
+			<list-item v-if="!isEmpty && tailOffset > 0" class="xq-virtual-list__spacer">
+				<view :style="tailSpacerStyle"></view>
+			</list-item>
+			<slot name="bottom"></slot>
+		</list-view>
+		<!-- #endif -->
+		<!-- #ifndef APP -->
+		<!-- 非 App 端（Web / 小程序）：scroll-view + 自研窗口化占位。
+		     Web 端 list-view 运行时自带一层基于缓存的虚拟化，与本组件的数据窗口化叠加会互相干扰；
+		     微信小程序端编译器会把 list-view 改写为 scroll-view，且 sticky-header 仅 Skyline 可用。 -->
+		<scroll-view
+			ref="listEl"
+			class="xq-virtual-list__view"
+			direction="vertical"
+			:lower-threshold="lowerThreshold"
+			:upper-threshold="upperThreshold"
+			:show-scrollbar="showScrollbar"
+			:bounces="bounces"
+			@scroll="onScroll"
+			@scrolltolower="onScrollToLower"
+			@scrolltoupper="onScrollToUpper"
+		>
+			<view class="xq-virtual-list__content">
+				<slot name="top"></slot>
+				<view v-if="isEmpty" class="xq-virtual-list__empty">
+					<view class="xq-virtual-list__empty-inner">
+						<slot name="empty">
+							<text class="xq-virtual-list__empty-text">{{ emptyText }}</text>
+						</slot>
+					</view>
+				</view>
+				<view v-else-if="headOffset > 0" class="xq-virtual-list__spacer" :style="headSpacerStyle"></view>
+				<!-- 窗口内按分组切块：分组头直接作为滚动容器的子节点并 position: sticky 吸顶 -->
+				<template v-for="block in blocks">
+					<view v-if="block.group !== null" :key="'g' + block.key" class="xq-virtual-list__group xq-virtual-list__group--sticky">
+						<slot name="header" :group="block.group" :index="block.groupIndex" :count="block.groupCount">
+							<text class="xq-virtual-list__group-text">{{ block.group }}</text>
+						</slot>
+					</view>
+					<view
+						v-for="entry in block.entries"
+						:key="entry.key"
+						class="xq-virtual-list__item"
+						@click="onItemClick(entry.index)"
+					>
+						<view class="xq-virtual-list__item-inner">
+							<slot name="item" :item="entry.item" :index="entry.index"></slot>
+						</view>
+					</view>
+				</template>
+				<view v-if="!isEmpty && tailOffset > 0" class="xq-virtual-list__spacer" :style="tailSpacerStyle"></view>
+				<slot name="bottom"></slot>
+			</view>
+		</scroll-view>
+		<!-- #endif -->
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { getUnit } from '../../libs/config/config'
+	import { toStyle } from '../../libs/function/styleUtils'
+	import {
+		buildGroups,
+		computeWindow,
+		findGroupIndex,
+		indexAtLayoutOffset,
+		layoutOffset,
+		readItemKey,
+		scrollAtIndex,
+		totalHeightWithGroups,
+		visibleGroups,
+	} from './utils'
+	import type { XqVirtualListGroupMeta } from './utils'
+	import type {
+		XqVirtualListExpose,
+		XqVirtualListItemClick,
+		XqVirtualListScroll,
+	} from './types'
+
+	defineOptions({ name: 'xq-virtual-list' })
+
+	interface Props {
+		/** 数据源 */
+		items?: any[]
+		/** 条目唯一 key 字段名；留空或字段缺失时按内容下标 */
+		itemKey?: string
+		/** 单行高度，数字按 px；固定行高时窗口精确、滚动不跳动 */
+		itemHeight?: string | number
+		/** 列表可视高度，数字按 px；留空时撑满父容器（flex:1） */
+		height?: string | number
+		/** 可视区外上下各多渲染的屏数，滚动更平滑 */
+		buffer?: string | number
+		/** 分组吸顶：按该字段把相邻相同值归为一组，每组渲染一个吸顶头（header 插槽） */
+		groupKey?: string
+		/** 分组吸顶头高度，数字按 px；用于精确计算占位，需与 header 插槽实际高度一致 */
+		headerHeight?: string | number
+		/** 空数据时显示的文案 */
+		emptyText?: string
+		/** 触底距离，数字按 px */
+		lowerThreshold?: string | number
+		/** 触顶距离，数字按 px */
+		upperThreshold?: string | number
+		/** 是否显示滚动条 */
+		showScrollbar?: boolean
+		/** 是否开启回弹 */
+		bounces?: boolean
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		items: () => [],
+		itemKey: '',
+		itemHeight: 48,
+		height: '',
+		buffer: 2,
+		groupKey: '',
+		headerHeight: 32,
+		emptyText: '暂无数据',
+		lowerThreshold: 50,
+		upperThreshold: 50,
+		showScrollbar: false,
+		bounces: true,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'scroll', payload: XqVirtualListScroll): void
+		(e: 'scrolltolower'): void
+		(e: 'scrolltoupper'): void
+		/** 点击条目内容区 */
+		(e: 'item-click', payload: XqVirtualListItemClick): void
+	}>()
+
+	/** 渲染块：一组（含吸顶头）或无分组时的整段 */
+	interface Block {
+		key: string
+		/** 分组值；无分组时为 null */
+		group: string | null
+		groupIndex: number
+		groupCount: number
+		entries: Entry[]
+	}
+
+	interface Entry {
+		key: string
+		item: any
+		index: number
+	}
+
+	/** 列表元素引用：UniElement 直读测量（App / Web），不依赖 SelectorQuery */
+	const listEl = ref<UniElement | null>(null)
+	/** 可视区高度（px），挂载后测量 */
+	const viewportHeight = ref<number>(0)
+	/** 当前滚动距离（px），由 scroll 事件回写 */
+	const scrollTop = ref<number>(0)
+	/** 实测行高 / 组头高（px）：挂载后测首个条目，声明值只作首帧估算；0 表示尚未测到 */
+	const measuredRowHeight = ref<number>(0)
+	const measuredHeadHeight = ref<number>(0)
+
+	/** 解析带单位的长度为 px 数值；非正数按 1 处理 */
+	const parsePx = (value: string | number): number => {
+		const num = typeof value === 'number' ? value : parseFloat(String(value))
+		return Number.isNaN(num) ? 1 : num > 0 ? num : 1
+	}
+
+	/** 行高：实测优先，未测到用声明值 */
+	const rowHeight = computed<number>(() =>
+		measuredRowHeight.value > 0 ? measuredRowHeight.value : parsePx(props.itemHeight),
+	)
+	const headHeight = computed<number>(() =>
+		measuredHeadHeight.value > 0 ? measuredHeadHeight.value : parsePx(props.headerHeight),
+	)
+	const bufferScreens = computed<number>(() => {
+		const num = typeof props.buffer === 'number' ? props.buffer : parseFloat(String(props.buffer))
+		return Number.isNaN(num) || num < 0 ? 0 : num
+	})
+
+	/** 分组元信息：未配置 groupKey 时为空数组（扁平列表） */
+	const groups = computed<XqVirtualListGroupMeta[]>(() => buildGroups(props.items, props.groupKey))
+	const grouped = computed<boolean>(() => groups.value.length > 0)
+	const isEmpty = computed<boolean>(() => props.items.length === 0)
+
+	/** 可视窗口 [start, end)：带分组时在「条目 + 组头」的布局偏移空间里定位 */
+	const win = computed<{ start: number; end: number }>(() => {
+		const total = props.items.length
+		if (total === 0) return { start: 0, end: 0 }
+		const view = viewportHeight.value
+		if (view <= 0) {
+			// 未测量到可视高度前先渲染首屏估算量，避免空白
+			const guess = Math.ceil(600 / rowHeight.value) + 1
+			return { start: 0, end: Math.min(total, guess) }
+		}
+		const pad = view * bufferScreens.value
+		const top = Math.max(0, scrollTop.value - pad)
+		const bottom = Math.max(top + view, scrollTop.value + view + pad)
+		if (grouped.value) {
+			const start = indexAtLayoutOffset(top, total, groups.value, rowHeight.value, headHeight.value)
+			const last = indexAtLayoutOffset(bottom, total, groups.value, rowHeight.value, headHeight.value)
+			return { start, end: Math.min(total, last + 1) }
+		}
+		return computeWindow(total, rowHeight.value, scrollTop.value, view, bufferScreens.value)
+	})
+
+	/**
+	 * 窗口起点之前的内容总高度，作为头部占位。
+	 * 非 App 端组头是与条目平级的 sticky 节点：窗口起点落在组中间时，该组头仍会渲染在占位之前，
+	 * 其高度已在 layoutOffset 的严格小于模型中计入一次，需从占位中扣除，否则总高双重计算、
+	 * 滚动越远偏得越多。App 端组头在 sticky-section 内部，无此问题。
+	 */
+	const headOffset = computed<number>(() => {
+		if (grouped.value) {
+			let offset = layoutOffset(win.value.start, groups.value, rowHeight.value, headHeight.value)
+			if (win.value.start > 0) {
+				const g = findGroupIndex(groups.value, win.value.start)
+				if (win.value.start > groups.value[g].startIndex) offset -= headHeight.value
+			}
+			return offset
+		}
+		return win.value.start * rowHeight.value
+	})
+
+	/** 窗口终点之后的内容总高度，作为尾部占位 */
+	const tailOffset = computed<number>(() => {
+		if (grouped.value) {
+			return (
+				totalHeightWithGroups(props.items.length, groups.value, rowHeight.value, headHeight.value) -
+				layoutOffset(win.value.end, groups.value, rowHeight.value, headHeight.value)
+			)
+		}
+		return (props.items.length - win.value.end) * rowHeight.value
+	})
+
+	/** 渲染块：无分组 → 单块；有分组 → 窗口与每组求交集，逐组切块 */
+	const blocks = computed<Block[]>(() => {
+		const { start, end } = win.value
+		if (end <= start) return []
+		const items = props.items
+		const make = (from: number, to: number): Entry[] => {
+			const list: Entry[] = []
+			for (let i = from; i < to; i++) list.push({ key: readItemKey(items[i], props.itemKey, i), item: items[i], index: i })
+			return list
+		}
+		if (!grouped.value) {
+			return [{ key: `flat-${start}`, group: null, groupIndex: -1, groupCount: 0, entries: make(start, end) }]
+		}
+		const result: Block[] = []
+		for (const g of visibleGroups(groups.value, start, end)) {
+			const from = Math.max(g.startIndex, start)
+			const to = Math.min(g.startIndex + g.count, end)
+			result.push({
+				key: `group-${g.index}`,
+				group: g.group,
+				groupIndex: g.index,
+				groupCount: g.count,
+				entries: make(from, to),
+			})
+		}
+		return result
+	})
+
+	// ---- 样式 ----
+	const rootClasses = computed<string>(() =>
+		['xq-virtual-list', `xq-virtual-list--${grouped.value ? 'group' : 'flat'}`, props.customClass].filter(Boolean).join(' '),
+	)
+
+	/** 未指定 height 时根节点靠 flex:1 撑满父容器 */
+	const rootStyle = computed<string>(() => {
+		const styles: Record<string, unknown> = {}
+		if (props.height !== '') styles.height = addUnit(props.height, getUnit())
+		return toStyle(styles, props.customStyle)
+	})
+
+	const headSpacerStyle = computed<string>(() => `height: ${headOffset.value}px`)
+	const tailSpacerStyle = computed<string>(() => `height: ${tailOffset.value}px`)
+
+	// ---- 测量 ----
+	/** 测量可视高度：优先 UniElement 直读，失败则保持估算 */
+	const measureViewport = (): void => {
+		const el = listEl.value
+		if (el === null) return
+		try {
+			const rect = el.getBoundingClientRect()
+			const h = Math.round(rect.height)
+			if (h > 0) viewportHeight.value = h
+		} catch (e) {
+			// 元素尚未就绪：保持估算值，下次滚动 / 尺寸变化再测
+		}
+	}
+
+	/**
+	 * 测量首个条目 / 组头的真实高度并微调窗口计算。
+	 * 声明的 itemHeight / headerHeight 是定位基准；实际高度与之只有细微出入时（字体、内边距、平台差异，
+	 * 在容差 REFINE_TOLERANCE 内）用实测值修正，避免滚动越远偏得越多。
+	 * 偏差超出容差说明声明与内容严重不符（或行高本就不定），此时不做校正、沿用声明值并给出警告——
+	 * 不能让一个异常高的首行把整张表的行高带偏。
+	 */
+	const REFINE_TOLERANCE = 0.25
+
+	/** 实测高度与声明值的偏差在容差内才采纳 */
+	const refineWith = (measured: number, declared: number): number => {
+		if (!(measured > 0)) return declared
+		const delta = Math.abs(measured - declared)
+		if (delta < 0.5) return declared
+		if (delta > declared * REFINE_TOLERANCE) {
+			console.warn(`[xq-virtual-list] 实测高度 ${measured.toFixed(1)}px 与声明 ${declared}px 相差过大，已忽略实测值；请让内容高度与声明一致`)
+			return declared
+		}
+		return measured
+	}
+
+	const measureRows = (): void => {
+		const el = listEl.value
+		if (el === null) return
+		try {
+			const row = el.querySelector('.xq-virtual-list__item')
+			if (row !== null) {
+				const refined = refineWith(row.getBoundingClientRect().height, parsePx(props.itemHeight))
+				if (refined !== parsePx(props.itemHeight)) measuredRowHeight.value = refined
+			}
+			if (grouped.value) {
+				const head = el.querySelector('.xq-virtual-list__group')
+				if (head !== null) {
+					const refinedHead = refineWith(head.getBoundingClientRect().height, parsePx(props.headerHeight))
+					if (refinedHead !== parsePx(props.headerHeight)) measuredHeadHeight.value = refinedHead
+				}
+			}
+		} catch (e) {
+			// 元素未就绪：下次再测
+		}
+	}
+
+	const measureAll = (): void => {
+		measureViewport()
+		measureRows()
+	}
+
+	// 声明值变化：清空实测值，按新声明重新估算并重测
+	watch(
+		() => [props.itemHeight, props.headerHeight],
+		() => {
+			measuredRowHeight.value = 0
+			measuredHeadHeight.value = 0
+			nextTick(measureRows)
+		},
+	)
+
+	// ---- 事件 ----
+	const onScroll = (e: UniScrollEvent): void => {
+		const top = e.detail.scrollTop
+		scrollTop.value = top
+		emit('scroll', {
+			scrollTop: top,
+			scrollLeft: e.detail.scrollLeft,
+			scrollHeight: e.detail.scrollHeight,
+			scrollWidth: e.detail.scrollWidth,
+		})
+	}
+
+	const onScrollToLower = (): void => {
+		emit('scrolltolower')
+	}
+
+	const onScrollToUpper = (): void => {
+		emit('scrolltoupper')
+	}
+
+	const onItemClick = (index: number): void => {
+		emit('item-click', { item: props.items[index], index })
+	}
+
+	// ---- 暴露方法 ----
+	/** 滚动到指定下标（对齐该条顶部；带分组时组头会吸顶显示） */
+	const scrollToIndex = (index: number): void => {
+		const total = props.items.length
+		if (total === 0) return
+		const safe = Math.min(total - 1, Math.max(0, Math.floor(index)))
+		let top = grouped.value
+			? layoutOffset(safe, groups.value, rowHeight.value, headHeight.value)
+			: scrollAtIndex(safe, rowHeight.value)
+		// 非 App 端组头平铺在条目之前且占位已扣除该组头：目标偏移同步扣除，
+		// 保证与可见布局一致（组头由 sticky 吸顶展示，不在文档流偏移里）
+		if (grouped.value && safe > 0) {
+			const g = findGroupIndex(groups.value, safe)
+			if (safe > groups.value[g].startIndex) top -= headHeight.value
+		}
+		// 先把窗口推进到目标位置，再滚动容器：程序化设置 scrollTop 未必派发 scroll 事件，
+		// 不能依赖事件回写来更新窗口，否则跳过去会看到旧窗口的条目
+		scrollTop.value = top
+		const el = listEl.value
+		if (el !== null) {
+			try {
+				el.scrollTop = top
+			} catch (e) {
+				// 元素尚未就绪：窗口已更新，容器滚动由后续 scroll 事件校正
+			}
+		}
+	}
+
+	const scrollToTop = (): void => {
+		scrollToIndex(0)
+	}
+
+	/**
+	 * 重新测量可视高度、行高并对齐容器滚动位置。
+	 * 替换 items（含 concat 追加）时窗口会自动更新，无需调用；
+	 * 行内容高度或容器尺寸变化（如屏幕旋转）后调用此方法。
+	 */
+	const refresh = (): void => {
+		measureAll()
+		const el = listEl.value
+		if (el !== null) {
+			try {
+				scrollTop.value = el.scrollTop
+			} catch (e) {
+				// 元素未就绪时保持当前位置
+			}
+		}
+	}
+
+	// ---- 生命周期 ----
+	/** 首帧补测定时器句柄，卸载时清理 */
+	let measureTimer: number | null = null
+
+	const clearMeasureTimer = (): void => {
+		if (measureTimer !== null) {
+			clearTimeout(measureTimer)
+			measureTimer = null
+		}
+	}
+
+	watch(
+		() => props.height,
+		() => {
+			nextTick(measureViewport)
+		},
+	)
+
+	onMounted(() => {
+		// 同步先测一次：元素此时已挂载，多数场景一拍即可拿到可视高度
+		measureAll()
+		nextTick(measureAll)
+		// 首帧布局可能未稳定（字体加载、图片撑开），稍后再测一次
+		measureTimer = setTimeout(measureAll, 50)
+	})
+
+	onUnmounted(() => {
+		clearMeasureTimer()
+	})
+
+	defineExpose({ scrollToIndex, scrollToTop, refresh } as XqVirtualListExpose)
+</script>
+
+<style lang="scss">
+	.xq-virtual-list {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+
+	/* 未指定 height 时靠 flex:1 撑满父容器 */
+	.xq-virtual-list__view {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		width: 100%;
+	}
+
+	/* 插槽内容容器：高度由插槽内容自己决定（请写成确定高度，与 itemHeight 一致） */
+	.xq-virtual-list__item-inner {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+
+	.xq-virtual-list__group {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		background-color: var(--xq-bg-color-page, #f3f4f6);
+	}
+
+	.xq-virtual-list__group-text {
+		padding: 0 16px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-secondary, #909399);
+	}
+
+	/* #ifndef APP */
+	/* Web / 小程序降级实现：scroll-view 内的内容层。
+	   uni-view 默认 overflow: hidden 会截断 position: sticky 的参照，这里必须显式放开 */
+	.xq-virtual-list__content {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+		overflow: visible;
+	}
+
+	.xq-virtual-list__spacer {
+		width: 100%;
+	}
+
+	/* 分组吸顶头：直接作为滚动内容的子节点，用 position: sticky 吸顶 */
+	.xq-virtual-list__group--sticky {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+	}
+	/* #endif */
+
+	.xq-virtual-list__empty-inner {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		padding: 40px 16px;
+	}
+
+	.xq-virtual-list__empty-text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+</style>
+
