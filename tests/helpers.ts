@@ -73,6 +73,7 @@ import XqLazyLoad from '../uni_modules/xq-ui/components/xq-lazy-load/xq-lazy-loa
 import XqWaterfall from '../uni_modules/xq-ui/components/xq-waterfall/xq-waterfall.uvue'
 import XqWatermark from '../uni_modules/xq-ui/components/xq-watermark/xq-watermark.uvue'
 import XqQrcode from '../uni_modules/xq-ui/components/xq-qrcode/xq-qrcode.uvue'
+import XqPoster from '../uni_modules/xq-ui/components/xq-poster/xq-poster.uvue'
 import XqSignature from '../uni_modules/xq-ui/components/xq-signature/xq-signature.uvue'
 import XqSkeleton from '../uni_modules/xq-ui/components/xq-skeleton/xq-skeleton.uvue'
 import XqStep from '../uni_modules/xq-ui/components/xq-step/xq-step.uvue'
@@ -230,6 +231,7 @@ export const XQ_COMPONENTS: Record<string, Component> = {
   'xq-waterfall': XqWaterfall,
   'xq-watermark': XqWatermark,
   'xq-qrcode': XqQrcode,
+  'xq-poster': XqPoster,
   'xq-signature': XqSignature,
   'xq-skeleton': XqSkeleton,
   'xq-step': XqStep,

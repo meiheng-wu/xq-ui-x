@@ -306,5 +306,13 @@ export default {
 		ready: '待上传',
 		canceled: '已取消',
 	},
+	xqPoster: {
+		title: '分享海报',
+		cancelText: '取消',
+		saveText: '保存图片',
+		generating: '海报生成中…',
+		generateFail: '海报生成失败',
+		albumDenied: '保存图片需要相册权限，请在设置中开启「添加到相册」',
+	},
 	},
 }

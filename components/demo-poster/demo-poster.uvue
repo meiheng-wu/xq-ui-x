@@ -1,0 +1,224 @@
+<template>
+	<view class="demo-poster">
+		<demo-section title="基础用法" description="通过 ref 调用 open() 打开分享弹层；海报内自动合成标题、描述、封面图、价格、标签与二维码，预览即最终导出效果">
+			<xq-button type="primary" @click="basePosterRef?.open()">打开基础海报</xq-button>
+			<view v-if="basePosterUrl !== ''" class="demo-poster__result">
+				<text class="demo-poster__meta">generated 已回传 dataURL，长度 {{ basePosterUrl.length }}</text>
+			</view>
+			<xq-poster
+				ref="basePosterRef"
+				:visible="false"
+				title="XQ UI X 跨端组件库"
+				desc="基于 uni-app x 的高质量组件库，蒸汽模式编译，支持多主题与暗黑模式，一套代码多端运行。"
+				image-url="https://picsum.photos/seed/xqposter/750/420"
+				price="129"
+				original-price="199"
+				:tags="['蒸汽模式', '多主题', '暗黑适配']"
+				qrcode-value="https://xq-ui.dev/components/poster.html"
+				brand="XQ UI"
+				@generated="onBaseGenerated"
+				@error="onBaseError"
+			/>
+		</demo-section>
+
+		<demo-section title="事件与保存" description="generated 回传合成结果；save 后按 ok 与 reason 区分 saved / empty / denied / cancel / unsupported / error 六种结果">
+			<view class="demo-poster__row">
+				<xq-button plain @click="eventPosterRef?.open()">打开并保存</xq-button>
+			</view>
+			<text v-if="eventLog !== ''" class="demo-poster__meta">{{ eventLog }}</text>
+			<xq-poster
+				ref="eventPosterRef"
+				:visible="false"
+				title="限时优惠 · 全场八折"
+				desc="活动期间下单立享优惠，优惠券可与会员折扣叠加使用。"
+				image-url="https://picsum.photos/seed/xqpromo/750/420"
+				price="59.9"
+				original-price="99"
+				:tags="['限时', '包邮']"
+				qrcode-value="https://xq-ui.dev/promo"
+				qrcode-text="扫码进店抢购"
+				popup-title="分享活动海报"
+				save-text="保存海报"
+				@save="onSaveResult"
+			/>
+		</demo-section>
+
+		<demo-section title="受控显示" description="visible 支持 v-model:visible 受控用法，close 事件同步关闭状态">
+			<view class="demo-poster__row">
+				<xq-button plain @click="controlledVisible = true">v-model 打开</xq-button>
+			</view>
+			<text class="demo-poster__meta">visible: {{ controlledVisible }}</text>
+			<xq-poster
+				v-model:visible="controlledVisible"
+				title="受控模式海报"
+				desc="visible 状态完全由业务侧管理。"
+				qrcode-value="https://xq-ui.dev"
+				@close="onControlledClose"
+			/>
+		</demo-section>
+
+		<demo-section title="风格 type" description="type 决定价格色与二维码旁提示的强调色：default / primary / success / warning / error">
+			<view class="demo-poster__row demo-poster__row--wrap">
+				<xq-button v-for="item in typeList" :key="item.value" size="small" :type="buttonType(item.value)" :plain="item.value !== 'primary'" @click="openWithType(item.value)">
+					{{ item.label }}
+				</xq-button>
+			</view>
+			<xq-poster
+				ref="typePosterRef"
+				:visible="false"
+				:type="currentType"
+				title="主题风格演示"
+				desc="不同 type 下价格与强调色随主题变化。"
+				price="66"
+				original-price="88"
+				:tags="['primary', 'success', 'warning']"
+				qrcode-value="https://xq-ui.dev/theme"
+				@generated="onTypeGenerated"
+			/>
+			<text v-if="typeLog !== ''" class="demo-poster__meta">{{ typeLog }}</text>
+		</demo-section>
+
+		<demo-section title="自定义背景与精简内容" description="bgColor 支持主题色名与色值；省略图片 / 价格 / 标签时对应区块自动隐藏">
+			<view class="demo-poster__row">
+				<xq-button plain @click="customPosterRef?.open()">深色海报</xq-button>
+			</view>
+			<xq-poster
+				ref="customPosterRef"
+				:visible="false"
+				bg-color="#1f2937"
+				brand="XQ PRO"
+				title="极简分享卡片"
+				desc="没有封面图、价格与标签，只保留标题、描述与二维码。"
+				qrcode-value="https://xq-ui.dev/minimal"
+				qrcode-level="Q"
+			/>
+		</demo-section>
+
+		<demo-section title="免弹层直接生成" description="只要 dataURL 不要弹层时，可传 visible 常闭，用 ref.generate() 拿合成结果自行上传或展示">
+			<view class="demo-poster__row">
+				<xq-button plain @click="onGenerateOnly">generate() 生成</xq-button>
+			</view>
+			<text v-if="generateLog !== ''" class="demo-poster__meta">{{ generateLog }}</text>
+			<xq-poster
+				ref="silentPosterRef"
+				:visible="false"
+				title="静默合成示例"
+				desc="generate() 返回 base64 dataURL，失败返回空串。"
+				price="9.9"
+				qrcode-value="https://xq-ui.dev/api"
+			/>
+		</demo-section>
+
+		<demo-api name="poster" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import type { XqPosterExpose, XqPosterSaveReason, XqPosterType } from '@/uni_modules/xq-ui/components/xq-poster/types'
+
+	const basePosterRef = ref<XqPosterExpose | null>(null)
+	const eventPosterRef = ref<XqPosterExpose | null>(null)
+	const typePosterRef = ref<XqPosterExpose | null>(null)
+	const customPosterRef = ref<XqPosterExpose | null>(null)
+	const silentPosterRef = ref<XqPosterExpose | null>(null)
+
+	const basePosterUrl = ref('')
+	const eventLog = ref('')
+	const controlledVisible = ref(false)
+	const currentType = ref<XqPosterType>('primary')
+	const typeLog = ref('')
+	const generateLog = ref('')
+
+	const typeList: { value: XqPosterType, label: string }[] = [
+		{ value: 'default', label: 'default' },
+		{ value: 'primary', label: 'primary' },
+		{ value: 'success', label: 'success' },
+		{ value: 'warning', label: 'warning' },
+		{ value: 'error', label: 'error' },
+	]
+
+	const buttonType = (value: XqPosterType): string => {
+		return value === 'default' ? 'info' : value
+	}
+
+	const saveReasonText = (reason: XqPosterSaveReason): string => {
+		if (reason === 'saved') return '已保存'
+		if (reason === 'empty') return '海报尚未生成'
+		if (reason === 'denied') return '相册授权被拒绝'
+		if (reason === 'cancel') return '已取消'
+		if (reason === 'unsupported') return '当前环境不支持保存'
+		return '保存失败'
+	}
+
+	const onBaseGenerated = (url: string) => {
+		basePosterUrl.value = url
+	}
+
+	const onBaseError = (message: string) => {
+		basePosterUrl.value = ''
+		eventLog.value = `基础海报生成失败：${message}`
+	}
+
+	const onSaveResult = (ok: boolean, reason: XqPosterSaveReason) => {
+		const okText = ok ? '成功' : '失败'
+		eventLog.value = `save ${okText} · reason: ${reason}（${saveReasonText(reason)}）`
+	}
+
+	const onControlledClose = () => {
+		controlledVisible.value = false
+	}
+
+	const openWithType = (type: XqPosterType) => {
+		currentType.value = type
+		typeLog.value = ''
+		// 等待响应式更新后再打开，保证 type 生效
+		setTimeout(() => {
+			typePosterRef.value?.open()
+		}, 50)
+	}
+
+	const onTypeGenerated = () => {
+		typeLog.value = `当前 type：${currentType.value}`
+	}
+
+	const onGenerateOnly = async () => {
+		generateLog.value = '生成中…'
+		const url = await silentPosterRef.value?.generate()
+		if (url === undefined || url === '') {
+			generateLog.value = '生成失败：画布未就绪或内容异常'
+		} else {
+			generateLog.value = `生成成功，dataURL 长度 ${url.length}`
+		}
+	}
+</script>
+
+<style lang="scss">
+	.demo-poster {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-poster__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 8px;
+	}
+
+	.demo-poster__row--wrap {
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.demo-poster__result {
+		margin-top: 8px;
+	}
+
+	.demo-poster__meta {
+		display: block;
+		margin-top: 8px;
+		font-size: 12px;
+		color: var(--xq-color-secondary, #909399);
+	}
+</style>

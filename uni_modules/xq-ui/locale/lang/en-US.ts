@@ -306,5 +306,13 @@ export default {
 		ready: 'Ready',
 		canceled: 'Canceled',
 	},
+	xqPoster: {
+		title: 'Share Poster',
+		cancelText: 'Cancel',
+		saveText: 'Save Image',
+		generating: 'Generating…',
+		generateFail: 'Failed to generate poster',
+		albumDenied: 'Saving needs album permission. Enable "Add to Photos" in Settings',
+	},
 	},
 }

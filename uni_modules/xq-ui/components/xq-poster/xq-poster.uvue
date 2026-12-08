@@ -1,0 +1,663 @@
+<template>
+	<xq-popup
+		:show="visible"
+		mode="bottom"
+		:safe-area-inset-bottom="true"
+		:z-index="zIndex"
+		:round="true"
+		@update:show="onUpdateShow"
+		@closed="onClosed"
+	>
+		<view :class="rootClasses" :style="rootStyle">
+			<view class="xq-poster__header">
+				<text class="xq-poster__title">{{ popupLabel }}</text>
+			</view>
+
+			<scroll-view class="xq-poster__body" scroll-y>
+				<view class="xq-poster__stage">
+					<!-- 预览图：直接展示合成结果，保证「所见即所得」 -->
+					<image
+						v-if="posterUrl !== ''"
+						class="xq-poster__image"
+						:src="posterUrl"
+						mode="widthFix"
+						:style="imageStyle"
+						@show="onImageShow"
+					/>
+					<!-- 生成中 / 失败占位 -->
+					<view v-else class="xq-poster__placeholder" :style="imageStyle">
+						<text class="xq-poster__placeholder-text">{{ placeholderText }}</text>
+					</view>
+				</view>
+			</scroll-view>
+
+			<view class="xq-poster__footer">
+				<view class="xq-poster__actions">
+					<view class="xq-poster__btn" hover-class="xq-poster__btn--hover" @click="onCancel">
+						<text class="xq-poster__btn-text">{{ cancelLabel }}</text>
+					</view>
+					<view class="xq-poster__btn xq-poster__btn--primary" hover-class="xq-poster__btn--hover" @click="onSave">
+						<text class="xq-poster__btn-text xq-poster__btn-text--primary">{{ saveLabel }}</text>
+					</view>
+				</view>
+			</view>
+
+			<!-- 导出画布：不参与显示，尺寸由 exportSize 决定 -->
+			<canvas :id="canvasId" class="xq-poster__canvas" :style="canvasStyle"></canvas>
+		</view>
+	</xq-popup>
+</template>
+
+<script setup lang="ts">
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { getColor } from '../../libs/function/color'
+import { saveImageToAlbum } from '../../libs/function/album-authorize'
+import { useLocale } from '../../libs/hooks/useLocale'
+import type { XqPosterExpose, XqPosterSaveReason, XqPosterType } from './types'
+import {
+	POSTER_HEIGHT,
+	POSTER_TEXT,
+	POSTER_WIDTH,
+	layoutPoster,
+	type PosterCtx,
+	type XqPosterData,
+	type PosterMeasure,
+} from './poster'
+import { drawPoster } from './poster-draw'
+
+defineOptions({ name: 'xq-poster' })
+
+interface Props {
+	/** 是否显示分享弹层（v-model:visible） */
+	visible?: boolean
+	/** 主标题 */
+	title?: string
+	/** 描述 */
+	desc?: string
+	/** 封面图地址 */
+	imageUrl?: string
+	/** 现价 */
+	price?: string
+	/** 原价（划线价） */
+	originalPrice?: string
+	/** 标签，最多展示 3 个 */
+	tags?: string[]
+	/** 二维码内容（链接 / 文本） */
+	qrcodeValue?: string
+	/** 二维码纠错级别 */
+	qrcodeLevel?: 'L' | 'M' | 'Q' | 'H'
+	/** 二维码旁提示文案 */
+	qrcodeText?: string
+	/** 风格 */
+	type?: XqPosterType
+	/** 海报背景色，主题色名或色值 */
+	bgColor?: string
+	/** 品牌名（左上角） */
+	brand?: string
+	/** 弹层标题文案，空串回退内置文案 */
+	popupTitle?: string
+	/** 取消按钮文案，空串回退内置文案 */
+	cancelText?: string
+	/** 保存按钮文案，空串回退内置文案 */
+	saveText?: string
+	/** 层级 */
+	zIndex?: number | string
+	/** 追加到根节点的类名 */
+	customClass?: string
+	/** 追加到根节点的内联样式 */
+	customStyle?: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+	visible: false,
+	title: '',
+	desc: '',
+	imageUrl: '',
+	price: '',
+	originalPrice: '',
+	tags: () => [],
+	qrcodeValue: '',
+	qrcodeLevel: 'M',
+	qrcodeText: '',
+	type: 'default',
+	bgColor: '',
+	brand: '',
+	popupTitle: '',
+	cancelText: '',
+	saveText: '',
+	zIndex: 10075,
+	customClass: '',
+	customStyle: '',
+})
+
+const emit = defineEmits<{
+	(e: 'update:visible', value: boolean): void
+	/** 弹层关闭 */
+	(e: 'close'): void
+	/** 海报生成完成，回传 base64 dataURL */
+	(e: 'generated', url: string): void
+	/** 海报生成失败 */
+	(e: 'error', message: string): void
+	/**
+	 * 保存完成时触发。ok 为是否成功；reason 为结果类型：
+	 * saved / empty / denied（拒绝相册授权且未开启）/ cancel / unsupported / error
+	 */
+	(e: 'save', ok: boolean, reason: XqPosterSaveReason): void
+}>()
+
+const { t } = useLocale('xqPoster')
+
+const instance = getCurrentInstance()
+const proxy = instance?.proxy ?? null
+/** canvas id 需全局唯一，避免同页多个海报互相命中 */
+const uid = `xq-poster-${Date.now()}-${Math.floor(Math.random() * 100000)}`
+const canvasId = `${uid}-canvas`
+
+const clampNum = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
+
+/** 当前合成结果（base64 dataURL），空串表示尚未生成 */
+const posterUrl = ref('')
+/** 生成状态：idle / generating / failed */
+const status = ref<'idle' | 'generating' | 'failed'>('idle')
+/** 失败原因文案 */
+const failMessage = ref('')
+/** 本次打开是否已完成首次合成（内容变化时才触发重新合成） */
+const ready = ref(false)
+
+let canvasContext: CanvasContext | null = null
+let canvas2d: CanvasRenderingContext2D | null = null
+let canvasElement: UniCanvasElement | null = null
+/** 逻辑画布与真实像素的缩放比 */
+let pixelRatio = 1
+
+/** 可绘制图片对象的最小结构（跨端） */
+type UniCanvasImage = HTMLImageElement & {
+	src: string
+	onload: ((ev?: Event) => void) | null
+	onerror: ((ev?: Event) => void) | null
+}
+
+/** 模板里用到的文案 */
+const placeholderText = computed<string>(() => {
+	if (status.value === 'generating') return t('generating')
+	if (status.value === 'failed') return failMessage.value !== '' ? failMessage.value : t('generateFail')
+	return t('generating')
+})
+
+const rootClasses = computed<string>(() => ['xq-poster', props.customClass].filter(Boolean).join(' '))
+
+const rootStyle = computed<string>(() => (props.customStyle !== '' ? props.customStyle : ''))
+
+/** 预览区尺寸：宽度按视口自适应（见 measurePreview），高度按海报比例换算 */
+const previewWidth = ref(300)
+const previewHeight = ref(400)
+
+const imageStyle = computed<string>(() => `width: ${previewWidth.value}px; height: ${previewHeight.value}px;`)
+
+/** 导出画布：CSS 尺寸 = 逻辑画布尺寸；App 端 canvas 宽高只读，像素由 CSS 尺寸 × dpr 决定 */
+const canvasStyle = `width: ${POSTER_WIDTH}px; height: ${POSTER_HEIGHT}px;`
+
+const onUpdateShow = (value: boolean): void => {
+	emit('update:visible', value)
+	if (!value) emit('close')
+}
+
+const onClosed = (): void => {
+	// 完全收起后释放画布引用，下次打开重新初始化
+	canvasContext = null
+	canvas2d = null
+	canvasElement = null
+}
+
+const onImageShow = (): void => {
+	emit('generated', posterUrl.value)
+}
+
+/* ------------------------------ 文案 ------------------------------ */
+
+const popupLabel = computed<string>(() => (props.popupTitle !== '' ? props.popupTitle : t('title')))
+const cancelLabel = computed<string>(() => (props.cancelText !== '' ? props.cancelText : t('cancelText')))
+const saveLabel = computed<string>(() => (props.saveText !== '' ? props.saveText : t('saveText')))
+
+/* ------------------------------ 数据 → 绘制度量 ------------------------------ */
+
+/** 把主题色名解析成具体色值（canvas 不认 CSS 变量，必须拿到真实颜色）；非主题色名原样返回 */
+const solidColor = (value: string): string => {
+	if (value === '') return ''
+	const resolved = getColor(value)
+	return resolved !== '' ? resolved : value
+}
+
+/** 构造传给布局层的海报数据 */
+const buildData = (): XqPosterData => {
+	return {
+		title: props.title,
+		desc: props.desc,
+		imageUrl: props.imageUrl,
+		price: props.price,
+		originalPrice: props.originalPrice,
+		tags: props.tags,
+		qrcodeValue: props.qrcodeValue,
+		qrcodeLevel: props.qrcodeLevel,
+		qrcodeText: props.qrcodeText,
+		type: props.type,
+		bgColor: solidColor(props.bgColor),
+		brand: props.brand,
+	}
+}
+
+/** 按各区块字体设置 ctx.font 并生成度量函数（必须在 ctx 上先设 font，measureText 才准） */
+const createMeasure = (ctx: CanvasRenderingContext2D): PosterMeasure => {
+	const make = (size: number, bold: boolean) => (str: string): number => {
+		ctx.font = `${bold ? 'bold ' : ''}${size}px sans-serif`
+		return ctx.measureText(str).width
+	}
+	return {
+		brand: make(POSTER_TEXT.brand.size, false),
+		title: make(POSTER_TEXT.title.size, true),
+		desc: make(POSTER_TEXT.desc.size, false),
+		price: make(POSTER_TEXT.price.size, true),
+		originalPrice: make(POSTER_TEXT.originalPrice.size, false),
+		tag: make(POSTER_TEXT.tag.size, false),
+		qrcodeText: make(POSTER_TEXT.qrcodeText.size, false),
+	}
+}
+
+/* ------------------------------ 画布 ------------------------------ */
+
+/** 取真实画布元素：2d 上下文自带 canvas（W3C 标准），兜底 CanvasContext.canvas */
+const resolveCanvasElement = (context: CanvasContext, context2d: CanvasRenderingContext2D): UniCanvasElement | null => {
+	const fromCtx = (context2d as unknown as { canvas?: UniCanvasElement }).canvas ?? null
+	if (fromCtx !== null) return fromCtx
+	return (context as unknown as { canvas?: UniCanvasElement }).canvas ?? null
+}
+
+/** 初始化导出画布：Web 端把像素尺寸设为逻辑尺寸 × dpr；App 端 canvas 宽高只读，像素 = CSS × dpr */
+const setupCanvas = (): Promise<void> => {
+	return new Promise((resolve) => {
+		if (proxy === null || typeof uni.createCanvasContextAsync !== 'function') {
+			resolve()
+			return
+		}
+		uni.createCanvasContextAsync({
+			id: canvasId,
+			component: proxy,
+			success: (context) => {
+				const context2d = context.getContext('2d')
+				if (context2d == null) {
+					resolve()
+					return
+				}
+				canvasContext = context
+				canvas2d = context2d
+				canvasElement = resolveCanvasElement(context, context2d)
+				let dpr = 1
+				try {
+					dpr = uni.getDeviceInfo().devicePixelRatio ?? 1
+				} catch (error) {
+					dpr = 1
+				}
+				const ratio = clampNum(dpr, 1, 3)
+				// #ifdef WEB
+				if (canvasElement !== null) {
+					canvasElement.width = Math.round(POSTER_WIDTH * ratio)
+					canvasElement.height = Math.round(POSTER_HEIGHT * ratio)
+				}
+				// #endif
+				pixelRatio = ratio
+				resolve()
+			},
+			fail: () => resolve(),
+		})
+	})
+}
+
+/* ------------------------------ 图片 ------------------------------ */
+
+/** 载入封面图：Web 走 DOM Image；其他端用 CanvasContext.createImage()（drawImage 只接受该产物） */
+const loadImage = (src: string): Promise<unknown | null> => {
+	return new Promise((resolve) => {
+		if (src === '' || canvasContext === null) {
+			resolve(null)
+			return
+		}
+		// #ifdef WEB
+		const img = new Image()
+		img.crossOrigin = 'anonymous'
+		img.onload = () => resolve(img)
+		img.onerror = () => resolve(null)
+		img.src = src
+		// #endif
+		// #ifndef WEB
+		try {
+			const c = canvasContext as unknown as { createImage?: () => UniCanvasImage }
+			if (typeof c.createImage !== 'function') {
+				resolve(null)
+				return
+			}
+			const img = c.createImage()
+			img.onload = () => resolve(img)
+			img.onerror = () => resolve(null)
+			img.src = src
+		} catch (error) {
+			resolve(null)
+		}
+		// #endif
+	})
+}
+
+/* ------------------------------ 合成 ------------------------------ */
+
+/** 合成令牌：异步过程中若发起了新的合成，旧结果作废 */
+let generateToken = 0
+
+const generate = async (): Promise<string> => {
+	if (canvas2d === null) {
+		await setupCanvas()
+		await nextTick()
+	}
+	const ctx = canvas2d
+	if (ctx === null) {
+		status.value = 'failed'
+		failMessage.value = ''
+		emit('error', 'canvas unavailable')
+		return ''
+	}
+	const token = ++generateToken
+	status.value = 'generating'
+	const image = await loadImage(props.imageUrl)
+	if (token !== generateToken) return ''
+	try {
+		const measure = createMeasure(ctx)
+		const layout = layoutPoster(buildData(), measure)
+		ctx.setTransform(1, 0, 0, 1, 0, 0)
+		ctx.clearRect(0, 0, POSTER_WIDTH * pixelRatio, POSTER_HEIGHT * pixelRatio)
+		ctx.scale(pixelRatio, pixelRatio)
+		// 真实上下文的 fillStyle 类型更宽（含渐变 / 纹理），绘制层只写字符串，结构兼容
+		drawPoster(ctx as unknown as PosterCtx, layout, image)
+		const url = canvasElement !== null ? canvasElement.toDataURL('image/png') : canvasContext?.toDataURL('image/png') ?? ''
+		if (url === '') throw new Error('toDataURL empty')
+		posterUrl.value = url
+		status.value = 'idle'
+		ready.value = true
+		emit('generated', url)
+		return url
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error)
+		status.value = 'failed'
+		failMessage.value = message
+		emit('error', message)
+		return ''
+	}
+}
+
+/* ------------------------------ 保存 ------------------------------ */
+
+const saveFileName = (): string => `xq-poster-${Date.now()}.png`
+
+/**
+ * 保存海报：Web 下载文件，App / 小程序写入相册。
+ * 各端实现走条件编译分别赋值（声明一次，避免测试环境双分支重复声明）。
+ */
+let save: () => Promise<boolean>
+
+// #ifdef WEB
+save = (): Promise<boolean> => {
+	return new Promise((resolve) => {
+		const finish = (ok: boolean, reason: XqPosterSaveReason): void => {
+			emit('save', ok, reason)
+			resolve(ok)
+		}
+		const url = posterUrl.value
+		if (url === '') {
+			finish(false, 'empty')
+			return
+		}
+		try {
+			const head = url.slice(0, url.indexOf(','))
+			const body = url.slice(url.indexOf(',') + 1)
+			const mime = head.slice(5).split(';')[0] || 'image/png'
+			const bin = atob(body)
+			const bytes = new Uint8Array(bin.length)
+			for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+			const blob = new Blob([bytes], { type: mime })
+			const objectUrl = URL.createObjectURL(blob)
+			const a = document.createElement('a')
+			a.href = objectUrl
+			a.download = saveFileName()
+			document.body.appendChild(a)
+			a.click()
+			document.body.removeChild(a)
+			setTimeout(() => {
+				URL.revokeObjectURL(objectUrl)
+			}, 3000)
+			finish(true, 'saved')
+		} catch (error) {
+			finish(false, 'error')
+		}
+	})
+}
+// #endif
+// #ifndef WEB
+save = (): Promise<boolean> => {
+	return new Promise((resolve) => {
+		const finish = (ok: boolean, reason: XqPosterSaveReason): void => {
+			emit('save', ok, reason)
+			resolve(ok)
+		}
+		const url = posterUrl.value
+		if (url === '') {
+			finish(false, 'empty')
+			return
+		}
+		const uniX = uni as unknown as { env?: { USER_DATA_PATH?: string } }
+		const baseDir = uniX.env?.USER_DATA_PATH ?? ''
+		if (baseDir === '') {
+			finish(false, 'error')
+			return
+		}
+		const base64 = url.indexOf(',') >= 0 ? url.slice(url.indexOf(',') + 1) : url
+		const filePath = `${baseDir}/${saveFileName()}`
+		try {
+			const fsm = uni.getFileSystemManager()
+			fsm.writeFile({
+				filePath,
+				data: base64,
+				encoding: 'base64',
+				success: () => {
+					saveImageToAlbum({ filePath, denyText: t('albumDenied') })
+						.then((res) => {
+							if (res.ok) {
+								finish(true, 'saved')
+								return
+							}
+							if (res.reason === 'denied' || res.reason === 'cancel') {
+								uni.showToast({ title: t('albumDenied'), icon: 'none' })
+							}
+							finish(false, res.reason)
+						})
+						.catch(() => finish(false, 'error'))
+				},
+				fail: () => finish(false, 'error'),
+			})
+		} catch (error) {
+			finish(false, 'error')
+		}
+	})
+}
+// #endif
+
+/* ------------------------------ 交互 ------------------------------ */
+
+const onSave = (): void => {
+	save()
+}
+
+const onCancel = (): void => {
+	emit('update:visible', false)
+	emit('close')
+}
+
+/** 打开弹层 */
+const open = (): void => {
+	emit('update:visible', true)
+}
+
+/** 关闭弹层 */
+const close = (): void => {
+	emit('update:visible', false)
+	emit('close')
+}
+
+/** 测量预览宽度：视口宽 - 两侧 32 边距，并限制在 240~420 之间，高度按海报比例换算 */
+const measurePreview = (): void => {
+	let windowWidth = 0
+	try {
+		windowWidth = uni.getWindowInfo().windowWidth
+	} catch (error) {
+		windowWidth = 0
+	}
+	const width = windowWidth > 0 ? clampNum(windowWidth - 32, 240, 420) : 300
+	previewWidth.value = width
+	previewHeight.value = Math.round((width * POSTER_HEIGHT) / POSTER_WIDTH)
+}
+
+watch(
+	() => props.visible,
+	(value) => {
+		if (value) {
+			measurePreview()
+			nextTick(() => {
+				generate()
+			})
+		}
+	},
+	{ immediate: true },
+)
+
+/** 内容变化：弹层可见时重新合成，保证预览与数据一致 */
+watch(
+	() => [
+		props.title,
+		props.desc,
+		props.imageUrl,
+		props.price,
+		props.originalPrice,
+		props.tags,
+		props.qrcodeValue,
+		props.qrcodeLevel,
+		props.qrcodeText,
+		props.type,
+		props.bgColor,
+		props.brand,
+	] as unknown[],
+	() => {
+		if (props.visible && ready.value) generate()
+	},
+)
+
+onBeforeUnmount(() => {
+	canvasContext = null
+	canvas2d = null
+	canvasElement = null
+})
+
+defineExpose({ open, close, generate, save } as XqPosterExpose)
+</script>
+
+<style lang="scss">
+.xq-poster {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+}
+
+.xq-poster__header {
+	display: flex;
+	flex-direction: row;
+	justify-content: center;
+	padding: 16px 16px 12px;
+}
+
+.xq-poster__title {
+	font-size: var(--xq-font-size-lg, 16px);
+	font-weight: 600;
+	color: var(--xq-text-color, #303133);
+}
+
+/* 固定高度让 scroll-view 可滚：海报按 3:4 比例可能高于剩余视口 */
+.xq-poster__body {
+	height: 480px;
+}
+
+.xq-poster__stage {
+	display: flex;
+	flex-direction: row;
+	justify-content: center;
+	padding: 0 16px 16px;
+}
+
+.xq-poster__image {
+	border-radius: 12px;
+	background-color: var(--xq-fill-color-light, #f5f7fa);
+}
+
+.xq-poster__placeholder {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	border-radius: 12px;
+	background-color: var(--xq-fill-color-light, #f5f7fa);
+}
+
+.xq-poster__placeholder-text {
+	font-size: var(--xq-font-size-sm, 12px);
+	color: var(--xq-text-color-secondary, #909399);
+}
+
+.xq-poster__footer {
+	padding: 8px 16px 12px;
+}
+
+.xq-poster__actions {
+	display: flex;
+	flex-direction: row;
+}
+
+.xq-poster__btn {
+	flex: 1;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	height: 44px;
+	border-radius: 22px;
+	background-color: var(--xq-fill-color-light, #f5f7fa);
+}
+
+.xq-poster__btn--primary {
+	margin-left: 12px;
+	background-color: var(--xq-color-primary, #4080ff);
+}
+
+.xq-poster__btn--hover {
+	opacity: 0.7;
+}
+
+.xq-poster__btn-text {
+	font-size: var(--xq-font-size-base, 14px);
+	color: var(--xq-text-color, #303133);
+}
+
+.xq-poster__btn-text--primary {
+	color: #ffffff;
+}
+
+/* 导出画布：不参与显示与交互，仅用于合成与导出 */
+.xq-poster__canvas {
+	position: absolute;
+	left: -9999px;
+	top: 0;
+}
+</style>

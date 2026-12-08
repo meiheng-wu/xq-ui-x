@@ -3654,6 +3654,43 @@ const docs: Record<string, ComponentDoc> = {
 			r('clear', '() => void', '', '清空两面（并中止进行中的上传）'),
 		],
 	},
+	poster: {
+		summary:
+			'分享海报：xq-popup 底部弹层承载，Canvas 合成标题 / 描述 / 封面图 / 价格（含划线价）/ 标签（最多 3 个）与二维码（复用 xq-qrcode 编码器），预览即最终导出效果；Web 保存为下载文件，App / 小程序写入相册（内置相册授权三态处理）。支持五种主题风格、自定义背景色，以及免弹层的 generate() 静默合成。',
+		props: [
+			r('visible', 'boolean', 'false', '是否显示分享弹层（v-model:visible 双向绑定）'),
+			r('title', 'string', "''", '主标题，最多 2 行，超出省略'),
+			r('desc', 'string', "''", '描述文案，最多 3 行，超出省略'),
+			r('imageUrl', 'string', "''", '封面图地址（本地路径或网络 URL）；空串不渲染封面区块'),
+			r('price', 'string', "''", '现价文案（货币符号自行拼入，如 ¥129）；空串不展示价格行'),
+			r('originalPrice', 'string', "''", '原价（划线价），空串不展示'),
+			r('tags', 'string[]', '[]', '标签列表，最多展示 3 个'),
+			r('qrcodeValue', 'string', "''", '二维码内容（链接 / 文本）；空串不渲染二维码区'),
+			r('qrcodeLevel', "'L' | 'M' | 'Q' | 'H'", "'M'", '二维码纠错级别'),
+			r('qrcodeText', 'string', "''", '二维码旁提示文案（如「扫码了解详情」）'),
+			r('type', 'string', "'default'", '风格：default / primary / success / warning / error，决定价格与强调色'),
+			r('bgColor', 'string', "''", '海报背景色，主题色名或色值；空串用默认纸白'),
+			r('brand', 'string', "''", '左上角品牌名'),
+			r('popupTitle', 'string', "''", '弹层标题，空串回退内置文案（跟随语言包）'),
+			r('cancelText / saveText', 'string', "''", '底部按钮文案，空串回退内置文案'),
+			r('zIndex', 'number | string', '10075', '弹层层级'),
+			r('customClass / customStyle', 'string', "''", '追加到根节点'),
+		],
+		events: [
+			r('update:visible', '(value: boolean) => void', '', '显示状态变化（v-model:visible）'),
+			r('close', '() => void', '', '弹层关闭'),
+			r('generated', '(url: string) => void', '', '海报合成完成，回传 base64 dataURL（与 ref.generate() 结果一致）'),
+			r('error', '(message: string) => void', '', '合成失败（封面图加载失败等）'),
+			r('save', '(ok: boolean, reason: XqPosterSaveReason) => void', '', '保存结束；reason：saved / empty / denied（拒绝相册授权且未开启）/ cancel / unsupported / error'),
+		],
+		slots: [],
+		expose: [
+			r('open', '() => void', '', '打开分享弹层并自动合成海报'),
+			r('close', '() => void', '', '关闭弹层'),
+			r('generate', '() => Promise<string>', '', '重新合成海报，返回 base64 dataURL；失败返回空串'),
+			r('save', '() => Promise<boolean>', '', '保存海报：Web 下载文件，App / 小程序写入相册（内置授权三态处理）'),
+		],
+	},
 	},
 }
 
