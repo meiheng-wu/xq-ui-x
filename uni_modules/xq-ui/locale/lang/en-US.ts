@@ -291,5 +291,10 @@ export default {
 		daysAgo: '{n} d ago',
 		monthsAgo: '{n} mo ago',
 		yearsAgo: '{n} y ago',
+	xqAutoComplete: {
+		placeholder: 'Please input',
+		emptyText: 'No matching data',
+		fetchingText: 'Loading…',
+	},
 	},
 }

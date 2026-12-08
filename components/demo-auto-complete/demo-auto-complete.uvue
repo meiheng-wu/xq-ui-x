@@ -1,0 +1,200 @@
+<template>
+	<view class="demo-auto-complete">
+		<demo-section title="基础用法" description="fetch-suggestions 传静态数组，filter-locally 按输入过滤，点击建议项回填输入框">
+			<xq-auto-complete
+				v-model="value1"
+				:fetch-suggestions="staticOptions"
+				:filter-locally="true"
+				placeholder="输入 a / b 试试"
+				@select="onSelect"
+				@change="onChangeValue1"
+			/>
+			<view class="demo-auto-complete__tip">
+				<xq-text :text="'当前值：' + (value1 === '' ? '（空）' : value1)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="远程搜索" description="fetch-suggestions 传函数（支持 Promise），debounce 防抖；无匹配时显示空态">
+			<xq-auto-complete
+				v-model="value2"
+				:fetch-suggestions="remoteSearch"
+				:debounce="300"
+				placeholder="输入任意关键词模拟远程搜索"
+				@fetch-start="onFetchStart"
+				@fetch-complete="onFetchComplete"
+			/>
+		</demo-section>
+
+		<demo-section title="建议项禁用" description="disabled 项置灰不可选">
+			<xq-auto-complete
+				v-model="value3"
+				:fetch-suggestions="disabledOptions"
+				:filter-locally="true"
+				placeholder="试试点击「 Paris 」"
+			/>
+		</demo-section>
+
+		<demo-section title="自定义模板" description="#option 插槽自定义建议项渲染">
+			<xq-auto-complete v-model="value4" :fetch-suggestions="richOptions" :filter-locally="true" placeholder="搜索颜色">
+				<template #option="{ item }">
+					<view class="demo-auto-complete__item">
+						<view class="demo-auto-complete__dot" :style="`background-color: ${(item as any).color || '#4080ff'};`"></view>
+						<text class="demo-auto-complete__item-label">{{ item.label }}</text>
+						<text class="demo-auto-complete__item-desc">{{ (item as any).desc || '' }}</text>
+					</view>
+				</template>
+			</xq-auto-complete>
+		</demo-section>
+
+		<demo-section title="自定义空态" description="#empty 插槽替换无匹配提示">
+			<xq-auto-complete v-model="value5" :fetch-suggestions="staticOptions" :filter-locally="true" placeholder="输入不存在的关键词">
+				<template #empty>
+					<view class="demo-auto-complete__empty">
+						<xq-text text="没有找到，换个词试试" size="sm" color="#fa5151" />
+					</view>
+				</template>
+			</xq-auto-complete>
+		</demo-section>
+
+		<demo-section title="尺寸与边框" description="size 三档 + border 三种边框形态">
+			<xq-auto-complete v-model="value6" :fetch-suggestions="staticOptions" :filter-locally="true" size="small" placeholder="small 32px" custom-style="margin-bottom: 8px" />
+			<xq-auto-complete v-model="value6" :fetch-suggestions="staticOptions" :filter-locally="true" size="normal" placeholder="normal 40px" custom-style="margin-bottom: 8px" />
+			<xq-auto-complete v-model="value6" :fetch-suggestions="staticOptions" :filter-locally="true" size="large" placeholder="large 44px" custom-style="margin-bottom: 8px" />
+			<xq-auto-complete v-model="value6" :fetch-suggestions="staticOptions" :filter-locally="true" border="underline" placeholder="underline 下划线" custom-style="margin-bottom: 8px" />
+			<xq-auto-complete v-model="value6" :fetch-suggestions="staticOptions" :filter-locally="true" border="none" placeholder="none 无边框" />
+		</demo-section>
+
+		<demo-section title="清除与禁用" description="clearable 聚焦有内容时显示清除控件；disabled 整体禁用">
+			<xq-auto-complete v-model="value7" :fetch-suggestions="staticOptions" :filter-locally="true" :clearable="true" placeholder="输入后点 ✕ 清空" custom-style="margin-bottom: 8px" @clear="onClear" />
+			<xq-auto-complete :model-value="'不可编辑'" :fetch-suggestions="staticOptions" disabled placeholder="禁用状态" />
+		</demo-section>
+
+		<demo-section title="弹出方向" description="placement：auto 自动适配（默认）/ bottom 固定下方 / top 固定上方">
+			<xq-auto-complete v-model="value8" :fetch-suggestions="staticOptions" :filter-locally="true" placement="bottom" placeholder="固定下方弹出" custom-style="margin-bottom: 8px" />
+			<xq-auto-complete v-model="value8" :fetch-suggestions="staticOptions" :filter-locally="true" placement="top" placeholder="固定上方弹出" />
+		</demo-section>
+
+		<demo-api name="auto-complete" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqAutoCompleteOption, XqAutoCompleteSelectEvent } from '@/uni_modules/xq-ui'
+
+	const { show } = useToast()
+
+	const value1 = ref('')
+	const value2 = ref('')
+	const value3 = ref('')
+	const value4 = ref('')
+	const value5 = ref('')
+	const value6 = ref('')
+	const value7 = ref('')
+
+	const staticOptions: XqAutoCompleteOption[] = [
+		{ label: 'Apple', value: 'apple' },
+		{ label: 'Banana', value: 'banana' },
+		{ label: 'Cherry', value: 'cherry' },
+		{ label: 'Durian', value: 'durian' },
+		{ label: 'Avocado', value: 'avocado' },
+		{ label: 'Blueberry', value: 'blueberry' },
+	]
+
+	const disabledOptions: XqAutoCompleteOption[] = [
+		{ label: 'Beijing', value: 'beijing' },
+		{ label: 'Shanghai', value: 'shanghai' },
+		{ label: 'Paris', value: 'paris', disabled: true },
+		{ label: 'London', value: 'london' },
+	]
+
+	const richOptions: XqAutoCompleteOption[] = [
+		{ label: '蔚蓝', value: 'blue', desc: '#4080FF', color: '#4080FF' } as any,
+		{ label: '草绿', value: 'green', desc: '#34C759', color: '#34C759' } as any,
+		{ label: '橘橙', value: 'orange', desc: '#FF9500', color: '#FF9500' } as any,
+		{ label: '樱粉', value: 'pink', desc: '#FF2D55', color: '#FF2D55' } as any,
+	]
+
+	const remoteSearch = (keyword: string): Promise<XqAutoCompleteOption[]> => {
+		return new Promise((resolve) => {
+			setTimeout(() => {
+				if (keyword === '') {
+					resolve([])
+					return
+				}
+				resolve(
+					[0, 1, 2].map((i) => ({
+						label: `${keyword} 的建议结果 ${i + 1}`,
+						value: `${keyword}-${i + 1}`,
+					}))
+				)
+			}, 400)
+		})
+	}
+
+	const onSelect = (event: XqAutoCompleteSelectEvent) => {
+		show(`选中：${event.item.label}（value=${event.value}）`)
+	}
+
+	const onChangeValue1 = (value: string) => {
+		show(`值变化：${value === '' ? '（空）' : value}`)
+	}
+
+	const onFetchStart = (keyword: string) => {
+		console.log(`fetch-start: ${keyword}`)
+	}
+
+	const onFetchComplete = (keyword: string, options: XqAutoCompleteOption[]) => {
+		console.log(`fetch-complete: ${keyword} -> ${options.length} 条`)
+	}
+
+	const onClear = () => {
+		show('已清空')
+	}
+</script>
+
+<style lang="scss">
+	.demo-auto-complete {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-auto-complete__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 8px;
+	}
+
+	.demo-auto-complete__item {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.demo-auto-complete__dot {
+		width: 12px;
+		height: 12px;
+		margin-right: 8px;
+		border-radius: 6px;
+	}
+
+	.demo-auto-complete__item-label {
+		font-size: 14px;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-auto-complete__item-desc {
+		margin-left: auto;
+		font-size: 12px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.demo-auto-complete__empty {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		padding: 24px 16px;
+	}
+</style>

@@ -68,6 +68,7 @@ const list: ComponentGroup[] = [
 			{ path: '/pages/componentsA/timePicker/index', key: 'time-picker', icon: 'time', title: 'TimePicker 时间选择器', titleEn: 'TimePicker', desc: '滚轮时间选择器，支持时分/时分秒、范围选择与时间限制。', descEn: 'Wheel time picker with HH:mm / HH:mm:ss, range and time constraints.' },
 			{ path: '/pages/componentsA/transfer/index', key: 'transfer', icon: 'list', title: 'Transfer 穿梭框', titleEn: 'Transfer', desc: '双栏勾选迁移，支持搜索、全选与自定义。', descEn: 'Dual-panel transfer with filter and check-all.' },
 			{ path: '/pages/componentsA/search/index', key: 'search', icon: 'search', title: 'Search 搜索', titleEn: 'Search', desc: '搜索框。', descEn: 'Search input.' },
+			{ path: '/pages/componentsA/autoComplete/index', key: 'auto-complete', icon: 'search', title: 'AutoComplete 自动完成', titleEn: 'AutoComplete', desc: '输入建议下拉，支持本地过滤与远程搜索。', descEn: 'Input suggestions with local filter and remote search.' },
 			{ path: '/pages/componentsA/inputOtp/index', key: 'input-otp', icon: 'search', title: 'InputOtp 一次性密码输入框', titleEn: 'InputOtp', desc: '一次性密码输入，支持掩码与分隔符。', descEn: 'One-time password input.' },
 			{ path: '/pages/componentsA/keyboard/index', key: 'keyboard', icon: 'keyboard', title: 'Keyboard 键盘', titleEn: 'Keyboard', desc: '自定义数字 / 身份证 / 车牌键盘。', descEn: 'Custom keyboards.' },
 			{ path: '/pages/componentsA/calendar/index', key: 'calendar', icon: 'calendar', title: 'Calendar 日历', titleEn: 'Calendar', desc: '日期选择。', descEn: 'Date picker calendar.' },

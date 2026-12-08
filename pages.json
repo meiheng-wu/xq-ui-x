@@ -206,6 +206,7 @@
 				{ "path": "timePicker/index", "style": { "navigationBarTitleText": "TimePicker 时间选择器" } },
 				{ "path": "transfer/index", "style": { "navigationBarTitleText": "Transfer 穿梭框" } },
 				{ "path": "search/index", "style": { "navigationBarTitleText": "Search 搜索" } },
+				{ "path": "autoComplete/index", "style": { "navigationBarTitleText": "AutoComplete 自动完成" } },
 				{ "path": "keyboard/index", "style": { "navigationBarTitleText": "Keyboard 键盘" } },
 				{ "path": "calendar/index", "style": { "navigationBarTitleText": "Calendar 日历" } },
 				{ "path": "datePicker/index", "style": { "navigationBarTitleText": "DatePicker 日期选择器" } },

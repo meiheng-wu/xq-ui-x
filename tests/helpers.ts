@@ -87,6 +87,7 @@ import XqVerificationCode from '../uni_modules/xq-ui/components/xq-verification-
 import XqInputOtp from '../uni_modules/xq-ui/components/xq-input-otp/xq-input-otp.uvue'
 import XqKeyboard from '../uni_modules/xq-ui/components/xq-keyboard/xq-keyboard.uvue'
 import XqSearch from '../uni_modules/xq-ui/components/xq-search/xq-search.uvue'
+import XqAutoComplete from '../uni_modules/xq-ui/components/xq-auto-complete/xq-auto-complete.uvue'
 import XqTextarea from '../uni_modules/xq-ui/components/xq-textarea/xq-textarea.uvue'
 import XqReadMore from '../uni_modules/xq-ui/components/xq-read-more/xq-read-more.uvue'
 import XqGap from '../uni_modules/xq-ui/components/xq-gap/xq-gap.uvue'
@@ -242,6 +243,7 @@ export const XQ_COMPONENTS: Record<string, Component> = {
   'xq-input-otp': XqInputOtp,
   'xq-keyboard': XqKeyboard,
   'xq-search': XqSearch,
+  'xq-auto-complete': XqAutoComplete,
   'xq-textarea': XqTextarea,
   'xq-read-more': XqReadMore,
   'xq-gap': XqGap,

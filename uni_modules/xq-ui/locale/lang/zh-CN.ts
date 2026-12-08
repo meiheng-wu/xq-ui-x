@@ -291,5 +291,10 @@ export default {
 		daysAgo: '{n}天前',
 		monthsAgo: '{n}个月前',
 		yearsAgo: '{n}年前',
+	xqAutoComplete: {
+		placeholder: '请输入内容',
+		emptyText: '暂无匹配数据',
+		fetchingText: '加载中…',
+	},
 	},
 }

@@ -92,6 +92,7 @@ export type {
 /* ---------- 6. 组件类型（按目录字母序；全量，含子组件） ---------- */
 export type * from '../components/xq-action-sheet/types'
 export type * from '../components/xq-alert-tips/types'
+export type * from '../components/xq-auto-complete/types'
 export type * from '../components/xq-avatar/types'
 export type * from '../components/xq-avatar-cropper/types'
 export type * from '../components/xq-avatar-group/types'
