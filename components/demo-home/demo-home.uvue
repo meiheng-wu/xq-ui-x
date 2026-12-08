@@ -315,6 +315,8 @@
 		height: 36px;
 		font-size: 14px;
 		color: var(--xq-text-color, #303133);
+		/* 原生 input 在 Web 端默认白底，暗色下会盖住胶囊暗背景，置透明跟随父容器 */
+		background-color: transparent;
 	}
 
 	.demo-home__search-placeholder {
