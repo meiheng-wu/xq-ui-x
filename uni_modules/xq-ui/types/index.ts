@@ -81,6 +81,13 @@ export type { MdNode, MdInline, MdAlign, MdListItem } from '../libs/function/mar
 export type { CsvResult } from '../libs/function/csv'
 export type { XlsxResult, XlsxSheet } from '../libs/function/xlsx'
 export type { XqColorFormat, XqColorHsv, XqColorParsed } from '../libs/function/colorPicker'
+export type {
+	XqRegionNode,
+	XqRegionLevel,
+	XqRegionOptions,
+	XqRegionPath,
+	XqPickerColumnOption,
+} from '../libs/region'
 
 /* ---------- 6. 组件类型（按目录字母序；全量，含子组件） ---------- */
 export type * from '../components/xq-action-sheet/types'

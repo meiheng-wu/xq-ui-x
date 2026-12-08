@@ -46,6 +46,10 @@ import { createNamespace } from './function/createNamespace'
 import { http, httpPlugin, Request, RequestCanceledError, isRequestCanceled, type RequestOptions, type RequestConfig, type RequestInterceptor, type RequestMeta } from './request/index'
 import { setStoreValue, setStoreValues, getStoreValue, resetStore } from './store/index'
 import { iconCodes, iconNames, getIconCode, ICON_FONT_FAMILY, type XqIconName } from './icon/codes'
+import {
+	buildRegionColumns, findRegionIndices, findRegionPath, findRegionPathByNames, regionDataVersion,
+	type XqRegionNode, type XqRegionLevel, type XqRegionOptions, type XqRegionPath, type XqPickerColumnOption,
+} from './region'
 import { getFileExt, getFileNameFromUrl, getFileInfo, resolveFileExt, extFromDataUrl, getFileKindColor, getFileDocColor, getFileIconName, isOverSizeLimit, type XqFileKind, type XqFileInfo } from './function/file-type'
 import { parseDataUrl, looksLikeBase64, base64ToBytes, bytesToBase64, utf8Decode, utf8Encode, mimeToExt, type DataUrlParts } from './function/base64'
 import { parseMarkdown, parseInline, inlineToPlainText, type MdNode, type MdInline, type MdAlign, type MdListItem } from './function/markdown'
@@ -166,6 +170,17 @@ export {
 	removeTempFile,
 	XqFileResolveError,
 	FILE_SIZE_LIMIT,
+	// 省市区数据包 + picker 级联预设
+	buildRegionColumns,
+	findRegionIndices,
+	findRegionPath,
+	findRegionPathByNames,
+	regionDataVersion,
+	type XqRegionNode,
+	type XqRegionLevel,
+	type XqRegionOptions,
+	type XqRegionPath,
+	type XqPickerColumnOption,
 	// 别名（兼容旧 API）
 	timeFormat as formatDate,
 	getUnit as getConfig,
@@ -203,6 +218,11 @@ export type { XqConfig, XqDebugLevel, XqDebugMode, XqDarkMode } from './config/c
 
 /** `$xq` 全局对象（挂到 `uni.$xq`，对齐 `uni.$u`） */
 export const $xq = {
+	buildRegionColumns,
+	findRegionIndices,
+	findRegionPath,
+	findRegionPathByNames,
+	regionDataVersion,
 	queryParams,
 	route,
 	timeFormat,
