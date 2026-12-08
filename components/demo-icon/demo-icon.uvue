@@ -54,6 +54,33 @@
 			</view>
 		</demo-section>
 
+		<demo-section title="外部图标注册" :description="`registerIcons 运行时注册后即可按名使用：${registeredNames.join(' / ')}`">
+			<view class="demo-icon__row">
+				<xq-icon v-for="n in registeredNames" :key="n" :name="n" :size="24" color="primary" custom-style="margin-right: 16px" />
+			</view>
+		</demo-section>
+
+		<demo-section title="SVG 图标" :description="`registerSvgIcons 注册外部 SVG 源码，颜色跟随 color / type 与暗黑模式：${svgNames.join(' / ')}`">
+			<view class="demo-icon__row">
+				<xq-icon v-for="n in svgNames" :key="n" :name="n" :size="24" color="primary" custom-style="margin-right: 16px" />
+			</view>
+			<view class="demo-icon__row demo-icon__row-gap">
+				<xq-icon name="svg-heart" :size="24" color="#fa5151" custom-style="margin-right: 16px" />
+				<xq-icon name="svg-star" :size="24" type="warning" custom-style="margin-right: 16px" />
+				<xq-icon name="svg-check" :size="24" type="success" />
+			</view>
+		</demo-section>
+
+		<demo-section title="iconfont 字体包" :description="`registerIconFont 接入 /static/iconfont.ttf，自动注入 @font-face（字体族 ${iconFontFamily}），App 端需把 getIconFontFaceCss() 写入 App.uvue`">
+			<view class="demo-icon__row">
+				<xq-icon v-for="n in fontPackNames" :key="n" :name="n" :size="24" color="#606266" custom-style="margin-right: 16px" />
+			</view>
+			<view class="demo-icon__row demo-icon__row-gap">
+				<xq-icon name="if-rocket" :size="24" color="primary" custom-style="margin-right: 16px" />
+				<xq-icon name="if-sparkles" :size="24" type="warning" />
+			</view>
+		</demo-section>
+
 		<demo-section title="事件" description="click 点击触发，touchstart 触摸触发">
 			<view class="demo-icon__row">
 				<xq-icon name="heart" :size="32" color="primary" custom-style="margin-right: 24px" @click="onClick" />
@@ -66,12 +93,52 @@
 </template>
 
 <script setup lang="ts">
-	import { useToast, clipboard, iconNames } from '@/uni_modules/xq-ui'
+	import { useToast, clipboard, iconNames, registerIcons, registerSvgIcons, registerIconFont } from '@/uni_modules/xq-ui'
 
 	const { show } = useToast()
 
 	const sizes = [15, 20, 25, 30]
 	const names = iconNames
+
+	// 演示：业务侧运行时把自定义图标注册进组件库，注册后 xq-icon 直接按名使用。
+	// 此处以内置字体的字形注册新名演示（unicode 取内置码点）；接入第三方 iconfont 时传 fontFamily: '你的字体族名' 并自行加载 @font-face
+	registerIcons([
+		{ name: 'check-all', unicode: '\ue877' },
+		{ name: 'task-done', unicode: '\ue2e6' },
+	])
+	const registeredNames = ['check-all', 'task-done']
+
+	// 演示：注册外部 SVG（iconfont.cn 下载的 SVG 源码，此处以内置图标风格的样例代替）。
+	// 未声明 fill 的 SVG 默认黑色，注册时会被替换为颜色占位符，color / type / 暗黑模式随之生效
+	registerSvgIcons([
+		{
+			name: 'svg-heart',
+			svg: '<svg viewBox="0 0 1024 1024"><path d="M512 896c-8 0-16-3-22-9L165 562C110 507 80 435 80 358c0-127 104-230 231-230 77 0 149 38 201 104 52-66 124-104 201-104 127 0 231 103 231 230 0 77-30 149-85 204L534 887c-6 6-14 9-22 9z"/></svg>',
+		},
+		{
+			name: 'svg-star',
+			svg: '<svg viewBox="0 0 1024 1024"><path d="M908 404 646 380 544 130c-10-25-54-25-64 0L378 380l-262 24c-28 3-39 37-18 55l198 174-58 258c-6 28 23 49 47 34L512 788l229 137c24 15 53-6 47-34l-58-258 198-174c21-18 10-52-18-55z"/></svg>',
+		},
+		{
+			name: 'svg-check',
+			svg: '<svg viewBox="0 0 1024 1024"><path d="M940 250c-11-11-29-11-40 0L392 758 124 490c-11-11-29-11-40 0s-11 29 0 40l288 288c5 5 13 8 20 8s15-3 20-8l528-528c11-11 11-29 0-40z"/></svg>',
+		},
+	])
+	const svgNames = ['svg-heart', 'svg-star', 'svg-check']
+
+	// 演示：接入 iconfont.cn 下载的字体包（static/iconfont.ttf，码点表见下载产物 iconfont.css）
+	const iconFontFamily = registerIconFont({
+		src: '/static/iconfont.ttf',
+		codes: {
+			'if-rocket': 'e651',
+			'if-sparkles': 'ea28',
+			'if-sun': 'e712',
+			'if-moon': 'e609',
+			'if-weixin': 'e608',
+			'if-github': 'e885',
+		},
+	})
+	const fontPackNames = ['if-rocket', 'if-sparkles', 'if-sun', 'if-moon', 'if-weixin', 'if-github']
 
 	const onCopy = (name: string) => {
 		clipboard.set(name, false).then(() => {
@@ -99,6 +166,10 @@
 		flex-direction: row;
 		align-items: center;
 		flex-wrap: wrap;
+	}
+
+	.demo-icon__row-gap {
+		margin-top: 12px;
 	}
 
 	.demo-icon__grid {
