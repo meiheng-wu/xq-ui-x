@@ -89,9 +89,10 @@ const onImage = (url: string): void => emit('image', url)
 	align-items: center;
 }
 
+/* 正文字号 / 行高可由使用方按容器覆盖（如 AI 对话的标题层级），默认值即原固定值 */
 .xq-md-inline__text {
-	font-size: 14px;
-	line-height: 1.8;
+	font-size: var(--xq-md-inline-font-size, 14px);
+	line-height: var(--xq-md-inline-line-height, 1.8);
 	color: var(--xq-text-color-regular, #606266);
 }
 

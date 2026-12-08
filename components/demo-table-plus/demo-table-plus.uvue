@@ -97,8 +97,56 @@
 			<xq-table-plus :columns="basicColumns" :data="emptyVisible ? [] : goods" :loading="loading" :empty-text="emptyVisible ? '还没有商品，先去添加吧' : ''" />
 		</demo-section>
 
-		<demo-section title="配合分页" description="大数据量建议分页展示：xq-pagination 切页，表格只渲染当前页">
-			<xq-table-plus :columns="pageColumns" :data="pageGoods" row-key="id" />
+		<demo-section title="集成分页" description="设置 pagination 后表格下方自动渲染分页（属性透传 xq-pagination）。data-pageable 开启客户端分页：组件按页切分 data，序号列自动续接为全局序号；关闭时 data 原样渲染，适合服务端分页">
+			<xq-table-plus
+				:columns="pageColumns"
+				:data="manyGoods"
+				row-key="id"
+				:pagination="{ pageSizes: [5, 10, 20], defaultPageSize: 5, background: true }"
+				data-pageable
+				@pagination-change="onPaginationChange"
+			/>
+			<text class="demo-table-plus__tip">{{ pageTip }}</text>
+		</demo-section>
+
+		<demo-section title="头部标题与插槽" description="title 在表格上方左侧显示标题；#title 插槽可完全自定义左侧内容；#toolbar 插槽放在工具栏中部，常用于放刷新、导出等操作按钮">
+			<xq-table-plus :columns="basicColumns" :data="goods" title="商品库存" :show-column-setting="false">
+				<template #toolbar>
+					<xq-button size="mini" custom-style="margin-right: 6px" @click="refreshGoods">刷新</xq-button>
+					<xq-button size="mini" type="warning" @click="exportGoods">导出</xq-button>
+				</template>
+			</xq-table-plus>
+			<view class="demo-table-plus__gap" />
+			<xq-table-plus :columns="basicColumns" :data="goods" :show-column-setting="false">
+				<template #title>
+					<view class="demo-table-plus__custom-title">
+						<text class="demo-table-plus__header">自定义标题</text>
+						<xq-tag :text="`${goods.length} 条`" type="primary" size="mini" custom-style="margin-left: 6px" />
+					</view>
+				</template>
+			</xq-table-plus>
+		</demo-section>
+
+		<demo-section title="列设置（显示 / 隐藏列）" description="右上角设置图标打开面板，勾选控制列显示隐藏，确定后生效；至少保留一列。序号列 / 多选列始终显示。也可用 v-model:visible-column-keys 受控，或 ref 调用 showColumn / hideColumn / resetColumns">
+			<view class="demo-table-plus__bar">
+				<xq-button size="small" custom-style="margin-right: 8px" @click="hideSales">隐藏销量</xq-button>
+				<xq-button size="small" custom-style="margin-right: 8px" @click="showSales">显示销量</xq-button>
+				<xq-button size="small" @click="resetCols">重置列</xq-button>
+			</view>
+			<xq-table-plus
+				ref="settingRef"
+				v-model:visible-column-keys="visibleKeys"
+				:columns="settingColumns"
+				:data="settingGoods"
+				row-key="id"
+				title="商品明细"
+				@column-visible-change="onColumnVisibleChange"
+			/>
+			<text class="demo-table-plus__tip">{{ columnTip }}</text>
+		</demo-section>
+
+		<demo-section title="配合分页（独立分页器）" description="也可以不开启 pagination，自行摆放 xq-pagination 并切好数据再传入表格；序号偏移由列的 index 回调自行换算">
+			<xq-table-plus :columns="manualPageColumns" :data="pageGoods" row-key="id" />
 			<xq-pagination v-model="page" :total="manyGoods.length" :page-size="pageSize" />
 		</demo-section>
 
@@ -186,8 +234,17 @@ const indexColumns: XqTableColumn[] = [
 	{ prop: 'stock', title: '库存', align: 'right', formatter: (row: XqTableRow) => (row.stock === 0 ? '缺货' : String(row.stock)) },
 ]
 
-/** 分页示例：序号列按当前页换算 */
+/** 集成分页示例：序号列拿到的已是全局下标，直接 +1 */
 const pageColumns: XqTableColumn[] = [
+	{ type: 'index', title: '序号', index: (index: number) => index + 1 },
+	{ prop: 'name', title: '商品' },
+	{ prop: 'stock', title: '库存', align: 'right' },
+	{ prop: 'sales', title: '销量', align: 'right' },
+	{ prop: 'shop', title: '门店' },
+]
+
+/** 独立分页器示例：未开 pagination，偏移为 0，需在回调里按当前页自行换算 */
+const manualPageColumns: XqTableColumn[] = [
 	{ type: 'index', title: '序号', index: (index: number) => (page.value - 1) * pageSize + index + 1 },
 	{ prop: 'name', title: '商品' },
 	{ prop: 'stock', title: '库存', align: 'right' },
@@ -380,6 +437,53 @@ const page = ref(1)
 const pageSize = 5
 const pageGoods = computed<XqTableRow[]>(() => manyGoods.slice((page.value - 1) * pageSize, page.value * pageSize))
 
+/** 集成分页：当前页 / 每页条数提示 */
+const pageTip = ref('第 1 页，每页 5 条')
+
+const onPaginationChange = (currentPage: number, size: number): void => {
+	pageTip.value = `第 ${currentPage} 页，每页 ${size} 条`
+}
+
+/* 头部插槽 */
+const refreshGoods = (): void => {
+	show('刷新商品列表')
+}
+
+const exportGoods = (): void => {
+	show('导出商品列表')
+}
+
+/* 列设置 */
+const settingRef = ref<XqTablePlusInstance | null>(null)
+const visibleKeys = ref<string[]>(['name', 'stock', 'sales', 'shop'])
+const columnTip = ref('点击右上角设置图标')
+
+const settingColumns: XqTableColumn[] = [
+	{ prop: 'name', title: '商品' },
+	{ prop: 'stock', title: '库存', align: 'right' },
+	{ prop: 'sales', title: '销量', align: 'right' },
+	{ prop: 'shop', title: '门店' },
+]
+
+/** 列设置示例数据：取前 5 条，含门店字段 */
+const settingGoods: XqTableRow[] = manyGoods.slice(0, 5)
+
+const onColumnVisibleChange = (_visible: XqTableColumn[], hiddenKeys: string[]): void => {
+	columnTip.value = hiddenKeys.length === 0 ? '全部列显示' : `已隐藏：${hiddenKeys.join('、')}`
+}
+
+const hideSales = (): void => {
+	settingRef.value?.hideColumn('sales')
+}
+
+const showSales = (): void => {
+	settingRef.value?.showColumn('sales')
+}
+
+const resetCols = (): void => {
+	settingRef.value?.resetColumns()
+}
+
 /* ---------------- 树形表格（tree 模式） ---------------- */
 
 /** 树形数据：商品分类（三级） */
@@ -556,6 +660,16 @@ const resetLazyTree = (): void => {
 }
 
 .demo-table-plus__cell {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+}
+
+.demo-table-plus__gap {
+	height: 16px;
+}
+
+.demo-table-plus__custom-title {
 	display: flex;
 	flex-direction: row;
 	align-items: center;

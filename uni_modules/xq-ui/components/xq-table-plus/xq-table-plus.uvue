@@ -1,11 +1,24 @@
 <template>
 	<view :class="rootClasses" :style="customStyle">
+		<!-- 工具栏：左侧标题 / #title 插槽，中部 #toolbar 插槽（列设置图标悬浮在表头右上角，不在此行） -->
+		<view v-if="showToolbar" :class="toolbarClasses">
+			<view class="xq-table-plus__toolbar-left">
+				<view v-if="hasTitleSlot" class="xq-table-plus__toolbar-slot"><slot name="title"></slot></view>
+				<text v-else-if="title !== ''" class="xq-table-plus__title">{{ title }}</text>
+			</view>
+			<view v-if="hasToolbarSlot" class="xq-table-plus__toolbar-slot xq-table-plus__toolbar-slot--extra">
+				<slot name="toolbar"></slot>
+			</view>
+		</view>
+
+		<!-- 表格区：列设置图标绝对定位在本容器右上角、覆盖表头行右端，不随表格横向滚动移动 -->
+		<view class="xq-table-plus__table-wrap">
 		<!-- 树形模式：委托 xq-tree-table 渲染（单一树实现，API 与独立组件一致） -->
 		<xq-tree-table
 			v-if="tree"
 			ref="treeRef"
-			:columns="columns"
-			:data="data"
+			:columns="visibleColumns"
+			:data="pagedData"
 			:stripe="stripe"
 			:border="border"
 			:loading="loading"
@@ -60,7 +73,7 @@
 			ref="baseRef"
 			:border="border"
 			:type="hasSelection ? 'selection' : ''"
-			:data="data"
+			:data="pagedData"
 			:row-key="rowKey"
 			:selectable="selectable"
 			:empty-text="emptyText"
@@ -99,9 +112,9 @@
 				</xq-tr>
 			</template>
 
-			<!-- 数据行 -->
-			<xq-tr
-				v-for="(row, rIdx) in displayData"
+		<!-- 数据行 -->
+		<xq-tr
+			v-for="(row, rIdx) in pagedData"
 				:key="rowKeyOf(row, rIdx)"
 				:key-value="keyOf(row, rIdx)"
 				:stripe="stripe"
@@ -135,7 +148,46 @@
 			</xq-tr>
 		</xq-table>
 
-		<!-- 表头筛选面板：锚定在表格容器内，透明遮罩捕捉外部点击 -->
+		<!-- 列设置：悬浮在表头右上角（绝对定位锚定表格容器），表格横向滚动时位置不变 -->
+		<view v-if="showColumnSetting" class="xq-table-plus__setting-anchor">
+			<xq-dropdown
+				ref="settingRef"
+				trigger="click"
+				placement="bottom-end"
+				:show-arrow="false"
+				:disabled="columnSettingDisabled"
+				:z-index="columnSettingZIndex"
+				@visible-change="onSettingVisibleChange"
+			>
+				<view :class="settingTriggerClasses">
+					<xq-icon :name="columnSettingIcon" :size="columnSettingIconSize" :color="settingIconColor" />
+				</view>
+				<template #dropdown>
+					<view class="xq-table-plus__setting">
+						<view
+							v-for="col in settingColumns"
+							:key="settingKeyOf(col)"
+							:class="settingItemClasses(col)"
+							@click="onSettingItemClick(col)"
+						>
+							<view :class="settingBoxClasses(col)" :style="settingBoxStyle">
+								<xq-icon v-if="isDraftChecked(col)" name="check" :size="optionCheckSize" color="#ffffff" />
+							</view>
+							<text class="xq-table-plus__setting-text">{{ titleOf(col) }}</text>
+						</view>
+						<view v-if="settingColumns.length === 0" class="xq-table-plus__setting-empty">
+							<text class="xq-table-plus__setting-empty-text">{{ noColumnsText }}</text>
+						</view>
+						<view class="xq-table-plus__setting-footer">
+							<text class="xq-table-filter__btn" @click="onSettingReset">{{ resetTextValue }}</text>
+							<text class="xq-table-filter__btn xq-table-filter__btn--last" @click="onSettingConfirm">{{ confirmTextValue }}</text>
+						</view>
+					</view>
+				</template>
+			</xq-dropdown>
+		</view>
+
+		<!-- 表头筛选面板：锚定在表格包裹容器内（面板 top 以表体区顶部为原点），透明遮罩捕捉外部点击 -->
 		<view v-if="filterVisible" class="xq-table-filter__mask" @click="closeFilter"></view>
 		<view v-if="filterVisible" class="xq-table-filter" :style="panelStyle" @click.stop="onPanelClick">
 			<scroll-view scroll-y :style="panelScrollStyle">
@@ -159,6 +211,19 @@
 				<text class="xq-table-filter__btn xq-table-filter__btn--last" @click="onFilterReset">{{ resetTextValue }}</text>
 			</view>
 		</view>
+		</view>
+
+		<!-- 集成分页：属性透传 xq-pagination，事件原样转发 -->
+		<view v-if="pagination !== false" class="xq-table-plus__pagination">
+			<xq-pagination
+				v-bind="paginationProps"
+				@update:current-page="onPaginationUpdatePage"
+				@update:page-size="onPaginationUpdateSize"
+				@size-change="onPaginationSizeChange"
+				@current-change="onPaginationCurrentChange"
+				@change="onPaginationChange"
+			/>
+		</view>
 	</view>
 </template>
 
@@ -168,12 +233,20 @@ import { getRect } from '../../libs/function/getRect'
 import { useLocale } from '../../libs/hooks/useLocale'
 import type { XqRect } from '../../types/global'
 import type { XqTableSortOrder, XqTableRow } from '../xq-table/types'
-import type { XqTableColumn, XqTableFilterOption, XqTableSelectable } from './types'
+import type {
+	XqTableColumn,
+	XqTableFilterOption,
+	XqTablePaginationConfig,
+	XqTablePaginationProps,
+	XqTableSelectable,
+} from './types'
 import type { XqTreeTableInstance, XqTreeTableLoad } from '../xq-tree-table/types'
 import { calcColumnWidths } from '../../libs/function/table-column'
 import XqTooltip from '../xq-tooltip/xq-tooltip.uvue'
+import XqDropdown from '../xq-dropdown/xq-dropdown.uvue'
+import XqPagination from '../xq-pagination/xq-pagination.uvue'
 
-defineOptions({ name: 'xq-table-plus', components: { XqTooltip } })
+defineOptions({ name: 'xq-table-plus', components: { XqTooltip, XqDropdown, XqPagination } })
 
 /** 无 rowKey 时按行下标生成的内部键前缀 */
 const INDEX_KEY_PREFIX = '__idx_'
@@ -244,6 +317,38 @@ interface Props {
 	childrenKey?: string
 	/** 树形模式「有子节点待加载」标记字段名（配合 lazy） */
 	hasChildrenKey?: string
+	/**
+	 * 表格标题：渲染在表格上方工具栏左侧；需要自定义内容时用 #title 插槽。
+	 * 传入后工具栏出现（即使未开启列设置）。
+	 */
+	title?: string
+	/**
+	 * 是否显示右上角列设置图标（点击弹出列显隐面板）。
+	 * 关闭后不渲染图标，但列显隐相关属性 / 事件 / 方法仍可用。
+	 */
+	showColumnSetting?: boolean
+	/** 列设置图标（xq-icon 内置名或图片地址），默认 setting */
+	columnSettingIcon?: string
+	/** 列设置禁用：图标置灰且点击无响应 */
+	columnSettingDisabled?: boolean
+	/**
+	 * 列显隐受控值（v-model:visibleColumnKeys）：可见列的 key 列表（key 取 prop，缺省时取 key 字段）。
+	 * 不传时组件内部维护；每列自身的 visible 字段作为初始值。
+	 */
+	visibleColumnKeys?: string[]
+	/**
+	 * 集成分页：表格下方渲染 xq-pagination。
+	 * - false（默认）：不渲染；
+	 * - true：启用，total 取 data 长度、pageSize 取 10；
+	 * - 对象：透传给 xq-pagination 的属性（total / pageSize / layout / pageSizes 等），与 xq-pagination 同名同义。
+	 * 组件不切分 data：服务端分页直接传当前页数据；客户端分页见 data-pageable。
+	 */
+	pagination?: boolean | XqTablePaginationConfig
+	/**
+	 * 客户端分页开关（配合 pagination）：开启后组件按当前页码 / 每页条数自动切分 data 再渲染，
+	 * 序号列（type=index）自动换算为全局序号；关闭时 data 原样渲染（服务端分页场景）。
+	 */
+	dataPageable?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -277,6 +382,13 @@ const props = withDefaults(defineProps<Props>(), {
 	load: null,
 	childrenKey: 'children',
 	hasChildrenKey: 'hasChildren',
+	title: '',
+	showColumnSetting: true,
+	columnSettingIcon: 'setting',
+	columnSettingDisabled: false,
+	visibleColumnKeys: () => [] as string[],
+	pagination: false,
+	dataPageable: false,
 })
 
 const emit = defineEmits<{
@@ -290,6 +402,13 @@ const emit = defineEmits<{
 	(e: 'header-click', column: XqTableColumn, event: unknown): void
 	(e: 'expand-change', row: XqTableRow, expandedRows: XqTableRow[]): void
 	(e: 'lazy-load', row: XqTableRow, children: XqTableRow[]): void
+	(e: 'column-visible-change', visibleColumns: XqTableColumn[], hiddenKeys: string[]): void
+	(e: 'update:visibleColumnKeys', keys: string[]): void
+	(e: 'update:currentPage', page: number): void
+	(e: 'update:pageSize', size: number): void
+	(e: 'size-change', size: number): void
+	(e: 'current-change', page: number): void
+	(e: 'pagination-change', currentPage: number, pageSize: number): void
 }>()
 
 const { t } = useLocale('xqTable')
@@ -359,8 +478,150 @@ const slotNameOf = (col: XqTableColumn): string => {
 /** 该列是否按动态插槽名渲染 */
 const useNamedSlot = (col: XqTableColumn): boolean => slotNameOf(col) !== ''
 
-/** 可见列 */
-const visibleColumns = computed<XqTableColumn[]>(() => props.columns.filter((col) => col.visible !== false))
+/**
+ * 列设置用键：prop 优先、key 兜底；无字段名的特殊列（type=index / selection 且未设 prop）返回空串，
+ * 这类列始终显示、不进入列设置面板。
+ */
+const settingKeyOf = (col: XqTableColumn): string => propOf(col)
+
+/**
+ * 内部显隐覆盖表（key → 是否显示），非受控时维护；受控 visibleColumnKeys 时忽略。
+ * 列设置面板 / showColumn / hideColumn 写入这里；resetColumns 清空后回到各列 visible 字段的初始值。
+ * UTS 无 delete 操作符，置 false 代替删除。
+ */
+const shownOverride = ref<Record<string, boolean>>({})
+
+/**
+ * 列显隐判定，优先级：受控 visibleColumnKeys > 内部覆盖表 > 列自身 visible 字段。
+ * 无字段名的特殊列只看 visible 字段。
+ */
+const isColumnShown = (col: XqTableColumn): boolean => {
+	const key = settingKeyOf(col)
+	if (key === '') return col.visible !== false
+	if (props.visibleColumnKeys.length > 0) return props.visibleColumnKeys.indexOf(key) > -1
+	const override = shownOverride.value[key]
+	if (override !== undefined) return override
+	return col.visible !== false
+}
+
+/** 可见列（由列显隐状态决定，见「列设置」区块） */
+const visibleColumns = computed<XqTableColumn[]>(() => props.columns.filter((col) => isColumnShown(col)))
+
+/** 参与列设置的候选列：有字段名的列 */
+const settingColumns = computed<XqTableColumn[]>(() => props.columns.filter((col) => settingKeyOf(col) !== ''))
+
+/** 把一组 key 写入内部覆盖表：在 keys 内的显示、不在的隐藏 */
+const writeOverride = (keys: string[]): void => {
+	const next: Record<string, boolean> = {}
+	settingColumns.value.forEach((col) => {
+		next[settingKeyOf(col)] = keys.indexOf(settingKeyOf(col)) > -1
+	})
+	shownOverride.value = next
+}
+
+/* ---------------- 工具栏 / 列设置 ---------------- */
+
+const hasTitleSlot = computed<boolean>(() => !!slots.title)
+const hasToolbarSlot = computed<boolean>(() => !!slots.toolbar)
+
+/** 工具栏出现条件：标题 / #title / #toolbar / 列设置图标任一存在 */
+/** 工具栏出现条件：标题 / #title / #toolbar 插槽任一存在（列设置图标悬浮在表头右上角，不属于工具栏） */
+const showToolbar = computed<boolean>(() => hasTitleSlot.value || props.title !== '' || hasToolbarSlot.value)
+
+const toolbarClasses = computed<string>(() => 'xq-table-plus__toolbar')
+
+const settingIconColor = 'var(--xq-text-color-regular, #606266)'
+const columnSettingIconSize = 18
+/** 列设置面板层级：高于筛选面板（881），低于全局弹层 */
+const columnSettingZIndex = 1080
+
+/** xq-dropdown 实例（由 xq-dropdown defineExpose 决定） */
+interface XqDropdownRef {
+	handleOpen: () => void
+	handleClose: () => void
+}
+const settingRef = ref<XqDropdownRef | null>(null)
+
+const settingTriggerClasses = computed<string>(() =>
+	['xq-table-plus__setting-trigger', props.columnSettingDisabled ? 'xq-table-plus__setting-trigger--disabled' : '']
+		.filter(Boolean)
+		.join(' '),
+)
+
+const settingBoxStyle = 'width: 16px; height: 16px; border-radius: 3px;'
+
+const noColumnsText = computed<string>(() => t('noColumns'))
+
+/**
+ * 面板草稿：打开时从当前可见集合复制，勾选只改草稿，点「确定」才生效（与表头筛选面板一致）；
+ * 草稿为 null 表示面板未打开。
+ */
+const settingDraft = ref<string[] | null>(null)
+
+const isDraftChecked = (col: XqTableColumn): boolean => {
+	const draft = settingDraft.value
+	return draft !== null ? draft.indexOf(settingKeyOf(col)) > -1 : isColumnShown(col)
+}
+
+const settingItemClasses = (col: XqTableColumn): string =>
+	['xq-table-plus__setting-item', isDraftChecked(col) ? 'xq-table-plus__setting-item--on' : ''].filter(Boolean).join(' ')
+
+const settingBoxClasses = (col: XqTableColumn): string =>
+	['xq-table-filter__box', isDraftChecked(col) ? 'xq-table-filter__box--on' : ''].filter(Boolean).join(' ')
+
+/** 当前全部可见列的 key（受控时直接取 props，否则由 visibleColumns 推导） */
+const currentVisibleKeys = (): string[] => visibleColumns.value.map((col) => settingKeyOf(col)).filter((k) => k !== '')
+
+/** 按 key 查某列是否显示（找不到该列时返回 false） */
+const isColumnShownByKey = (key: string): boolean => {
+	const col = settingColumns.value.find((c) => settingKeyOf(c) === key)
+	return col === undefined ? false : isColumnShown(col)
+}
+
+const onSettingVisibleChange = (visible: boolean): void => {
+	settingDraft.value = visible ? currentVisibleKeys() : null
+}
+
+/** 草稿至少保留一列：全部取消勾选时忽略最后一次取消（表格不能一列都不剩） */
+const onSettingItemClick = (col: XqTableColumn): void => {
+	const draft = settingDraft.value
+	if (draft === null) return
+	const key = settingKeyOf(col)
+	const idx = draft.indexOf(key)
+	if (idx > -1) {
+		if (draft.length === 1) return
+		draft.splice(idx, 1)
+	} else {
+		draft.push(key)
+	}
+}
+
+/**
+ * 应用列显隐并发事件：受控时父组件通过 update:visibleColumnKeys 回写，
+ * 非受控时直接写内部隐藏集合。事件 payload 均由 keys 推导，保证两者一致。
+ */
+const applyVisibleKeys = (keys: string[]): void => {
+	const hidden = settingColumns.value.filter((col) => keys.indexOf(settingKeyOf(col)) < 0).map((col) => settingKeyOf(col))
+	const visibleCols = props.columns.filter((col) => keys.indexOf(settingKeyOf(col)) > -1 || settingKeyOf(col) === '')
+	emit('update:visibleColumnKeys', keys)
+	emit('column-visible-change', visibleCols, hidden)
+}
+
+const onSettingConfirm = (): void => {
+	const draft = settingDraft.value
+	settingDraft.value = null
+	if (draft === null) return
+	writeOverride(draft)
+	applyVisibleKeys(draft)
+	settingRef.value?.handleClose()
+}
+
+/** 面板「重置」：回到各列 visible 字段的初始值（与 resetColumns 同义） */
+const onSettingReset = (): void => {
+	settingDraft.value = null
+	resetColumns()
+	settingRef.value?.handleClose()
+}
 
 const rootClasses = computed<string>(() => ['xq-table-plus', props.customClass].filter(Boolean).join(' '))
 
@@ -457,8 +718,8 @@ const checkDisabledOf = (row: XqTableRow, rIdx: number): boolean => {
 const isColDisabled = (col: XqTableColumn): boolean => col.disabled === true
 
 const indexText = (rIdx: number, col: XqTableColumn): string => {
-	if (col.index !== null && col.index !== undefined) return String(col.index(rIdx))
-	return String(rIdx + 1)
+	if (col.index !== null && col.index !== undefined) return String(col.index(indexOffset.value + rIdx))
+	return String(indexOffset.value + rIdx + 1)
 }
 
 /* ---------------- 排序 ---------------- */
@@ -643,6 +904,84 @@ const filteredData = computed<XqTableRow[]>(() => {
 
 /** 展示数据：先排序，再筛选 */
 const displayData = computed<XqTableRow[]>(() => filteredData.value)
+
+/* ---------------- 集成分页 ---------------- */
+
+const paginationEnabled = computed<boolean>(() => props.pagination !== false)
+
+/** 分页配置归一化：true → 空对象，对象 → 原值 */
+const paginationConfig = computed<XqTablePaginationConfig>(() => (typeof props.pagination === 'object' ? props.pagination : {}))
+
+const isPageProvided = (key: keyof XqTablePaginationConfig): boolean => paginationConfig.value[key] !== undefined
+
+/**
+ * 当前页码 / 每页条数：配置里传了（受控）用配置值，否则用内部状态。
+ * 内部状态由 @change 回写，供 dataPageable 切分使用。
+ */
+const innerPage = ref<number>(1)
+const innerPageSize = ref<number>(paginationConfig.value.defaultPageSize ?? 10)
+
+const currentPage = computed<number>(() => (isPageProvided('currentPage') ? (paginationConfig.value.currentPage as number) : innerPage.value))
+
+const currentPageSize = computed<number>(() => (isPageProvided('pageSize') ? (paginationConfig.value.pageSize as number) : innerPageSize.value))
+
+/**
+ * 客户端分页：按当前页切分后的数据。
+ * plain 模式切分排序 / 筛选后的平铺结果；tree 模式按顶层节点切分原始 data
+ * （子树随父节点整棵落在同一页，且不走本地排序 / 筛选，与 xq-tree-table 的输入保持一致）。
+ */
+const pagedData = computed<XqTableRow[]>(() => {
+	if (!paginationEnabled.value || !props.dataPageable) return props.tree ? props.data : displayData.value
+	const size = currentPageSize.value
+	if (size <= 0) return props.tree ? props.data : displayData.value
+	const start = (currentPage.value - 1) * size
+	return (props.tree ? props.data : displayData.value).slice(start, start + size)
+})
+
+/** 客户端分页：当前页首行在全集中的序号偏移 */
+const indexOffset = computed<number>(() => (props.dataPageable && paginationEnabled.value ? (currentPage.value - 1) * currentPageSize.value : 0))
+
+/**
+ * 透传给 xq-pagination 的属性：用户配置原样透传；total / pageCount 都未传时缺省取 data 长度。
+ * pageSize / currentPage 不回填——xq-pagination 对 ≥0 的传值即视为受控，回填会让静态配置卡死；
+ * 非受控时它内部自管，切分用的内部状态靠 @change 同步。
+ */
+const paginationProps = computed<Record<string, unknown>>(() => {
+	const cfg = paginationConfig.value
+	const merged: Record<string, unknown> = {}
+	Object.keys(cfg).forEach((k) => {
+		merged[k] = (cfg as Record<string, unknown>)[k]
+	})
+	if (!isPageProvided('total') && !isPageProvided('pageCount')) merged.total = props.tree ? props.data.length : displayData.value.length
+	return merged
+})
+
+/**
+ * xq-pagination 一次翻页依次发 update:currentPage / current-change / change；改每页条数则是
+ * update:pageSize / size-change / change。这里在 change 里同步内部状态并发出 pagination-change，
+ * 其余事件原样透传，保证每个事件只触发一次。
+ */
+const onPaginationUpdatePage = (page: number): void => {
+	emit('update:currentPage', page)
+}
+
+const onPaginationUpdateSize = (size: number): void => {
+	emit('update:pageSize', size)
+}
+
+const onPaginationSizeChange = (size: number): void => {
+	emit('size-change', size)
+}
+
+const onPaginationCurrentChange = (page: number): void => {
+	emit('current-change', page)
+}
+
+const onPaginationChange = (page: number, size: number): void => {
+	innerPage.value = page
+	innerPageSize.value = size
+	emit('pagination-change', page, size)
+}
 
 /** 受控 filteredValue 同步进内部状态 */
 watch(
@@ -869,6 +1208,39 @@ const collapseAll = (): void => {
 	treeRef.value?.collapseAll()
 }
 
+/* ---------------- expose：列显隐 ---------------- */
+
+/** 当前可见的列定义 */
+const getVisibleColumns = (): XqTableColumn[] => visibleColumns.value
+
+/** 当前可见列的 key 列表 */
+const getVisibleColumnKeys = (): string[] => currentVisibleKeys()
+
+/** 显示某列（key 为 prop，缺省时取 key 字段） */
+const showColumn = (key: string): void => {
+	if (isColumnShownByKey(key)) return
+	const next = currentVisibleKeys()
+	if (next.indexOf(key) < 0) next.push(key)
+	writeOverride(next)
+	applyVisibleKeys(next)
+}
+
+/** 隐藏某列；隐藏后会一列不剩时忽略 */
+const hideColumn = (key: string): void => {
+	if (!isColumnShownByKey(key)) return
+	const next = currentVisibleKeys().filter((k) => k !== key)
+	if (next.length === 0) return
+	writeOverride(next)
+	applyVisibleKeys(next)
+}
+
+/** 恢复全部列显示（清空内部覆盖表，回到各列 visible 字段的初始值）；触发 column-visible-change */
+const resetColumns = (): void => {
+	shownOverride.value = {}
+	const initial = settingColumns.value.filter((col) => col.visible !== false).map((col) => settingKeyOf(col))
+	applyVisibleKeys(initial)
+}
+
 defineExpose({
 	toggleRowSelection,
 	clearSelection,
@@ -882,14 +1254,145 @@ defineExpose({
 	toggleRowExpansion,
 	expandAll,
 	collapseAll,
+	showColumn,
+	hideColumn,
+	resetColumns,
+	getVisibleColumns,
+	getVisibleColumnKeys,
 })
 </script>
 
 <style lang="scss">
 .xq-table-plus {
+	/* 纵向容器：工具栏 + 表格 + 分页 */
+	display: flex;
+	flex-direction: column;
 	position: relative;
 	/* 吸顶模式需要 sticky 透出，不能裁切；筛选面板用绝对定位挂在根节点下，超出也会自然溢出 */
 	overflow: visible;
+}
+
+/* ---------- 工具栏 / 列设置 ---------- */
+
+.xq-table-plus__toolbar {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	margin-bottom: 8px;
+}
+
+.xq-table-plus__toolbar-left {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex: 1;
+	min-width: 0;
+}
+
+.xq-table-plus__table-wrap {
+	position: relative;
+	/* 列超宽横向滚动时，内容会把 flex 交叉轴撑开；wrap 必须钉在可视宽度上，
+	   右上角锚点才始终贴住可视表头右端而不是内容右端 */
+	width: 100%;
+	max-width: 100%;
+}
+
+/* 列设置锚点：悬浮在表格容器右上角、覆盖表头行右端；表格横向滚动发生在内部滚动层，锚点不动 */
+.xq-table-plus__setting-anchor {
+	position: absolute;
+	top: 0;
+	right: 0;
+	z-index: 20;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 40px;
+	/* 与表头同底色，覆盖末列表头右端时不突兀 */
+	background-color: var(--xq-bg-color-white, #ffffff);
+}
+
+.xq-table-plus__toolbar-slot {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	min-width: 0;
+}
+
+.xq-table-plus__toolbar-slot--extra {
+	flex-shrink: 0;
+	margin-left: 12px;
+}
+
+.xq-table-plus__title {
+	font-size: var(--xq-font-size-md, 15px);
+	font-weight: bold;
+	color: var(--xq-text-color, #303133);
+}
+
+.xq-table-plus__setting-trigger {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	border-radius: var(--xq-border-radius-base, 6px);
+}
+
+.xq-table-plus__setting-trigger--disabled {
+	opacity: 0.4;
+}
+
+.xq-table-plus__setting {
+	display: flex;
+	flex-direction: column;
+}
+
+.xq-table-plus__setting-item {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	padding: 9px 12px;
+}
+
+.xq-table-plus__setting-text {
+	margin-left: 8px;
+	font-size: var(--xq-font-size-sm, 12px);
+	color: var(--xq-text-color, #303133);
+}
+
+.xq-table-plus__setting-empty {
+	display: flex;
+	flex-direction: row;
+	justify-content: center;
+	padding: 16px;
+}
+
+.xq-table-plus__setting-empty-text {
+	font-size: var(--xq-font-size-sm, 12px);
+	color: var(--xq-text-color-tips, #909399);
+}
+
+.xq-table-plus__setting-footer {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: flex-end;
+	padding: 8px 12px;
+	border-top-width: 1px;
+	border-top-style: solid;
+	border-top-color: var(--xq-border-color-light, #ebeef5);
+}
+
+/* ---------- 分页 ---------- */
+
+.xq-table-plus__pagination {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	margin-top: 12px;
 }
 
 .xq-table__text {

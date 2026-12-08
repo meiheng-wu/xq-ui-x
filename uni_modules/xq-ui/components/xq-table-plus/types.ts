@@ -3,6 +3,7 @@
  */
 
 import type { XqTableAlign, XqTableSortOrder, XqTableRow } from '../xq-table/types'
+import type { XqPaginationSize } from '../xq-pagination/types'
 
 export type { XqTableAlign, XqTableSortOrder, XqTableRow }
 
@@ -84,7 +85,12 @@ export interface XqTableColumn {
 	 * - 普通列：该列单元格点击不触发 cell-click / row-click 与列级 events（展示只读，表头交互不受影响）。
 	 */
 	disabled?: boolean
-	/** 是否显示该列 */
+	/**
+	 * 是否显示该列（默认 true）。
+	 * 作为初始值参与列显隐：受控 visibleColumnKeys 时以 keys 为准；列设置面板勾选 / showColumn / hideColumn
+	 * 操作的是组件内部的隐藏集合，visible=false 的列在非受控时始终隐藏，可用 resetColumns 以外的
+	 * showColumn(key) 单独唤回。
+	 */
 	visible?: boolean
 	/** 序号列索引换算（如分页偏移），入参为从 0 开始的行下标 */
 	index?: ((index: number) => number) | null
@@ -121,6 +127,53 @@ export interface XqTableColumn {
 
 /** 行可选判断：返回 false 的行复选框禁用 */
 export type XqTableSelectable = ((row: XqTableRow, rowIndex: number) => boolean) | null
+
+/**
+ * xq-table-plus 集成分页配置（pagination 传对象时的形状）。
+ * 字段与 xq-pagination 同名同义，原样透传；全部可选。
+ * total / pageCount 都未传时，total 缺省取 data 长度。
+ */
+export interface XqTablePaginationConfig {
+	/** 分页大小：large-40px / default-32px / small-24px */
+	size?: XqPaginationSize
+	/** 是否为分页按钮添加背景色 */
+	background?: boolean
+	/** 每页显示条目个数（v-model:page-size）；不传时用 defaultPageSize 并内部自管 */
+	pageSize?: number
+	/** 每页默认的条目个数（非受控时的初始值） */
+	defaultPageSize?: number
+	/** 总条目数，与 pageCount 二选一；两者都传时优先用 total */
+	total?: number
+	/** 总页数，与 total 二选一；要支持 page-sizes 更改需使用 total */
+	pageCount?: number
+	/** 最大页码按钮数，5-21 的奇数，超过会折叠出省略号 */
+	pagerCount?: number
+	/** 当前页数（v-model:current-page）；不传时用 defaultCurrentPage 并内部自管 */
+	currentPage?: number
+	/** 当前页数的默认初始值（非受控时的初始值） */
+	defaultCurrentPage?: number
+	/** 组件布局，子组件名用逗号分隔：prev / pager / next / jumper / sizes / total / slot / ->（其后元素靠右） */
+	layout?: string
+	/** 每页显示个数选择器的选项设置 */
+	pageSizes?: number[]
+	/** sizes 选项自定义文案，与 pageSizes 一一对应；缺省用内置「N 条/页」 */
+	sizeLabels?: string[]
+	/** 替代图标显示的上一页文字 */
+	prevText?: string
+	/** 替代图标显示的下一页文字 */
+	nextText?: string
+	/** 是否禁用分页 */
+	disabled?: boolean
+	/** 只有一页时是否隐藏 */
+	hideOnSinglePage?: boolean
+	/** 追加到分页根节点的类名 */
+	customClass?: string
+	/** 追加到分页根节点的内联样式 */
+	customStyle?: string
+}
+
+/** 兼容别名：与 XqTablePaginationConfig 等价 */
+export type XqTablePaginationProps = XqTablePaginationConfig
 
 /**
  * 树形模式 props（tree=true 时生效）。
@@ -174,4 +227,14 @@ export interface XqTablePlusInstance {
 	expandAll: () => void
 	/** 树形模式：全部收起 */
 	collapseAll: () => void
+	/** 显示某列（key 为 prop，缺省时取 key 字段） */
+	showColumn: (key: string) => void
+	/** 隐藏某列；隐藏后会一列不剩时忽略 */
+	hideColumn: (key: string) => void
+	/** 恢复全部列显示（清除内部隐藏集合；列自身 visible=false 的仍保持隐藏） */
+	resetColumns: () => void
+	/** 当前可见的列定义 */
+	getVisibleColumns: () => XqTableColumn[]
+	/** 当前可见列的 key 列表 */
+	getVisibleColumnKeys: () => string[]
 }
