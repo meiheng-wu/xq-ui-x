@@ -1,6 +1,15 @@
 ﻿<template>
 	<text v-if="isText" :class="classes" :style="textStyle" @click="onClick" @touchstart="onTouchstart"><slot>{{ unicodeChar }}</slot></text>
 	<image
+		v-else-if="isSvg"
+		:class="svgClasses"
+		:style="`${imageStyle}${customStyle ? `; ${customStyle}` : ''}`"
+		:src="svgSrc"
+		mode="aspectFit"
+		@click="onClick"
+		@touchstart="onTouchstart"
+	/>
+	<image
 		v-else-if="isImage"
 		:class="classes"
 		:style="`${imageStyle}${customStyle ? `; ${customStyle}` : ''}`"
@@ -15,13 +24,17 @@
 	import { computed, useSlots } from 'vue'
 	import { addUnit } from '../../libs/function/addUnit'
 	import { getUnit, resolveThemeColor } from '../../libs/function/color'
-	import { getIconCode, ICON_FONT_FAMILY } from '../../libs/icon/codes'
+	import { color as themeColor } from '../../libs/config/color'
+	import {
+		resolveIcon, getSvgIconDataUrl, isSvgIconCustomizable, resolveIconColor,
+		type XqIconRecord,
+	} from '../../libs/icon/codes'
 	import type { XqIconImgMode, XqIconType } from './types'
 
 	interface Props {
 		/**
-		 * 图标名称：传内置图标名（如 `home`、`star`）时渲染字体图标；
-		 * 传入图片地址（含 `/` 或以 `data:` 开头）时渲染为 image。
+		 * 图标名称：内置图标名、registerSvgIcons / registerIconFont / registerIcons 注册的外部图标名
+		 * 均渲染为图标（字体或 SVG）；传入图片地址（含 `/` 或以 `data:` 开头）时渲染为 image。
 		 */
 		name?: string
 		/** 字体图标的 unicode 字符；优先级低于默认插槽，高于 name 的码点表查找 */
@@ -82,16 +95,29 @@
 		return name.indexOf('/') !== -1 || name.indexOf('data:') === 0
 	})
 
-	/** name 命中内置码点表时的 unicode 字符；不在图标集内为空串 */
+	/** 按名称解析出的图标：内置码点 / 外部字体 / SVG；未注册返回 null */
+	const record = computed<XqIconRecord | null>(() => {
+		return isImage.value ? null : resolveIcon(props.name || '')
+	})
+
+	const isSvg = computed<boolean>(() => record.value !== null && record.value.kind === 'svg')
+
+	/**
+	 * name 命中图标集时的 unicode 字符；未注册时原样返回 name（可直传 unicode 字符，
+	 * 拼错图标名时也能看到可见文本而不是整块消失）；SVG 为空串
+	 */
 	const builtinUnicode = computed<string>(() => {
-		return isImage.value ? '' : getIconCode(props.name)
+		if (isSvg.value) return ''
+		const r = record.value
+		if (r !== null) return r.value
+		return isImage.value ? '' : props.name || ''
 	})
 
 	/** 最终渲染的字符：unicode 属性优先，其次按 name 查码点表 */
 	const unicodeChar = computed<string>(() => props.unicode || builtinUnicode.value)
 
 	const isText = computed<boolean>(() => {
-		return !isImage.value && (!!props.unicode || !!slots.default || !!builtinUnicode.value)
+		return !isSvg.value && !isImage.value && (!!props.unicode || !!slots.default || !!builtinUnicode.value)
 	})
 
 	const classes = computed<string>(() => {
@@ -100,13 +126,18 @@
 			.join(' ')
 	})
 
+	const svgClasses = computed<string>(() => {
+		return ['xq-icon', 'xq-icon--svg', props.customClass].filter(Boolean).join(' ')
+	})
+
 	const unit = getUnit()
 
-	/** 字体族：自定义前缀 / fontFamily 优先；插槽自定义字符时交给使用者指定字体 */
+	/** 字体族：显式 customPrefix / fontFamily 优先，其次按名称解析（外部注册 > 内置码点表）；默认插槽与直传字符交给使用者指定字体 */
 	const fontFamilyName = computed<string>(() => {
 		if (props.customPrefix) return props.customPrefix
 		if (props.fontFamily) return props.fontFamily
-		return !slots.default && builtinUnicode.value ? ICON_FONT_FAMILY : ''
+		if (slots.default) return ''
+		return record.value !== null ? record.value.fontFamily : ''
 	})
 
 	const textStyle = computed<string>(() => {
@@ -144,6 +175,25 @@
 			list.push(`height: ${addUnit(props.height || size, unit)}`)
 		}
 		return list.join('; ')
+	})
+
+	/**
+	 * SVG 图标的填充色（具体色值，非 CSS 变量——image 的 src 无法继承 CSS 颜色）：
+	 * color > type 主题色 > 文字色（跟随当前主题 / 暗黑模式的 mainColor）。
+	 * 读取响应式 themeColor，主题切换时 Data URL 随之重新生成。
+	 */
+	const svgColor = computed<string>(() => {
+		const raw = props.color || (props.type !== 'default' ? props.type : '')
+		if (raw !== '') return resolveIconColor(raw)
+		const main = themeColor.mainColor
+		return main !== '' ? main : '#303133'
+	})
+
+	const svgSrc = computed<string>(() => {
+		if (!isSvg.value) return ''
+		const name = record.value !== null ? record.value.value : ''
+		// 不可换色的 SVG（如品牌色 logo）不上色，保留源码原色
+		return getSvgIconDataUrl(name, isSvgIconCustomizable(name) ? svgColor.value : '')
 	})
 
 	const onClick = (event: UniPointerEvent) => {

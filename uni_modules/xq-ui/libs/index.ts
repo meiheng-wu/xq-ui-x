@@ -45,11 +45,12 @@ import { isPlainObject } from './function/isPlainObject'
 import { createNamespace } from './function/createNamespace'
 import { http, httpPlugin, Request, RequestCanceledError, isRequestCanceled, type RequestOptions, type RequestConfig, type RequestInterceptor, type RequestMeta } from './request/index'
 import { setStoreValue, setStoreValues, getStoreValue, resetStore } from './store/index'
-import { iconCodes, iconNames, getIconCode, ICON_FONT_FAMILY, type XqIconName } from './icon/codes'
+import { iconCodes, iconNames, getIconCode, getIconFontFamily, getAllIconNames, registerIcons, resetIcons, ICON_FONT_FAMILY, type XqIconName, type XqIconRegistration, type XqRegisterIconsOptions } from './icon/codes'
 import {
-	buildRegionColumns, findRegionIndices, findRegionPath, findRegionPathByNames, regionDataVersion,
-	type XqRegionNode, type XqRegionLevel, type XqRegionOptions, type XqRegionPath, type XqPickerColumnOption,
-} from './region'
+	registerSvgIcons, registerIconFont, resolveIcon, getIconFonts, getIconFontFaceCss,
+	type XqSvgIcon, type XqRegisterSvgIconsOptions, type XqIconFontOptions, type XqIconFontFace,
+	type XqIconKind, type XqIconRecord,
+} from './icon/codes'
 import { getFileExt, getFileNameFromUrl, getFileInfo, resolveFileExt, extFromDataUrl, getFileKindColor, getFileDocColor, getFileIconName, isOverSizeLimit, type XqFileKind, type XqFileInfo } from './function/file-type'
 import { parseDataUrl, looksLikeBase64, base64ToBytes, bytesToBase64, utf8Decode, utf8Encode, mimeToExt, type DataUrlParts } from './function/base64'
 import { parseMarkdown, parseInline, inlineToPlainText, type MdNode, type MdInline, type MdAlign, type MdListItem } from './function/markdown'
@@ -60,6 +61,10 @@ import {
 	XqFileResolveError, FILE_SIZE_LIMIT,
 	type XqFileSource, type ResolvedFile, type XqFileErrorStage,
 } from './function/file-source'
+import {
+	buildRegionColumns, findRegionIndices, findRegionPath, findRegionPathByNames, regionDataVersion,
+	type XqRegionNode, type XqRegionLevel, type XqRegionOptions, type XqRegionPath, type XqPickerColumnOption,
+} from './region'
 
 export {
 	queryParams,
@@ -203,8 +208,26 @@ export {
 	iconCodes,
 	iconNames,
 	getIconCode,
+	getIconFontFamily,
+	getAllIconNames,
+	registerIcons,
+	resetIcons,
+	// icon 外部接入（SVG / 字体包）
+	registerSvgIcons,
+	registerIconFont,
+	resolveIcon,
+	getIconFonts,
+	getIconFontFaceCss,
 	ICON_FONT_FAMILY,
 	type XqIconName,
+	type XqIconRegistration,
+	type XqRegisterIconsOptions,
+	type XqSvgIcon,
+	type XqRegisterSvgIconsOptions,
+	type XqIconFontOptions,
+	type XqIconFontFace,
+	type XqIconKind,
+	type XqIconRecord,
 }
 
 export * from './hooks'
@@ -218,11 +241,6 @@ export type { XqConfig, XqDebugLevel, XqDebugMode, XqDarkMode } from './config/c
 
 /** `$xq` 全局对象（挂到 `uni.$xq`，对齐 `uni.$u`） */
 export const $xq = {
-	buildRegionColumns,
-	findRegionIndices,
-	findRegionPath,
-	findRegionPathByNames,
-	regionDataVersion,
 	queryParams,
 	route,
 	timeFormat,
@@ -268,6 +286,11 @@ export const $xq = {
 	toStyle,
 	kebabCase,
 	sleep,
+	buildRegionColumns,
+	findRegionIndices,
+	findRegionPath,
+	findRegionPathByNames,
+	regionDataVersion,
 }
 
 export default $xq

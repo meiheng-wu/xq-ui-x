@@ -14,7 +14,7 @@
 	import { resolveThemeColor } from '../../libs/function/color'
 	import { toStyle } from '../../libs/function/styleUtils'
 	import { addUnit } from '../../libs/function/addUnit'
-	import { getIconCode, ICON_FONT_FAMILY } from '../../libs/icon/codes'
+	import { getIconCode, getIconFontFamily, resolveIcon } from '../../libs/icon/codes'
 	import type { XqBackTopIconStyle, XqBackTopShape } from './types'
 
 	defineOptions({ name: 'xq-back-top' })
@@ -82,17 +82,25 @@
 
 	const iconName = computed<string>(() => ICON_ALIAS[props.icon] ?? props.icon)
 
-	/** 含 / 或以 data: 开头视为图片地址，交给 xq-icon 渲染 image */
+	/** 图片地址，或 registerSvgIcons 注册的 SVG 图标：交给 xq-icon 渲染 image */
 	const isImageIcon = computed<boolean>(() => {
 		const name = iconName.value
-		return name.indexOf('/') !== -1 || name.indexOf('data:') === 0
+		if (name.indexOf('/') !== -1 || name.indexOf('data:') === 0) return true
+		const record = resolveIcon(name)
+		return record !== null && record.kind === 'svg'
 	})
 
-	/** 命中内置码点时取字形；getIconCode 未命中会原样返回入参，与原串相同视为非内置 */
+	/** 命中图标集时取字形；getIconCode 未命中会原样返回入参，与原串相同视为非内置 */
 	const builtinGlyph = computed<string>(() => {
 		if (isImageIcon.value) return ''
 		const code = getIconCode(iconName.value)
 		return code === iconName.value ? '' : code
+	})
+
+	/** 字形所用字体族：注册图标跟随其字体族，内置图标用内置字体 */
+	const glyphFontFamily = computed<string>(() => {
+		if (isImageIcon.value || builtinGlyph.value === '') return ''
+		return getIconFontFamily(iconName.value)
 	})
 
 	/** 非内置名按原样当字符 / 自定义字体图标渲染 */
@@ -137,7 +145,7 @@
 		}
 		const base: Record<string, string | number> = isImageIcon.value
 			? { width: '18px', height: '18px' }
-			: { fontFamily: builtinGlyph.value !== '' ? ICON_FONT_FAMILY : '', fontSize: '18px' }
+			: { fontFamily: glyphFontFamily.value, fontSize: '18px' }
 		return toStyle({ ...base, color: colorValue.value }, extra)
 	})
 

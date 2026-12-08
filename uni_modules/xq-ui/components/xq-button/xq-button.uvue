@@ -25,7 +25,7 @@
 	import type { ComputedRef } from 'vue'
 	import { addUnit } from '../../libs/function/addUnit'
 	import { getUnit, resolveThemeColor } from '../../libs/function/color'
-	import { getIconCode } from '../../libs/icon/codes'
+	import { resolveIcon } from '../../libs/icon/codes'
 	import type { XqButtonNativeType, XqButtonShape, XqButtonSize, XqButtonType } from './types'
 
 	interface Props {
@@ -271,10 +271,19 @@
 		return ['xq-button__text', `${prefix}${resolvedType.value}`, `xq-button__text--${props.size}`].join(' ')
 	})
 
-	/** 内置图标名（不在码点表内则退回插槽/不渲染） */
+	/**
+	 * 图标名：内置图标 / registerSvgIcons / registerIconFont / registerIcons 注册的外部图标、
+	 * 图片地址、任意字体图标字符均可，渲染方式由 xq-icon 统一决定；loading 时不渲染
+	 */
 	const iconName = computed<string>(() => {
-		if (!props.icon || props.loading) return ''
-		return getIconCode(props.icon) ? props.icon : ''
+		return props.loading ? '' : props.icon
+	})
+
+	/** 图标是否为 SVG（image 渲染，无字体基线偏移，不需要垂直补偿） */
+	const isSvgIcon = computed<boolean>(() => {
+		if (iconName.value === '') return false
+		const record = resolveIcon(iconName.value)
+		return record !== null && record.kind === 'svg'
 	})
 
 	/** 图标字号：iconSize 优先，否则按按钮尺寸自动匹配 */
@@ -301,7 +310,7 @@
 	const ICON_VERTICAL_OFFSET_EM = 0.028
 	const iconWrapStyle = computed<string>(() => {
 		const alone = !slotHasText.value && !showText.value && !slots.content && !props.loading
-		if (!alone || ICON_VERTICAL_OFFSET_EM === 0) return ''
+		if (!alone || ICON_VERTICAL_OFFSET_EM === 0 || isSvgIcon.value) return ''
 		const offset = Math.round(iconFontSize.value * ICON_VERTICAL_OFFSET_EM * 10) / 10
 		return `position: relative; top: ${offset}px`
 	})

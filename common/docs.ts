@@ -499,9 +499,9 @@ const docs: Record<string, ComponentDoc> = {
 	},
 	icon: {
 		summary:
-			'内置 114 个字体图标（Material Symbols Rounded 子集），name 传图标名即可渲染，也可传图片地址；支持主题色、加粗与垂直微调。',
+			'内置 250 个字体图标（Material Symbols Rounded 子集，字体随库打包），name 传图标名即可渲染，也可传图片地址；registerIcons / registerSvgIcons / registerIconFont 支持运行时接入外部图标（逐个码点、SVG 源码、iconfont 字体包），注册后按名直接使用；支持主题色、加粗与垂直微调。',
 		props: [
-			r('name', 'string', "''", '图标名（内置码点表）或图片地址，含 / 或以 data: 开头视为图片'),
+			r('name', 'string', "''", '图标名（内置码点表或外部注册名）或图片地址，含 / 或以 data: 开头视为图片'),
 			r('unicode', 'string', "''", '字体图标 unicode 字符，优先于 name 的码点表查找'),
 			r('customPrefix', 'string', "''", '自定义字体图标库的字体族名'),
 			r('fontFamily', 'string', "''", '字体族名（customPrefix 的别名，兼容旧用法）'),
@@ -521,6 +521,14 @@ const docs: Record<string, ComponentDoc> = {
 			r('touchstart', '(event: UniTouchEvent) => void', '', '触摸图标'),
 		],
 		slots: [r('default', '—', '', '自定义字体图标的 unicode 字符，优先于 name')],
+		expose: [
+			r('registerIcons', '(icons: XqIconItem[]): void', '', '工具方法：逐个登记外部字体码点 { name, unicode, fontFamily? }，未传 fontFamily 用内置字体族'),
+			r('registerSvgIcons', '(icons: XqSvgIcon[], options?: XqRegisterSvgIconsOptions): void', '', '批量注册 SVG 图标：{ name, svg }，svg 为完整 <svg> 源码或 <path> 片段；customizableColors 指定哪些填充色跟随文字颜色（默认 currentColor/#000/black）'),
+			r('registerIconFont', '(options: XqIconFontOptions): string', '', '工具方法：接入 iconfont 字体包 { src, codes, fontFamily?, format? }，自动注入 @font-face 并返回字体族名；App 端需用 getIconFontFaceCss() 把样式写入 App.uvue'),
+			r('resolveIcon', '(name: string): XqIconRecord | null', '', '工具方法：按名解析图标渲染信息（kind: builtin/font/svg），与 xq-icon 内部解析一致'),
+			r('getIconFonts', '(): XqIconFontFace[]', '', '工具方法：全部已接入的字体包（字体族名 / 地址 / 格式）'),
+			r('getIconFontFaceCss', '(): string', '', '工具方法：全部字体包的 @font-face 样式文本'),
+		],
 	},
 	tag: {
 		summary:
