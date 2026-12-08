@@ -212,6 +212,7 @@
 				{ "path": "datePicker/index", "style": { "navigationBarTitleText": "DatePicker 日期选择器" } },
 				{ "path": "datePickerPane/index", "style": { "navigationBarTitleText": "DatePickerPane 日期选择器面板" } },
 				{ "path": "upload/index", "style": { "navigationBarTitleText": "Upload 上传" } },
+				{ "path": "idcardUpload/index", "style": { "navigationBarTitleText": "IdcardUpload 身份证上传" } },
 				{ "path": "verificationCode/index", "style": { "navigationBarTitleText": "VerificationCode 验证码" } },
 				{ "path": "inputOtp/index", "style": { "navigationBarTitleText": "InputOtp 一次性密码输入框" } },
 				{ "path": "formRender/index", "style": { "navigationBarTitleText": "FormRender 配置表单" } }

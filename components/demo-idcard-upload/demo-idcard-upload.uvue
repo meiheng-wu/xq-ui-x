@@ -1,0 +1,188 @@
+<template>
+	<view class="demo-idcard-upload">
+		<demo-section title="基础用法" description="点击对应面拍照或从相册选择；不传 action 仅本地预览，v-model 拿到正反面文件">
+			<xq-idcard-upload v-model="basicValue" @change="onChange" @remove="onRemove" @preview="onPreview" />
+			<view class="demo-idcard-upload__tip">
+				<xq-text :text="summary(basicValue)" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="仅拍照" description="source 为 camera 时只能拍照，不能从相册选择；适合实名认证场景">
+			<xq-idcard-upload v-model="cameraValue" source="camera" tips="请确保身份证四角完整、文字清晰、无反光" />
+		</demo-section>
+
+		<demo-section title="自定义文案与尺寸" description="front-text / back-text 自定义面名，tips 底部提示，card-height 调整卡片高度（宽度按 1.58:1 自动计算）">
+			<xq-idcard-upload
+				v-model="styleValue"
+				front-text="身份证正面"
+				back-text="身份证反面"
+				tips="请上传清晰的身份证照片，支持 JPG / PNG 格式"
+				:card-height="88"
+			/>
+		</demo-section>
+
+		<demo-section title="上传前拦截" description="before-upload 返回 false 阻止入列：演示拦截大于 1MB 的图片，并提示是哪一面">
+			<xq-idcard-upload v-model="hookValue" :before-upload="beforeUpload" />
+		</demo-section>
+
+		<demo-section title="删除前确认" description="before-remove 返回 false 阻止删除：演示正面不可删除">
+			<xq-idcard-upload v-model="removeValue" :before-remove="beforeRemove" />
+		</demo-section>
+
+		<demo-section title="手动上传" description="auto-upload 为 false 时停在待上传，调 submit() 开始上传，clear() 清空">
+			<xq-idcard-upload
+				ref="manualRef"
+				v-model="manualValue"
+				:auto-upload="false"
+				action="https://example.com/upload"
+			/>
+			<view class="demo-idcard-upload__btns">
+				<xq-button size="small" @click="onSubmit">上传到服务器</xq-button>
+				<xq-button size="small" type="info" plain @click="onClear">清空</xq-button>
+				<xq-button size="small" type="warning" plain @click="onAbort">取消上传</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义上传" description="http-request 覆盖默认上传：可拿到 side 区分正反面，模拟 1 秒后成功">
+			<xq-idcard-upload v-model="customValue" :http-request="mockRequest" />
+		</demo-section>
+
+		<demo-section title="预置与禁用" description="model-value 预置已上传图片（status 默认 success），disabled 隐藏删除入口且点击无效">
+			<xq-idcard-upload v-model="presetValue" :disabled="presetDisabled" />
+			<view class="demo-idcard-upload__btns">
+				<xq-button size="small" plain @click="toggleDisabled">{{ presetDisabled ? '解除禁用' : '禁用' }}</xq-button>
+			</view>
+		</demo-section>
+
+		<demo-api name="idcardUpload" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+	import type {
+		XqIdcardChangePayload,
+		XqIdcardFile,
+		XqIdcardModelValue,
+		XqIdcardSide,
+	} from '@/uni_modules/xq-ui/components/xq-idcard-upload/types'
+
+	const { show } = useToast()
+
+	const sideName = (side: XqIdcardSide): string => {
+		return side === 'front' ? '正面' : '反面'
+	}
+
+	// ---- 基础 ----
+	const basicValue = ref<XqIdcardModelValue>({})
+	/** 某面状态描述：未上传 / 上传中 / 成功 / 失败 */
+	const stateOf = (file: XqIdcardFile | undefined): string => {
+		if (file === undefined) return '未上传'
+		if (file.status === 'success') return '已上传'
+		if (file.status === 'uploading') return '上传中'
+		if (file.status === 'fail') return '失败'
+		return '待上传'
+	}
+	const summary = (value: XqIdcardModelValue): string => {
+		return `正面：${stateOf(value.front)}　反面：${stateOf(value.back)}`
+	}
+	const onChange = (payload: XqIdcardChangePayload) => {
+		show(`${sideName(payload.side)}：${payload.file.status}`)
+	}
+	const onRemove = (payload: XqIdcardChangePayload) => {
+		show(`已删除${sideName(payload.side)}`)
+	}
+	const onPreview = (side: XqIdcardSide) => {
+		show(`预览${sideName(side)}`)
+	}
+
+	// ---- 仅拍照 ----
+	const cameraValue = ref<XqIdcardModelValue>({})
+
+	// ---- 自定义文案与尺寸 ----
+	const styleValue = ref<XqIdcardModelValue>({})
+
+	// ---- 上传前拦截 ----
+	const hookValue = ref<XqIdcardModelValue>({})
+	const beforeUpload = (side: XqIdcardSide, file: XqIdcardFile): boolean => {
+		if (file.size !== undefined && file.size > 1024 * 1024) {
+			show(`${sideName(side)}图片超过 1MB，已拦截`)
+			return false
+		}
+		return true
+	}
+
+	// ---- 删除前确认 ----
+	const removeValue = ref<XqIdcardModelValue>({})
+	const beforeRemove = (side: XqIdcardSide): boolean => {
+		if (side === 'front') {
+			show('正面不允许删除')
+			return false
+		}
+		return true
+	}
+
+	// ---- 手动上传 ----
+	const manualRef = ref<{ submit: () => void; clear: () => void; abort: () => void } | null>(null)
+	const manualValue = ref<XqIdcardModelValue>({})
+	const onSubmit = () => {
+		manualRef.value?.submit()
+		show('开始上传')
+	}
+	const onClear = () => {
+		manualRef.value?.clear()
+	}
+	const onAbort = () => {
+		manualRef.value?.abort()
+	}
+
+	// ---- 自定义上传 ----
+	const customValue = ref<XqIdcardModelValue>({})
+	const mockRequest = (
+		side: XqIdcardSide,
+		file: XqIdcardFile,
+		options: { onSuccess: (r?: string) => void; onError: (m: string) => void; onProgress: (p: number) => void },
+	) => {
+		let percent = 0
+		const timer = setInterval(() => {
+			percent += 20
+			if (percent >= 100) {
+				clearInterval(timer)
+				options.onProgress(100)
+				options.onSuccess(`{ "side": "${side}", "url": "${file.url}" }`)
+				show(`${sideName(side)}上传成功`)
+				return
+			}
+			options.onProgress(percent)
+		}, 200)
+	}
+
+	// ---- 预置与禁用 ----
+	const presetDisabled = ref<boolean>(true)
+	const presetValue = ref<XqIdcardModelValue>({
+		front: { name: 'logo.png', url: '/static/logo.png' },
+	})
+	const toggleDisabled = () => {
+		presetDisabled.value = !presetDisabled.value
+	}
+</script>
+
+<style lang="scss">
+	.demo-idcard-upload {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-idcard-upload__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 10px;
+	}
+
+	.demo-idcard-upload__btns {
+		display: flex;
+		flex-direction: row;
+		margin-top: 12px;
+	}
+</style>

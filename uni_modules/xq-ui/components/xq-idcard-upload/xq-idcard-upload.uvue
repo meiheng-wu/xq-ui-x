@@ -1,0 +1,898 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<view class="xq-idcard-upload__row">
+			<view
+				v-for="side in sides"
+				:key="side"
+				:class="cardClasses(side)"
+				:style="cardStyle"
+				@click="onCardClick(side)"
+			>
+				<!-- 已选图片 -->
+				<image
+					v-if="hasFile(side)"
+					class="xq-idcard-upload__img"
+					:src="urlOf(side)"
+					mode="aspectFill"
+				/>
+				<!-- 空态占位（正反面模板示意） -->
+				<view v-else class="xq-idcard-upload__placeholder">
+					<view class="xq-idcard-upload__thumb" :style="thumbStyle">
+						<view v-if="side === 'front'" class="xq-idcard-upload__thumb-front">
+							<view class="xq-idcard-upload__thumb-photo" />
+							<view class="xq-idcard-upload__thumb-lines">
+								<view class="xq-idcard-upload__thumb-line" />
+								<view class="xq-idcard-upload__thumb-line xq-idcard-upload__thumb-line--short" />
+							</view>
+						</view>
+						<view v-else class="xq-idcard-upload__thumb-back">
+							<view class="xq-idcard-upload__thumb-emblem" />
+							<view class="xq-idcard-upload__thumb-lines">
+								<view class="xq-idcard-upload__thumb-line" />
+								<view class="xq-idcard-upload__thumb-line xq-idcard-upload__thumb-line--short" />
+							</view>
+						</view>
+					</view>
+					<text class="xq-idcard-upload__side-name">{{ sideLabel(side) }}</text>
+					<text class="xq-idcard-upload__hint">{{ hintLabel(side) }}</text>
+				</view>
+
+				<!-- 取景框：四角定位标记 -->
+				<view class="xq-idcard-upload__corner xq-idcard-upload__corner--tl" />
+				<view class="xq-idcard-upload__corner xq-idcard-upload__corner--tr" />
+				<view class="xq-idcard-upload__corner xq-idcard-upload__corner--br" />
+				<view class="xq-idcard-upload__corner xq-idcard-upload__corner--bl" />
+
+				<!-- 状态遮罩 -->
+				<view v-if="statusOf(side) === 'uploading'" class="xq-idcard-upload__mask">
+					<xq-loading color="#ffffff" :size="20" />
+					<text class="xq-idcard-upload__mask-text">{{ uploadingLabel(side) }}</text>
+				</view>
+				<view v-else-if="statusOf(side) === 'fail'" class="xq-idcard-upload__mask" @click.stop="onRetry(side)">
+					<text class="xq-idcard-upload__mask-icon" :style="iconFontStyle">{{ refreshIconUnicode }}</text>
+					<text class="xq-idcard-upload__mask-text xq-idcard-upload__mask-text--fail">{{ failTextLabel }}</text>
+				</view>
+				<view v-else-if="statusOf(side) === 'ready'" class="xq-idcard-upload__mask">
+					<text class="xq-idcard-upload__mask-text">{{ readyTextLabel }}</text>
+				</view>
+
+				<!-- 删除按钮 -->
+				<view
+					v-if="hasFile(side) && !disabled"
+					class="xq-idcard-upload__remove"
+					@click.stop="onRemove(side)"
+				>
+					<text class="xq-idcard-upload__remove-icon" :style="iconFontStyle">{{ closeIconUnicode }}</text>
+				</view>
+			</view>
+		</view>
+
+		<!-- 底部提示 -->
+		<view v-if="tips !== ''" class="xq-idcard-upload__tips-wrap">
+			<text class="xq-idcard-upload__tips">{{ tips }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref, watch } from 'vue'
+	import { getIconCode, ICON_FONT_FAMILY } from '../../libs/icon/codes'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import type {
+		XqIdcardBeforeRemoveHook,
+		XqIdcardBeforeUploadHook,
+		XqIdcardChangeHook,
+		XqIdcardChangePayload,
+		XqIdcardFile,
+		XqIdcardHttpRequest,
+		XqIdcardModelValue,
+		XqIdcardOversizeHook,
+		XqIdcardOversizePayload,
+		XqIdcardPreviewHook,
+		XqIdcardProgressHook,
+		XqIdcardProgressPayload,
+		XqIdcardRequestOptions,
+		XqIdcardSide,
+		XqIdcardSource,
+		XqIdcardTaskLike,
+		XqIdcardUserFile,
+		XqUploadResponse,
+	} from './types'
+
+	defineOptions({ name: 'xq-idcard-upload' })
+
+	const { t } = useLocale('xqIdcardUpload')
+
+	interface Props {
+		/** 正反面文件对（v-model） */
+		modelValue?: XqIdcardModelValue
+		/** 服务端上传地址，为空时选图后仅本地预览（直接标成功） */
+		action?: string
+		/** 选图后是否立即上传；false 时停在待上传，配合 submit() 手动上传 */
+		autoUpload?: boolean
+		/** 上传前钩子：返回 false 或 reject 的 Promise 阻止该面入列（保持原状） */
+		beforeUpload?: XqIdcardBeforeUploadHook | null
+		/** 删除前钩子：返回 false 或 reject 的 Promise 阻止删除 */
+		beforeRemove?: XqIdcardBeforeRemoveHook | null
+		/** 单图最大体积（字节），0 不限制；超出不入列并触发 oversize */
+		maxSize?: number
+		/** 是否禁用（隐藏删除入口，点击无效） */
+		disabled?: boolean
+		/** 图片来源：camera 仅拍照 / album 仅相册 / 两者都可选 */
+		source?: XqIdcardSource
+		/** 上传附带的额外表单数据 */
+		data?: Record<string, string>
+		/** 上传请求头 */
+		headers?: Record<string, string>
+		/** 文件对应表单字段名 */
+		name?: string
+		/** 覆盖默认上传行为，自行实现上传请求（可拿到 side 一并提交） */
+		httpRequest?: XqIdcardHttpRequest | null
+		/** 点击已有图片时的钩子：返回 false 阻止内置预览 */
+		onPreview?: XqIdcardPreviewHook | null
+		/** 文件移除钩子 */
+		onRemove?: XqIdcardChangeHook | null
+		/** 上传成功钩子 */
+		onSuccess?: XqIdcardChangeHook | null
+		/** 上传失败钩子 */
+		onError?: XqIdcardChangeHook | null
+		/** 状态改变钩子（添加 / 成功 / 失败 / 移除都会触发） */
+		onChange?: XqIdcardChangeHook | null
+		/** 上传进度钩子 */
+		onProgress?: XqIdcardProgressHook | null
+		/** 超出 maxSize 钩子 */
+		onOversize?: XqIdcardOversizeHook | null
+		/** 上传中提示文案 */
+		uploadingText?: string
+		/** 失败提示文案 */
+		failText?: string
+		/** 待上传提示文案 */
+		readyText?: string
+		/** 人像面名称 */
+		frontText?: string
+		/** 国徽面名称 */
+		backText?: string
+		/** 底部提示文案，留空不显示 */
+		tips?: string
+		/** 卡片高度（px），宽度按身份证比例 1.58:1 自动计算 */
+		cardHeight?: number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		modelValue: () => ({}),
+		action: '',
+		autoUpload: true,
+		beforeUpload: null,
+		beforeRemove: null,
+		maxSize: 0,
+		disabled: false,
+		source: 'both',
+		data: () => ({}),
+		headers: () => ({}),
+		name: 'file',
+		httpRequest: null,
+		onPreview: null,
+		onRemove: null,
+		onSuccess: null,
+		onError: null,
+		onChange: null,
+		onProgress: null,
+		onOversize: null,
+		uploadingText: '',
+		failText: '',
+		readyText: '',
+		frontText: '',
+		backText: '',
+		tips: '',
+		cardHeight: 104,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:modelValue', value: XqIdcardModelValue): void
+		(e: 'change', payload: XqIdcardChangePayload): void
+		(e: 'success', payload: XqIdcardChangePayload): void
+		(e: 'error', payload: XqIdcardChangePayload): void
+		(e: 'remove', payload: XqIdcardChangePayload): void
+		(e: 'oversize', payload: XqIdcardOversizePayload): void
+		(e: 'progress', payload: XqIdcardProgressPayload): void
+		(e: 'preview', side: XqIdcardSide, file: XqIdcardFile): void
+	}>()
+
+	/** 面的固定顺序（模板 v-for 用） */
+	const sides: XqIdcardSide[] = ['front', 'back']
+	/** 身份证长宽比（85.6 : 54） */
+	const RATIO = 85.6 / 54
+
+	/** 内部完整状态：两面各自持有的文件（含 ready / uploading / fail 中间态） */
+	const frontFile = ref<XqIdcardFile | null>(null)
+	const backFile = ref<XqIdcardFile | null>(null)
+	/** 进行中的上传任务表：side → task（abort 用，无需响应式） */
+	const tasks: Map<string, XqIdcardTaskLike> = new Map()
+	/** 系统选择弹层是否打开（防重复唤起） */
+	const isChoosing = ref<boolean>(false)
+	/** uid 自增器 */
+	let uidSeed = 0
+
+	/** 图标码点与字体样式 */
+	const iconFontStyle = `font-family: ${ICON_FONT_FAMILY};`
+	const closeIconUnicode = getIconCode('close')
+	const refreshIconUnicode = getIconCode('refresh')
+
+	// ---- 文案 ----
+	const uploadingTextLabel = computed<string>(() => (props.uploadingText !== '' ? props.uploadingText : t('uploading')))
+	const failTextLabel = computed<string>(() => (props.failText !== '' ? props.failText : t('fail')))
+	const readyTextLabel = computed<string>(() => (props.readyText !== '' ? props.readyText : t('ready')))
+	const frontTextLabel = computed<string>(() => (props.frontText !== '' ? props.frontText : t('front')))
+	const backTextLabel = computed<string>(() => (props.backText !== '' ? props.backText : t('back')))
+
+	const sideLabel = (side: XqIdcardSide): string => {
+		return side === 'front' ? frontTextLabel.value : backTextLabel.value
+	}
+
+	const hintLabel = (side: XqIdcardSide): string => {
+		return side === 'front' ? t('frontHint') : t('backHint')
+	}
+
+	const uploadingLabel = (side: XqIdcardSide): string => {
+		const file = getFile(side)
+		const percent = file !== null && file.percentage !== undefined ? ` ${file.percentage}%` : ''
+		return `${uploadingTextLabel.value}${percent}`
+	}
+
+	// ---- 读取 ----
+	const getFile = (side: XqIdcardSide): XqIdcardFile | null => {
+		return side === 'front' ? frontFile.value : backFile.value
+	}
+
+	const setFile = (side: XqIdcardSide, file: XqIdcardFile | null): void => {
+		if (side === 'front') {
+			frontFile.value = file
+		} else {
+			backFile.value = file
+		}
+	}
+
+	const hasFile = (side: XqIdcardSide): boolean => {
+		return getFile(side) !== null
+	}
+
+	const urlOf = (side: XqIdcardSide): string => {
+		const file = getFile(side)
+		return file !== null ? file.url : ''
+	}
+
+	/** 状态；该面没有文件时返回空串（模板用它判断是否渲染遮罩） */
+	const statusOf = (side: XqIdcardSide): string => {
+		const file = getFile(side)
+		return file !== null ? file.status : ''
+	}
+
+	// ---- 外部 modelValue -> 内部 ----
+	const extractName = (url: string): string => {
+		const clean = url.split('?')[0] as string
+		const parts = clean.split('/')
+		const last = parts[parts.length - 1] as string
+		return last === '' ? clean : last
+	}
+
+	const normalizeUserFile = (f: XqIdcardUserFile): XqIdcardFile => {
+		return {
+			uid: f.uid !== undefined ? f.uid : ++uidSeed,
+			name: f.name !== undefined && f.name !== '' ? f.name : extractName(f.url),
+			status: f.status !== undefined ? f.status : 'success',
+			url: f.url,
+			size: f.size,
+			response: f.response,
+			error: f.error,
+			percentage: f.percentage,
+		}
+	}
+
+	const isSameFile = (a: XqIdcardFile | null, b: XqIdcardFile | null): boolean => {
+		if (a === null && b === null) return true
+		if (a === null || b === null) return false
+		return a.uid === b.uid && a.url === b.url && a.status === b.status
+	}
+
+	const syncFromProps = () => {
+		const incomingFront = props.modelValue.front
+		const incomingBack = props.modelValue.back
+		const nextFront = incomingFront !== undefined ? normalizeUserFile(incomingFront) : null
+		const nextBack = incomingBack !== undefined ? normalizeUserFile(incomingBack) : null
+		// 回写一致（uid / url / status 全等）则不动内部状态，保护上传中文件的对象引用
+		if (isSameFile(frontFile.value, nextFront) && isSameFile(backFile.value, nextBack)) return
+		frontFile.value = nextFront
+		backFile.value = nextBack
+	}
+
+	watch(
+		() => props.modelValue,
+		() => syncFromProps(),
+		{ immediate: true },
+	)
+
+	// ---- 内部 -> 外部 ----
+	const snapshot = (): XqIdcardModelValue => {
+		const value: XqIdcardModelValue = {}
+		const front = frontFile.value
+		const back = backFile.value
+		if (front !== null) {
+			value.front = { ...front }
+		}
+		if (back !== null) {
+			value.back = { ...back }
+		}
+		return value
+	}
+
+	const emitModel = () => {
+		emit('update:modelValue', snapshot())
+	}
+
+	// ---- 样式 ----
+	const rootClasses = computed<string>(() => {
+		return ['xq-idcard-upload', props.customClass].filter(Boolean).join(' ')
+	})
+
+	const cardClasses = (side: XqIdcardSide): string => {
+		const arr: string[] = ['xq-idcard-upload__card']
+		if (hasFile(side)) arr.push('xq-idcard-upload__card--filled')
+		if (props.disabled) arr.push('xq-idcard-upload__card--disabled')
+		if (statusOf(side) === 'fail') arr.push('xq-idcard-upload__card--fail')
+		return arr.join(' ')
+	}
+
+	/** 卡片宽度按身份证比例由高度推导（蒸汽模式下不依赖 aspect-ratio） */
+	const cardStyle = computed<string>(() => {
+		const h = props.cardHeight
+		return `width: ${Math.round(h * RATIO)}px; height: ${h}px;`
+	})
+
+	/** 空态里的缩略示意卡片 */
+	const thumbStyle = computed<string>(() => {
+		const h = Math.round(props.cardHeight * 0.56)
+		return `width: ${Math.round(h * RATIO)}px; height: ${h}px;`
+	})
+
+	// ---- 统一事件负载 ----
+	const changePayload = (side: XqIdcardSide, file: XqIdcardFile): XqIdcardChangePayload => {
+		return { side, file, value: snapshot() }
+	}
+
+	const fireHooks = (event: 'change' | 'success' | 'error' | 'remove', side: XqIdcardSide, file: XqIdcardFile) => {
+		const payload = changePayload(side, file)
+		if (event === 'change' && props.onChange !== null) props.onChange(payload)
+		if (event === 'success' && props.onSuccess !== null) props.onSuccess(payload)
+		if (event === 'error' && props.onError !== null) props.onError(payload)
+		if (event === 'remove' && props.onRemove !== null) props.onRemove(payload)
+		if (event === 'change') emit('change', payload)
+		if (event === 'success') emit('success', payload)
+		if (event === 'error') emit('error', payload)
+		if (event === 'remove') emit('remove', payload)
+		emitModel()
+	}
+
+	// ---- 点击卡片 ----
+	const onCardClick = (side: XqIdcardSide): void => {
+		if (props.disabled || isChoosing.value) return
+		const file = getFile(side)
+		if (file === null) {
+			doChoose(side)
+			return
+		}
+		if (file.status === 'uploading') return
+		if (file.status === 'success') {
+			emit('preview', side, file)
+			if (props.onPreview !== null) {
+				const verdict = props.onPreview(side, file, snapshot())
+				if (verdict === false) return
+			}
+			// 内置行为：预览大图
+			uni.previewImage({ current: file.url, urls: [file.url] })
+			return
+		}
+		// ready / fail：点击卡片直接（重新）上传
+		startUpload(side, file)
+	}
+
+	/** 失败遮罩上的「点击重试」 */
+	const onRetry = (side: XqIdcardSide): void => {
+		const file = getFile(side)
+		if (file === null || props.disabled) return
+		startUpload(side, file)
+	}
+
+	// ---- 选图 ----
+	const sourceList = (): string[] => {
+		if (props.source === 'camera') return ['camera']
+		if (props.source === 'album') return ['album']
+		return ['camera', 'album']
+	}
+
+	const doChoose = (side: XqIdcardSide): void => {
+		isChoosing.value = true
+		uni.chooseImage({
+			count: 1,
+			sizeType: ['original', 'compressed'],
+			sourceType: sourceList(),
+			success: (res) => {
+				const paths = res.tempFilePaths
+				const path = paths && paths.length > 0 ? paths[0] : ''
+				if (path === '') return
+				let size = 0
+				const tempFiles = res.tempFiles
+				if (tempFiles !== undefined && tempFiles !== null && tempFiles.length > 0) {
+					size = tempFiles[0].size
+				}
+				applyChosen(side, path, size)
+			},
+			complete: () => {
+				isChoosing.value = false
+			},
+		})
+	}
+
+	/** 选图成功：先中止该面进行中的任务，再走 maxSize → beforeUpload → 入列 */
+	const applyChosen = (side: XqIdcardSide, path: string, size: number): void => {
+		abortTask(side)
+		const item: XqIdcardFile = {
+			uid: ++uidSeed,
+			name: extractName(path),
+			status: 'ready',
+			url: path,
+			size,
+			percentage: 0,
+		}
+		if (props.maxSize > 0 && size > props.maxSize) {
+			const payload: XqIdcardOversizePayload = { side, file: item }
+			emit('oversize', payload)
+			if (props.onOversize !== null) props.onOversize(payload)
+			return
+		}
+		const hook = props.beforeUpload
+		if (hook !== null) {
+			const result = hook(side, item)
+			if (result === false) return
+			if (isPromiseLike(result)) {
+				;(result as Promise<boolean>)
+					.then((ok: boolean) => {
+						if (ok !== false) pushAndMaybeUpload(side, item)
+					})
+					.catch(() => {})
+				return
+			}
+		}
+		pushAndMaybeUpload(side, item)
+	}
+
+	const pushAndMaybeUpload = (side: XqIdcardSide, item: XqIdcardFile): void => {
+		setFile(side, item)
+		fireHooks('change', side, item)
+		if (props.autoUpload) {
+			startUpload(side, item)
+		}
+	}
+
+	const isPromiseLike = (v: unknown): boolean => {
+		return v !== null && v !== undefined && typeof (v as Promise<boolean>).then === 'function'
+	}
+
+	// ---- 删除 ----
+	const onRemove = (side: XqIdcardSide): void => {
+		if (props.disabled) return
+		const file = getFile(side)
+		if (file === null) return
+		const hook = props.beforeRemove
+		if (hook !== null) {
+			const result = hook(side, file, snapshot())
+			if (result === false) return
+			if (isPromiseLike(result)) {
+				;(result as Promise<boolean>)
+					.then((ok: boolean) => {
+						if (ok !== false) removeFile(side, file)
+					})
+					.catch(() => {})
+				return
+			}
+		}
+		removeFile(side, file)
+	}
+
+	const removeFile = (side: XqIdcardSide, file: XqIdcardFile): void => {
+		abortTask(side)
+		setFile(side, null)
+		fireHooks('remove', side, file)
+	}
+
+	/** 中止该面的上传任务（不移除文件） */
+	const abortTask = (side: XqIdcardSide): void => {
+		const task = tasks.get(side)
+		if (task !== undefined) {
+			task.abort()
+			tasks.delete(side)
+		}
+	}
+
+	// ---- 上传 ----
+	const buildRequestOptions = (side: XqIdcardSide, file: XqIdcardFile): XqIdcardRequestOptions => {
+		return {
+			onSuccess: (response?: XqUploadResponse) => {
+				tasks.delete(side)
+				file.status = 'success'
+				file.response = response
+				file.percentage = 100
+				fireHooks('success', side, file)
+			},
+			onError: (message: string) => {
+				markFail(side, file, message)
+			},
+			onProgress: (percent: number) => {
+				file.percentage = percent
+				const payload: XqIdcardProgressPayload = { side, file, percent }
+				emit('progress', payload)
+				if (props.onProgress !== null) props.onProgress(payload)
+			},
+		}
+	}
+
+	const startUpload = (side: XqIdcardSide, file: XqIdcardFile): void => {
+		if (file.status === 'uploading') return
+		if (props.httpRequest !== null) {
+			file.status = 'uploading'
+			fireHooks('change', side, file)
+			props.httpRequest(side, file, buildRequestOptions(side, file))
+			return
+		}
+		if (props.action === '') {
+			// 无上传地址：仅本地预览，直接标成功
+			file.status = 'success'
+			file.percentage = 100
+			fireHooks('success', side, file)
+			return
+		}
+		file.status = 'uploading'
+		fireHooks('change', side, file)
+		const task = uni.uploadFile({
+			url: props.action,
+			filePath: file.url,
+			name: props.name,
+			formData: props.data,
+			header: props.headers,
+			success: (res) => {
+				tasks.delete(side)
+				if (res.statusCode < 200 || res.statusCode >= 300) {
+					markFail(side, file, `HTTP ${res.statusCode}`)
+					return
+				}
+				file.status = 'success'
+				file.response = res.data
+				file.percentage = 100
+				fireHooks('success', side, file)
+			},
+			fail: (err) => {
+				tasks.delete(side)
+				markFail(side, file, err.errMsg)
+			},
+		})
+		if (task !== null && task !== undefined) {
+			tasks.set(side, task as XqIdcardTaskLike)
+			task.onProgressUpdate((res) => {
+				file.percentage = res.progress
+				const payload: XqIdcardProgressPayload = { side, file, percent: res.progress }
+				emit('progress', payload)
+				if (props.onProgress !== null) props.onProgress(payload)
+			})
+		}
+	}
+
+	const markFail = (side: XqIdcardSide, file: XqIdcardFile, message: string): void => {
+		file.status = 'fail'
+		file.error = message
+		fireHooks('error', side, file)
+	}
+
+	// ---- 对外方法 ----
+	/** 手动触发选图（等价于点击空卡片） */
+	const choose = (side: XqIdcardSide): void => {
+		if (props.disabled || isChoosing.value) return
+		doChoose(side)
+	}
+
+	/** 手动上传：把两面所有 ready（含被取消）状态的文件开始上传 */
+	const submit = (): void => {
+		sides.forEach((side) => {
+			const file = getFile(side)
+			if (file !== null && file.status === 'ready') {
+				startUpload(side, file)
+			}
+		})
+	}
+
+	/** 取消上传：不传参数取消两面全部进行中的任务，传 side 只取消对应面 */
+	const abort = (side?: XqIdcardSide): void => {
+		const run = (target: XqIdcardSide): void => {
+			const task = tasks.get(target)
+			if (task === undefined) return
+			task.abort()
+			tasks.delete(target)
+			const file = getFile(target)
+			if (file !== null && file.status === 'uploading') {
+				file.status = 'fail'
+				file.error = t('canceled')
+				emitModel()
+			}
+		}
+		if (side === undefined) {
+			sides.forEach((s) => run(s))
+			return
+		}
+		run(side)
+	}
+
+	/** 清空两面（并中止进行中的上传） */
+	const clear = (): void => {
+		sides.forEach((side) => {
+			abortTask(side)
+			const file = getFile(side)
+			if (file !== null) {
+				setFile(side, null)
+				fireHooks('remove', side, file)
+			}
+		})
+		emitModel()
+	}
+
+	defineExpose({ choose, submit, abort, clear })
+</script>
+
+<style lang="scss">
+	.xq-idcard-upload {
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* ---- 两面并排 ---- */
+	.xq-idcard-upload__row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	/* ---- 卡片 ---- */
+	.xq-idcard-upload__card {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		overflow: hidden;
+		border-width: 1px;
+		border-style: dashed;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	.xq-idcard-upload__card + .xq-idcard-upload__card {
+		margin-left: 12px;
+	}
+
+	.xq-idcard-upload__card--filled {
+		border-style: solid;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-idcard-upload__card--disabled {
+		opacity: 0.6;
+	}
+
+	.xq-idcard-upload__card--fail {
+		border-color: var(--xq-color-error, #fa5151);
+	}
+
+	.xq-idcard-upload__img {
+		width: 100%;
+		height: 100%;
+	}
+
+	/* ---- 空态示意 ---- */
+	.xq-idcard-upload__placeholder {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.xq-idcard-upload__thumb {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		box-sizing: border-box;
+		padding: 8px;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color, #dcdfe6);
+		border-radius: 4px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-idcard-upload__thumb-front,
+	.xq-idcard-upload__thumb-back {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		width: 100%;
+	}
+
+	.xq-idcard-upload__thumb-photo {
+		width: 18px;
+		height: 24px;
+		margin-right: 8px;
+		border-radius: 2px;
+		background-color: var(--xq-border-color, #dcdfe6);
+	}
+
+	.xq-idcard-upload__thumb-emblem {
+		width: 22px;
+		height: 22px;
+		margin-right: 8px;
+		border-width: 2px;
+		border-style: solid;
+		border-color: var(--xq-color-primary, #4080ff);
+		border-radius: var(--xq-border-radius-round, 999px);
+		opacity: 0.55;
+	}
+
+	.xq-idcard-upload__thumb-lines {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+	}
+
+	.xq-idcard-upload__thumb-line {
+		width: 100%;
+		height: 3px;
+		border-radius: 2px;
+		background-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.xq-idcard-upload__thumb-line--short {
+		width: 60%;
+		margin-top: 4px;
+	}
+
+	.xq-idcard-upload__side-name {
+		margin-top: 6px;
+		font-size: var(--xq-font-size-sm, 12px);
+		font-weight: bold;
+		line-height: 1.3;
+		color: var(--xq-text-color-primary, #303133);
+	}
+
+	.xq-idcard-upload__hint {
+		margin-top: 2px;
+		font-size: var(--xq-font-size-xs, 10px);
+		line-height: 1.3;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	/* ---- 取景框四角 ---- */
+	.xq-idcard-upload__corner {
+		position: absolute;
+		width: 14px;
+		height: 14px;
+		border-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.xq-idcard-upload__corner--tl {
+		top: 4px;
+		left: 4px;
+		border-top-width: 2px;
+		border-left-width: 2px;
+		border-top-style: solid;
+		border-left-style: solid;
+		border-top-left-radius: 4px;
+	}
+
+	.xq-idcard-upload__corner--tr {
+		top: 4px;
+		right: 4px;
+		border-top-width: 2px;
+		border-right-width: 2px;
+		border-top-style: solid;
+		border-right-style: solid;
+		border-top-right-radius: 4px;
+	}
+
+	.xq-idcard-upload__corner--br {
+		right: 4px;
+		bottom: 4px;
+		border-right-width: 2px;
+		border-bottom-width: 2px;
+		border-right-style: solid;
+		border-bottom-style: solid;
+		border-bottom-right-radius: 4px;
+	}
+
+	.xq-idcard-upload__corner--bl {
+		bottom: 4px;
+		left: 4px;
+		border-bottom-width: 2px;
+		border-left-width: 2px;
+		border-bottom-style: solid;
+		border-left-style: solid;
+		border-bottom-left-radius: 4px;
+	}
+
+	/* ---- 状态遮罩 ---- */
+	.xq-idcard-upload__mask {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		background-color: var(--xq-mask-color, rgba(0, 0, 0, 0.4));
+	}
+
+	.xq-idcard-upload__mask-icon {
+		margin-bottom: 4px;
+		font-size: 18px;
+		line-height: 1;
+		color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-idcard-upload__mask-text {
+		font-size: var(--xq-font-size-xs, 10px);
+		line-height: 1.3;
+		color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.xq-idcard-upload__mask-text--fail {
+		color: #ffb3b3;
+	}
+
+	/* ---- 删除按钮 ---- */
+	.xq-idcard-upload__remove {
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		z-index: 2;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 20px;
+		height: 20px;
+		border-radius: var(--xq-border-radius-round, 999px);
+		background-color: var(--xq-mask-color, rgba(0, 0, 0, 0.4));
+	}
+
+	.xq-idcard-upload__remove-icon {
+		font-size: 11px;
+		line-height: 1;
+		color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	/* ---- 底部提示 ---- */
+	.xq-idcard-upload__tips-wrap {
+		display: flex;
+		flex-direction: row;
+		margin-top: 10px;
+	}
+
+	.xq-idcard-upload__tips {
+		font-size: var(--xq-font-size-xs, 10px);
+		line-height: 1.5;
+		color: var(--xq-text-color-tips, #909399);
+	}
+</style>

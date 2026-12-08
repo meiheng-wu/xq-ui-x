@@ -296,5 +296,15 @@ export default {
 		emptyText: 'No matching data',
 		fetchingText: 'Loading…',
 	},
+	xqIdcardUpload: {
+		front: 'Portrait side',
+		back: 'Emblem side',
+		frontHint: 'Capture the front of the ID card',
+		backHint: 'Capture the back of the ID card',
+		uploading: 'Uploading',
+		fail: 'Failed, tap to retry',
+		ready: 'Ready',
+		canceled: 'Canceled',
+	},
 	},
 }

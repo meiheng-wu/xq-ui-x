@@ -296,5 +296,15 @@ export default {
 		emptyText: '暂无匹配数据',
 		fetchingText: '加载中…',
 	},
+	xqIdcardUpload: {
+		front: '人像面',
+		back: '国徽面',
+		frontHint: '拍摄身份证正面',
+		backHint: '拍摄身份证反面',
+		uploading: '上传中',
+		fail: '上传失败，点击重试',
+		ready: '待上传',
+		canceled: '已取消',
+	},
 	},
 }

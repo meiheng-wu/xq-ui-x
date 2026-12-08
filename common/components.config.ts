@@ -75,6 +75,7 @@ const list: ComponentGroup[] = [
 			{ path: '/pages/componentsA/datePicker/index', key: 'date-picker', icon: 'calendar', title: 'DatePicker 日期选择器', titleEn: 'DatePicker', desc: '字段 + 弹层日期选择。', descEn: 'Field + panel date picker.' },
 			{ path: '/pages/componentsA/datePickerPane/index', key: 'date-picker-pane', icon: 'calendar', title: 'DatePickerPane 日期选择器面板', titleEn: 'DatePickerPane', desc: '嵌入式日期面板，支持月 / 年视图。', descEn: 'Inline date panel with month / year views.' },
 			{ path: '/pages/componentsA/upload/index', key: 'upload', icon: 'upload', title: 'Upload 上传', titleEn: 'Upload', desc: '图片 / 文件上传。', descEn: 'Image / file upload.' },
+			{ path: '/pages/componentsA/idcardUpload/index', key: 'idcard-upload', icon: 'upload', title: 'IdcardUpload 身份证上传', titleEn: 'IdcardUpload', desc: '正反面取景框模板的证件拍照上传。', descEn: 'ID card upload with front / back frame templates.' },
 			{ path: '/pages/componentsA/verificationCode/index', key: 'verification-code', icon: 'code', title: 'VerificationCode 验证码', titleEn: 'Verification Code', desc: '验证码倒计时输入。', descEn: 'Verification code input with countdown.' },
 		],
 	},

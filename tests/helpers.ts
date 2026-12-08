@@ -34,6 +34,7 @@ import XqSlider from '../uni_modules/xq-ui/components/xq-slider/xq-slider.uvue'
 import XqNumberBox from '../uni_modules/xq-ui/components/xq-number-box/xq-number-box.uvue'
 import XqRate from '../uni_modules/xq-ui/components/xq-rate/xq-rate.uvue'
 import XqUpload from '../uni_modules/xq-ui/components/xq-upload/xq-upload.uvue'
+import XqIdcardUpload from '../uni_modules/xq-ui/components/xq-idcard-upload/xq-idcard-upload.uvue'
 import XqTooltip from '../uni_modules/xq-ui/components/xq-tooltip/xq-tooltip.uvue'
 import XqPopconfirm from '../uni_modules/xq-ui/components/xq-popconfirm/xq-popconfirm.uvue'
 import XqModal from '../uni_modules/xq-ui/components/xq-modal/xq-modal.uvue'
@@ -190,6 +191,7 @@ export const XQ_COMPONENTS: Record<string, Component> = {
   'xq-number-box': XqNumberBox,
   'xq-rate': XqRate,
   'xq-upload': XqUpload,
+  'xq-idcard-upload': XqIdcardUpload,
   'xq-tooltip': XqTooltip,
   'xq-popconfirm': XqPopconfirm,
   'xq-modal': XqModal,
