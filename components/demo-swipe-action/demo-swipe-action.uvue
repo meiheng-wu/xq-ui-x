@@ -106,7 +106,9 @@
 			</xq-swipe-action>
 		</demo-section>
 
-		<demo-api name="swipe-action" />
+		<demo-api name="swipe-action" props-title="SwipeAction 属性" />
+
+		<demo-api name="swipe-action-group" props-title="SwipeActionGroup 属性" />
 	</view>
 </template>
 

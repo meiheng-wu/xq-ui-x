@@ -64,7 +64,11 @@
 			</xq-file-preview>
 		</demo-section>
 
-		<demo-api name="filePreview" />
+		<demo-api name="filePreview" props-title="FilePreview 属性" />
+
+		<demo-api name="fileViewer" props-title="FileViewer 查看层属性" />
+
+		<demo-api name="mdInline" props-title="MdInline 行内渲染属性" />
 	</view>
 </template>
 

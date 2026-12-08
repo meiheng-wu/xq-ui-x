@@ -93,7 +93,9 @@
 			</view>
 		</demo-section>
 
-		<demo-api name="avatar" />
+		<demo-api name="avatar" props-title="Avatar 属性" />
+
+		<demo-api name="avatarGroup" props-title="AvatarGroup 属性" />
 	</view>
 </template>
 

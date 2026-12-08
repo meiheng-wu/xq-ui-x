@@ -74,7 +74,7 @@
 			<xq-auto-complete v-model="value8" :fetch-suggestions="staticOptions" :filter-locally="true" placement="top" placeholder="固定上方弹出" />
 		</demo-section>
 
-		<demo-api name="auto-complete" />
+		<demo-api name="autoComplete" />
 	</view>
 </template>
 
