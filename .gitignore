@@ -16,6 +16,7 @@ Thumbs.db
 uni_modules/*
 !uni_modules/xq-ui
 .tmp-progress-build
+.tmp-idcard-verify
 .codewiki
 .codeartsdoer
 
@@ -25,3 +26,6 @@ coverage/
 # 文档站（xq-ui-docs，位于仓库外层的独立项目）
 ../xq-ui-docs/node_modules/
 ../xq-ui-docs/dist/
+# 本地构建日志
+mp-build.log
+web-build.log
