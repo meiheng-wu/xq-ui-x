@@ -61,7 +61,7 @@ Xq UI X/                             # 仓库根（HBuilderX 工程，uni-app x 
 
 ### 运行示例应用
 
-用 HBuilderX 打开 `Xq UI X/` 目录，运行到浏览器、真机或模拟器即可。示例应用为三页签结构：**组件**（94 个组件演示页，A/B/C 三分包）、**工具**（工具函数 / Composable 用法页，以及「状态与请求」分组下的 Pinia Store、HTTP Request 示例）、**设置**（主题切换 / 语言切换 / 暗黑模式）。
+用 HBuilderX 打开 `Xq UI X/` 目录，运行到浏览器、真机或模拟器即可。示例应用为三页签结构：**组件**（99 个组件演示页，A/B/C 三分包）、**工具**（工具函数 / Composable 用法页，以及「状态与请求」分组下的 Pinia Store、HTTP Request 示例）、**设置**（主题切换 / 语言切换 / 暗黑模式）。
 
 ### 状态管理（Pinia）
 
@@ -178,9 +178,9 @@ export function createApp() {
 | 基础 | badge / button / button-group / icon / tag / divider / text / link / image / lazy-load / avatar / avatar-group / avatar-cropper |
 | 布局 | row / col / cell / cell-group / card / grid / gap / section / sticky / status-bar / safe-bottom |
 | 导航 | navbar / tabbar / tabs / subsection / index-list / index-item / dropdown / dropdown-menu / dropdown-item / tooltip / popconfirm / pagination / back-top / fab / root-portal |
-| 表单 | input / input-otp / auto-complete / textarea / search / number-box / switch / checkbox / checkbox-group / radio / radio-group / slider / rate / picker / calendar / date-picker / date-picker-pane / time-picker / time-select / select / tree-select / keyboard / upload / verification-code / color-picker / color-picker-panel / form / form-item / transfer |
-| 反馈 | toast / modal / action-sheet / popup / tour / tour-overlay / tour-step / mask / loading / loading-popup / loadmore / skeleton / progress / circle-progress / notice-bar / steps / step / time-line / time-line-item / empty / no-network / alert-tips / top-tips / transition / read-more / count-down / count-to / statistic |
-| 数据展示 | table / table-column / table-plus / tr / th / td / tree / waterfall / collapse / collapse-item / descriptions / descriptions-item / qrcode / poster / watermark / md-inline / file-preview / file-viewer |
+| 表单 | input / input-otp / auto-complete / textarea / search / number-box / switch / checkbox / checkbox-group / radio / radio-group / slider / rate / picker / calendar / date-picker / date-picker-pane / time-picker / time-select / select / tree-select / keyboard / upload / idcard-upload / verification-code / color-picker / color-picker-panel / form / form-item / transfer |
+| 反馈 | toast / modal / action-sheet / swipe-action / swipe-action-group / popup / tour / tour-overlay / tour-step / mask / loading / loading-popup / loadmore / skeleton / progress / circle-progress / notice-bar / steps / step / time-line / time-line-item / empty / no-network / alert-tips / top-tips / transition / read-more / count-down / count-to / statistic |
+| 数据展示 | table / table-column / table-plus / tree-table / tr / th / td / tree / waterfall / virtual-list / collapse / collapse-item / descriptions / descriptions-item / qrcode / poster / watermark / md-inline / file-preview / file-viewer |
 | 特殊 | swiper / full-screen / config-provider / signature |
 
 所有组件支持 `customStyle`（根节点内联样式）与 `customClass`（根节点类名）；外间距请用 `customStyle` 传入。

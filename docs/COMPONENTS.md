@@ -14,7 +14,8 @@
 - [组件总览](#组件总览)
 - [基础组件](#基础组件)：[xq-button](#xq-button-按钮) / [xq-button-group](#xq-button-group-按钮组) / [xq-icon](#xq-icon-图标) / [xq-tag](#xq-tag-标签) / [xq-divider](#xq-divider-分割线)
 - [布局组件](#布局组件)：xq-cell / xq-cell-group
-- [反馈组件](#反馈组件)：[xq-popup](#xq-popup-弹出层)
+- [反馈组件](#反馈组件)：[xq-popup](#xq-popup-弹出层) / [xq-swipe-action](#xq-swipe-action-滑动操作--xq-swipe-action-group-滑动操作组) / [xq-loadmore](#xq-loadmore-加载更多) / [xq-auto-complete](#xq-auto-complete-自动完成)
+- [数据展示与上传](#xq-virtual-list-虚拟长列表)：[xq-virtual-list](#xq-virtual-list-虚拟长列表) / [xq-poster](#xq-poster-分享海报) / [xq-idcard-upload](#xq-idcard-upload-身份证上传) / [xq-file-preview 系列](#xq-file-preview-多格式文件预览--xq-file-viewer-查看层--xq-md-inline-行内渲染)
 - [Composable](#composable)：[useTheme](#usetheme) / [useToast](#usetoast) / [useModal](#usemodal)
 - [工具函数](#工具函数)
 - [注意事项与已知限制](#注意事项与已知限制)
@@ -1392,6 +1393,313 @@ cloned.list[2].b = 'changed'   // 原 source.list[2].b 仍为 'x'
 formatDate(new Date(), 'YYYY-MM-DD HH:mm:ss')   // '2026-11-28 10:30:00'
 isEmpty('')                                     // true
 ```
+
+### xq-virtual-list 虚拟长列表
+
+数据窗口化虚拟列表：只把可视区附近的条目交给渲染层，万级数据也只渲染可视区。App 端原生 `list-view`（回收复用）+ `sticky-section` / `sticky-header` 原生吸顶；Web 与小程序端为 `scroll-view` + 自研窗口化占位降级实现（分组吸顶 `position: sticky`），三端接口一致。固定行高精确定位、滚动不跳动；`groupKey` 按字段把相邻相同值归组，每组一个吸顶头。
+
+```vue
+<template>
+	<!-- 基础列表：固定行高 + item 插槽 -->
+	<xq-virtual-list :items="list" :item-height="56" @item-click="onItemClick">
+		<template #item="{ item, index }">
+			<view class="row" @click="onItemClick({ item, index })">
+				<text>{{ item.title }}</text>
+			</view>
+		</template>
+	</xq-virtual-list>
+
+	<!-- 分组吸顶：groupKey 相邻同值归组，header 插槽自定义吸顶头 -->
+	<xq-virtual-list :items="contacts" :item-height="48" :header-height="32" group-key="letter">
+		<template #header="{ group }">
+			<view class="group-head"><text>{{ group }}</text></view>
+		</template>
+		<template #item="{ item }">
+			<view class="row"><text>{{ item.name }}</text></view>
+		</template>
+	</xq-virtual-list>
+
+	<!-- 底部加载更多：bottom 插槽放 xq-loadmore，触底事件接 ref.load() -->
+	<xq-virtual-list ref="vlRef" :items="list" :item-height="56" :lower-threshold="80" @scrolltolower="loadmoreRef?.load()">
+		<template #item="{ item }"><view class="row"><text>{{ item.title }}</text></view></template>
+		<template #bottom>
+			<xq-loadmore ref="loadmoreRef" v-model:status="status" />
+		</template>
+	</xq-virtual-list>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { XqVirtualListItemClick, XqVirtualListExpose } from '@/uni_modules/xq-ui'
+
+const vlRef = ref<XqVirtualListExpose | null>(null)
+const onItemClick = (payload: XqVirtualListItemClick) => console.log(payload.item, payload.index)
+
+// 替换 / concat 追加 items 即自动更新窗口；行高或容器尺寸变化才需 vlRef.value?.refresh()
+</script>
+```
+
+| Props | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `items` | `any[]` | `[]` | 数据源 |
+| `itemKey` | `string` | `''` | 条目唯一 key 字段名；留空或字段缺失时按内容下标 |
+| `itemHeight` | `string \| number` | `48` | 单行高度，数字按 px；需与 `item` 插槽实际高度一致 |
+| `height` | `string \| number` | `''` | 列表可视高度，数字按 px；留空撑满父容器（flex:1） |
+| `buffer` | `string \| number` | `2` | 可视区外上下各多渲染的屏数 |
+| `groupKey` | `string` | `''` | 分组吸顶：按该字段把相邻相同值归为一组 |
+| `headerHeight` | `string \| number` | `32` | 分组吸顶头高度；需与 `header` 插槽实际高度一致 |
+| `emptyText` | `string` | `'暂无数据'` | 空数据文案 |
+| `lowerThreshold` / `upperThreshold` | `string \| number` | `50` | 触底 / 触顶距离，数字按 px |
+| `showScrollbar` / `bounces` | `boolean` | `false` / `true` | 滚动条 / 回弹 |
+| `customClass` / `customStyle` | `string` | `''` | 追加到根节点 |
+
+| Events | 回调参数 | 说明 |
+|---|---|---|
+| `scroll` | `(payload: XqVirtualListScroll) => void` | 滚动中；payload 含 scrollTop / scrollLeft / scrollHeight / scrollWidth |
+| `scrolltolower` / `scrolltoupper` | `() => void` | 触底 / 触顶 |
+| `item-click` | `(payload: XqVirtualListItemClick) => void` | 点击条目内容区；payload 含 item 与全量下标 index |
+
+| Slots | 参数 | 说明 |
+|---|---|---|
+| `item` | `{ item, index }` | 列表行内容（必写；index 为完整数据源下标） |
+| `header` | `{ group, index, count }` | 分组吸顶头；不写默认显示分组值 |
+| `empty` | — | 自定义空态 |
+| `top` / `bottom` | — | 顶部 / 底部固定内容（不参与虚拟化），`bottom` 常放 `xq-loadmore` |
+
+| Expose | 说明 |
+|---|---|
+| `scrollToIndex(index)` | 滚动到指定下标条目（先推进窗口再滚动，越界自动钳制） |
+| `scrollToTop()` | 回到顶部 |
+| `refresh()` | 重新测量可视高度并对齐滚动位置；行高 / 容器尺寸变化后调用 |
+
+> 使用约束：`itemHeight`（分组时加 `headerHeight`）必须与插槽实际渲染高度一致；放在页面级 `scroll-view` 里必须显式传 `height`；行内容直接写在 `item` 插槽（不要再包一层自定义组件，App 端要求 `list-item` 是 `list-view` 直接子节点）；替换 `items` 即自动更新，无需手动刷新。
+
+### xq-poster 分享海报
+
+`xq-popup` 底部弹层承载，Canvas 合成标题（2 行）/ 描述（3 行）/ 封面图 / 价格（含划线价）/ 标签（最多 3 个）与二维码（复用 `xq-qrcode` 编码器），预览图即最终导出效果（750×1000 逻辑画布，按设备像素比放大导出保证清晰度）。保存策略：Web 触发浏览器下载，App / 小程序写入系统相册且内置相册授权三态处理（未询问拉起授权、已拒绝引导去设置后自动续存、系统弹窗取消按 cancel 上报）。省略图片 / 价格 / 标签时对应区块自动隐藏；免弹层场景可常闭组件仅调 `generate()` 拿合成结果。
+
+```vue
+<template>
+	<!-- ref.open() 打开并自动合成 -->
+	<xq-button type="primary" @click="posterRef?.open()">分享</xq-button>
+	<xq-poster
+		ref="posterRef"
+		:visible="false"
+		title="XQ UI X 跨端组件库"
+		desc="基于 uni-app x 的高质量组件库，一套代码多端运行。"
+		image-url="https://example.com/cover.png"
+		price="129"
+		original-price="199"
+		:tags="['蒸汽模式', '多主题']"
+		qrcode-value="https://xq-ui.dev"
+		brand="XQ UI"
+		@generated="onGenerated"
+		@save="onSave"
+	/>
+
+	<!-- v-model:visible 受控 -->
+	<xq-poster v-model:visible="visible" title="限时优惠" price="59.9" type="primary" />
+
+	<!-- 静默合成（不弹层） -->
+	<xq-poster ref="silentRef" :visible="false" title="静默合成" />
+	<xq-button @click="silentGenerate">生成海报</xq-button>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { XqPosterExpose, XqPosterSaveReason } from '@/uni_modules/xq-ui'
+
+const posterRef = ref<XqPosterExpose | null>(null)
+const silentRef = ref<XqPosterExpose | null>(null)
+
+const onGenerated = (url: string) => console.log('海报 dataURL 长度', url.length)
+const onSave = (ok: boolean, reason: XqPosterSaveReason) => console.log(ok, reason)
+
+const silentGenerate = async () => {
+	const url = await silentRef.value?.generate()
+}
+</script>
+```
+
+| Props | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `visible` | `boolean` | `false` | 显示分享弹层（`v-model:visible`） |
+| `title` / `desc` | `string` | `''` | 主标题（2 行）/ 描述（3 行），超出省略 |
+| `imageUrl` | `string` | `''` | 封面图（本地或网络）；空串不渲染封面区块 |
+| `price` / `originalPrice` | `string` | `''` | 现价 / 划线价文案；空串不展示 |
+| `tags` | `string[]` | `[]` | 标签列表，最多展示 3 个 |
+| `qrcodeValue` / `qrcodeText` | `string` | `''` | 二维码内容 / 旁提示文案；空值不渲染二维码区 |
+| `qrcodeLevel` | `'L' \| 'M' \| 'Q' \| 'H'` | `'M'` | 纠错级别 |
+| `type` | `string` | `'default'` | 风格 default / primary / success / warning / error，决定价格与强调色 |
+| `bgColor` | `string` | `''` | 海报背景色，主题色名或色值；空串默认纸白 |
+| `brand` | `string` | `''` | 左上角品牌名 |
+| `popupTitle` / `cancelText` / `saveText` | `string` | `''` | 弹层标题 / 按钮文案，空串回退内置 i18n |
+| `zIndex` | `number \| string` | `10075` | 弹层层级 |
+| `customClass` / `customStyle` | `string` | `''` | 追加到根节点 |
+
+| Events | 回调参数 | 说明 |
+|---|---|---|
+| `update:visible` | `(value: boolean) => void` | 显示状态变化 |
+| `close` | `() => void` | 弹层关闭 |
+| `generated` | `(url: string) => void` | 合成完成，回传 base64 dataURL |
+| `error` | `(message: string) => void` | 合成失败（封面图加载失败等） |
+| `save` | `(ok: boolean, reason: XqPosterSaveReason) => void` | 保存结束；reason：saved / empty / denied / cancel / unsupported / error |
+
+| Expose | 说明 |
+|---|---|
+| `open()` / `close()` | 打开（自动合成）/ 关闭弹层 |
+| `generate()` | 重新合成海报，返回 `Promise<string>`（base64 dataURL，失败空串） |
+| `save()` | 保存海报：Web 下载文件，App / 小程序写相册（内置授权三态） |
+
+### xq-idcard-upload 身份证上传
+
+内置人像面 / 国徽面两张取景框模板卡片（按身份证 1.58:1 比例、四角定位标记与正反面示意图），点击对应面拍照或从相册选图，`v-model` 拿到正反面文件对。`action` 为空时选图后仅本地预览；支持仅拍照、上传前 / 删除前拦截、自定义上传与 `submit` / `abort` / `clear` 外部方法。
+
+```vue
+<template>
+	<!-- 基础：v-model 双向绑定正反面文件对 -->
+	<xq-idcard-upload v-model="value" action="https://api.example.com/upload" @change="onChange" />
+
+	<!-- 仅拍照 + 提示文案 -->
+	<xq-idcard-upload v-model="value2" source="camera" tips="请确保身份证四角完整、文字清晰、无反光" />
+
+	<!-- 拦截与自定义上传 -->
+	<xq-idcard-upload
+		v-model="value3"
+		:max-size="1024 * 1024"
+		:before-upload="beforeUpload"
+		:http-request="mockUpload"
+	/>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { XqIdcardModelValue, XqIdcardSide, XqIdcardFile } from '@/uni_modules/xq-ui'
+
+const value = ref<XqIdcardModelValue>({})
+const onChange = (payload: { side: XqIdcardSide; file: XqIdcardFile }) => console.log(payload.side, payload.file.status)
+
+const beforeUpload = (side: XqIdcardSide, file: XqIdcardFile): boolean => {
+	if (file.size !== undefined && file.size > 1024 * 1024) return false
+	return true
+}
+
+const mockUpload = (side: XqIdcardSide, file: XqIdcardFile, options: { onSuccess: (res?: unknown) => void; onError: (msg: string) => void; onProgress: (p: number) => void }) => {
+	options.onProgress(50)
+	setTimeout(() => options.onSuccess({ id: 'mock' }), 500)
+}
+</script>
+```
+
+| Props | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `v-model / modelValue` | `XqIdcardModelValue` | `{}` | 正反面文件对 `{ front, back }`；每面含 uid / name / status(ready\|uploading\|success\|fail) / url / size / response 等，外部传入 status 省略按已成功处理 |
+| `action` | `string` | `''` | 上传地址；为空时选图后仅本地预览 |
+| `autoUpload` | `boolean` | `true` | 选图后立即上传；`false` 配合 `ref.submit()` 手动上传 |
+| `source` | `camera \| album \| both` | `'both'` | 图片来源 |
+| `beforeUpload` | `(side, file) => boolean \| Promise<boolean> \| void` | `null` | 上传前钩子，返回 false / reject 阻止入列 |
+| `beforeRemove` | `(side, file, value) => boolean \| Promise<boolean> \| void` | `null` | 删除前钩子 |
+| `maxSize` | `number` | `0` | 单图最大体积（字节），0 不限制；超出触发 `oversize` |
+| `httpRequest` | `(side, file, options) => void` | `null` | 覆盖默认上传；options 提供 onSuccess / onError / onProgress |
+| `data` / `headers` / `name` | `Record / Record / string` | `{}` / `{}` / `'file'` | 上传表单附加数据 / 请求头 / 表单字段名 |
+| `disabled` | `boolean` | `false` | 禁用（隐藏删除入口，点击卡片无效） |
+| `uploadingText` / `failText` / `readyText` | `string` | 内置 | 上传中 / 失败 / 待上传文案 |
+| `frontText` / `backText` | `string` | `'人像面'` / `'国徽面'` | 正反面名称 |
+| `tips` | `string` | `''` | 底部提示文案，留空不显示 |
+| `cardHeight` | `number` | `104` | 卡片高度（px），宽度按 1.58:1 自动计算 |
+| `customClass` / `customStyle` | `string` | `''` | 追加到根节点 |
+
+| Events | 回调参数 | 说明 |
+|---|---|---|
+| `update:modelValue` | `(value: XqIdcardModelValue) => void` | 文件对变化（含中间态） |
+| `change` / `success` / `error` / `remove` | `(payload: { side, file, value }) => void` | 某一面状态改变 / 成功 / 失败 / 移除（remove 已中止对应任务） |
+| `oversize` | `(payload: { side, file }) => void` | 超出 maxSize 未入列 |
+| `progress` | `(payload: { side, file, percent }) => void` | 上传进度（0-100） |
+| `preview` | `(side, file) => void` | 点击已上传图片（内置预览前触发） |
+
+| Expose | 说明 |
+|---|---|
+| `choose(side)` | 手动唤起某一面选图 |
+| `submit()` | 上传两面全部待上传（ready）图片 |
+| `abort(side?)` | 取消上传；不传取消两面全部进行中任务 |
+| `clear()` | 清空两面（并中止进行中的上传） |
+
+### xq-file-preview 多格式文件预览 / xq-file-viewer 查看层 / xq-md-inline 行内渲染
+
+`xq-file-preview`：图片 / PDF / Office / Markdown / 文本 / CSV / 未知格式降级，来源无关——同一套 API 支持 http(s) URL、本地临时路径、ArrayBuffer 二进制、base64 四种来源，组件内部归一化（App / 小程序落盘临时文件，Web 用 Blob URL），零第三方解析依赖；Markdown 为库内纯 TS 解析器，五端渲染一致。`xq-file-viewer` 为其全屏查看层（图片画廊 swiper + 缩放、PDF/Office、文本、CSV 表格、失败重试），通常由 preview 内部调用也可独立挂载。`xq-md-inline` 渲染 `parseMarkdown` / `parseInline` 产出的行内节点（图片 / 行内代码 / 链接 / 粗斜体嵌套），可独立用于自定义 Markdown 渲染。
+
+```vue
+<template>
+	<!-- 文件列表：点击卡片进全屏查看器，类型按扩展名自动识别 -->
+	<xq-file-preview :files="files" />
+
+	<!-- 图片宫格画廊：mode=grid + 多图切换 -->
+	<xq-file-preview :files="images" mode="grid" />
+
+	<!-- 免列表单文件直开（mode=none 只用 ref） -->
+	<xq-file-preview ref="fpRef" mode="none" />
+	<xq-button @click="fpRef?.preview({ url: 'https://example.com/doc.pdf' })">预览 PDF</xq-button>
+
+	<!-- 自定义卡片 -->
+	<xq-file-preview :files="files">
+		<template #item="{ item, index }">
+			<view @click="fpRef?.open(index)"><text>{{ item.name }}</text></view>
+		</template>
+	</xq-file-preview>
+
+	<!-- Markdown 行内渲染（独立使用） -->
+	<xq-md-inline :nodes="inlineNodes" />
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { XqFileItem, XqFilePreviewExpose } from '@/uni_modules/xq-ui'
+import { parseMarkdown } from '@/uni_modules/xq-ui'
+
+const fpRef = ref<XqFilePreviewExpose | null>(null)
+const files: (XqFileItem | string)[] = [
+	'https://example.com/report.pdf',
+	{ url: 'https://example.com/pic.png', name: 'pic.png' },
+	{ data: arrayBuffer, name: 'binary.xlsx' },
+	{ base64: dataUrl, name: 'snapshot.png' },
+]
+const inlineNodes = parseMarkdown('# 标题\n**粗体** 与 `代码`')
+</script>
+```
+
+**xq-file-preview**
+
+| Props | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `files` | `(XqFileItem \| string)[]` | `[]` | 文件列表；字符串自动包装为 `{ url }`。`data` / `base64` 来源必须传 `name`（含扩展名，类型只按扩展名识别） |
+| `mode` | `'list' \| 'grid' \| 'none'` | `'list'` | 卡片列表 / 图片宫格 / 不渲染列表仅 ref 可用 |
+| `initialIndex` | `number` | `-1` | 初始自动打开的索引；-1 不自动打开 |
+| `downloadable` | `boolean` | `true` | 失败 / 不支持态是否展示下载入口 |
+| `wrap` | `boolean` | `true` | 文本类是否自动换行；false 横向滚动 |
+| `zIndex` | `number` | `0` | 查看器层级；0 取全局配置（默认 10078） |
+
+| Events | 回调参数 | 说明 |
+|---|---|---|
+| `open` | `({ file, index }) => void` | 打开查看器；单文件 preview() 时 index 为 -1 |
+| `close` | `() => void` | 查看器关闭 |
+| `error` | `({ file, stage, message }) => void` | resolve / download / parse / open 四阶段失败；界面同时展示重试 |
+| `download` | `(file) => void` | 点击下载；Web 已自动触发浏览器下载 |
+
+| Slots | 参数 | 说明 |
+|---|---|---|
+| `item` | `{ item, index }` | 完全接管卡片；`ref.open(index)` 打开 |
+| `empty` | — | 空列表占位（仅 list 模式） |
+| `viewer-top` | `{ current }` | 查看器顶栏右侧扩展区 |
+
+| Expose | 说明 |
+|---|---|
+| `open(index?)` / `close()` | 打开列表第 index 个文件 / 关闭 |
+| `preview(item)` | 免列表单文件直开；支持 `{ url }` / `{ data, name }` / `{ base64, name }` |
+| `getFileTypes()` / `getCurrentIndex()` | 列表内扩展名清单 / 当前打开索引 |
+
+**xq-file-viewer**（独立挂载）：`visible`（v-model:visible）、`file`、`gallery`（同列表图片集合，画廊切换）、`galleryIndex`、`downloadable`、`wrap`、`zIndex`；事件 `update:visible` / `close` / `error` / `download` / `galleryChange(index)`；expose `reload()`（失败重试）与 `getBranch()`（当前渲染分支 image / document / text / markdown / csv / sheet / fallback）；插槽 `viewer-top`。
+
+**xq-md-inline**：`nodes`（`MdInline[]`，由 `parseMarkdown` / `parseInline` 产出）、`isBlock`（默认 true 块级容器）、`emphasis`（继承强调样式，递归下沉叶子）、`dark`（深色背景配色）；事件 `link(url)` / `image(url)`。
 
 ---
 
