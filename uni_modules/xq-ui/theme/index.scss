@@ -108,6 +108,17 @@ uni-page-body.xq-theme-dark {
 }
 
 /*
+ * H5 原生导航栏：pages.json 里 @navBgColor / @navTxtStyle 引用 theme.json，
+ * H5 编译期把亮色值以内联样式固化在 .uni-page-head 上，暗黑切换后不随主题。
+ * 作者样式的 !important 可压过非 !important 的内联样式；
+ * 变量声明在 body 上，uni-page-head 是 body 后代，直接继承当前主题值。
+ */
+:deep(.uni-page-head) {
+	background-color: var(--xq-bg-color-white, #ffffff) !important;
+	color: var(--xq-text-color, #303133) !important;
+}
+
+/*
  * H5 原生 tabBar：框架把配色写成内联样式，且 uni.setTabBarStyle 在
  * H5 端不生效，必须用 !important 覆盖才能跟随主题。
  * App.uvue 的样式会被 SFC 编译器打上 data-v 作用域，而框架生成的
