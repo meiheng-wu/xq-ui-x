@@ -3471,6 +3471,7 @@ const docs: Record<string, ComponentDoc> = {
 		expose: [
 			r('configProvider', '状态对象', '', '响应式主题 / 语言状态（setTheme / setDarkMode / setLocale），切换自动生效'),
 		],
+	},
 	'swipe-action': {
 		summary:
 			'滑动操作：手指左滑（H5 桌面端支持按住鼠标拖动）内容层露出右侧操作区，松手按阈值吸附展开 / 收起。支持 options 配置文本按钮（type 五档色 + style 自定义）与 button 插槽完全自定义操作区（可放按钮、图片等任意内容）；v-model:show 受控 + open / close 实例方法；xq-swipe-action-group 容器内多实例互斥展开（展开新项自动收起其它项）并提供 closeAll；横向意图判定避免干扰页面纵向滚动。',
@@ -3711,7 +3712,6 @@ const docs: Record<string, ComponentDoc> = {
 			r('generate', '() => Promise<string>', '', '重新合成海报，返回 base64 dataURL；失败返回空串'),
 			r('save', '() => Promise<boolean>', '', '保存海报：Web 下载文件，App / 小程序写入相册（内置授权三态处理）'),
 		],
-	},
 	},
 }
 
