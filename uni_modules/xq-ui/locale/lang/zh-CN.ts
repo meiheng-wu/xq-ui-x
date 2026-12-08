@@ -30,6 +30,16 @@ export default {
 		changeText: '{seconds}秒后{resend}',
 		endText: '重新获取',
 	},
+	xqIdcardUpload: {
+		front: '人像面',
+		back: '国徽面',
+		frontHint: '拍摄身份证正面',
+		backHint: '拍摄身份证反面',
+		uploading: '上传中',
+		fail: '上传失败，点击重试',
+		ready: '待上传',
+		canceled: '已取消',
+	},
 	xqSection: {
 		subTitle: '更多',
 	},
@@ -212,6 +222,7 @@ export default {
 		confirm: '确定',
 		reset: '重置',
 		noFilterOptions: '暂无选项',
+		noColumns: '暂无可配置的列',
 	},
 	xqSignature: {
 		tips: '请在此签名',
@@ -291,20 +302,6 @@ export default {
 		daysAgo: '{n}天前',
 		monthsAgo: '{n}个月前',
 		yearsAgo: '{n}年前',
-	xqAutoComplete: {
-		placeholder: '请输入内容',
-		emptyText: '暂无匹配数据',
-		fetchingText: '加载中…',
-	},
-	xqIdcardUpload: {
-		front: '人像面',
-		back: '国徽面',
-		frontHint: '拍摄身份证正面',
-		backHint: '拍摄身份证反面',
-		uploading: '上传中',
-		fail: '上传失败，点击重试',
-		ready: '待上传',
-		canceled: '已取消',
 	},
 	xqPoster: {
 		title: '分享海报',
@@ -314,5 +311,9 @@ export default {
 		generateFail: '海报生成失败',
 		albumDenied: '保存图片需要相册权限，请在设置中开启「添加到相册」',
 	},
+	xqAutoComplete: {
+		placeholder: '请输入内容',
+		emptyText: '暂无匹配数据',
+		fetchingText: '加载中…',
 	},
 }

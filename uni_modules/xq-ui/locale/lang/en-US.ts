@@ -30,6 +30,16 @@ export default {
 		changeText: 'Resend in {seconds}s ({resend})',
 		endText: 'Resend',
 	},
+	xqIdcardUpload: {
+		front: 'Portrait side',
+		back: 'Emblem side',
+		frontHint: 'Capture the front of the ID card',
+		backHint: 'Capture the back of the ID card',
+		uploading: 'Uploading',
+		fail: 'Failed, tap to retry',
+		ready: 'Ready',
+		canceled: 'Canceled',
+	},
 	xqSection: {
 		subTitle: 'More',
 	},
@@ -212,6 +222,7 @@ export default {
 		confirm: 'Confirm',
 		reset: 'Reset',
 		noFilterOptions: 'No options',
+		noColumns: 'No configurable columns',
 	},
 	xqSignature: {
 		tips: 'Sign here',
@@ -291,20 +302,6 @@ export default {
 		daysAgo: '{n} d ago',
 		monthsAgo: '{n} mo ago',
 		yearsAgo: '{n} y ago',
-	xqAutoComplete: {
-		placeholder: 'Please input',
-		emptyText: 'No matching data',
-		fetchingText: 'Loading…',
-	},
-	xqIdcardUpload: {
-		front: 'Portrait side',
-		back: 'Emblem side',
-		frontHint: 'Capture the front of the ID card',
-		backHint: 'Capture the back of the ID card',
-		uploading: 'Uploading',
-		fail: 'Failed, tap to retry',
-		ready: 'Ready',
-		canceled: 'Canceled',
 	},
 	xqPoster: {
 		title: 'Share Poster',
@@ -314,5 +311,9 @@ export default {
 		generateFail: 'Failed to generate poster',
 		albumDenied: 'Saving needs album permission. Enable "Add to Photos" in Settings',
 	},
+	xqAutoComplete: {
+		placeholder: 'Please input',
+		emptyText: 'No matching data',
+		fetchingText: 'Loading…',
 	},
 }
