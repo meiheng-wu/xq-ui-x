@@ -3450,6 +3450,51 @@ const docs: Record<string, ComponentDoc> = {
 		expose: [
 			r('configProvider', '状态对象', '', '响应式主题 / 语言状态（setTheme / setDarkMode / setLocale），切换自动生效'),
 		],
+	'swipe-action': {
+		summary:
+			'滑动操作：手指左滑（H5 桌面端支持按住鼠标拖动）内容层露出右侧操作区，松手按阈值吸附展开 / 收起。支持 options 配置文本按钮（type 五档色 + style 自定义）与 button 插槽完全自定义操作区（可放按钮、图片等任意内容）；v-model:show 受控 + open / close 实例方法；xq-swipe-action-group 容器内多实例互斥展开（展开新项自动收起其它项）并提供 closeAll；横向意图判定避免干扰页面纵向滚动。',
+		props: [
+			r('options', 'XqSwipeActionButton[]', '[]', '操作按钮列表：text / type（primary / success / warning / danger / info）/ style（样式对象，如 backgroundColor，优先级高于 type）；使用 button 插槽时忽略'),
+			r('show', 'boolean | null', 'null', '当前是否展开（v-model:show）；不传（null）时组件内部自持状态'),
+			r('index', 'string | number', "''", '事件回调标识：click / open / close 事件原样回传'),
+			r('name', 'string | number', "''", '名称标识：组互斥与 closeAll 定位用；优先级 name > index > 挂载顺序编号'),
+			r('disabled', 'boolean', 'false', '禁用滑动，内容保持原位'),
+			r('autoClose', 'boolean', 'true', '点击操作按钮后自动收起；false 时保持展开由调用方控制'),
+			r('threshold', 'number', '0.3', '展开所需最小滑动比例：操作区宽 × 该比例即吸附展开，钳制到 0.5 以内'),
+			r('duration', 'number', '300', '松手后吸附动画时长（ms）；拖拽跟手阶段无动画'),
+			r('buttonWidth', 'number', '68', '单个操作按钮宽度（px），总操作区宽 = 按钮数 × buttonWidth；button 插槽模式宽度由插槽内容决定，此属性不生效'),
+			r('backgroundColor', 'string', "''", '内容层背景色，主题色名或色值；空串透明（由父级 / 单元格决定）'),
+			r('customClass / customStyle', 'string', "''", '追加到根节点（xq-swipe-action 与 xq-swipe-action-group 均支持）'),
+		],
+		events: [
+			r('update:show', '(value: boolean) => void', '', '展开状态变化（v-model:show）'),
+			r('open', '(index: string | number, name: string | number) => void', '', '操作区展开'),
+			r('close', '(index: string | number, name: string | number) => void', '', '操作区收起'),
+			r('click', '(index: string | number, buttonIndex: number) => void', '', '点击操作按钮（options 按钮）；button 插槽内容由业务自行处理点击'),
+		],
+		slots: [
+			r('default', '—', '', '单元格内容，随手指水平位移'),
+			r('button', '—', '', '完全自定义操作区（可放按钮、图片等任意内容）；使用后 options 不渲染、click 事件不触发'),
+		],
+		expose: [
+			r('open', '() => void', '', '展开操作区'),
+			r('close', '() => void', '', '收起操作区'),
+		],
+	},
+	'swipe-action-group': {
+		summary:
+			'滑动操作组容器：包裹多个 xq-swipe-action 实现互斥展开——展开任一项自动收起组内其它项；ref 调用 closeAll() 一键收起全部。',
+		props: [
+			r('customClass / customStyle', 'string', "''", '追加到根节点'),
+		],
+		events: [],
+		slots: [
+			r('default', '—', '', '放置 xq-swipe-action 实例'),
+		],
+		expose: [
+			r('closeAll', '() => void', '', '收起组内全部滑动操作'),
+		],
+	},
 	'loadmore': {
 		summary:
 			'加载更多：列表底部状态条，三态切换——loadmore 加载更多（可点击）/ loading 加载中 / nomore 没有更多了，文案走内置 i18n（zh-CN / en-US）。v-model:status 受控（不传则内部自持），点击「加载更多」区域派发 loadmore 事件，autoLoading 自动切到 loading 由业务在请求结束后回写状态；default 插槽完全自定义内容区。',

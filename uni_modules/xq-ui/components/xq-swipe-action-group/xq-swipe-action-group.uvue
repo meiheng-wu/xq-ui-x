@@ -1,0 +1,94 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<slot></slot>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, onBeforeUnmount, provide } from 'vue'
+	import type { XqSwipeGroupProvide } from './types'
+
+	defineOptions({ name: 'xq-swipe-action-group' })
+
+	interface Props {
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		customClass: '',
+		customStyle: '',
+	})
+
+	/** 挂载顺序登记（未显式传 name 的子项按编号互斥） */
+	let uid = 0
+	const order: number[] = []
+	/** 显式 name 登记表（closeAll 按名收起 + 广播去重） */
+	const names: Array<string | number> = []
+	/** 互斥订阅者（每个子项一个） */
+	const subscribers: Array<(name: string | number | null) => void> = []
+
+	const registerItem = (): number => {
+		const id = ++uid
+		order.push(id)
+		return order.length - 1
+	}
+
+	const unregisterItem = (orderNo: number, name: string | number): void => {
+		const idx = order.indexOf(orderNo + 1)
+		if (idx > -1) order.splice(idx, 1)
+		const nameIdx = names.indexOf(name)
+		if (nameIdx > -1) names.splice(nameIdx, 1)
+	}
+
+	const registerName = (name: string | number): void => {
+		if (!names.includes(name)) names.push(name)
+	}
+
+	const broadcast = (name: string | number | null): void => {
+		subscribers.forEach((fn) => fn(name))
+	}
+
+	const notifyOpen = (name: string | number): void => {
+		broadcast(name)
+	}
+
+	const subscribe = (fn: (name: string | number | null) => void): void => {
+		subscribers.push(fn)
+	}
+
+	/** 收起组内全部实例：广播 null，子项收到后无条件收起自己 */
+	const closeAll = (): void => {
+		broadcast(null)
+	}
+
+	const provideValue: XqSwipeGroupProvide = {
+		registerItem,
+		unregisterItem,
+		registerName,
+		subscribe,
+		notifyOpen,
+		closeAll,
+	}
+	provide('xqSwipeGroup', provideValue)
+
+	/** 模板 ref 暴露 closeAll（缺此项时 ref.value?.closeAll 报 not a function） */
+	defineExpose({ closeAll })
+
+	onBeforeUnmount(() => {
+		subscribers.length = 0
+		names.length = 0
+		order.length = 0
+	})
+
+	const rootClasses = computed<string>(() => ['xq-swipe-action-group', props.customClass].filter(Boolean).join(' '))
+</script>
+
+<style lang="scss">
+	.xq-swipe-action-group {
+		display: flex;
+		flex-direction: column;
+	}
+</style>

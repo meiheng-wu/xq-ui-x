@@ -1,0 +1,268 @@
+<template>
+	<view class="demo-swipe-action">
+		<demo-section title="基础用法" description="传入 options 生成操作按钮，左滑内容露出按钮，点击按钮触发 click 事件">
+			<xq-swipe-action :options="basicOptions" :index="1" @click="onButtonClick">
+				<view class="demo-swipe-action__cell">
+					<text class="demo-swipe-action__cell-text">左滑查看操作按钮</text>
+				</view>
+			</xq-swipe-action>
+			<view class="demo-swipe-action__tip">
+				<xq-text :text="basicLog" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="多个按钮" description="options 传多项生成多个按钮，type 设置颜色档位，style 自定义背景与文字色">
+			<xq-swipe-action :options="multiOptions" :index="2" @click="onButtonClick">
+				<view class="demo-swipe-action__cell">
+					<text class="demo-swipe-action__cell-text">左滑出现两个操作按钮</text>
+				</view>
+			</xq-swipe-action>
+		</demo-section>
+
+		<demo-section title="自定义操作区" description="button 插槽完全自定义操作区，可放按钮、图片等任意内容">
+			<xq-swipe-action :index="3" @open="onOpen" @close="onClose">
+				<view class="demo-swipe-action__cell">
+					<text class="demo-swipe-action__cell-text">左滑出现自定义操作区</text>
+				</view>
+				<template #button>
+					<view class="demo-swipe-action__custom">
+						<view class="demo-swipe-action__custom-btn demo-swipe-action__custom-btn--star" @click="onCustomTap('收藏')">
+							<xq-icon name="star" :size="18" color="#ffffff" />
+							<text class="demo-swipe-action__custom-text">收藏</text>
+						</view>
+						<view class="demo-swipe-action__custom-btn demo-swipe-action__custom-btn--share" @click="onCustomTap('分享')">
+							<xq-icon name="share" :size="18" color="#ffffff" />
+							<text class="demo-swipe-action__custom-text">分享</text>
+						</view>
+						<view class="demo-swipe-action__custom-btn demo-swipe-action__custom-btn--delete" @click="onCustomTap('删除')">
+							<xq-icon name="delete" :size="18" color="#ffffff" />
+							<text class="demo-swipe-action__custom-text">删除</text>
+						</view>
+					</view>
+				</template>
+			</xq-swipe-action>
+		</demo-section>
+
+		<demo-section title="图文内容" description="内容层可放任意组件，这里用头像 + 文字模拟消息列表项">
+			<xq-swipe-action :options="msgOptions" :index="4" @click="onButtonClick">
+				<view class="demo-swipe-action__msg">
+					<xq-avatar src="https://cdn.uviewui.com/uview/album/1.jpg" size="44" />
+					<view class="demo-swipe-action__msg-body">
+						<text class="demo-swipe-action__msg-title">产品讨论群（3）</text>
+						<text class="demo-swipe-action__msg-desc">王经理：这版交互稿我看没问题了</text>
+					</view>
+					<text class="demo-swipe-action__msg-time">09:32</text>
+				</view>
+			</xq-swipe-action>
+		</demo-section>
+
+		<demo-section title="受控模式" description="v-model:show 绑定展开状态，按钮远程控制展开 / 收起">
+			<xq-swipe-action ref="controlledRef" v-model:show="controlledShow" :options="basicOptions" :index="5" @click="onButtonClick">
+				<view class="demo-swipe-action__cell">
+					<text class="demo-swipe-action__cell-text">受控的滑动单元格</text>
+				</view>
+			</xq-swipe-action>
+			<view class="demo-swipe-action__btns">
+				<xq-button size="small" type="primary" custom-style="margin-right: 12px" @click="toggleControlled">
+					{{ controlledShow ? '收起' : '展开' }}
+				</xq-button>
+				<xq-button size="small" @click="closeByRef">ref 调用 close()</xq-button>
+			</view>
+			<view class="demo-swipe-action__tip">
+				<xq-text :text="'当前状态：' + (controlledShow ? '已展开' : '已收起')" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="互斥展开" description="xq-swipe-action-group 容器内同时只保留一个展开项，展开新项自动收起其它项">
+			<view class="demo-swipe-action__btns">
+				<xq-button size="small" @click="closeGroupAll">closeAll 全部收起</xq-button>
+			</view>
+			<xq-swipe-action-group ref="groupRef" custom-style="border-radius: 8px; overflow: hidden;">
+				<xq-swipe-action v-for="(item, idx) in groupItems" :key="item" :options="msgOptions" :index="idx" :name="item">
+					<view class="demo-swipe-action__msg">
+						<xq-avatar :text="item" size="40" />
+						<view class="demo-swipe-action__msg-body">
+							<text class="demo-swipe-action__msg-title">{{ item }}</text>
+							<text class="demo-swipe-action__msg-desc">左滑我试试，别的会自动收起</text>
+						</view>
+					</view>
+				</xq-swipe-action>
+			</xq-swipe-action-group>
+		</demo-section>
+
+		<demo-section title="禁用" description="disabled 后无法滑动，内容保持原位">
+			<xq-swipe-action :options="basicOptions" :index="6" disabled>
+				<view class="demo-swipe-action__cell demo-swipe-action__cell--disabled">
+					<text class="demo-swipe-action__cell-text">禁用状态的滑动单元格</text>
+				</view>
+			</xq-swipe-action>
+		</demo-section>
+
+		<demo-section title="不自动收起" description="auto-close=false 时点击按钮后保持展开，由调用方决定何时收起">
+			<xq-swipe-action :options="msgOptions" :index="7" :auto-close="false" @click="onButtonClick">
+				<view class="demo-swipe-action__cell">
+					<text class="demo-swipe-action__cell-text">点按钮后我保持展开</text>
+				</view>
+			</xq-swipe-action>
+		</demo-section>
+
+		<demo-api name="swipe-action" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import { useToast } from '@/uni_modules/xq-ui'
+	import type { XqSwipeActionButton } from '@/uni_modules/xq-ui'
+
+	const toast = useToast()
+
+	const basicOptions: XqSwipeActionButton[] = [{ text: '删除', type: 'danger' }]
+
+	const multiOptions: XqSwipeActionButton[] = [
+		{ text: '置顶', type: 'primary' },
+		{ text: '标记', style: { 'background-color': '#ff9d00', color: '#ffffff' } },
+		{ text: '删除', type: 'danger' },
+	]
+
+	const msgOptions: XqSwipeActionButton[] = [
+		{ text: '标为未读', type: 'primary' },
+		{ text: '删除', type: 'danger' },
+	]
+
+	const groupItems: string[] = ['张三', '李四', '王五']
+
+	const basicLog = ref('尚未点击按钮')
+	const controlledShow = ref(false)
+	const controlledRef = ref<{ close: () => void } | null>(null)
+	const groupRef = ref<{ closeAll: () => void } | null>(null)
+
+	const onButtonClick = (index: string | number, buttonIndex: number): void => {
+		basicLog.value = `click 事件：index=${index}，buttonIndex=${buttonIndex}`
+		toast.show(`点击了第 ${buttonIndex + 1} 个按钮`)
+	}
+
+	const onCustomTap = (label: string): void => {
+		toast.show(label)
+	}
+
+	const onOpen = (): void => {
+		toast.show('open')
+	}
+
+	const onClose = (): void => {
+		toast.show('close')
+	}
+
+	const toggleControlled = (): void => {
+		controlledShow.value = !controlledShow.value
+	}
+
+	const closeByRef = (): void => {
+		controlledRef.value?.close()
+	}
+
+	const closeGroupAll = (): void => {
+		groupRef.value?.closeAll()
+	}
+</script>
+
+<style lang="scss">
+	.demo-swipe-action {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-swipe-action__cell {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 15px 16px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-swipe-action__cell--disabled {
+		background-color: var(--xq-fill-color-light, #f5f7fa);
+	}
+
+	.demo-swipe-action__cell-text {
+		font-size: 14px;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-swipe-action__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 8px;
+	}
+
+	.demo-swipe-action__btns {
+		display: flex;
+		flex-direction: row;
+		margin-bottom: 8px;
+	}
+
+	.demo-swipe-action__custom {
+		display: flex;
+		flex-direction: row;
+		align-items: stretch;
+	}
+
+	.demo-swipe-action__custom-btn {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		width: 68px;
+		gap: 2px;
+	}
+
+	.demo-swipe-action__custom-btn--star {
+		background-color: #ff9d00;
+	}
+
+	.demo-swipe-action__custom-btn--share {
+		background-color: #2979ff;
+	}
+
+	.demo-swipe-action__custom-btn--delete {
+		background-color: #fa3534;
+	}
+
+	.demo-swipe-action__custom-text {
+		font-size: 11px;
+		color: #ffffff;
+	}
+
+	.demo-swipe-action__msg {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 10px 16px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-swipe-action__msg-body {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		margin-left: 10px;
+		overflow: hidden;
+	}
+
+	.demo-swipe-action__msg-title {
+		font-size: 14px;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-swipe-action__msg-desc {
+		margin-top: 2px;
+		font-size: 12px;
+		color: var(--xq-text-color-secondary, #909399);
+	}
+
+	.demo-swipe-action__msg-time {
+		font-size: 11px;
+		color: var(--xq-text-color-placeholder, #c0c4cc);
+	}
+</style>

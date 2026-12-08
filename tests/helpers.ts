@@ -18,6 +18,8 @@ import XqTabbar from '../uni_modules/xq-ui/components/xq-tabbar/xq-tabbar.uvue'
 import XqTabs from '../uni_modules/xq-ui/components/xq-tabs/xq-tabs.uvue'
 import XqSubsection from '../uni_modules/xq-ui/components/xq-subsection/xq-subsection.uvue'
 import XqSwiper from '../uni_modules/xq-ui/components/xq-swiper/xq-swiper.uvue'
+import XqSwipeAction from '../uni_modules/xq-ui/components/xq-swipe-action/xq-swipe-action.uvue'
+import XqSwipeActionGroup from '../uni_modules/xq-ui/components/xq-swipe-action-group/xq-swipe-action-group.uvue'
 import XqCollapse from '../uni_modules/xq-ui/components/xq-collapse/xq-collapse.uvue'
 import XqCollapseItem from '../uni_modules/xq-ui/components/xq-collapse-item/xq-collapse-item.uvue'
 import XqDropdown from '../uni_modules/xq-ui/components/xq-dropdown/xq-dropdown.uvue'
@@ -171,6 +173,8 @@ export const XQ_COMPONENTS: Record<string, Component> = {
   'xq-tabs': XqTabs,
   'xq-subsection': XqSubsection,
   'xq-swiper': XqSwiper,
+  'xq-swipe-action': XqSwipeAction,
+  'xq-swipe-action-group': XqSwipeActionGroup,
   'xq-collapse': XqCollapse,
   'xq-collapse-item': XqCollapseItem,
   'xq-dropdown': XqDropdown,

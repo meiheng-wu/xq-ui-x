@@ -232,6 +232,7 @@
 				{ "path": "transition/index", "style": { "navigationBarTitleText": "Transition 过渡" } },
 				{ "path": "mask/index", "style": { "navigationBarTitleText": "Mask 遮罩层" } },
 				{ "path": "tour/index", "style": { "navigationBarTitleText": "Tour 漫游式引导" } },
+				{ "path": "swipeAction/index", "style": { "navigationBarTitleText": "SwipeAction 滑动操作" } },
 				{ "path": "fullScreen/index", "style": { "navigationBarTitleText": "FullScreen 全屏引导", "navigationStyle": "custom" } },
 				{ "path": "navbar/index", "style": { "navigationBarTitleText": "Navbar 导航栏", "navigationStyle": "custom" } },
 				{ "path": "tabs/index", "style": { "navigationBarTitleText": "Tabs 标签" } },

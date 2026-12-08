@@ -95,6 +95,7 @@ const list: ComponentGroup[] = [
 			{ path: '/pages/componentsB/mask/index', key: 'mask', icon: 'mask', title: 'Mask 遮罩层', titleEn: 'Mask', desc: '遮罩层。', descEn: 'Mask overlay.' },
 			{ path: '/pages/componentsB/fullScreen/index', key: 'full-screen', icon: 'fullscreen', title: 'FullScreen 全屏引导', titleEn: 'Full Screen', desc: '挂载即弹出的全屏升级引导。', descEn: 'Full screen upgrade prompt.' },
 			{ path: '/pages/componentsB/tour/index', key: 'tour', icon: 'other', title: 'Tour 漫游式引导', titleEn: 'Tour', desc: '分步引导气泡，遮罩挖空聚焦目标。', descEn: 'Step-by-step guide bubble with mask cut-out.' },
+			{ path: '/pages/componentsB/swipeAction/index', key: 'swipe-action', icon: 'other', title: 'SwipeAction 滑动操作', titleEn: 'Swipe Action', desc: '左滑单元格露出操作按钮，支持自定义操作区插槽。', descEn: 'Swipe cell left to reveal action buttons with custom slot.' },
 		],
 	},
 	{

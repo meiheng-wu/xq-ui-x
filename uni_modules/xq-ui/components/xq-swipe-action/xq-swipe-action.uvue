@@ -1,0 +1,475 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<!-- 操作按钮区：位于内容层正下方，左滑内容层后露出 -->
+		<view :id="rightId" class="xq-swipe-action__right" :style="rightStyle">
+			<view
+				v-if="!hasButtonSlot && options.length > 0"
+				class="xq-swipe-action__buttons"
+				:style="buttonsStyle"
+			>
+				<view
+					v-for="(btn, idx) in buttons"
+					:key="idx"
+					class="xq-swipe-action__button"
+					:style="btn.styleStr"
+					hover-class="xq-swipe-action__button--hover"
+					:hover-start-time="20"
+					:hover-stay-time="80"
+					@click="onButtonClick(idx)"
+				>
+					<text class="xq-swipe-action__button-text" :style="btn.textStyle">{{ btn.text }}</text>
+				</view>
+			</view>
+			<!-- 自定义操作区插槽：可放按钮、图片等任意内容 -->
+			<view v-if="hasButtonSlot" class="xq-swipe-action__slot">
+				<slot name="button"></slot>
+			</view>
+		</view>
+
+		<!-- 内容层：随手指水平位移 -->
+		<view
+			ref="contentEl"
+			class="xq-swipe-action__content"
+			:style="contentStyle"
+			@touchstart="onTouchStart"
+			@touchmove.stop.prevent="onTouchMove"
+			@touchend="onTouchEnd"
+			@touchcancel="onTouchEnd"
+		>
+			<slot></slot>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, getCurrentInstance, inject, nextTick, onBeforeUnmount, onMounted, ref, useSlots, watch } from 'vue'
+	import { getRect } from '../../libs/function/getRect'
+	import { resolveThemeColor } from '../../libs/function/color'
+	import { toStyle } from '../../libs/function/styleUtils'
+	import { guid } from '../../libs/function/guid'
+	import type { XqSwipeActionButton, XqSwipeActionButtonType, XqSwipeActionExpose } from './types'
+	import type { XqSwipeGroupProvide } from '../xq-swipe-action-group/types'
+
+	defineOptions({ name: 'xq-swipe-action' })
+
+	interface Props {
+		/** 操作按钮列表：text / type（primary / success / warning / danger / info）/ style；使用 button 插槽时忽略 */
+		options?: XqSwipeActionButton[]
+		/** 当前是否展开（v-model:show）；不传则组件内部自持状态 */
+		show?: boolean | null
+		/** 事件回调标识：click / open / close 事件回传 */
+		index?: string | number
+		/** 名称标识：列表项建议传唯一 name，供组互斥收起使用；优先级 name > index > 挂载顺序 */
+		name?: string | number
+		/** 是否禁用滑动 */
+		disabled?: boolean
+		/** 是否自动收起：点击按钮后回到原位；false 时保持展开由调用方控制 */
+		autoClose?: boolean
+		/** 展开所需最小滑动比例：操作区宽 × 该比例即吸附展开，自动钳制到 0.5 以内 */
+		threshold?: number
+		/** 松手后吸附动画时长（ms）；拖拽跟手阶段无动画 */
+		duration?: number
+		/** 操作按钮宽度（px）；使用 button 插槽时插槽区宽度由插槽内容决定，此属性不生效 */
+		buttonWidth?: number
+		/** 内容层背景色，主题色名或色值；空串透明（由父级 / 单元格决定） */
+		backgroundColor?: string
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		options: () => [],
+		show: null,
+		index: '',
+		name: '',
+		disabled: false,
+		autoClose: true,
+		threshold: 0.3,
+		duration: 300,
+		buttonWidth: 68,
+		backgroundColor: '',
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:show', value: boolean): void
+		/** 操作区展开 */
+		(e: 'open', index: string | number, name: string | number): void
+		/** 操作区收起 */
+		(e: 'close', index: string | number, name: string | number): void
+		/** 点击操作按钮（使用 button 插槽时不触发）；index 为组件标识，buttonIndex 为按钮下标 */
+		(e: 'click', index: string | number, buttonIndex: number): void
+	}>()
+
+	const slots = useSlots()
+	const instance = getCurrentInstance()
+	const hasButtonSlot = computed<boolean>(() => !!slots.button)
+
+	/** 组容器（xq-swipe-action-group）下发的能力：注册互斥与全量收起 */
+	const group = inject<XqSwipeGroupProvide | null>('xqSwipeGroup', null)
+
+	/** 唯一标识：优先级 name > index > 挂载顺序编号 */
+	const orderNo = group ? group.registerItem() : -1
+	const selfName = computed<string | number>(() => {
+		if (props.name !== '' && props.name !== undefined) return props.name
+		if (props.index !== '' && props.index !== undefined) return props.index
+		return orderNo
+	})
+
+	/** 操作区锚点 id：插槽模式实测插槽内容宽度 */
+	const rightId = ref<string>(`xq-swipe-right-${guid(8)}`)
+
+	/**
+	 * 操作区宽度：
+	 * - options 模式 = 按钮数 × buttonWidth（纯计算，无需测量）；
+	 * - button 插槽模式 = 实测插槽内容宽度，量不到时回退到单一按钮宽度。
+	 */
+	const rightWidth = ref<number>(0)
+
+	const measureRight = async (): Promise<void> => {
+		if (!hasButtonSlot.value) {
+			rightWidth.value = props.options.length * props.buttonWidth
+			return
+		}
+		try {
+			const rect = await getRect(`#${rightId.value}`, instance)
+			const w = Array.isArray(rect) ? rect[0]?.width : rect?.width
+			rightWidth.value = w && w > 0 ? w : props.buttonWidth
+		} catch {
+			rightWidth.value = props.buttonWidth
+		}
+	}
+
+	watch(
+		() => [hasButtonSlot.value, props.options.length, props.buttonWidth] as unknown[],
+		() => {
+			nextTick(() => {
+				measureRight()
+			})
+		},
+	)
+
+	onMounted(() => {
+		nextTick(() => {
+			measureRight()
+		})
+		if (group && props.name !== '' && props.name !== undefined) {
+			group.registerName(selfName.value)
+		}
+	})
+
+	onBeforeUnmount(() => {
+		if (group) group.unregisterItem(orderNo, selfName.value)
+	})
+
+	/** 展开 / 收起阈值：操作区宽 × threshold（上限 0.5） */
+	const thresholdRatio = computed<number>(() => Math.min(props.threshold, 0.5))
+	const thresholdPx = computed<number>(() => rightWidth.value * thresholdRatio.value)
+
+	/**
+	 * 展开状态源：
+	 * - 未传 show（null）：内部自持 innerShow；
+	 * - 传入 show：受控模式，真实状态以 props.show 为准，emit 后由父组件回写驱动位移。
+	 */
+	const innerShow = ref<boolean>(false)
+	const isShow = computed<boolean>(() => (props.show !== null ? !!props.show : innerShow.value))
+
+	// 外部 v-model:show 变化 → 同步内部状态（非受控模式下忽略）
+	watch(
+		() => props.show,
+		(value) => {
+			if (value !== null && value !== undefined) innerShow.value = !!value
+		},
+	)
+
+	/** 拖拽中标记：true 时内容层直接跟随 offset，不带过渡动画 */
+	const dragging = ref<boolean>(false)
+	const offsetX = ref<number>(0)
+
+	const translateX = computed<number>(() => {
+		if (dragging.value) return offsetX.value
+		return isShow.value ? -rightWidth.value : 0
+	})
+
+	const contentStyle = computed<string>(() => {
+		const bg = props.backgroundColor !== ''
+			? `background-color: ${resolveThemeColor(props.backgroundColor)};`
+			: ''
+		if (dragging.value) return `${bg}transform: translateX(${translateX.value}px);`
+		return `${bg}transform: translateX(${translateX.value}px); transition-property: transform; transition-duration: ${props.duration}ms; transition-timing-function: ease-out;`
+	})
+
+	/** 展开状态变化上报：emit v-model 与 open / close */
+	const emitShow = (value: boolean): void => {
+		innerShow.value = value
+		emit('update:show', value)
+		if (value) {
+			emit('open', props.index, selfName.value)
+			if (group) group.notifyOpen(selfName.value)
+		} else {
+			emit('close', props.index, selfName.value)
+		}
+	}
+
+	const rootClasses = computed<string>(() => ['xq-swipe-action', props.customClass].filter(Boolean).join(' '))
+
+	/** 展开操作区（ref 可调用） */
+	const open = (): void => {
+		if (props.disabled || isShow.value) return
+		emitShow(true)
+	}
+
+	/** 收起操作区（ref 可调用） */
+	const close = (): void => {
+		if (!isShow.value) return
+		emitShow(false)
+	}
+
+	// 组互斥：其它实例展开时收起自己；广播 null（closeAll）时无条件收起
+	if (group) {
+		group.subscribe((closedName: string | number | null) => {
+			if (closedName === selfName.value) return
+			if (isShow.value) close()
+		})
+	}
+
+	/* ------------------------------ 手势 ------------------------------ */
+
+	let startX = 0
+	let startY = 0
+	let startOffset = 0
+	/** 本次触摸是否已判定为横向滑动（横向位移大于纵向才接管，避免干扰页面纵向滚动） */
+	let horizontal = false
+
+	/** 拖拽起点统一入口：touch 与 mouse 共用同一状态机 */
+	const beginGesture = (x: number, y: number): void => {
+		if (props.disabled) return
+		startX = x
+		startY = y
+		startOffset = isShow.value ? -rightWidth.value : 0
+		offsetX.value = startOffset
+		horizontal = false
+	}
+
+	/** 拖拽移动统一入口：返回是否已接管本次手势 */
+	const moveGesture = (x: number, y: number): boolean => {
+		if (props.disabled) return false
+		const dx = x - startX
+		const dy = y - startY
+		if (!horizontal) {
+			// 首次判定：横向意图明显才进入拖拽（含已展开时的右滑收起）
+			if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return false
+			horizontal = Math.abs(dx) > Math.abs(dy)
+			if (!horizontal) return false
+			dragging.value = true
+		}
+		// 只允许向左露出操作区：offset ∈ [-rightWidth, 0]
+		let next = startOffset + dx
+		if (next > 0) next = 0
+		if (next < -rightWidth.value) next = -rightWidth.value
+		offsetX.value = next
+		return true
+	}
+
+	/** 松手吸附统一入口 */
+	const endGesture = (): void => {
+		if (props.disabled || !dragging.value) {
+			dragging.value = false
+			horizontal = false
+			return
+		}
+		dragging.value = false
+		horizontal = false
+		const shouldOpen = -offsetX.value >= thresholdPx.value
+		if (shouldOpen !== isShow.value) {
+			emitShow(shouldOpen)
+		}
+	}
+
+	const onTouchStart = (event: TouchEvent): void => {
+		const touch = event.touches && event.touches[0]
+		if (!touch) return
+		beginGesture(touch.clientX, touch.clientY)
+	}
+
+	const onTouchMove = (event: TouchEvent): void => {
+		const touch = event.touches && event.touches[0]
+		if (!touch) return
+		moveGesture(touch.clientX, touch.clientY)
+	}
+
+	const onTouchEnd = (): void => {
+		endGesture()
+	}
+
+	// #ifdef WEB
+	/**
+	 * H5 桌面端增强：鼠标没有 touch 事件，补「按住左键拖动」手势（映射到同一状态机）。
+	 * 手机触摸滑动是原生能力不走这里；小程序端无 DOM 同样不需要。
+	 * 拖拽结束后吞掉内容层上紧随的 click，避免拖动误触单元格内按钮 / 链接。
+	 */
+	const contentEl = ref<UniElement | null>(null)
+
+	let mouseDragging = false
+	let mouseMoved = false
+
+	const onMouseDown = (e: MouseEvent): void => {
+		if (props.disabled || e.button !== 0) return
+		mouseMoved = false
+		beginGesture(e.clientX, e.clientY)
+		// 横向意图在首次 move 才判定，此时先挂上 document 监听等 move 分辨
+		mouseDragging = true
+		document.addEventListener('mousemove', onMouseMove)
+		document.addEventListener('mouseup', onMouseUp)
+	}
+
+	const onMouseMove = (e: MouseEvent): void => {
+		if (!mouseDragging) return
+		if (moveGesture(e.clientX, e.clientY)) {
+			mouseMoved = true
+			e.preventDefault()
+		}
+	}
+
+	const onMouseUp = (): void => {
+		if (!mouseDragging) return
+		mouseDragging = false
+		document.removeEventListener('mousemove', onMouseMove)
+		document.removeEventListener('mouseup', onMouseUp)
+		endGesture()
+	}
+
+	/** 拖拽发生过则吞掉内容层上的 click（捕获阶段），防止误触单元格内可点击元素 */
+	const onClickCapture = (e: MouseEvent): void => {
+		if (!mouseMoved) return
+		mouseMoved = false
+		e.preventDefault()
+		e.stopPropagation()
+	}
+
+	onMounted(() => {
+		const el = contentEl.value
+		if (!el) return
+		el.addEventListener('mousedown', onMouseDown)
+		el.addEventListener('click', onClickCapture, true)
+	})
+
+	onBeforeUnmount(() => {
+		const el = contentEl.value
+		if (el) {
+			el.removeEventListener('mousedown', onMouseDown)
+			el.removeEventListener('click', onClickCapture, true)
+		}
+		document.removeEventListener('mousemove', onMouseMove)
+		document.removeEventListener('mouseup', onMouseUp)
+	})
+	// #endif
+
+	/* ------------------------------ 按钮 ------------------------------ */
+
+	const TYPE_COLORS: Record<XqSwipeActionButtonType, { bg: string; text: string }> = {
+		primary: { bg: 'var(--xq-color-primary, #4080ff)', text: '#ffffff' },
+		success: { bg: 'var(--xq-color-success, #07c160)', text: '#ffffff' },
+		warning: { bg: 'var(--xq-color-warning, #ff9d00)', text: '#ffffff' },
+		danger: { bg: 'var(--xq-color-error, #fa3534)', text: '#ffffff' },
+		info: { bg: 'var(--xq-color-info, #909399)', text: '#ffffff' },
+	}
+
+	interface RenderButton {
+		text: string
+		styleStr: string
+		textStyle: string
+	}
+
+	const buttons = computed<RenderButton[]>(() =>
+		props.options.map((opt) => {
+			const type = (opt.type ?? 'info') as XqSwipeActionButtonType
+			const palette = TYPE_COLORS[type] ?? TYPE_COLORS.info
+			const styleObj: Record<string, string> = { 'background-color': palette.bg, ...(opt.style ?? {}) }
+			// 文字色：style.color 显式指定时用自定义色，否则跟随档位白字
+			const customColor = opt.style?.color
+			const textObj: Record<string, string> = {
+				color: customColor !== undefined ? String(customColor) : palette.text,
+			}
+			return {
+				text: opt.text,
+				styleStr: toStyle(styleObj),
+				textStyle: toStyle(textObj),
+			}
+		}),
+	)
+
+	const rightStyle = computed<string>(() => {
+		if (hasButtonSlot.value) return ''
+		return `width: ${rightWidth.value}px;`
+	})
+
+	const buttonsStyle = computed<string>(() => `width: ${rightWidth.value}px;`)
+
+	const onButtonClick = (buttonIndex: number): void => {
+		emit('click', props.index, buttonIndex)
+		if (props.autoClose) close()
+	}
+
+	defineExpose({ open, close } as XqSwipeActionExpose)
+</script>
+
+<style lang="scss">
+	.xq-swipe-action {
+		position: relative;
+		display: flex;
+		flex-direction: row;
+		overflow: hidden;
+	}
+
+	.xq-swipe-action__right {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		display: flex;
+		flex-direction: row;
+		align-items: stretch;
+	}
+
+	.xq-swipe-action__buttons {
+		display: flex;
+		flex-direction: row;
+		align-items: stretch;
+	}
+
+	.xq-swipe-action__button {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 68px;
+	}
+
+	.xq-swipe-action__button--hover {
+		opacity: 0.8;
+	}
+
+	.xq-swipe-action__button-text {
+		font-size: var(--xq-font-size-base, 14px);
+	}
+
+	.xq-swipe-action__slot {
+		display: flex;
+		flex-direction: row;
+		align-items: stretch;
+	}
+
+	.xq-swipe-action__content {
+		position: relative;
+		flex: 1;
+		display: flex;
+		/* 纵向排列让插槽内容默认拉伸铺满整行宽度：内容层不透明区域盖住下层按钮区，
+		   否则 row 布局下子项只收缩到自身宽度，右侧透明区会露出未展开的按钮 */
+		flex-direction: column;
+		overflow: hidden;
+	}
+</style>
