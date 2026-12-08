@@ -247,6 +247,8 @@ const docs: Record<string, ComponentDoc> = {
 			r('length', 'string | number', 'auto', '抽屉宽度（mode=left|right）或高度（mode=top|bottom）；数字按 px，支持 auto / 百分比'),
 			r('width', 'string', "''", '弹窗宽度；设置后优先于 length（center 默认按内容宽度）'),
 			r('height', 'string', "''", '弹窗高度；设置后优先于 length（center 默认 auto，由内容撑开）'),
+			r('size', "'' | 'small' | 'normal' | 'large'", 'normal', "EP 式抽屉尺寸档位：small 25% / normal 50% / large 75%，仅 mode=left|right 生效；width / length 显式传值时优先"),
+			r('title', 'string', "''", '标题文本；留空且无 title 插槽时不渲染标题头。渲染时 closeable 的关闭图标移入标题行内（不再绝对定位压在内容上）'),
 			r('zoom', 'boolean', 'true', '是否开启缩放动画，只在 mode=center 时有效'),
 			r('safeAreaInsetBottom', 'boolean', 'true', '底部安全区适配：mode=bottom|left|right 且安全区高度 > 0 时加 padding-bottom'),
 			r('safeAreaInsetTop', 'boolean', 'true', '顶部安全区适配：mode=top|left|right 时加 padding-top 避让状态栏（取 statusBarHeight）'),

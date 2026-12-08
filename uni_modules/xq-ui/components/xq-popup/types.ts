@@ -1,6 +1,9 @@
 /** 弹出方向；inline 表示不进浮层、直接嵌入页面流 */
 export type XqPopupMode = 'top' | 'bottom' | 'left' | 'right' | 'center' | 'inline'
 
+/** EP 式抽屉尺寸档位（mode=left|right 抽屉形态）；width / length 显式传值时优先 */
+export type XqPopupSize = 'small' | 'normal' | 'large'
+
 /** 关闭图标位置 */
 export type XqPopupCloseIconPos = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
 

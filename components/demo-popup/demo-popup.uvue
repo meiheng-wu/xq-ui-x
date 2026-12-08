@@ -27,6 +27,59 @@
 			</xq-popup>
 		</demo-section>
 
+		<!-- EP 式抽屉：title / size -->
+		<demo-section title="EP 式抽屉 title / size" description="对齐 Element Plus Drawer 语义：title 出标题头（closeable 时关闭图标移入标题行内），size 档位 small 25% / normal 50% / large 75% 只作用于 left/right 抽屉，width / length 显式传值时优先">
+			<text class="demo-popup__label">size 档位</text>
+			<view class="demo-popup__btn-wrap">
+				<xq-button
+					v-for="(item, index) in drawerSizes"
+					:key="index"
+					:type="drawerSize === item.value ? 'primary' : 'default'"
+					size="small"
+					custom-class="demo-popup__btn-item"
+					:text-value="item.label"
+					@click="drawerSize = item.value"
+				/>
+			</view>
+			<view class="demo-popup__btn-wrap demo-popup__btn-wrap--first">
+				<xq-button type="primary" custom-class="demo-popup__btn-item" text-value="左侧抽屉（title + size）" @click="drawerShow = true" />
+				<xq-button type="primary" custom-class="demo-popup__btn-item" text-value="右侧抽屉（title 插槽）" @click="drawerSlotShow = true" />
+			</view>
+			<xq-popup v-model:show="drawerShow" mode="left" :size="drawerSize" title="抽屉标题" closeable>
+				<view class="demo-popup__body">
+					<view class="demo-popup__params">
+						<text class="demo-popup__params-item">mode = left</text>
+						<text class="demo-popup__params-item">size = {{ drawerSize }}</text>
+						<text class="demo-popup__params-item">title = 抽屉标题</text>
+						<text class="demo-popup__params-item">closeable = true（关闭图标在标题行内）</text>
+					</view>
+					<text class="demo-popup__tip">不传 length / width 时 size 档位生效；传了则以显式值为准。</text>
+					<view class="demo-popup__action">
+						<xq-button block type="primary" text-value="关闭抽屉" @click="drawerShow = false" />
+					</view>
+				</view>
+			</xq-popup>
+			<xq-popup v-model:show="drawerSlotShow" mode="right" size="normal" closeable>
+				<template #title>
+					<view class="demo-popup__slot-title">
+						<text class="demo-popup__slot-title-text">自定义标题</text>
+						<text class="demo-popup__slot-title-sub">来自 title 插槽</text>
+					</view>
+				</template>
+				<view class="demo-popup__body">
+					<view class="demo-popup__params">
+						<text class="demo-popup__params-item">mode = right</text>
+						<text class="demo-popup__params-item">size = normal</text>
+						<text class="demo-popup__params-item">标题来自 #title 插槽</text>
+					</view>
+					<text class="demo-popup__tip">title 留空但提供 title 插槽时同样出标题头。</text>
+					<view class="demo-popup__action">
+						<xq-button block type="primary" text-value="关闭抽屉" @click="drawerSlotShow = false" />
+					</view>
+				</view>
+			</xq-popup>
+		</demo-section>
+
 		<!-- 内嵌面板 inline -->
 		<demo-section title="内嵌面板 mode=inline" description="不渲染遮罩、不进浮层，直接作为普通内容嵌入页面流，适合无需遮挡的内联面板">
 			<xq-popup mode="inline" width="100%" :border-radius="8">
@@ -441,11 +494,21 @@
 <script setup lang="ts">
 	import { computed, ref } from 'vue'
 	import { useToast, useSafeArea, useWindowInfo } from '@/uni_modules/xq-ui'
-	import type { XqPopupBeforeClose, XqPopupCloseIconPos, XqPopupMode, XqPopupPosition } from '@/uni_modules/xq-ui/components/xq-popup/types'
+	import type { XqPopupBeforeClose, XqPopupCloseIconPos, XqPopupMode, XqPopupPosition, XqPopupSize } from '@/uni_modules/xq-ui/components/xq-popup/types'
 
 	const { show: toast } = useToast()
 	const { bottom: safeBottom } = useSafeArea()
 	const { statusBarHeight } = useWindowInfo()
+
+	// ---------- EP 式抽屉 title / size ----------
+	const drawerShow = ref<boolean>(false)
+	const drawerSlotShow = ref<boolean>(false)
+	const drawerSize = ref<XqPopupSize>('normal')
+	const drawerSizes: { value: XqPopupSize; label: string }[] = [
+		{ label: 'small 25%', value: 'small' },
+		{ label: 'normal 50%', value: 'normal' },
+		{ label: 'large 75%', value: 'large' },
+	]
 
 	// ---------- 弹出方向 ----------
 	const modes: { value: XqPopupPosition; label: string }[] = [
@@ -713,6 +776,27 @@
 
 	.demo-popup__tip--reset {
 		padding: 0 0 12px 0;
+	}
+
+	/* title 插槽演示：主标题 + 副标题 */
+	.demo-popup__slot-title {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+
+	.demo-popup__slot-title-text {
+		font-size: var(--xq-font-size-lg, 16px);
+		font-weight: bold;
+		line-height: 1.4;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-popup__slot-title-sub {
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.4;
+		color: var(--xq-text-color-tips, #909399);
+		margin-top: 2px;
 	}
 
 	.demo-popup__action {

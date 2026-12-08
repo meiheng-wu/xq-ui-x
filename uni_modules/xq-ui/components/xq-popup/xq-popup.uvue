@@ -10,6 +10,13 @@
 		<view :class="containerClasses" @touchmove.stop="onRootTouchMove">
 			<view v-if="mask" :class="maskClasses" :style="maskStyle" @click.stop="onMaskClick"></view>
 			<view :class="contentClasses" :style="contentStyle" @click.stop="onContentClick">
+				<view v-if="title !== '' || $slots.title !== undefined" :class="headerClasses">
+					<text v-if="title !== ''" class="xq-popup__title">{{ title }}</text>
+					<slot v-if="$slots.title !== undefined" name="title"></slot>
+					<view v-if="closeable" :class="headerCloseClasses" @click.stop="onCloseClick">
+						<xq-icon :name="closeIcon" :size="closeIconSize" :custom-style="closeIconStyle"></xq-icon>
+					</view>
+				</view>
 				<view v-if="showDragBar" :class="dragClasses" :style="dragStyle" @touchstart="onDragTouchStart" @touchmove.stop="onDragTouchMove" @touchend="onDragTouchEnd" @touchcancel="onDragTouchEnd">
 					<slot name="drag">
 						<view class="xq-popup__drag-bar"></view>
@@ -29,6 +36,13 @@
 	<view v-else-if="inited" :class="containerClasses" :style="rootStyle" @touchmove.stop="onRootTouchMove">
 		<view v-if="mask" :class="maskClasses" :style="maskStyle" @click.stop="onMaskClick"></view>
 		<view :class="contentClasses" :style="contentStyle" @click.stop="onContentClick">
+			<view v-if="title !== '' || $slots.title !== undefined" :class="headerClasses">
+				<text v-if="title !== ''" class="xq-popup__title">{{ title }}</text>
+				<slot v-if="$slots.title !== undefined" name="title"></slot>
+				<view v-if="closeable" :class="headerCloseClasses" @click.stop="onCloseClick">
+					<xq-icon :name="closeIcon" :size="closeIconSize" :custom-style="closeIconStyle"></xq-icon>
+				</view>
+			</view>
 			<view v-if="showDragBar" :class="dragClasses" :style="dragStyle" @touchstart="onDragTouchStart" @touchmove.stop="onDragTouchMove" @touchend="onDragTouchEnd" @touchcancel="onDragTouchEnd">
 				<slot name="drag">
 					<view class="xq-popup__drag-bar"></view>
@@ -51,7 +65,7 @@
 	import { toStyle } from '../../libs/function/styleUtils'
 	import { zIndexFor } from '../../libs/config/zIndex'
 	import { useSafeArea, useWindowInfo } from '../../libs/hooks/useWindowInfo'
-	import type { XqPopupBeforeClose, XqPopupCloseIconPos, XqPopupMode, XqPopupPosition } from './types'
+	import type { XqPopupBeforeClose, XqPopupCloseIconPos, XqPopupMode, XqPopupPosition, XqPopupSize } from './types'
 
 	defineOptions({ name: 'xq-popup' })
 
@@ -80,6 +94,10 @@
 		width?: string
 		/** 弹窗高度；设置后优先于 length（center 默认 auto，由内容撑开） */
 		height?: string
+		/** EP 式抽屉尺寸档位：small 25% / normal 50% / large 75%，仅 mode=left|right 生效；width / length 显式传值时优先 */
+		size?: XqPopupSize
+		/** 标题文本；留空不渲染标题头（也可用 title 插槽自定义） */
+		title?: string
 		/** 是否开启缩放动画，只在 mode=center 时有效 */
 		zoom?: boolean
 		/** 底部安全区适配：mode=bottom|left|right 时加 padding-bottom */
@@ -150,6 +168,8 @@
 		length: 'auto',
 		width: '',
 		height: '',
+		size: 'normal',
+		title: '',
 		zoom: true,
 		safeAreaInsetBottom: true,
 		safeAreaInsetTop: true,
@@ -206,6 +226,16 @@
 	const isHorizontal = computed<boolean>(() => realMode.value === 'left' || realMode.value === 'right')
 	const isCenter = computed<boolean>(() => realMode.value === 'center')
 
+	/** EP 式抽屉档位：仅横向抽屉且未显式传 width / length 时生效 */
+	const sizePx = computed<string>(() => {
+		if (!isHorizontal.value) return ''
+		const explicit = props.width !== '' || props.length !== 'auto'
+		if (explicit) return ''
+		if (props.size === 'small') return '25%'
+		if (props.size === 'large') return '75%'
+		return '50%'
+	})
+
 	/** 点击遮罩是否关闭：两个别名任一为 false 即不关闭 */
 	const maskCloseableValue = computed<boolean>(() => props.maskCloseAble && props.maskClosable)
 
@@ -234,6 +264,9 @@
 
 	// ---------- 样式计算 ----------
 
+	/** 标题头兜底类（title 文本有值时标记；title 插槽场景由模板 $slots 判定） */
+	const hasHeaderClass = computed<boolean>(() => props.title !== '')
+
 	const inlineClasses = computed<string>(() => ['xq-popup--inline', props.customClass].filter(Boolean).join(' '))
 
 	const inlineStyle = computed<string>(() => {
@@ -248,7 +281,7 @@
 
 	const rootStyle = computed<string>(() => toStyle({ 'z-index': zIndexValue.value }))
 
-	const containerClasses = computed<string>(() => ['xq-popup', `xq-popup--${realMode.value}`].join(' '))
+	const containerClasses = computed<string>(() => ['xq-popup', `xq-popup--${realMode.value}`, hasHeaderClass.value ? 'xq-popup--has-header' : ''].filter(Boolean).join(' '))
 
 	const maskClasses = computed<string>(() => 'xq-popup__mask')
 
@@ -266,11 +299,11 @@
 			.join(' ')
 	})
 
-	/** 抽屉尺寸：width/height 优先于 length；center 默认宽高按内容 */
+	/** 抽屉尺寸：size 档位兜底，width/height 优先于 length；center 默认宽高按内容 */
 	const sizeStyle = computed<string>(() => {
 		const map: Record<string, string> = {}
 		if (isHorizontal.value) {
-			map.width = props.width !== '' ? toSize(props.width) : toSize(props.length)
+			map.width = props.width !== '' ? toSize(props.width) : sizePx.value !== '' ? sizePx.value : toSize(props.length)
 			map.height = '100%'
 		} else if (isCenter.value) {
 			if (props.width !== '') map.width = toSize(props.width)
@@ -326,6 +359,12 @@
 	})
 
 	const bodyClasses = computed<string>(() => ['xq-popup__body', showDragBar.value ? 'xq-popup__body--drag' : ''].join(' '))
+
+	/** EP 式标题头：title 有值或提供 title 插槽时渲染 */
+	const headerClasses = computed<string>(() => 'xq-popup__header')
+
+	/** 标题头右上角关闭按钮（closeable=true 时渲染在标题行内） */
+	const headerCloseClasses = computed<string>(() => 'xq-popup__header-close')
 
 	const bodyStyle = computed<string>(() => toStyle({ transform: dragOffset.value > 0 ? `translateY(${dragOffset.value}px)` : '' }))
 
@@ -712,6 +751,43 @@
 		display: flex;
 		flex-direction: column;
 		position: relative;
+	}
+
+	/* ---------- EP 式标题头 ---------- */
+	.xq-popup__header {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		position: relative;
+		padding: 16px 16px 8px 16px;
+	}
+
+	.xq-popup__title {
+		font-size: var(--xq-font-size-lg, 16px);
+		font-weight: bold;
+		line-height: 1.4;
+		color: var(--xq-text-color, #303133);
+		text-align: center;
+	}
+
+	.xq-popup__header-close {
+		position: absolute;
+		top: 50%;
+		margin-top: -16px;
+		right: 8px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		width: 32px;
+		height: 32px;
+	}
+
+	/* 标题头占用后，旧绝对定位关闭图标退避，避免与标题重叠 */
+	.xq-popup--has-header .xq-popup__close--top-left,
+	.xq-popup--has-header .xq-popup__close--top-right {
+		top: 52px;
 	}
 
 	.xq-popup__body--drag {
