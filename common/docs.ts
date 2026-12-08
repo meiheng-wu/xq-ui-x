@@ -3450,6 +3450,33 @@ const docs: Record<string, ComponentDoc> = {
 		expose: [
 			r('configProvider', '状态对象', '', '响应式主题 / 语言状态（setTheme / setDarkMode / setLocale），切换自动生效'),
 		],
+	'loadmore': {
+		summary:
+			'加载更多：列表底部状态条，三态切换——loadmore 加载更多（可点击）/ loading 加载中 / nomore 没有更多了，文案走内置 i18n（zh-CN / en-US）。v-model:status 受控（不传则内部自持），点击「加载更多」区域派发 loadmore 事件，autoLoading 自动切到 loading 由业务在请求结束后回写状态；default 插槽完全自定义内容区。',
+		props: [
+			r('status', 'XqLoadmoreStatus | null', 'null', '当前状态（v-model:status）：loadmore / loading / nomore；不传（null）时组件内部自持'),
+			r('defaultStatus', 'XqLoadmoreStatus', "'loadmore'", '初始状态：未绑定 v-model:status 时的起始状态'),
+			r('loadmoreText / loadingText / nomoreText', 'string', "''", '各状态文案，非空时优先于内置 i18n'),
+			r('autoLoading', 'boolean', 'true', '点击「加载更多」后自动切到 loading；false 时不改状态只派发事件'),
+			r('fontSize', 'string | number', '14', '文字字号，数字按 px'),
+			r('textColor', 'string', "''", '文字颜色，主题色名或色值'),
+			r('iconColor', 'string', "''", '加载指示器颜色，主题色名或色值；留空跟随主题主色'),
+			r('iconSize', 'string | number', '16', '加载指示器尺寸，数字按 px'),
+			r('height', 'string | number', '50', '上下内边距，数字按 px'),
+			r('customClass / customStyle', 'string', "''", '追加到根节点'),
+		],
+		events: [
+			r('update:status', '(status: XqLoadmoreStatus) => void', '', '状态变化（v-model:status）'),
+			r('loadmore', '() => void', '', '点击「加载更多」区域（仅 loadmore 状态触发）'),
+		],
+		slots: [
+			r('default', '—', '', '自定义内容区，替代状态文案'),
+		],
+		expose: [
+			r('load', '() => void', '', '触发加载（等价点击「加载更多」，仅 loadmore 状态生效）'),
+			r('setStatus', '(status: XqLoadmoreStatus) => void', '', '设置状态并上报 v-model:status'),
+		],
+	},
 	'virtualList': {
 		summary:
 			'虚拟长列表：数据窗口化只把可视区附近的条目交给渲染层，万级数据也只渲染可视区，三端都是 O(可视区)。App 端原生 list-view（回收复用）+ sticky-section / sticky-header 原生吸顶；Web 与小程序端为 scroll-view + 自研窗口化占位降级实现，分组吸顶用 position: sticky（后一组顶替前一组）。固定行高精确定位、无跳动；groupKey 按字段分组，每组一个吸顶头；item / header 插槽自定义行与吸顶头；scrollToIndex 滚动定位；scroll / scrolltolower / scrolltoupper / item-click 事件。',

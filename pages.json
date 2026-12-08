@@ -225,6 +225,7 @@
 				{ "path": "actionSheet/index", "style": { "navigationBarTitleText": "ActionSheet 操作菜单" } },
 				{ "path": "alertTips/index", "style": { "navigationBarTitleText": "AlertTips 警告提示" } },
 				{ "path": "loading/index", "style": { "navigationBarTitleText": "Loading 加载" } },
+				{ "path": "loadmore/index", "style": { "navigationBarTitleText": "Loadmore 加载更多" } },
 				{ "path": "virtualList/index", "style": { "navigationBarTitleText": "VirtualList 虚拟长列表" } },
 				{ "path": "loadingPopup/index", "style": { "navigationBarTitleText": "LoadingPopup 加载弹层" } },
 				{ "path": "topTips/index", "style": { "navigationBarTitleText": "TopTips 顶部提示" } },

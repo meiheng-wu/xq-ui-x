@@ -143,6 +143,7 @@ export type * from '../components/xq-lazy-load/types'
 export type * from '../components/xq-link/types'
 export type * from '../components/xq-loading/types'
 export type * from '../components/xq-loading-popup/types'
+export type * from '../components/xq-loadmore/types'
 export type * from '../components/xq-mask/types'
 export type * from '../components/xq-md-inline/types'
 // xq-modal/types.ts 仅重导出 service.ts 的 XqModalPayload（已在第 5 节导出）

@@ -1,0 +1,200 @@
+<template>
+	<view :class="rootClasses" :style="customStyle">
+		<view :class="bodyClasses" :style="bodyStyle" @click="onClick">
+			<!-- loading：ring 指示器（与 xq-loading 同款），文案由本组件控制 -->
+			<view v-if="current === 'loading'" class="xq-loadmore__indicator" :style="indicatorStyle"></view>
+
+			<!-- default 插槽完全自定义内容区；否则渲染状态文案 -->
+			<view v-if="hasSlot" class="xq-loadmore__slot">
+				<slot></slot>
+			</view>
+			<text v-else :class="textClasses" :style="textStyle">{{ currentText }}</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { computed, ref, useSlots, watch } from 'vue'
+	import { addUnit } from '../../libs/function/addUnit'
+	import { getUnit, resolveThemeColor } from '../../libs/function/color'
+	import { useLocale } from '../../libs/hooks/useLocale'
+	import type { XqLoadmoreStatus, XqLoadmoreExpose } from './types'
+
+	defineOptions({ name: 'xq-loadmore' })
+
+	interface Props {
+		/** 当前状态（v-model:status）：loadmore 加载更多 / loading 加载中 / nomore 没有更多了；不传（null）时组件内部自持 */
+		status?: XqLoadmoreStatus | null
+		/** 初始状态：未绑定 v-model:status 时的起始状态 */
+		defaultStatus?: XqLoadmoreStatus
+		/** loadmore 状态文案，留空取内置文案（i18n） */
+		loadmoreText?: string
+		/** loading 状态文案，留空取内置文案（i18n） */
+		loadingText?: string
+		/** nomore 状态文案，留空取内置文案（i18n） */
+		nomoreText?: string
+		/** 点击「加载更多」后自动切到 loading，由调用方在请求结束后回写状态；false 时不改状态只派发事件 */
+		autoLoading?: boolean
+		/** 文字字号，数字按 px */
+		fontSize?: string | number
+		/** 文字颜色，主题色名或色值 */
+		textColor?: string
+		/** 加载指示器颜色，主题色名或色值；留空跟随主题主色 */
+		iconColor?: string
+		/** 加载指示器尺寸，数字按 px */
+		iconSize?: string | number
+		/** 上下内边距，数字按 px */
+		height?: string | number
+		/** 追加到根节点的类名 */
+		customClass?: string
+		/** 追加到根节点的内联样式 */
+		customStyle?: string
+	}
+
+	const props = withDefaults(defineProps<Props>(), {
+		status: null,
+		defaultStatus: 'loadmore',
+		loadmoreText: '',
+		loadingText: '',
+		nomoreText: '',
+		autoLoading: true,
+		fontSize: 14,
+		textColor: '',
+		iconColor: '',
+		iconSize: 16,
+		height: 50,
+		customClass: '',
+		customStyle: '',
+	})
+
+	const emit = defineEmits<{
+		(e: 'update:status', status: XqLoadmoreStatus): void
+		/** 点击「加载更多」区域（仅 loadmore 状态触发） */
+		(e: 'loadmore'): void
+	}>()
+
+	const slots = useSlots()
+	const { t } = useLocale('xqLoadmore')
+
+	const hasSlot = computed<boolean>(() => !!slots.default)
+
+	/**
+	 * 状态源：
+	 * - 未传 status（null）：内部自持 innerStatus，初始值取 defaultStatus；
+	 * - 传入 status：受控模式，真实状态以 props.status 为准，emit 后由父组件回写驱动。
+	 */
+	const innerStatus = ref<XqLoadmoreStatus>(props.defaultStatus)
+	const current = computed<XqLoadmoreStatus>(() => (props.status !== null ? props.status : innerStatus.value))
+
+	// 外部 v-model:status 变化 → 同步内部状态（非受控模式下忽略）
+	watch(
+		() => props.status,
+		(value) => {
+			if (value !== null) innerStatus.value = value
+		},
+	)
+
+	/** 文案取值：对应状态的 prop 非空时优先，否则回退内置 i18n（键名与状态同名：loadmore / loading / nomore） */
+	const currentText = computed<string>(() => {
+		const custom = current.value === 'loadmore' ? props.loadmoreText : current.value === 'loading' ? props.loadingText : props.nomoreText
+		return custom !== '' ? custom : t(current.value)
+	})
+
+	const rootClasses = computed<string>(() => ['xq-loadmore', props.customClass].filter(Boolean).join(' '))
+
+	const bodyClasses = computed<string>(() =>
+		['xq-loadmore__body', `xq-loadmore__body--${current.value}`, current.value === 'loadmore' ? 'xq-loadmore__body--clickable' : '']
+			.filter(Boolean)
+			.join(' '),
+	)
+
+	const bodyStyle = computed<string>(() => {
+		const pad = addUnit(props.height, getUnit())
+		return `padding-top: ${pad}; padding-bottom: ${pad};`
+	})
+
+	const textStyle = computed<string>(() => {
+		const list: string[] = [`font-size: ${addUnit(props.fontSize, getUnit())}`]
+		if (props.textColor !== '') list.push(`color: ${resolveThemeColor(props.textColor)}`)
+		return list.join('; ')
+	})
+
+	/** 显式文字色时追加修饰类，便于使用方按需覆盖（App 端只用 class 选择器） */
+	const textClasses = computed<string>(() =>
+		props.textColor !== '' ? 'xq-loadmore__text xq-loadmore__text--custom' : 'xq-loadmore__text',
+	)
+
+	const indicatorStyle = computed<string>(() => {
+		const color = props.iconColor === '' ? 'var(--xq-color-primary, #4080ff)' : resolveThemeColor(props.iconColor)
+		const size = addUnit(props.iconSize, getUnit())
+		return `width: ${size}; height: ${size}; border-color: ${color}; border-top-color: rgba(0, 0, 0, 0);`
+	})
+
+	/** 更新状态并上报 v-model:status */
+	const setStatus = (status: XqLoadmoreStatus): void => {
+		innerStatus.value = status
+		emit('update:status', status)
+	}
+
+	/** 触发加载：仅 loadmore 状态生效，autoLoading 时先切到 loading 再派发 loadmore */
+	const load = (): void => {
+		if (current.value !== 'loadmore') return
+		if (props.autoLoading) setStatus('loading')
+		emit('loadmore')
+	}
+
+	const onClick = (): void => {
+		load()
+	}
+
+	defineExpose({ load, setStatus } as XqLoadmoreExpose)
+</script>
+
+<style lang="scss">
+	.xq-loadmore {
+		display: flex;
+		flex-direction: column;
+		width: 100%;
+	}
+
+	.xq-loadmore__body {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+	}
+
+	.xq-loadmore__body--clickable {
+		/* 仅 loadmore 状态可点：loading / nomore 状态点击由 load() 内部拦截 */
+	}
+
+	.xq-loadmore__indicator {
+		box-sizing: border-box;
+		border-width: 2px;
+		border-style: solid;
+		border-radius: var(--xq-border-radius-round, 999px);
+		margin-right: 8px;
+		animation: xq-loadmore-spin 0.8s linear infinite;
+	}
+
+	.xq-loadmore__text {
+		font-size: var(--xq-font-size-base, 14px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.xq-loadmore__slot {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+
+	@keyframes xq-loadmore-spin {
+		from {
+			transform: rotate(0deg);
+		}
+		to {
+			transform: rotate(360deg);
+		}
+	}
+</style>

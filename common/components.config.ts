@@ -88,6 +88,7 @@ const list: ComponentGroup[] = [
 			{ path: '/pages/componentsB/actionSheet/index', key: 'action-sheet', icon: 'actionsheet', title: 'ActionSheet 操作菜单', titleEn: 'ActionSheet', desc: '底部操作菜单。', descEn: 'Bottom action sheet.' },
 			{ path: '/pages/componentsB/alertTips/index', key: 'alert-tips', icon: 'alert', title: 'AlertTips 警告提示', titleEn: 'Alert', desc: '页面内的提示条。', descEn: 'Inline alert.' },
 			{ path: '/pages/componentsB/loading/index', key: 'loading', icon: 'loading', title: 'Loading 加载', titleEn: 'Loading', desc: '加载指示器。', descEn: 'Loading indicator.' },
+			{ path: '/pages/componentsB/loadmore/index', key: 'loadmore', icon: 'loading', title: 'Loadmore 加载更多', titleEn: 'Loadmore', desc: '列表底部加载更多：加载中 / 没有更多了 / 点击加载。', descEn: 'List footer: loading, no more, or tap to load.' },
 			{ path: '/pages/componentsB/loadingPopup/index', key: 'loading-popup', icon: 'loading', title: 'LoadingPopup 加载弹层', titleEn: 'Loading Popup', desc: '全屏加载提示。', descEn: 'Full screen loading.' },
 			{ path: '/pages/componentsB/topTips/index', key: 'top-tips', icon: 'toptips', title: 'TopTips 顶部提示', titleEn: 'Top Tips', desc: '顶部滑入的提示条。', descEn: 'Top slide-in tips.' },
 			{ path: '/pages/componentsB/transition/index', key: 'transition', icon: 'transition', title: 'Transition 过渡', titleEn: 'Transition', desc: '进出场动画。', descEn: 'Enter / leave animation.' },

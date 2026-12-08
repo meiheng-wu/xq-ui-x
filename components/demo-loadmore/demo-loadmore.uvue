@@ -1,0 +1,160 @@
+<template>
+	<view class="demo-loadmore">
+		<demo-section title="三种状态" description="status 切换 loadmore（加载更多）/ loading（加载中）/ nomore（没有更多了），文案走内置 i18n">
+			<view class="demo-loadmore__group">
+				<xq-loadmore status="loadmore" />
+				<xq-loadmore status="loading" />
+				<xq-loadmore status="nomore" />
+			</view>
+		</demo-section>
+
+		<demo-section title="触底自动加载" description="scroll-view 滚动到底部触发 loadmore，模拟请求 1 秒后追加数据，第 3 页后没有更多">
+			<scroll-view class="demo-loadmore__scroll" scroll-y @scrolltolower="onReachBottom">
+				<view v-for="(item, idx) in list" :key="idx" class="demo-loadmore__item">
+					<text class="demo-loadmore__item-text">列表项 {{ item }}</text>
+				</view>
+				<xq-loadmore ref="scrollRef" v-model:status="status" @loadmore="onLoadmore" />
+			</scroll-view>
+		</demo-section>
+
+		<demo-section title="点击加载" description="auto-loading=false 时不自动切到 loading，由业务决定何时切换；点击区域触发 loadmore 事件">
+			<view class="demo-loadmore__group">
+				<xq-loadmore :auto-loading="false" :status="clickStatus" @loadmore="onClickLoad" />
+			</view>
+			<view class="demo-loadmore__tip">
+				<xq-text :text="clickLog" size="sm" color="#909399" />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义文案" description="loadmore-text / loading-text / nomore-text 覆盖内置文案">
+			<view class="demo-loadmore__group">
+				<xq-loadmore status="loadmore" loadmore-text="点击查看更多商品" />
+				<xq-loadmore status="loading" loading-text="正在为你加载…" />
+				<xq-loadmore status="nomore" nomore-text="已经到底啦" />
+			</view>
+		</demo-section>
+
+		<demo-section title="样式定制" description="font-size / text-color / icon-color / icon-size / height 精调">
+			<view class="demo-loadmore__group">
+				<xq-loadmore status="loadmore" text-color="primary" font-size="16" />
+				<xq-loadmore status="loading" text-color="error" icon-color="error" :icon-size="20" :height="40" />
+				<xq-loadmore status="nomore" text-color="#c0c4cc" font-size="12" />
+			</view>
+		</demo-section>
+
+		<demo-section title="自定义内容" description="default 插槽完全替换状态文案，例如加一条分隔线">
+			<view class="demo-loadmore__group">
+				<xq-loadmore status="nomore">
+					<view class="demo-loadmore__end">
+						<view class="demo-loadmore__line"></view>
+						<text class="demo-loadmore__end-text">到底了，去看看别的</text>
+						<view class="demo-loadmore__line"></view>
+					</view>
+				</xq-loadmore>
+			</view>
+		</demo-section>
+
+		<demo-api name="loadmore" />
+	</view>
+</template>
+
+<script setup lang="ts">
+	import { ref } from 'vue'
+	import type { XqLoadmoreStatus, XqLoadmoreExpose } from '@/uni_modules/xq-ui'
+
+	type XqLoadmoreInstance = XqLoadmoreExpose
+
+	/** 触底自动加载：受控状态，业务在请求结束后回写 */
+	const PAGE_SIZE = 10
+	const MAX_PAGE = 3
+	const list = ref<number[]>(Array.from({ length: PAGE_SIZE }, (_, i) => i + 1))
+	const status = ref<XqLoadmoreStatus>('loadmore')
+	const page = ref(1)
+	const scrollRef = ref<XqLoadmoreInstance | null>(null)
+
+	const fetchPage = (nextPage: number): number[] => {
+		const start = (nextPage - 1) * PAGE_SIZE
+		return Array.from({ length: PAGE_SIZE }, (_, i) => start + i + 1)
+	}
+
+	const onLoadmore = (): void => {
+		// 组件 autoLoading 已把状态切到 loading，这里只负责请求与回写
+		setTimeout(() => {
+			if (page.value >= MAX_PAGE) {
+				status.value = 'nomore'
+				return
+			}
+			page.value += 1
+			list.value = list.value.concat(fetchPage(page.value))
+			status.value = page.value >= MAX_PAGE ? 'nomore' : 'loadmore'
+		}, 1000)
+	}
+
+	/** 触底：走组件 ref 的 load()，由组件完成 loadmore → loading 切换并派发事件；非 loadmore 状态时组件内部拦截 */
+	const onReachBottom = (): void => {
+		scrollRef.value?.load()
+	}
+
+	/** 点击加载：auto-loading=false，业务自行控制状态 */
+	const clickStatus = ref<XqLoadmoreStatus>('loadmore')
+	const clickLog = ref('尚未点击')
+	const onClickLoad = (): void => {
+		clickLog.value = `loadmore 事件已触发（当前状态仍为 ${clickStatus.value}）`
+	}
+</script>
+
+<style lang="scss">
+	.demo-loadmore {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-loadmore__group {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.demo-loadmore__scroll {
+		height: 260px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.demo-loadmore__item {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 12px 16px;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.demo-loadmore__item-text {
+		font-size: 14px;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.demo-loadmore__tip {
+		display: flex;
+		flex-direction: row;
+		margin-top: 8px;
+	}
+
+	.demo-loadmore__end {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.demo-loadmore__line {
+		width: 40px;
+		height: 1px;
+		background-color: var(--xq-border-color, #dcdfe6);
+	}
+
+	.demo-loadmore__end-text {
+		margin: 0 8px;
+		font-size: 12px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+</style>

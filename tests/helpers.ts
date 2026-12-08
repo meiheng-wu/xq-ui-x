@@ -7,6 +7,7 @@ import XqPopup from '../uni_modules/xq-ui/components/xq-popup/xq-popup.uvue'
 import XqDatePickerPane from '../uni_modules/xq-ui/components/xq-date-picker-pane/xq-date-picker-pane.uvue'
 import XqProgress from '../uni_modules/xq-ui/components/xq-progress/xq-progress.uvue'
 import XqLoading from '../uni_modules/xq-ui/components/xq-loading/xq-loading.uvue'
+import XqLoadmore from '../uni_modules/xq-ui/components/xq-loadmore/xq-loadmore.uvue'
 import XqVirtualList from '../uni_modules/xq-ui/components/xq-virtual-list/xq-virtual-list.uvue'
 import XqEmpty from '../uni_modules/xq-ui/components/xq-empty/xq-empty.uvue'
 import XqMdInline from '../uni_modules/xq-ui/components/xq-md-inline/xq-md-inline.uvue'
@@ -159,6 +160,7 @@ export const XQ_COMPONENTS: Record<string, Component> = {
   'xq-date-picker-pane': XqDatePickerPane,
   'xq-progress': XqProgress,
   'xq-loading': XqLoading,
+  'xq-loadmore': XqLoadmore,
   'xq-virtual-list': XqVirtualList,
   'xq-empty': XqEmpty,
   'xq-md-inline': XqMdInline,
