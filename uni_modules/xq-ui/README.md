@@ -2,7 +2,7 @@
 
 基于 uni-app x **蒸汽模式** 的 TS 组件库，零第三方依赖，支持亮色 / 暗色主题与多语言（内置 zh-CN / en-US 语言包）。
 
-> 当前版本 `0.1.1`：**118 个组件目录**全部完成并通过 Web + Android（蒸汽模式字节码）双端编译，0 CSS 警告。
+> 当前版本 `0.1.1`：**125 个组件目录**全部完成；Web + 微信小程序（VDOM）编译通过，App-Android（蒸汽模式字节码）以 0.1.1 发版体检结果为准（新增组件待随下次体检验证）。
 
 ## 相关链接
 
@@ -153,7 +153,7 @@ if (ok) {
 
 通用属性：所有组件都支持 `customStyle`（根节点内联样式）与 `customClass`（根节点类名）。外间距请用 `customStyle`。
 
-### 组件总览（118 个目录）
+### 组件总览（125 个目录）
 
 每个组件的完整 API 表（属性 / 事件 / 插槽 / expose）见示例工程 `common/docs.ts`，演示代码见 `components/demo-<name>/`。
 
@@ -162,9 +162,9 @@ if (ok) {
 | 基础 | button / button-group / icon / tag / badge / divider / text / link / image / lazy-load / avatar / avatar-group / avatar-cropper |
 | 布局 | row / col / cell / cell-group / card / grid / gap / section / sticky / status-bar / safe-bottom |
 | 导航 | navbar / tabbar / tabs / subsection / index-list / index-item / dropdown / dropdown-item / dropdown-menu / tooltip / popconfirm / pagination / back-top / fab / root-portal |
-| 表单 | input / input-otp / textarea / search / number-box / switch / checkbox / checkbox-group / radio / radio-group / slider / rate / picker / time-picker / time-select / select / tree-select / calendar / date-picker / date-picker-pane / keyboard / upload / verification-code / color-picker / color-picker-panel / form / form-item / form-control / form-render / transfer |
-| 反馈 | toast / modal / action-sheet / popup / tour / tour-overlay / tour-step / mask / loading / loading-popup / skeleton / progress / circle-progress / notice-bar / steps / step / time-line / time-line-item / empty / no-network / alert-tips / top-tips / transition / read-more / count-down / count-to / statistic |
-| 数据 | table / table-column / table-plus / tree-table / td / th / tr / descriptions / descriptions-item / tree / qrcode / watermark / md-inline / file-preview / file-viewer |
+| 表单 | input / input-otp / auto-complete / textarea / search / number-box / switch / checkbox / checkbox-group / radio / radio-group / slider / rate / picker / time-picker / time-select / select / tree-select / calendar / date-picker / date-picker-pane / keyboard / upload / idcard-upload / verification-code / color-picker / color-picker-panel / form / form-item / form-control / form-render / transfer |
+| 反馈 | toast / modal / action-sheet / swipe-action / swipe-action-group / popup / tour / tour-overlay / tour-step / mask / loading / loading-popup / loadmore / skeleton / progress / circle-progress / notice-bar / steps / step / time-line / time-line-item / empty / no-network / alert-tips / top-tips / transition / read-more / count-down / count-to / statistic |
+| 数据 | table / table-column / table-plus / tree-table / td / th / tr / descriptions / descriptions-item / tree / qrcode / poster / watermark / md-inline / file-preview / file-viewer / virtual-list |
 | 特殊 | swiper / waterfall / collapse / collapse-item / full-screen / config-provider / signature |
 
 > 注：`layout（栅格）` 为示例工程的页面级演示（`pages/layout/index`，基于 xq-row / xq-col），不是组件目录。全部组件的完整文档见示例工程文档站与 `common/docs.ts`。
@@ -276,11 +276,11 @@ Slots：`default`（被标记的内容）、`content`（自定义徽标内容）
 
 ### xq-icon 图标
 
-`name` 传内置图标名渲染字体图标（共 116 个，字体随库打包，无需额外引入），传图片地址渲染图片；也可用 `unicode` / 默认插槽注入自定义字体字符。
+`name` 传内置图标名渲染字体图标（共 250 个，字体随库打包，无需额外引入），传图片地址渲染图片；也可用 `unicode` / 默认插槽注入自定义字体字符，或通过 `registerIcons` / `registerSvgIcons` / `registerIconFont` 接入外部图标（码点、SVG 源码、iconfont 字体包）后按名使用。
 
 | Props | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| `name` | `string` | `''` | 内置图标名或图片地址（含 `/` 或以 `data:` 开头时渲染为图片） |
+| `name` | `string` | `''` | 内置图标名、外部注册图标名，或图片地址（含 `/` 或以 `data:` 开头时渲染为图片） |
 | `unicode` | `string` | `''` | 字体图标的 unicode 字符，优先于 `name` 的码点表查找 |
 | `customPrefix` | `string` | `''` | 自定义字体图标库的字体族名，覆盖内置字体 |
 | `fontFamily` | `string` | `''` | 字体族名（`customPrefix` 别名，兼容旧用法） |
@@ -294,9 +294,62 @@ Slots：`default`（被标记的内容）、`content`（自定义徽标内容）
 
 Events：`click`、`touchstart`。Slots：`default`（自定义字体图标的 unicode 字符）。
 
-图标名清单：`import { iconNames, iconCodes, getIconCode } from '@/uni_modules/xq-ui'`。
+图标名清单：`import { iconNames, iconCodes, getIconCode } from '@/uni_modules/xq-ui'`；含外部注册的动态清单用 `getAllIconNames()`。
 
-> 图标字体由 [Material Symbols Rounded](https://fonts.google.com/icons)（Apache License 2.0）实例化并裁剪为 116 个图标子集，字体文件位于 `static/font/xq-icons.ttf`，`@font-face` 注册见 `theme/index.scss`。
+外部图标注册（运行时把第三方 iconfont 字符或新增码点注册进组件库，注册后 `xq-icon` 按 name 直接渲染，无需逐处传 `customPrefix`）：
+
+```ts
+import { registerIcons } from '@/uni_modules/xq-ui'
+
+// 第三方 iconfont：fontFamily 传你的字体族名（需自行加载 @font-face）
+registerIcons([
+	{ name: 'level-high', unicode: '\ue943', fontFamily: 'my-iconfont' },
+	{ name: 'level-low', unicode: '\ue944', fontFamily: 'my-iconfont' },
+])
+// 批量同族字体可把 fontFamily 提到 options
+registerIcons([{ name: 'vip', unicode: '\ue60a' }], { fontFamily: 'my-iconfont' })
+// 不传 fontFamily 时回退内置图标字体（可给内置字形起业务别名）
+registerIcons([{ name: 'check-all', unicode: '\ue877' }])
+```
+
+注册项可覆盖同名内置图标；`resetIcons()` 清空逐个登记（内置码点表不受影响）。
+
+#### registerSvgIcons：外部 SVG 图标
+
+iconfont.cn「SVG 下载」产物（或任意 SVG 源码）运行时接入。非 Web 平台不支持内联 `<svg>`，库会把 SVG 转成 Data URL 交给 `image` 渲染，并重写填充色使 `color` / `type` / 暗黑模式生效：
+
+```ts
+import { registerSvgIcons } from '@/uni_modules/xq-ui'
+
+registerSvgIcons([
+	// 完整 <svg> 源码或仅 <path/> 片段均可；缺 xmlns/viewBox 自动补全
+	{ name: 'svg-heart', svg: '<svg viewBox="0 0 1024 1024"><path d="..." /></svg>' },
+	{ name: 'svg-star', svg: '<path d="..."/>' },
+], { customizableColors: ['currentColor', '#000'] }) // 可选：哪些填充色视为「跟随文字颜色」
+```
+
+颜色规则：填充为 `currentColor` / `#000` / `#000000` / `black`（或全文未声明填充）时跟随 `color` / `type` / 暗黑主题；其它固定色保留原样。已注册的 SVG 用 `getSvgIconDataUrl(name, color)` 可单独取 Data URL。
+
+#### registerIconFont：iconfont 字体包整体接入
+
+iconfont.cn「Font class 下载」产物（`iconfont.ttf` + `iconfont.css` 码点表）一次性接入，自动注入 `@font-face`（字体族名由库统一管理），返回字体族名：
+
+```ts
+import { registerIconFont } from '@/uni_modules/xq-ui'
+
+const family = registerIconFont({
+	src: '/static/iconfont.ttf', // 字体文件放 static 目录（或网络地址）
+	codes: { 'if-rocket': 'e651', 'if-sun': 'e712' }, // 来自下载产物 iconfont.css，支持 e651 / \ue651 / &#xe651; 三种写法
+	// fontFamily: 'my-iconfont', // 可选：不传自动生成 xq-icon-font-N
+	// format: 'truetype', // 可选：按扩展名自动推断
+})
+```
+
+平台说明：Web 与小程序端自动注入样式；App 端无 DOM，需把 `getIconFontFaceCss()` 返回的样式写入 `App.uvue` 的全局 style。`getIconFonts()` 可查询已接入的全部字体包。
+
+解析优先级：SVG > 字体包 / 逐个登记码点 > 内置码点；后注册者覆盖同名图标。`resetIconRegistry()` 清空全部外部注册（SVG、字体包、@font-face）。
+
+> 图标字体由 [Material Symbols Rounded](https://fonts.google.com/icons)（Apache License 2.0）实例化并裁剪为 250 个图标子集，字体文件位于 `static/font/xq-icons.ttf`，`@font-face` 注册见 `theme/index.scss`。
 
 ### xq-tag 标签
 
@@ -691,7 +744,7 @@ Expose：`focus()`、`blur()`、`isFocused`。
 
 ### xq-popup 弹出层
 
-弹出层容器，只提供容器本身，内部内容由使用方自定义。支持 top / bottom / left / right / center 五个弹出方向，mode=inline 时直接嵌入页面流（无遮罩、无定位、无手势）。通过 v-model:show 控制显隐，带进场 / 退场过渡，可配置遮罩、圆角、背景色、关闭图标、安全区适配、过渡时长与居中缩放，并支持下拉关闭、关闭前拦截（before-close）与受控关闭（popup=false）。保留 position / maskClosable / round / maxHeight 兼容别名。
+弹出层容器，只提供容器本身，内部内容由使用方自定义。支持 top / bottom / left / right / center 五个弹出方向，mode=inline 时直接嵌入页面流（无遮罩、无定位、无手势）。通过 v-model:show 控制显隐，带进场 / 退场过渡，可配置遮罩、圆角、背景色、关闭图标、安全区适配、过渡时长与居中缩放，并支持下拉关闭、关闭前拦截（before-close）与受控关闭（popup=false）。抽屉形态（left/right）提供 EP 式 title 标题头与 size 尺寸档位语义。保留 position / maskClosable / round / maxHeight 兼容别名。
 
 | Props | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
@@ -704,6 +757,8 @@ Expose：`focus()`、`blur()`、`isFocused`。
 | `length` | `string \| number` | `auto` | 抽屉宽度（mode=left\|right）或高度（mode=top\|bottom）；数字按 px，支持 auto / 百分比 |
 | `width` | `string` | `''` | 弹窗宽度；设置后优先于 length（center 默认按内容宽度） |
 | `height` | `string` | `''` | 弹窗高度；设置后优先于 length（center 默认 auto，由内容撑开） |
+| `size` | `'' \| 'small' \| 'normal' \| 'large'` | `normal` | EP 式抽屉尺寸档位：small 25% / normal 50% / large 75%，仅 mode=left\|right 生效；width / length 显式传值时优先 |
+| `title` | `string` | `''` | 标题文本；留空且无 title 插槽时不渲染标题头。渲染时 closeable 的关闭图标移入标题行内（不再绝对定位压在内容上） |
 | `zoom` | `boolean` | `true` | 是否开启缩放动画，只在 mode=center 时有效 |
 | `safeAreaInsetBottom` | `boolean` | `true` | 底部安全区适配：mode=bottom\|left\|right 且安全区高度 > 0 时加 padding-bottom |
 | `safeAreaInsetTop` | `boolean` | `true` | 顶部安全区适配：mode=top\|left\|right 时加 padding-top 避让状态栏（取 statusBarHeight） |
@@ -742,6 +797,7 @@ Expose：`focus()`、`blur()`、`isFocused`。
 | Slots | 参数 | 说明 |
 | --- | --- | --- |
 | `default` | `—` | 弹窗内容 |
+| `title` | `—` | 自定义标题头内容；渲染时取代 title 文本（标题头容器仍渲染，closeable 关闭图标依旧在行内右上角） |
 | `drag` | `—` | 自定义顶部拖拽条（默认渲染横条把手；仅 show-drag-bar=true 时渲染） |
 
 ### xq-form 表单
@@ -1226,6 +1282,60 @@ Expose：`focus()`、`blur()`、`isFocused`。
 | `focus` | `(event: UniInputEvent) => void` | 获得焦点 |
 | `blur` | `(event: UniInputEvent) => void` | 失去焦点 |
 | `click` | `() => void` | 点击搜索框（仅 disabled=true 时） |
+
+### xq-auto-complete 自动完成
+
+自动完成：输入框 + 搜索建议下拉。fetch-suggestions 传静态数组（可配 filter-locally 按输入过滤 label）或按关键词取数的函数（同步 / Promise 均可），debounce 防抖取数并内置竞态守卫（慢的旧请求不会覆盖新结果）。点击建议项回填输入框并派发 select；支持前缀图标、清除控件、禁用项置灰、自定义建议项与空态插槽、三种边框形态与三档尺寸；弹出方向按空间自动适配，浮层定位与 xq-select 同一套两段式方案。
+
+| Props | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `modelValue` | `string` | `''` | 输入框当前值（v-model） |
+| `fetchSuggestions` | `XqAutoCompleteOption[] \| (keyword) => XqAutoCompleteOption[] \| Promise<XqAutoCompleteOption[]>` | `[]` | 建议来源：静态数组或按关键词取数的函数 |
+| `debounce` | `number` | `0` | 防抖延迟（毫秒）：停止输入达到间隔才执行取数，0 不防抖 |
+| `filterLocally` | `boolean` | `false` | 静态数组时是否按输入过滤 label；函数取数时该属性不生效 |
+| `placeholder` | `string` | `''` | 占位文字，为空使用内置文案 |
+| `emptyText` | `string` | `''` | 无匹配数据时的文字，为空使用内置文案 |
+| `fetchingText` | `string` | `''` | 远程取数中面板顶部提示文字，为空使用内置文案 |
+| `clearable` | `boolean` | `true` | 是否显示清除按钮（有输入内容时） |
+| `prefixIcon` | `string` | `''` | 左侧前缀图标：内置图标名，空串不显示 |
+| `disabled` | `boolean` | `false` | 禁用 |
+| `maxlength` | `number` | `-1` | 最大长度，-1 不限制 |
+| `placement` | `bottom \| top \| auto` | `'auto'` | 弹出方向：auto 按空间自动适配 |
+| `maxHeight` | `number` | `320` | 面板最大高度（px） |
+| `size` | `small \| normal \| large` | `'normal'` | 尺寸：32 / 40 / 44px |
+| `border` | `default \| underline \| none` | `'default'` | 边框样式 |
+| `cursorSpacing` | `number` | `12` | 光标与键盘的距离 |
+| `adjustPosition` | `boolean` | `true` | 键盘弹起时是否自动上推页面 |
+| `zIndex` | `number` | `1091` | 弹层 z-index |
+| `customClass / customStyle` | `string` | `''` | 追加到根节点 |
+
+| Events | 回调参数 | 说明 |
+| --- | --- | --- |
+| `update:modelValue` | `(value: string) => void` | 输入变化 |
+| `input` | `(value: string) => void` | 输入框内容变化 |
+| `change` | `(value: string) => void` | 值确定变化（选中建议 / 键盘确认 / 失焦时值有变化） |
+| `select` | `(event: { item: XqAutoCompleteOption, value: string \| number }) => void` | 点击建议项；value 为 item.value ?? item.label |
+| `focus` | `(event: UniInputFocusEvent) => void` | 获得焦点（同时展开建议面板） |
+| `blur` | `(event: UniInputBlurEvent) => void` | 失去焦点 |
+| `confirm` | `(event: UniInputConfirmEvent) => void` | 键盘搜索键确认（同时收起面板） |
+| `clear` | `() => void` | 点击清除按钮 |
+| `open` | `() => void` | 建议面板展开 |
+| `close` | `() => void` | 建议面板收起 |
+| `fetchStart` | `(keyword: string) => void` | 远程取数开始（仅函数取数） |
+| `fetchComplete` | `(keyword: string, options: XqAutoCompleteOption[]) => void` | 远程取数完成（仅函数取数） |
+| `error` | `(keyword: string) => void` | 远程取数失败（列表置空，仅函数取数） |
+
+| Slots | 参数 | 说明 |
+| --- | --- | --- |
+| `option` | `{ item: XqAutoCompleteOption }` | 自定义建议项内容 |
+| `empty` | `—` | 自定义无匹配数据提示 |
+
+| Expose | 签名 | 说明 |
+| --- | --- | --- |
+| `close()` | `() => void` | 收起建议面板 |
+| `open()` | `() => void` | 展开建议面板（disabled 时无效） |
+| `focus()` | `() => void` | 使输入框获得焦点 |
+| `blur()` | `() => void` | 使输入框失去焦点 |
 
 ### xq-slider 滑块
 
@@ -1794,6 +1904,55 @@ Expose：`focus()`、`blur()`、`isFocused`。
 | `open()` | `() => void` | 打开选择器 |
 | `close()` | `() => void` | 关闭选择器 |
 
+#### 省市区数据包（配合 xq-picker cascade）
+
+
+
+内置 34 省级 / 3000+ 区县三级数据（含港澳台），随库零依赖分发，不 import 不进产物。
+
+
+
+| 函数 | 签名 | 说明 |
+
+| --- | --- | --- |
+
+| `buildRegionColumns` | `(options?: XqRegionOptions) => XqPickerColumnOption[][]` | 产 cascade 列数据：`level` 传 `3`（默认省/市/区）或 `2`（省/市）；`includeProvinces` / `excludeProvinces` 按名称过滤省份，黑名单优先 |
+
+| `findRegionIndices` | `(codes: string[]) => number[]` | 按区划编码数组算 `defaultIndex`（可传前缀）；未命中回退 `[0, 0, 0]` |
+
+| `findRegionPath` | `(codes: string[]) => XqRegionPath` | 按编码取 `{ indices, names }` 完整路径 |
+
+| `findRegionPathByNames` | `(names: string[]) => XqRegionPath` | 按名称数组取路径，后端只回传名称时回显 |
+
+| `regionDataVersion` | `() => string` | 内置数据版本 |
+
+
+
+```ts
+
+import { buildRegionColumns, findRegionIndices } from '@/uni_modules/xq-ui'
+
+
+
+const columns = buildRegionColumns()                        // 三级省/市/区；{ level: 2 } 为省/市
+
+const indices = findRegionIndices(['44', '4403', '440305']) // 广东省/深圳市/南山区 → defaultIndex
+
+```
+
+
+
+```html
+
+<xq-picker mode="cascade" :columns="columns" :default-index="indices" title="选择省市区" @confirm="onConfirm" />
+
+```
+
+
+
+大陆省级为民政部省/市/区县三级编码；港澳台数据源仅中文名，`code` 以省份码补零占位（71xxxx / 81xxxx / 82xxxx），仅用于定位与回显。区划调整后运行 `node scripts/generate-region-data.mjs` 重新生成。
+
+
 ### xq-upload 上传
 
 上传组件，v-model:file-list 文件对象列表（uid / name / status / url / response），picture-card 图片卡片与 text 文件行两种 list-type，支持 before-upload / before-remove 拦截钩子、limit 数量限制、http-request 自定义上传、abort / submit / clearFiles 外部方法；不传 action 时仅本地预览。
@@ -1849,6 +2008,53 @@ Expose：`focus()`、`blur()`、`isFocused`。
 | `clearFiles` | `() => void` | 清空文件列表（并中止进行中的上传） |
 | `handleStart` | `(raw: { path, size, name? }) => void` | 手动添加一个原始文件，走完整 limit / maxSize / beforeUpload 流程 |
 | `handleRemove` | `(file: XqUploadFile) => void` | 手动移除文件（不经过 beforeRemove） |
+
+### xq-idcard-upload 身份证上传
+
+身份证上传组件：内置人像面 / 国徽面两张取景框模板卡片，点击对应面拍照或从相册选图，v-model 拿到正反面文件对；支持仅拍照、上传前 / 删除前拦截、自定义上传与 submit / abort / clear 外部方法，不传 action 时仅本地预览。
+
+| Props | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `v-model / modelValue` | `XqIdcardModelValue` | `{}` | 正反面文件对 { front, back }，每面含 uid / name / status(ready\|uploading\|success\|fail) / url / size / response / error / percentage；外部传入时 uid 可省略（自动生成）、status 省略按已上传成功处理 |
+| `action` | `string` | `''` | 服务端上传地址，为空时选图后仅本地预览（直接标成功） |
+| `autoUpload` | `boolean` | `true` | 选图后是否立即上传；false 时停在待上传，配合 ref.submit() 手动上传 |
+| `beforeUpload` | `(side, file) => boolean \| Promise<boolean> \| void` | `null` | 上传前钩子：返回 false 或 reject 的 Promise 阻止该面入列（保持原状），side 为 front / back |
+| `beforeRemove` | `(side, file, value) => boolean \| Promise<boolean> \| void` | `null` | 删除前钩子：返回 false 或 reject 的 Promise 阻止删除 |
+| `maxSize` | `number` | `0` | 单图最大体积（字节），0 不限制；超出不入列并触发 oversize |
+| `disabled` | `boolean` | `false` | 禁用（隐藏删除入口，点击卡片无效） |
+| `source` | `camera \| album \| both` | `'both'` | 图片来源：camera 仅拍照 / album 仅相册 / both 两者都可选 |
+| `data` | `Record<string, string>` | `{}` | 上传附带的额外表单数据（对应 uni.uploadFile 的 formData） |
+| `headers` | `Record<string, string>` | `{}` | 上传请求头 |
+| `name` | `string` | `'file'` | 文件对应表单字段名 |
+| `httpRequest` | `(side, file, options) => void` | `null` | 覆盖默认上传行为；可拿到 side 区分正反面，options 提供 onSuccess(response) / onError(message) / onProgress(percent) |
+| `onPreview` | `(side, file, value) => boolean \| void` | `null` | 点击已有图片时的钩子：返回 false 阻止内置预览 |
+| `onRemove / onSuccess / onError / onChange / onProgress / onOversize` | `Function` | `null` | 与同名事件等价的钩子写法（返回值均无需处理） |
+| `uploadingText` | `string` | `'上传中'` | 上传中提示文案（自动带百分比） |
+| `failText` | `string` | `'上传失败，点击重试'` | 失败提示文案 |
+| `readyText` | `string` | `'待上传'` | 待上传提示文案 |
+| `frontText` | `string` | `'人像面'` | 人像面（正面）名称 |
+| `backText` | `string` | `'国徽面'` | 国徽面（反面）名称 |
+| `tips` | `string` | `''` | 底部提示文案，留空不显示 |
+| `cardHeight` | `number` | `104` | 卡片高度（px），宽度按身份证比例 1.58:1 自动计算 |
+| `customClass / customStyle` | `string` | `''` | 追加到根节点 |
+
+| Events | 回调参数 | 说明 |
+| --- | --- | --- |
+| `update:modelValue` | `(value: XqIdcardModelValue) => void` | 正反面文件对变化（v-model 回写，含中间态；未上传的面不含该键） |
+| `change` | `(payload: { side, file, value }) => void` | 某一面的状态改变：添加 / 上传开始 / 成功 / 失败后触发 |
+| `success` | `(payload: { side, file, value }) => void` | 某一面上传成功 |
+| `error` | `(payload: { side, file, value }) => void` | 某一面上传失败 |
+| `remove` | `(payload: { side, file, value }) => void` | 某一面的图片被移除（已中止对应上传任务） |
+| `oversize` | `(payload: { side, file }) => void` | 选图超出 maxSize，未入列 |
+| `progress` | `(payload: { side, file, percent }) => void` | 某一面的上传进度变化（0-100） |
+| `preview` | `(side, file) => void` | 点击已上传成功的图片（内置预览前触发） |
+
+| Expose | 签名 | 说明 |
+| --- | --- | --- |
+| `choose` | `(side: XqIdcardSide) => void` | 手动唤起某一面的选图（等价于点击空卡片） |
+| `submit` | `() => void` | 手动上传两面所有待上传（ready）状态的图片 |
+| `abort` | `(side?: XqIdcardSide) => void` | 取消上传：不传参数取消两面全部进行中任务并标失败；传 side 只取消对应面 |
+| `clear` | `() => void` | 清空两面（并中止进行中的上传） |
 
 ### xq-calendar 日历
 
@@ -2967,6 +3173,45 @@ Expose：`focus()`、`blur()`、`isFocused`。
 | --- | --- | --- |
 | `refresh` | `() => void` | 重新生成（value 不变时一般无需调用） |
 
+### xq-poster poster
+
+分享海报：xq-popup 底部弹层承载，Canvas 合成标题 / 描述 / 封面图 / 价格（含划线价）/ 标签（最多 3 个）与二维码（复用 xq-qrcode 编码器），预览即最终导出效果；Web 保存为下载文件，App / 小程序写入相册（内置相册授权三态处理）。支持五种主题风格、自定义背景色，以及免弹层的 generate() 静默合成。
+
+| Props | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `visible` | `boolean` | `false` | 是否显示分享弹层（v-model:visible 双向绑定） |
+| `title` | `string` | `''` | 主标题，最多 2 行，超出省略 |
+| `desc` | `string` | `''` | 描述文案，最多 3 行，超出省略 |
+| `imageUrl` | `string` | `''` | 封面图地址（本地路径或网络 URL）；空串不渲染封面区块 |
+| `price` | `string` | `''` | 现价文案（货币符号自行拼入，如 ¥129）；空串不展示价格行 |
+| `originalPrice` | `string` | `''` | 原价（划线价），空串不展示 |
+| `tags` | `string[]` | `[]` | 标签列表，最多展示 3 个 |
+| `qrcodeValue` | `string` | `''` | 二维码内容（链接 / 文本）；空串不渲染二维码区 |
+| `qrcodeLevel` | `'L' \| 'M' \| 'Q' \| 'H'` | `'M'` | 二维码纠错级别 |
+| `qrcodeText` | `string` | `''` | 二维码旁提示文案（如「扫码了解详情」） |
+| `type` | `string` | `'default'` | 风格：default / primary / success / warning / error，决定价格与强调色 |
+| `bgColor` | `string` | `''` | 海报背景色，主题色名或色值；空串用默认纸白 |
+| `brand` | `string` | `''` | 左上角品牌名 |
+| `popupTitle` | `string` | `''` | 弹层标题，空串回退内置文案（跟随语言包） |
+| `cancelText / saveText` | `string` | `''` | 底部按钮文案，空串回退内置文案 |
+| `zIndex` | `number \| string` | `10075` | 弹层层级 |
+| `customClass / customStyle` | `string` | `''` | 追加到根节点 |
+
+| Events | 回调参数 | 说明 |
+| --- | --- | --- |
+| `update:visible` | `(value: boolean) => void` | 显示状态变化（v-model:visible） |
+| `close` | `() => void` | 弹层关闭 |
+| `generated` | `(url: string) => void` | 海报合成完成，回传 base64 dataURL（与 ref.generate() 结果一致） |
+| `error` | `(message: string) => void` | 合成失败（封面图加载失败等） |
+| `save` | `(ok: boolean, reason: XqPosterSaveReason) => void` | 保存结束；reason：saved / empty / denied（拒绝相册授权且未开启）/ cancel / unsupported / error |
+
+| Expose | 签名 | 说明 |
+| --- | --- | --- |
+| `open` | `() => void` | 打开分享弹层并自动合成海报 |
+| `close` | `() => void` | 关闭弹层 |
+| `generate` | `() => Promise<string>` | 重新合成海报，返回 base64 dataURL；失败返回空串 |
+| `save` | `() => Promise<boolean>` | 保存海报：Web 下载文件，App / 小程序写入相册（内置授权三态处理） |
+
 ### xq-file-preview 文件预览
 
 多格式文件预览：图片 / PDF / Office / Markdown / 文本 / CSV / 未知格式降级。来源无关——同一套 API 支持 http(s) URL、本地临时路径、ArrayBuffer 二进制、base64（Data URL 或裸串）四种来源，组件内部归一化（App / 小程序 / 鸿蒙落盘为临时文件，Web 用 Blob URL）。不依赖公网地址、不依赖任何在线转换服务与第三方解析库。Markdown 为库内纯 TS 解析器（标题 / 粗斜体 / 列表 / 任务列表 / 引用 / 代码块 / 表格 / 链接 / 图片），五端渲染一致。
@@ -3391,7 +3636,7 @@ Markdown 行内节点渲染器（xq-md-inline）：渲染 parseMarkdown / parseI
 
 ### xq-table-plus 高级表格
 
-表格（数据驱动，二次封装 xq-table 组合组件）：columns 定义列，data 传行数据。支持序号列、多选（全选/半选）、本地排序、表头筛选、固定表头（内部滚动 / 吸顶）、横向滚动、作用域插槽、单元格 tooltip、列级事件。列字段：prop / key / title / label（title 缺省时兜底）/ type（index | selection）/ width / minWidth / align / thAlign / tdAlign / sortable / sortMethod / sortAscIcon / sortDescIcon / filters / filterData（filters 别名）/ filterMultiple / filterMethod / filteredValue / formatter / lines / tooltip（true=悬浮气泡取单元格文本，字符串=自定义文案）/ thSlot（该列表头走 #header 插槽，false 逐列关闭）/ slot / visible / index / disabled（该列复选框禁用）/ events（列级 header-click / cell-click 处理器表）。
+表格（数据驱动，二次封装 xq-table 组合组件）：columns 定义列，data 传行数据。支持序号列、多选（全选/半选）、本地排序、表头筛选、固定表头（内部滚动 / 吸顶）、横向滚动、作用域插槽、单元格 tooltip、列级事件；工具栏（title / #title / #toolbar 插槽）、悬浮在表头右上角的列设置图标（不随表格横向滚动移动，勾选控制列显示隐藏）、集成分页（pagination 透传 xq-pagination，可选客户端分页）。列字段：prop / key / title / label（title 缺省时兜底）/ type（index | selection）/ width / minWidth / align / thAlign / tdAlign / sortable / sortMethod / sortAscIcon / sortDescIcon / filters / filterData（filters 别名）/ filterMultiple / filterMethod / filteredValue / formatter / lines / tooltip（true=悬浮气泡取单元格文本，字符串=自定义文案）/ thSlot（该列表头走 #header 插槽，false 逐列关闭）/ slot / visible / index / disabled（该列复选框禁用）/ events（列级 header-click / cell-click 处理器表）。
 
 | Props | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
@@ -3407,6 +3652,13 @@ Markdown 行内节点渲染器（xq-md-inline）：渲染 parseMarkdown / parseI
 | `emptyText` | `string` | `''` | 空数据文案，空串时取内置多语言 |
 | `showHeader` | `boolean` | `true` | 是否显示表头 |
 | `dynamicSlot` | `boolean` | `false` | 动态插槽模式：开启后列的 slot 可写字符串作为插槽名（如 slot: "action"），父组件用同名插槽 #action 接收；默认关闭时内容统一走 #cell。Web / 微信小程序端生效（微信端需页面显式引入组件，不能走 easycom），其余端原生不支持动态插槽名，自动回落到 #cell |
+| `title` | `string` | `''` | 表格标题，渲染在表格上方工具栏左侧；需要自定义内容时用 #title 插槽 |
+| `showColumnSetting` | `boolean` | `true` | 是否显示列设置图标：悬浮在表头右上角（绝对定位锚定表格容器，表格横向滚动时位置不变），点击弹出列显隐面板，确定后生效，至少保留一列；关闭后不渲染图标，列显隐属性 / 事件 / 方法仍可用 |
+| `columnSettingIcon` | `string` | `'setting'` | 列设置图标（xq-icon 内置名或图片地址） |
+| `columnSettingDisabled` | `boolean` | `false` | 列设置禁用：图标置灰且点击无响应 |
+| `visibleColumnKeys` | `string[]` | `[]` | 列显隐受控值（v-model:visibleColumnKeys）：可见列的 key 列表（key 取 prop，缺省时取 key 字段）；不传时组件内部维护，每列自身的 visible 字段作为初始值。序号列 / 多选列等无字段名的特殊列不参与，始终显示 |
+| `pagination` | `boolean \| XqTablePaginationConfig` | `false` | 集成分页：表格下方渲染 xq-pagination。false 不渲染；true 启用（total 取 data 长度、每页 10 条）；对象透传 xq-pagination 的属性（total / pageSize / currentPage / layout / pageSizes / background 等），total / pageCount 都未传时 total 缺省取 data 长度 |
+| `dataPageable` | `boolean` | `false` | 客户端分页开关（配合 pagination）：开启后组件按当前页码 / 每页条数自动切分 data 再渲染，序号列自动换算为全局序号；关闭时 data 原样渲染（服务端分页场景） |
 | `defaultSort` | `string` | `''` | 默认排序字段 |
 | `defaultSortOrder` | `'asc' \| 'desc' \| ''` | `''` | 默认排序方向 |
 | `selectable` | `(row, index) => boolean` | `null` | 行可选判断，返回 false 的行复选框禁用 |
@@ -3433,6 +3685,13 @@ Markdown 行内节点渲染器（xq-md-inline）：渲染 parseMarkdown / parseI
 | `select-all` | `(rows: XqTableRow[]) => void` | 用户手动全选时触发 |
 | `sort-change` | `(prop: string, order: XqTableSortOrder) => void` | 排序状态变化：order 为空串表示取消排序；sortable 为 custom 时由业务侧排序 |
 | `filter-change` | `(filters: Record<string, (string \| number)[]>) => void` | 筛选确认 / 重置时触发，filters 为 prop → 选中值列表；filters 为 custom 时由业务侧过滤 |
+| `column-visible-change` | `(visibleColumns: XqTableColumn[], hiddenKeys: string[]) => void` | 列显隐变化时触发（列设置面板确定 / 重置、showColumn / hideColumn / resetColumns）：visibleColumns 为当前可见列定义，hiddenKeys 为被隐藏列的 key 列表 |
+| `update:visibleColumnKeys` | `(keys: string[]) => void` | v-model:visibleColumnKeys 受控回写 |
+| `update:currentPage` | `(page: number) => void` | v-model:current-page 回写（透传 xq-pagination） |
+| `update:pageSize` | `(size: number) => void` | v-model:page-size 回写（透传 xq-pagination） |
+| `size-change` | `(size: number) => void` | 每页条数变化（透传 xq-pagination） |
+| `current-change` | `(page: number) => void` | 当前页变化（透传 xq-pagination） |
+| `pagination-change` | `(currentPage: number, pageSize: number) => void` | 页码或每页条数变化（透传 xq-pagination 的 change）；配合 dataPageable 客户端分页时在此回调里同步业务状态 |
 | `row-click` | `(row: XqTableRow, index: number) => void` | 点击行时触发 |
 | `cell-click` | `(row: XqTableRow, prop: string, index: number) => void` | 点击单元格时触发（同时触发 row-click） |
 | `header-click` | `(column: XqTableColumn, event: Event) => void` | 点击列表头时触发（含排序列）；列配置 events["header-click"] 处理器先于本事件执行 |
@@ -3443,7 +3702,9 @@ Markdown 行内节点渲染器（xq-md-inline）：渲染 parseMarkdown / parseI
 | --- | --- | --- |
 | `cell` | `{ row: XqTableRow; column: XqTableColumn; rowIndex: number }` | 自定义单元格：列设置 slot=true 后生效，按 column.prop 分支渲染（App 端与蒸汽模式不支持动态具名插槽，统一走该插槽）；tree 模式下作用域额外携带 level（行层级，根为 0）；dynamic-slot 开启时作为动态插槽的回落出口 |
 | `[name]` | `{ row: XqTableRow; column: XqTableColumn; rowIndex: number; level: number }` | 动态插槽（需 dynamic-slot）：插槽名与列的 slot 字符串一致，如 slot: "action" 对应 #action；Web / 微信小程序端生效，tree 模式下额外携带 level |
-| `header` | `{ column: XqTableColumn; columnIndex: number }` | 自定义表头 |
+| `header` | `{ column: XqTableColumn; columnIndex: number }` | 自定义表头（列级：渲染在表头单元格内） |
+| `title` | `—` | 自定义工具栏左侧标题区（优先于 title 属性） |
+| `toolbar` | `—` | 工具栏自定义内容区（位于标题与列设置图标之间），常用于放刷新 / 导出等操作按钮 |
 | `empty` | `—` | 自定义空数据内容 |
 
 | Expose | 签名 | 说明 |
@@ -3460,6 +3721,11 @@ Markdown 行内节点渲染器（xq-md-inline）：渲染 parseMarkdown / parseI
 | `toggleRowExpansion` | `(row: XqTableRow, expanded?: boolean) => void` | 树形模式：切换某行展开状态，expanded 为空时取反 |
 | `expandAll` | `() => void` | 树形模式：全部展开（懒加载未加载节点跳过） |
 | `collapseAll` | `() => void` | 树形模式：全部收起 |
+| `showColumn` | `(key: string) => void` | 显示某列（key 为 prop，缺省时取 key 字段）；触发 column-visible-change |
+| `hideColumn` | `(key: string) => void` | 隐藏某列；隐藏后会一列不剩时忽略。触发 column-visible-change |
+| `resetColumns` | `() => void` | 恢复全部列显示（清空内部覆盖表，回到各列 visible 字段的初始值）；触发 column-visible-change |
+| `getVisibleColumns` | `() => XqTableColumn[]` | 当前可见的列定义 |
+| `getVisibleColumnKeys` | `() => string[]` | 当前可见列的 key 列表 |
 
 ### xq-tree-table 树形表格
 
@@ -3772,6 +4038,129 @@ Markdown 行内节点渲染器（xq-md-inline）：渲染 parseMarkdown / parseI
 | Expose | 签名 | 说明 |
 | --- | --- | --- |
 | `configProvider` | `状态对象` | 响应式主题 / 语言状态（setTheme / setDarkMode / setLocale），切换自动生效 |
+
+### xq-swipe-action swipe-action
+
+滑动操作：手指左滑（H5 桌面端支持按住鼠标拖动）内容层露出右侧操作区，松手按阈值吸附展开 / 收起。支持 options 配置文本按钮（type 五档色 + style 自定义）与 button 插槽完全自定义操作区（可放按钮、图片等任意内容）；v-model:show 受控 + open / close 实例方法；xq-swipe-action-group 容器内多实例互斥展开（展开新项自动收起其它项）并提供 closeAll；横向意图判定避免干扰页面纵向滚动。
+
+| Props | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `options` | `XqSwipeActionButton[]` | `[]` | 操作按钮列表：text / type（primary / success / warning / danger / info）/ style（样式对象，如 backgroundColor，优先级高于 type）；使用 button 插槽时忽略 |
+| `show` | `boolean \| null` | `null` | 当前是否展开（v-model:show）；不传（null）时组件内部自持状态 |
+| `index` | `string \| number` | `''` | 事件回调标识：click / open / close 事件原样回传 |
+| `name` | `string \| number` | `''` | 名称标识：组互斥与 closeAll 定位用；优先级 name > index > 挂载顺序编号 |
+| `disabled` | `boolean` | `false` | 禁用滑动，内容保持原位 |
+| `autoClose` | `boolean` | `true` | 点击操作按钮后自动收起；false 时保持展开由调用方控制 |
+| `threshold` | `number` | `0.3` | 展开所需最小滑动比例：操作区宽 × 该比例即吸附展开，钳制到 0.5 以内 |
+| `duration` | `number` | `300` | 松手后吸附动画时长（ms）；拖拽跟手阶段无动画 |
+| `buttonWidth` | `number` | `68` | 单个操作按钮宽度（px），总操作区宽 = 按钮数 × buttonWidth；button 插槽模式宽度由插槽内容决定，此属性不生效 |
+| `backgroundColor` | `string` | `''` | 内容层背景色，主题色名或色值；空串透明（由父级 / 单元格决定） |
+| `customClass / customStyle` | `string` | `''` | 追加到根节点（xq-swipe-action 与 xq-swipe-action-group 均支持） |
+
+| Events | 回调参数 | 说明 |
+| --- | --- | --- |
+| `update:show` | `(value: boolean) => void` | 展开状态变化（v-model:show） |
+| `open` | `(index: string \| number, name: string \| number) => void` | 操作区展开 |
+| `close` | `(index: string \| number, name: string \| number) => void` | 操作区收起 |
+| `click` | `(index: string \| number, buttonIndex: number) => void` | 点击操作按钮（options 按钮）；button 插槽内容由业务自行处理点击 |
+
+| Slots | 参数 | 说明 |
+| --- | --- | --- |
+| `default` | `—` | 单元格内容，随手指水平位移 |
+| `button` | `—` | 完全自定义操作区（可放按钮、图片等任意内容）；使用后 options 不渲染、click 事件不触发 |
+
+| Expose | 签名 | 说明 |
+| --- | --- | --- |
+| `open` | `() => void` | 展开操作区 |
+| `close` | `() => void` | 收起操作区 |
+
+### xq-swipe-action-group swipe-action-group
+
+滑动操作组容器：包裹多个 xq-swipe-action 实现互斥展开——展开任一项自动收起组内其它项；ref 调用 closeAll() 一键收起全部。
+
+| Props | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `customClass / customStyle` | `string` | `''` | 追加到根节点 |
+
+| Slots | 参数 | 说明 |
+| --- | --- | --- |
+| `default` | `—` | 放置 xq-swipe-action 实例 |
+
+| Expose | 签名 | 说明 |
+| --- | --- | --- |
+| `closeAll` | `() => void` | 收起组内全部滑动操作 |
+
+### xq-loadmore 加载更多
+
+加载更多：列表底部状态条，三态切换——loadmore 加载更多（可点击）/ loading 加载中 / nomore 没有更多了，文案走内置 i18n（zh-CN / en-US）。v-model:status 受控（不传则内部自持），点击「加载更多」区域派发 loadmore 事件，autoLoading 自动切到 loading 由业务在请求结束后回写状态；default 插槽完全自定义内容区。
+
+| Props | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `status` | `XqLoadmoreStatus \| null` | `null` | 当前状态（v-model:status）：loadmore / loading / nomore；不传（null）时组件内部自持 |
+| `defaultStatus` | `XqLoadmoreStatus` | `'loadmore'` | 初始状态：未绑定 v-model:status 时的起始状态 |
+| `loadmoreText / loadingText / nomoreText` | `string` | `''` | 各状态文案，非空时优先于内置 i18n |
+| `autoLoading` | `boolean` | `true` | 点击「加载更多」后自动切到 loading；false 时不改状态只派发事件 |
+| `fontSize` | `string \| number` | `14` | 文字字号，数字按 px |
+| `textColor` | `string` | `''` | 文字颜色，主题色名或色值 |
+| `iconColor` | `string` | `''` | 加载指示器颜色，主题色名或色值；留空跟随主题主色 |
+| `iconSize` | `string \| number` | `16` | 加载指示器尺寸，数字按 px |
+| `height` | `string \| number` | `50` | 上下内边距，数字按 px |
+| `customClass / customStyle` | `string` | `''` | 追加到根节点 |
+
+| Events | 回调参数 | 说明 |
+| --- | --- | --- |
+| `update:status` | `(status: XqLoadmoreStatus) => void` | 状态变化（v-model:status） |
+| `loadmore` | `() => void` | 点击「加载更多」区域（仅 loadmore 状态触发） |
+
+| Slots | 参数 | 说明 |
+| --- | --- | --- |
+| `default` | `—` | 自定义内容区，替代状态文案 |
+
+| Expose | 签名 | 说明 |
+| --- | --- | --- |
+| `load` | `() => void` | 触发加载（等价点击「加载更多」，仅 loadmore 状态生效） |
+| `setStatus` | `(status: XqLoadmoreStatus) => void` | 设置状态并上报 v-model:status |
+
+### xq-virtual-list 虚拟长列表
+
+虚拟长列表：数据窗口化只把可视区附近的条目交给渲染层，万级数据也只渲染可视区，三端都是 O(可视区)。App 端原生 list-view（回收复用）+ sticky-section / sticky-header 原生吸顶；Web 与小程序端为 scroll-view + 自研窗口化占位降级实现，分组吸顶用 position: sticky（后一组顶替前一组）。固定行高精确定位、无跳动；groupKey 按字段分组，每组一个吸顶头；item / header 插槽自定义行与吸顶头；scrollToIndex 滚动定位；scroll / scrolltolower / scrolltoupper / item-click 事件。
+
+| Props | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `items` | `any[]` | `[]` | 数据源 |
+| `itemKey` | `string` | `''` | 条目唯一 key 字段名；留空或字段缺失时按内容下标 |
+| `itemHeight` | `string \| number` | `48` | 单行高度，数字按 px；需与 item 插槽实际高度一致（固定行高时窗口精确、滚动不跳动） |
+| `height` | `string \| number` | `''` | 列表可视高度，数字按 px；留空时撑满父容器（flex:1） |
+| `buffer` | `string \| number` | `2` | 可视区外上下各多渲染的屏数 |
+| `groupKey` | `string` | `''` | 分组吸顶：按该字段把相邻相同值归为一组，每组渲染一个吸顶头（header 插槽） |
+| `headerHeight` | `string \| number` | `32` | 分组吸顶头高度，数字按 px；需与 header 插槽实际高度一致 |
+| `emptyText` | `string` | `'暂无数据'` | 空数据时显示的文案 |
+| `lowerThreshold` | `string \| number` | `50` | 触底距离，数字按 px |
+| `upperThreshold` | `string \| number` | `50` | 触顶距离，数字按 px |
+| `showScrollbar` | `boolean` | `false` | 是否显示滚动条 |
+| `bounces` | `boolean` | `true` | 是否开启回弹 |
+| `customClass / customStyle` | `string` | `''` | 追加到根节点 |
+
+| Events | 回调参数 | 说明 |
+| --- | --- | --- |
+| `scroll` | `(payload: XqVirtualListScroll) => void` | 滚动时触发，payload 含 scrollTop / scrollLeft / scrollHeight / scrollWidth |
+| `scrolltolower` | `() => void` | 滚动到底部触发（距离由 lowerThreshold 决定） |
+| `scrolltoupper` | `() => void` | 滚动到顶部触发（距离由 upperThreshold 决定） |
+| `item-click` | `(payload: XqVirtualListItemClick) => void` | 点击条目内容区，payload 含 item 与全量下标 index |
+
+| Slots | 参数 | 说明 |
+| --- | --- | --- |
+| `item` | `{ item, index }` | 列表行内容（必写；index 为条目在完整数据源中的下标） |
+| `header` | `{ group, index, count }` | 分组吸顶头内容；不写时默认显示分组值 |
+| `empty` | `—` | 空数据时的自定义空态 |
+| `top` | `—` | 列表顶部固定内容（不参与虚拟化） |
+| `bottom` | `—` | 列表底部固定内容（不参与虚拟化），常放 xq-loadmore |
+
+| Expose | 签名 | 说明 |
+| --- | --- | --- |
+| `scrollToIndex` | `(index: number) => void` | 滚动到指定下标的条目（对齐该条顶部，越界自动钳制） |
+| `scrollToTop` | `() => void` | 滚动到顶部 |
+| `refresh` | `() => void` | 重新测量可视高度并对齐滚动位置；行高 / 容器尺寸变化后调用，替换 items 无需调用 |
 
 
 ## 主题变量

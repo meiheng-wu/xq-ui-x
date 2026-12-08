@@ -1,6 +1,6 @@
 # Xq UI X 组件使用文档
 
-> 适用版本 `0.1.1`。**118 个组件目录全部完成**，每个组件的完整 API 表（属性/事件/插槽/expose）由示例工程 `Xq UI X/common/docs.ts` 维护并在组件文档页内联渲染（`<demo-api name="xxx" />`），演示代码见 `Xq UI X/components/demo-<组件名>/`，可直接运行。
+> 适用版本 `0.1.1`。**125 个组件目录全部完成**，每个组件的完整 API 表（属性/事件/插槽/expose）由示例工程 `Xq UI X/common/docs.ts` 维护并在组件文档页内联渲染（`<demo-api name="xxx" />`），演示代码见 `Xq UI X/components/demo-<组件名>/`，可直接运行。
 > 规划与架构见 [docs/PLAN.md](PLAN.md)，改动记录见 [docs/CHANGELOG-2026-11-28.md](CHANGELOG-2026-11-28.md)。
 
 ## 目录
@@ -30,9 +30,9 @@
 | 基础 | badge / button / button-group / icon / tag / divider / text / link / image / lazy-load / avatar / avatar-group / avatar-cropper |
 | 布局 | row / col / cell / cell-group / card / grid / gap / section / sticky / status-bar / safe-bottom |
 | 导航 | navbar / tabbar / tabs / subsection / index-list / index-item / dropdown / dropdown-menu / dropdown-item / tooltip / pagination / back-top / fab / root-portal |
-| 表单 | input / input-otp / textarea / search / number-box / switch / checkbox / checkbox-group / radio / radio-group / slider / picker / time-picker / time-select / select / tree-select / calendar / date-picker / date-picker-pane / keyboard / upload / verification-code / color-picker / color-picker-panel / form / form-item / transfer / rate |
-| 反馈 | toast / modal / popconfirm / action-sheet / popup / tour / tour-overlay / tour-step / mask / loading / loading-popup / skeleton / progress / circle-progress / notice-bar / steps / step / time-line / time-line-item / empty / no-network / alert-tips / top-tips / transition / read-more / count-down / count-to / statistic |
-| 数据展示 | table / table-column / table-plus / tree-table / tr / th / td / tree / waterfall / collapse / collapse-item / descriptions / descriptions-item / qrcode / watermark / md-inline / file-preview / file-viewer |
+| 表单 | input / input-otp / auto-complete / textarea / search / number-box / switch / checkbox / checkbox-group / radio / radio-group / slider / picker / time-picker / time-select / select / tree-select / calendar / date-picker / date-picker-pane / keyboard / upload / idcard-upload / verification-code / color-picker / color-picker-panel / form / form-item / transfer / rate |
+| 反馈 | toast / modal / popconfirm / action-sheet / swipe-action / swipe-action-group / popup / tour / tour-overlay / tour-step / mask / loading / loading-popup / loadmore / skeleton / progress / circle-progress / notice-bar / steps / step / time-line / time-line-item / empty / no-network / alert-tips / top-tips / transition / read-more / count-down / count-to / statistic |
+| 数据展示 | table / table-column / table-plus / tree-table / tr / th / td / tree / waterfall / virtual-list / collapse / collapse-item / descriptions / descriptions-item / qrcode / poster / watermark / md-inline / file-preview / file-viewer |
 | 特殊 | swiper / full-screen / config-provider / signature |
 
 数据展示类组件（table / table-plus / tree / tr / th / td / waterfall / lazy-load / read-more / image 等）与容器子件（collapse-item / time-line-item / index-item / dropdown-item / cell-group / tour-step / \*-group）的 API 已并入各自演示页的 `<demo-api>` 表格。其中 `table` 为 xq-table 的组合式 / 声明式双模式表格（组合式：xq-tr / xq-th / xq-td 自由拼装；声明式：xq-table-column 声明列，支持多选 / 排序 / 筛选 / formatter），`table-plus` 为基于其二次封装的数据驱动表格（columns 配置式）；两者演示页与 API 文档相互独立（Table 页含 table / tableColumn / tr / th / td 条目，TablePlus 页为 tablePlus 条目）。`tree-table` 树形表格：data 内 children 表达层级，基于基础组合组件二次封装，支持展开 / 收起（含 defaultExpandAll、defaultExpandedRowKeys 与 toggleRowExpansion / expandAll / collapseAll 编程控制）、懒加载（lazy + load，`resolve([])` 自动变叶子）、级联多选（cascade，自绘三态复选框）、层内排序；`table-plus` 设置 `tree` 属性即开启同款树形模式（内部复用 xq-tree-table，树形属性 / 事件 / 实例方法同名同义），多出的能力仅在独立组件上提供。`tree` 树形控件：复选框级联 / 半选、checkStrictly、手风琴、默认展开与勾选、过滤、懒加载、自定义节点插槽，并提供 append / remove / insertBefore / insertAfter 等实例方法（拖拽归入暂不支持项）。
@@ -103,7 +103,7 @@ export function createApp() {
 
 ## 平台支持矩阵
 
-全部 118 个组件按同一套约束编写，一次开发即可编译到下表全部平台。**每个组件页顶部的平台标签与下表一致。**
+全部 125 个组件按同一套约束编写，一次开发即可编译到下表全部平台。**每个组件页顶部的平台标签与下表一致。**
 
 | 平台 | 渲染模式 | 编译 | 实测 | 暗黑模式跟随系统 | 备注 |
 |---|---|---|---|---|---|
@@ -444,9 +444,40 @@ API：七种类型（`danger` 为 `error` 别名）、四种尺寸、三种形�
 
 ### xq-icon 图标
 
-两种渲染形态，由 `name` 自动判断：**字体图标**（`name` 传内置图标名，渲染为 `<text>`）与**图片图标**（`name` 含 `/` 或以 `data:` 开头，渲染为 `<image>`）。
+两种渲染形态，由 `name` 自动判断：**字体图标**（`name` 传内置图标名，渲染为 `<text>`）、**SVG 图标**（`registerSvgIcons` 注册的名称，渲染为 Data URL `<image>`）与**图片图标**（`name` 含 `/` 或以 `data:` 开头，渲染为 `<image>`）。
 
-内置 116 个图标，字体随组件库打包（Material Symbols Rounded 子集，Apache-2.0），无需自行引入；也可用 `unicode` 或默认插槽直传自定义字体的字符。图标名清单见 `uni_modules/xq-ui/libs/icon/codes.ts`（`iconNames`），演示页「图标列表」点击可复制名称。
+内置 250 个图标，字体随组件库打包（Material Symbols Rounded 子集，Apache-2.0），无需自行引入；也可用 `unicode` 或默认插槽直传自定义字体的字符。图标名清单见 `uni_modules/xq-ui/libs/icon/codes.ts`（`iconNames`），演示页「图标列表」点击可复制名称。
+
+支持外部扩展（运行时接入，注册后 `name` 直接使用）：
+
+- `registerIcons`：逐个登记第三方 iconfont 码点，无需逐处传 `customPrefix`；
+- `registerSvgIcons`：iconfont.cn「SVG 下载」产物接入，`color` / `type` / 暗黑模式可重写填充色；
+- `registerIconFont`：iconfont.cn「Font class 下载」字体包整体接入，自动注入 `@font-face`。
+
+```ts
+import { registerIcons } from '@/uni_modules/xq-ui'
+
+// 第三方 iconfont：fontFamily 传你的字体族名（需自行加载 @font-face）
+registerIcons([
+	{ name: 'level-high', unicode: '\ue943', fontFamily: 'my-iconfont' },
+	{ name: 'level-low', unicode: '\ue944', fontFamily: 'my-iconfont' },
+])
+// 批量同族字体可把 fontFamily 提到 options；不传时回退内置图标字体
+registerIcons([{ name: 'check-all', unicode: '\ue877' }])
+
+// SVG 图标：完整 <svg> 源码或 <path/> 片段，非 Web 平台自动转 Data URL 交给 image 渲染
+registerSvgIcons([
+	{ name: 'svg-heart', svg: '<svg viewBox="0 0 1024 1024"><path d="..." /></svg>' },
+], { customizableColors: ['currentColor', '#000'] }) // 可选：哪些填充色跟随文字颜色
+
+// iconfont 字体包：src 字体地址 + codes 码点表（来自下载产物 iconfont.css）
+const family = registerIconFont({
+	src: '/static/iconfont.ttf',
+	codes: { 'if-rocket': 'e651', 'if-sun': 'e712' },
+})
+```
+
+颜色规则：SVG 填充为 `currentColor` / `#000` / `#000000` / `black`（或全文未声明填充）时跟随 `color` / `type` / 暗黑主题，其它固定色保留。平台说明：App 端无 DOM，`registerIconFont` 的 `@font-face` 需用 `getIconFontFaceCss()` 取样式写入 `App.uvue`（Web 与小程序自动注入）。解析优先级：SVG > 字体包 / 逐个登记码点 > 内置码点；后注册者覆盖同名图标；`getAllIconNames()` 返回含外部注册的动态清单，`resetIcons()` 清空逐个登记，`resetIconRegistry()` 清空全部外部注册（内置码点表不受影响）。
 
 ```vue
 <template>
@@ -470,7 +501,7 @@ API：七种类型（`danger` 为 `error` 别名）、四种尺寸、三种形�
 
 | Props | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| `name` | `string` | `''` | 图标名（内置码点表）或图片地址；含 `/` 或以 `data:` 开头时渲染为图片 |
+| `name` | `string` | `''` | 图标名（内置码点表或外部注册名）或图片地址；含 `/` 或以 `data:` 开头时渲染为图片 |
 | `unicode` | `string` | `''` | 字体图标 unicode 字符，优先于 `name` 的码点表查找 |
 | `customPrefix` | `string` | `''` | 自定义字体图标库的字体族名，覆盖内置图标字体 |
 | `fontFamily` | `string` | `''` | 字体族名（`customPrefix` 的别名，兼容旧用法） |
@@ -491,6 +522,15 @@ API：七种类型（`danger` 为 `error` 别名）、四种尺寸、三种形�
 | Slots | 说明 |
 |---|---|
 | `default` | 直传自定义字体图标的 unicode 字符，优先于 `name` |
+
+| 工具方法（从 `@/uni_modules/xq-ui` 导入） | 签名 | 说明 |
+|---|---|---|
+| `registerIcons` | `(icons: XqIconItem[], options?: { fontFamily }) => void` | 逐个登记外部字体码点 `{ name, unicode, fontFamily? }` |
+| `registerSvgIcons` | `(icons: XqSvgIcon[], options?: { customizableColors }) => void` | 批量注册 SVG 图标 `{ name, svg }`，`customizableColors` 指定跟随文字色的填充 |
+| `registerIconFont` | `(options: XqIconFontOptions) => string` | 接入字体包 `{ src, codes, fontFamily?, format? }`，返回字体族名 |
+| `resolveIcon` | `(name) => XqIconRecord \| null` | 按名解析渲染信息（`kind: builtin/font/svg`） |
+| `getIconFonts` | `() => XqIconFontFace[]` | 已接入的全部字体包 |
+| `getIconFontFaceCss` | `() => string` | 全部字体包的 `@font-face` 样式文本（App 端写入 `App.uvue`） |
 
 ### xq-badge 徽标
 
@@ -769,6 +809,193 @@ xq-cell-group：
 ---
 
 ## 反馈组件
+
+### xq-swipe-action 滑动操作 / xq-swipe-action-group 滑动操作组
+
+左滑单元格露出右侧操作区（H5 桌面端支持按住鼠标拖动），松手按阈值吸附展开 / 收起。`options` 配置文本按钮（`type` 五档主题色，`style` 自定义样式对象优先）；`#button` 插槽完全自定义操作区（可放按钮、图片等任意内容，此时宽度由插槽内容决定）。`v-model:show` 受控，`ref.open() / close()` 编程控制；`xq-swipe-action-group` 容器内多实例互斥展开（展开新项自动收起其它项），`ref.closeAll()` 一键全收。横向意图判定（横 > 纵才接管）不干扰页面纵向滚动。
+
+```vue
+<template>
+	<!-- 基础：options 按钮 + click 事件 -->
+	<xq-swipe-action :options="[{ text: '删除', type: 'danger' }]" :index="item.id" @click="onAction">
+		<view class="cell"><text>{{ item.title }}</text></view>
+	</xq-swipe-action>
+
+	<!-- 自定义操作区插槽：按钮 / 图片等任意内容 -->
+	<xq-swipe-action :index="2">
+		<view class="cell"><text>左滑我</text></view>
+		<template #button>
+			<view class="btn btn--star" @click="onStar"><xq-icon name="star" color="#fff" /></view>
+			<view class="btn btn--del" @click="onDel"><xq-icon name="delete" color="#fff" /></view>
+		</template>
+	</xq-swipe-action>
+
+	<!-- 受控 + 编程控制 -->
+	<xq-swipe-action ref="swipeRef" v-model:show="show" :options="opts" :auto-close="false" />
+
+	<!-- 组互斥：同时只保留一个展开 -->
+	<xq-swipe-action-group ref="groupRef">
+		<xq-swipe-action v-for="m in msgs" :key="m.id" :options="opts" :name="m.id">...</xq-swipe-action>
+	</xq-swipe-action-group>
+</template>
+```
+
+完整属性 / 事件 / 插槽 / expose 见组件文档页 `<demo-api name="swipe-action" />` 与 `common/docs.ts`。
+
+### xq-loadmore 加载更多
+
+列表底部状态条，三态切换：`loadmore` 加载更多（可点击）/ `loading` 加载中 / `nomore` 没有更多了。文案走内置 i18n（zh-CN / en-US），对应 `props` 非空时优先。`v-model:status` 受控（不传则内部自持）；点击「加载更多」区域派发 `loadmore` 事件，`autoLoading`（默认开）自动切到 `loading`，业务在请求结束后回写状态即可。
+
+```vue
+<template>
+	<!-- 触底加载：scroll-view 触底时调 ref.load()，组件自行完成 loadmore → loading 并派发事件 -->
+	<scroll-view scroll-y @scrolltolower="loadmoreRef?.load()">
+		<view v-for="item in list" :key="item.id"><text>{{ item.title }}</text></view>
+		<xq-loadmore ref="loadmoreRef" v-model:status="status" @loadmore="onLoadmore" />
+	</scroll-view>
+
+	<!-- 点击加载：auto-loading=false，业务自行控制状态 -->
+	<xq-loadmore :auto-loading="false" status="loadmore" loadmore-text="点击加载更多" @loadmore="onTapLoad" />
+
+	<!-- 固定状态 -->
+	<xq-loadmore status="loading" loading-text="正在加载…" />
+	<xq-loadmore status="nomore" nomore-text="已经到底啦" />
+
+	<!-- 样式定制 -->
+	<xq-loadmore status="loadmore" text-color="primary" font-size="16" />
+	<xq-loadmore status="loading" icon-color="error" :icon-size="20" :height="40" />
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { XqLoadmoreStatus, XqLoadmoreExpose } from '@/uni_modules/xq-ui'
+
+const status = ref<XqLoadmoreStatus>('loadmore')
+const loadmoreRef = ref<XqLoadmoreExpose | null>(null)
+const list = ref<{ id: number; title: string }[]>([])
+
+const onLoadmore = async () => {
+	const res = await fetchNextPage()
+	if (!res.list.length) {
+		status.value = 'nomore'
+		return
+	}
+	list.value = list.value.concat(res.list)
+	status.value = res.hasMore ? 'loadmore' : 'nomore'
+}
+</script>
+```
+
+| Props | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `status` | `'loadmore' \| 'loading' \| 'nomore' \| null` | `null` | 当前状态（`v-model:status`）；不传（`null`）时组件内部自持 |
+| `defaultStatus` | `'loadmore' \| 'loading' \| 'nomore'` | `'loadmore'` | 初始状态：未绑定 `v-model:status` 时的起始状态 |
+| `loadmoreText` / `loadingText` / `nomoreText` | `string` | `''` | 各状态文案，非空时优先于内置 i18n |
+| `autoLoading` | `boolean` | `true` | 点击「加载更多」后自动切到 `loading`；`false` 时不改状态只派发事件 |
+| `fontSize` | `string \| number` | `14` | 文字字号，数字按 px |
+| `textColor` | `string` | `''` | 文字颜色，主题色名或色值 |
+| `iconColor` | `string` | `''` | 加载指示器颜色，主题色名或色值；留空跟随主题主色 |
+| `iconSize` | `string \| number` | `16` | 加载指示器尺寸，数字按 px |
+| `height` | `string \| number` | `50` | 上下内边距，数字按 px |
+| `customClass` / `customStyle` | `string` | `''` | 追加到根节点 |
+
+| Events | 回调参数 | 说明 |
+|---|---|---|
+| `update:status` | `(status: XqLoadmoreStatus) => void` | 状态变化（`v-model:status`） |
+| `loadmore` | `() => void` | 点击「加载更多」区域（仅 `loadmore` 状态触发） |
+
+| Slots | 说明 |
+|---|---|
+| `default` | 自定义内容区，替代状态文案 |
+
+| Expose | 说明 |
+|---|---|
+| `load()` | 触发加载（等价点击「加载更多」，仅 `loadmore` 状态生效；适合在 `scroll-view` 的 `@scrolltolower` 里调用） |
+| `setStatus(status)` | 设置状态并上报 `v-model:status` |
+
+> 触底自动加载**不要**在父层先把 `status` 置为 `loading`——`loadmore` 事件只在 `loadmore` 状态触发，先改状态会让加载永远不触发。正确做法是调用 `ref.load()`，由组件完成状态切换并派发事件。
+
+### xq-auto-complete 自动完成
+
+输入框 + 搜索建议下拉。`fetch-suggestions` 传静态数组（`filter-locally` 按输入过滤 label）或按关键词取数的函数（同步 / Promise 均可），`debounce` 防抖取数并内置竞态守卫（慢的旧请求不会覆盖新结果）；点击建议项回填输入框并派发 `select`。聚焦展开面板，键盘搜索键确认后收起；无匹配时显示空态（可插槽自定义）。
+
+```vue
+<template>
+	<!-- 静态数组 + 本地过滤 -->
+	<xq-auto-complete v-model="text" :fetch-suggestions="list" :filter-locally="true" @select="onSelect" />
+
+	<!-- 远程搜索 + 防抖 300ms -->
+	<xq-auto-complete v-model="keyword" :fetch-suggestions="remoteSearch" :debounce="300" prefix-icon="search" />
+
+	<!-- 自定义建议项 -->
+	<xq-auto-complete v-model="text2" :fetch-suggestions="list" :filter-locally="true">
+		<template #option="{ item }">
+			<text>{{ item.label }}（{{ (item as any).desc }}）</text>
+		</template>
+	</xq-auto-complete>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { XqAutoCompleteOption, XqAutoCompleteSelectEvent } from '@/uni_modules/xq-ui'
+
+const text = ref('')
+const keyword = ref('')
+const text2 = ref('')
+
+const list: XqAutoCompleteOption[] = [
+	{ label: 'Apple', value: 'apple' },
+	{ label: 'Banana', value: 'banana' },
+]
+
+const remoteSearch = (kw: string): Promise<XqAutoCompleteOption[]> => fetchSuggestionsFromApi(kw)
+
+const onSelect = (event: XqAutoCompleteSelectEvent) => {
+	console.log(event.item, event.value)
+}
+</script>
+```
+
+| Props | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `modelValue` | `string` | `''` | 输入框当前值（`v-model`） |
+| `fetchSuggestions` | `XqAutoCompleteOption[] \| (keyword) => XqAutoCompleteOption[] \| Promise<...>` | `[]` | 建议来源：静态数组或按关键词取数的函数 |
+| `debounce` | `number` | `0` | 防抖延迟（毫秒），0 不防抖 |
+| `filterLocally` | `boolean` | `false` | 静态数组时按输入过滤 label；函数取数时不生效 |
+| `placeholder` / `emptyText` / `fetchingText` | `string` | `''` | 文案定制，空串取内置 i18n |
+| `clearable` | `boolean` | `true` | 有输入内容时显示清除按钮 |
+| `prefixIcon` | `string` | `''` | 左侧前缀图标（内置图标名），空串不显示 |
+| `disabled` | `boolean` | `false` | 禁用 |
+| `maxlength` | `number` | `-1` | 最大长度，-1 不限制 |
+| `placement` | `bottom \| top \| auto` | `'auto'` | 弹出方向，auto 按空间自动适配 |
+| `maxHeight` | `number` | `320` | 面板最大高度（px） |
+| `size` | `small \| normal \| large` | `'normal'` | 尺寸：32 / 40 / 44px |
+| `border` | `default \| underline \| none` | `'default'` | 边框样式 |
+| `cursorSpacing` / `adjustPosition` | — | `12` / `true` | 键盘相关，透传原生 input |
+| `zIndex` | `number` | `1091` | 弹层 z-index |
+| `customClass` / `customStyle` | `string` | `''` | 追加到根节点 |
+
+| Events | 回调参数 | 说明 |
+|---|---|---|
+| `update:modelValue` / `input` | `(value: string) => void` | 输入变化 |
+| `change` | `(value: string) => void` | 值确定变化（选中建议 / 键盘确认 / 失焦时值有变化） |
+| `select` | `({ item, value }) => void` | 点击建议项；`value` 为 `item.value ?? item.label` |
+| `focus` / `blur` / `confirm` | `(event) => void` | 原生焦点 / 键盘事件；focus 同时展开面板，confirm 收起 |
+| `clear` | `() => void` | 点击清除按钮 |
+| `open` / `close` | `() => void` | 面板展开 / 收起 |
+| `fetchStart` / `fetchComplete` / `error` | `(keyword[, options]) => void` | 远程取数开始 / 完成 / 失败（仅函数取数） |
+
+| Slots | 参数 | 说明 |
+|---|---|---|
+| `option` | `{ item }` | 自定义建议项内容 |
+| `empty` | — | 自定义无匹配数据提示 |
+
+| Expose | 说明 |
+|---|---|
+| `open()` / `close()` | 展开 / 收起建议面板 |
+| `focus()` / `blur()` | 使输入框获得 / 失去焦点 |
+
+> 输入时若面板未展开会立即展开并按新值取数，展开状态下每次输入重新取数（受 `debounce` 控制节奏）；form 内使用时继承 `size` / `disabled` 并在 `change` 时触发校验。
 
 ### xq-popup 弹出层
 
@@ -1126,6 +1353,33 @@ await confirm({
 | `isPlainObject` | `(value: unknown): value is Record<string, unknown>` | 是否纯对象 |
 | `formatDate` | `(date: Date \| number \| string, format = 'YYYY-MM-DD HH:mm:ss'): string` | 日期格式化；非法日期返回 `''`；支持 `YYYY MM DD HH mm ss` 占位符 |
 
+### 省市区数据包（配合 xq-picker）
+
+内置 34 省级 / 3000+ 区县三级数据（含港澳台），配合 `xq-picker` 的 cascade 模式直接产省市区联动选择；不需要时不引入则不进产物。
+
+| 函数 | 签名 | 说明 |
+|---|---|---|
+| `buildRegionColumns` | `(options?: XqRegionOptions) => XqPickerColumnOption[][]` | 产 cascade 列数据：`level` 传 `3`（默认省/市/区）或 `2`（省/市）；`includeProvinces` / `excludeProvinces` 按名称过滤省份，黑名单优先 |
+| `findRegionIndices` | `(codes: string[]) => number[]` | 按区划编码数组算 `defaultIndex`（可传前缀，如只传省码）；未命中回退 `[0, 0, 0]` |
+| `findRegionPath` | `(codes: string[]) => XqRegionPath` | 按编码取 `{ indices, names }` 完整路径，供确认后反查名称 |
+| `findRegionPathByNames` | `(names: string[]) => XqRegionPath` | 按名称数组取路径，供后端只回传名称时回显 |
+| `regionDataVersion` | `() => string` | 内置数据版本 |
+
+示例：
+
+```ts
+import { buildRegionColumns, findRegionIndices } from '@/uni_modules/xq-ui'
+
+const columns = buildRegionColumns()                      // 三级省/市/区；level: 2 为两级
+const indices = findRegionIndices(['44', '4403', '440305']) // 广东省/深圳市/南山区 → defaultIndex
+```
+
+```html
+<xq-picker mode="cascade" :columns="columns" :default-index="indices" title="选择省市区" @confirm="onConfirm" />
+```
+
+说明：大陆省级为民政部省/市/区县三级编码（6 位区县码）；港澳台数据源仅中文名，`code` 以省份码补零占位（71xxxx / 81xxxx / 82xxxx），仅用于组件内定位与回显。区划调整后运行 `node scripts/generate-region-data.mjs` 重新生成数据包。
+
 示例（取自 `demo-utils`）：
 
 ```ts
@@ -1160,6 +1414,12 @@ isEmpty('')                                     // true
 - 自定义主题色（设置页换色）为 **Web 专属**，App 端主题切换经 `xq-config-provider` 承载预设主题类名与运行时变量。
 - `xq-toast` / `xq-modal` 均已实现（函数式 + `<xq-toast global />` / `<xq-modal global />` 承接实例，未挂载时回退官方 API）。
 - 已完成 Web + Android 蒸汽模式编译验证（全部 113 个页面 0 CSS 警告）。
+- `xq-virtual-list` 使用约束：
+  - **固定行高**：`itemHeight`（分组时再加 `headerHeight`）必须与 `item` / `header` 插槽渲染出的实际高度一致，窗口定位与占位高度按它们计算；高度不一致会出现滚动跳动或露白。不定高的列表请用 `xq-waterfall` 或普通 `scroll-view`。
+  - **必须给容器高度**：`height` 留空时组件靠 `flex: 1` 撑满父容器；放在页面级 `scroll-view` 里时父容器没有确定高度，必须显式传 `height`，否则可视高度测不到、列表塌缩。
+  - **双实现跨端**：App 端原生 `list-view` + `sticky-section` / `sticky-header`；Web 与小程序端为 `scroll-view` + 自研窗口化占位降级实现（Web 端 `list-view` 运行时自带虚拟化会与数据窗口化互相干扰，微信端 `sticky-header` 仅 Skyline 可用），分组吸顶用 `position: sticky`，两端接口一致。
+  - **行内容写在 `item` 插槽里**，不要把行再包成一层自定义组件：App 端（蒸汽模式）要求 `list-item` 是 `list-view` 的直接子节点，组件已把 `list-item` 写在自身模板内，插槽内容直接放 `view` / `text` 即可。
+  - **替换 `items` 即自动更新窗口**（`concat` 追加同理），无需手动刷新；只有行高或容器尺寸变化（如屏幕旋转）才需要调 `refresh()`。`scrollToIndex` 会先把窗口推进到目标再滚动容器，跳到任意远处都不会看到空白。
 
 ### 组件扩展约定
 

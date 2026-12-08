@@ -7,9 +7,9 @@
 - 📖 文档地址：[https://meiheng-wu.github.io/xq-ui-docs/#/guide/install](https://meiheng-wu.github.io/xq-ui-docs/#/guide/install)
 - 🛒 插件市场：[https://ext.dcloud.net.cn/plugin?id=31235](https://ext.dcloud.net.cn/plugin?id=31235)
 - 💾 源码仓库：[https://github.com/meiheng-wu/xq-ui-x](https://github.com/meiheng-wu/xq-ui-x)
-- **118 个组件**
-- **1238 个单元测试**（72 个测试文件，`vitest run` 全量通过）
-- **多端编译通过**：Android（蒸汽模式 · 字节码），Web / 微信小程序（VDOM）
+- **125 个组件**
+- **1691 个单元测试**（151 个测试文件，`vitest run` 全量通过）
+- **多端编译通过**：Web / 微信小程序（VDOM 实测）；Android（蒸汽模式 · 字节码）以 0.1.1 发版体检结果为准
 - 组件库本体位于 `Xq UI X/uni_modules/xq-ui/`，符合 easycom 规范，可独立上架 DCloud 插件市场
 
 ## 特性
@@ -26,7 +26,7 @@
 ```
 Xq UI X/                             # 仓库根（HBuilderX 工程，uni-app x 蒸汽模式）
 ├── uni_modules/xq-ui/               # 组件库本体（可独立发布插件市场；含嵌套 .git 独立历史）
-│   ├── components/                  # 118 个组件目录（xq-<name>/xq-<name>.uvue + types.ts）
+│   ├── components/                  # 125 个组件目录（xq-<name>/xq-<name>.uvue + types.ts）
 │   ├── libs/                        # config / css / function / hooks / icon / request / store / util
 │   ├── locale/                      # 内置文案（zh-CN / en-US）
 │   ├── theme/                       # SCSS 主题变量与入口
@@ -116,7 +116,7 @@ npx --yes serve -l 5173 .
 ```bash
 cd "Xq UI X"
 npm install
-npx vitest run          # 全量：1238/1238（72 文件）
+npx vitest run          # 全量：1593/1593（148 文件）
 npx vitest              # watch 模式
 ```
 
@@ -178,12 +178,14 @@ export function createApp() {
 | 基础 | badge / button / button-group / icon / tag / divider / text / link / image / lazy-load / avatar / avatar-group / avatar-cropper |
 | 布局 | row / col / cell / cell-group / card / grid / gap / section / sticky / status-bar / safe-bottom |
 | 导航 | navbar / tabbar / tabs / subsection / index-list / index-item / dropdown / dropdown-menu / dropdown-item / tooltip / popconfirm / pagination / back-top / fab / root-portal |
-| 表单 | input / input-otp / textarea / search / number-box / switch / checkbox / checkbox-group / radio / radio-group / slider / rate / picker / calendar / date-picker / date-picker-pane / time-picker / time-select / select / tree-select / keyboard / upload / verification-code / color-picker / color-picker-panel / form / form-item / transfer |
-| 反馈 | toast / modal / action-sheet / popup / tour / tour-overlay / tour-step / mask / loading / loading-popup / skeleton / progress / circle-progress / notice-bar / steps / step / time-line / time-line-item / empty / no-network / alert-tips / top-tips / transition / read-more / count-down / count-to / statistic |
-| 数据展示 | table / table-column / table-plus / tr / th / td / tree / waterfall / collapse / collapse-item / descriptions / descriptions-item / qrcode / watermark / md-inline / file-preview / file-viewer |
+| 表单 | input / input-otp / auto-complete / textarea / search / number-box / switch / checkbox / checkbox-group / radio / radio-group / slider / rate / picker / calendar / date-picker / date-picker-pane / time-picker / time-select / select / tree-select / keyboard / upload / verification-code / color-picker / color-picker-panel / form / form-item / transfer |
+| 反馈 | toast / modal / action-sheet / popup / tour / tour-overlay / tour-step / mask / loading / loading-popup / loadmore / skeleton / progress / circle-progress / notice-bar / steps / step / time-line / time-line-item / empty / no-network / alert-tips / top-tips / transition / read-more / count-down / count-to / statistic |
+| 数据展示 | table / table-column / table-plus / tr / th / td / tree / waterfall / collapse / collapse-item / descriptions / descriptions-item / qrcode / poster / watermark / md-inline / file-preview / file-viewer |
 | 特殊 | swiper / full-screen / config-provider / signature |
 
 所有组件支持 `customStyle`（根节点内联样式）与 `customClass`（根节点类名）；外间距请用 `customStyle` 传入。
+
+配套省市区数据包（配合 `xq-picker` cascade 模式）：`buildRegionColumns` / `findRegionIndices` / `findRegionPath` / `findRegionPathByNames` 内置 34 省级 / 3000+ 区县三级数据（含港澳台），详见 [docs/COMPONENTS.md](docs/COMPONENTS.md) 省市区数据包章节。
 
 ## 文档站（xq-ui-docs）
 
