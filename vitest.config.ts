@@ -9,7 +9,7 @@ import vue from '@vitejs/plugin-vue'
  * 避免 Vue 把它们当成未注册组件而告警 / 渲染失败。
  */
 const UNI_TAGS =
-  /^(view|text|scroll-view|swiper|swiper-item|image|input|textarea|button|navigator|block|canvas|video|web-view|rich-text|movable-area|movable-view|picker|picker-view|picker-view-column|checkbox|checkbox-group|radio|radio-group|switch|slider|progress|icon|label|form|cover-view|cover-image|editor|official-account|ad|map|live-player|live-pusher|open-data|audio|functional-page-navigator|waterflow|flow-item)$/
+  /^(view|text|scroll-view|swiper|swiper-item|image|input|textarea|button|navigator|block|canvas|video|web-view|rich-text|movable-area|movable-view|picker|picker-view|picker-view-column|checkbox|checkbox-group|radio|radio-group|switch|slider|progress|icon|label|form|cover-view|cover-image|editor|official-account|ad|map|live-player|live-pusher|open-data|audio|functional-page-navigator|waterflow|flow-item|list-view|list-item|sticky-section|sticky-header)$/
 
 /**
  * 测试环境剥离模板中的 uni-app 条件编译块（vitest 无 uni 预处理器，
@@ -149,7 +149,11 @@ export default defineConfig({
   ],
   resolve: {
     extensions: ['.uvue', '.vue', '.ts', '.js', '.json', '.mjs'],
-    alias: builtinPinia ? { pinia: builtinPinia } : {},
+    alias: {
+      // 演示工程约定用 @/ 指向工程根（与 HBuilderX 构建一致）；挂载 components/demo-* 的用例需要它
+      '@': resolve(process.cwd()),
+      ...(builtinPinia ? { pinia: builtinPinia } : {}),
+    },
   },
   test: {
     environment: 'jsdom',

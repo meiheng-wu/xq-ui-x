@@ -1,0 +1,1299 @@
+<template>
+	<view class="ai-chat">
+		<!-- 顶栏：历史会话 / 当前模型 / 新建会话 -->
+		<view class="ai-chat__nav">
+			<view class="ai-chat__nav-btn" @click="showHistory = true">
+				<xq-icon name="menu" :size="22" color="mainColor" />
+			</view>
+			<view class="ai-chat__nav-title" @click="showModel = true">
+				<text class="ai-chat__nav-title-text">{{ currentModel.name }}</text>
+				<xq-icon name="expand-more" :size="16" color="tipsColor" />
+			</view>
+			<view class="ai-chat__nav-btn" @click="onNewChat">
+				<xq-icon name="edit" :size="20" color="mainColor" />
+			</view>
+		</view>
+
+		<view class="ai-chat__body">
+			<scroll-view
+				id="aiChatList"
+				class="ai-chat__list"
+				scroll-y
+				:scroll-into-view="scrollInto"
+				:scroll-with-animation="true"
+				:show-scrollbar="false"
+			>
+				<view class="ai-chat__list-inner">
+					<!-- 空会话：欢迎语 + 推荐提问 -->
+					<view v-if="messages.length === 0" class="ai-chat__empty">
+						<view class="ai-chat__empty-logo">
+							<xq-icon name="auto-awesome" :size="30" color="#ffffff" />
+						</view>
+						<text class="ai-chat__empty-title">你好，我是 AI 助手</text>
+						<text class="ai-chat__empty-desc">有什么可以帮你的？点击下面的推荐提问快速开始</text>
+						<view v-for="(prompt, index) in prompts" :key="prompt" class="ai-chat__prompt" @click="onPrompt(index)">
+							<xq-icon :name="prompt.icon" :size="16" color="primary" />
+							<text class="ai-chat__prompt-text">{{ prompt.text }}</text>
+						</view>
+					</view>
+
+					<!-- 消息流 -->
+				<view v-for="(item, index) in messages" :key="item.id" :class="rowClass(item)">
+					<xq-avatar :icon="item.role === 'user' ? 'user' : 'smart-toy'" :size="32" :bg-color="item.role === 'user' ? 'bgGrayLight' : 'primary'" color="#ffffff" />
+					<view class="ai-chat__col">
+							<!-- 深度思考：可折叠 -->
+						<view v-if="item.role === 'assistant' && item.thinking !== ''" class="ai-chat__thinking" @click="toggleThinking(item.id)">
+							<view class="ai-chat__thinking-head">
+								<xq-icon name="tips-and-updates" :size="14" color="primary" />
+								<text class="ai-chat__thinking-title">{{ thinkingLabel(item) }}</text>
+								<xq-icon :name="expandedThinking(item.id) ? 'expand-less' : 'expand-more'" :size="14" color="tipsColor" />
+							</view>
+							<text v-if="expandedThinking(item.id)" class="ai-chat__thinking-body" user-select>{{ item.thinking }}</text>
+						</view>
+
+						<!-- 正文 -->
+						<view :class="bubbleClass(item)">
+							<text v-if="item.role === 'user'" class="ai-chat__user-text" user-select>{{ item.content }}</text>
+							<view v-else class="ai-chat__md">
+								<template v-for="(block, bi) in mdBlocks(item)" :key="`b${item.id}-${bi}`">
+								<view v-if="block.type === 'heading'" :class="headingClass(block.level ?? 1)">
+									<xq-md-inline :nodes="block.inline ?? []" />
+								</view>
+								<scroll-view v-else-if="block.type === 'code'" scroll-x class="ai-chat__md-code">
+									<view class="ai-chat__md-code-head">
+										<text class="ai-chat__md-lang">{{ block.lang === '' ? 'code' : block.lang }}</text>
+										<text class="ai-chat__md-copy" @click="onCopy(block.body ?? '')">复制</text>
+									</view>
+									<text class="ai-chat__md-code-text" user-select>{{ block.body }}</text>
+								</scroll-view>
+								<scroll-view v-else-if="block.type === 'table'" scroll-x class="ai-chat__md-table-scroll">
+									<view class="ai-chat__md-table">
+										<view class="ai-chat__md-tr ai-chat__md-tr--head">
+											<view v-for="(cell, ci) in block.head ?? []" :key="`h${ci}`" class="ai-chat__md-td">
+												<xq-md-inline :nodes="cell" />
+											</view>
+										</view>
+										<view v-for="(row, ri) in block.rows ?? []" :key="`r${ri}`" class="ai-chat__md-tr">
+											<view v-for="(cell, ci) in row" :key="`c${ci}`" class="ai-chat__md-td">
+												<xq-md-inline :nodes="cell" />
+											</view>
+										</view>
+									</view>
+								</scroll-view>
+								<view v-else-if="block.type === 'quote'" class="ai-chat__md-quote">
+										<view v-for="(q, qi) in block.children ?? []" :key="`q${qi}`" class="ai-chat__md-p">
+											<xq-md-inline :nodes="q.inline ?? []" />
+										</view>
+									</view>
+									<view v-else-if="block.type === 'hr'" class="ai-chat__md-hr"></view>
+									<view v-else-if="block.type === 'list'" class="ai-chat__md-list">
+										<view v-for="(li, lii) in block.children ?? []" :key="`l${lii}`" class="ai-chat__md-li">
+											<text class="ai-chat__md-marker">{{ block.ordered === true ? `${(block.start ?? 1) + lii}.` : '•' }}</text>
+											<view class="ai-chat__md-li-body">
+												<xq-md-inline :nodes="li.inline ?? []" />
+											</view>
+										</view>
+									</view>
+									<view v-else class="ai-chat__md-p">
+										<xq-md-inline :nodes="block.inline ?? []" />
+									</view>
+								</template>
+								<view v-if="item.streaming" class="ai-chat__cursor">
+									<xq-loading type="dots" :size="18" />
+								</view>
+							</view>
+						</view>
+
+						<!-- 联网搜索：参考来源 -->
+						<view v-if="item.role === 'assistant' && item.sources.length > 0" class="ai-chat__sources">
+							<text class="ai-chat__label">参考来源 · {{ item.sources.length }}</text>
+							<view v-for="source in item.sources" :key="source.index" class="ai-chat__source">
+								<view class="ai-chat__source-index">
+									<text class="ai-chat__source-index-text">{{ source.index }}</text>
+								</view>
+								<view class="ai-chat__source-col">
+									<text class="ai-chat__source-title">{{ source.title }}</text>
+									<text class="ai-chat__source-site">{{ source.site }}</text>
+								</view>
+							</view>
+						</view>
+
+						<!-- 操作栏：仅已完成的 AI 消息 -->
+						<view v-if="item.role === 'assistant' && !item.streaming" class="ai-chat__actions">
+							<view class="ai-chat__action" @click="onCopy(item.content)">
+								<xq-icon name="copy" :size="15" color="tipsColor" />
+								<text class="ai-chat__action-text">复制</text>
+							</view>
+							<view v-if="index === messages.length - 1" class="ai-chat__action" @click="onRegenerate(index)">
+								<xq-icon name="refresh" :size="15" color="tipsColor" />
+								<text class="ai-chat__action-text">重新生成</text>
+							</view>
+							<view class="ai-chat__action" @click="onFeedback(item, 1)">
+								<xq-icon name="thumb-up" :size="15" :color="item.feedback === 1 ? 'primary' : 'tipsColor'" />
+							</view>
+							<view class="ai-chat__action" @click="onFeedback(item, -1)">
+								<xq-icon name="thumb-down" :size="15" :color="item.feedback === -1 ? 'primary' : 'tipsColor'" />
+							</view>
+						</view>
+						</view>
+					</view>
+
+				<!-- 底部锚点：新消息后滚到这里 -->
+				<view id="aiChatAnchor" class="ai-chat__anchor"></view>
+			</view>
+		</scroll-view>
+	</view>
+
+		<!-- 输入区：功能开关 + 输入框 + 工具按钮 + 发送 -->
+		<view class="ai-chat__footer">
+			<view class="ai-chat__toggles">
+				<view class="ai-chat__toggle">
+					<xq-icon name="tips-and-updates" :size="15" :color="deepThinking ? 'primary' : 'tipsColor'" />
+					<text :class="deepThinking ? 'ai-chat__toggle-text ai-chat__toggle-text--on' : 'ai-chat__toggle-text'">深度思考</text>
+					<xq-switch v-model="deepThinking" size="small" custom-class="ai-chat__switch" />
+				</view>
+				<view class="ai-chat__toggle">
+					<xq-icon name="travel-explore" :size="15" :color="webSearch ? 'primary' : 'tipsColor'" />
+					<text :class="webSearch ? 'ai-chat__toggle-text ai-chat__toggle-text--on' : 'ai-chat__toggle-text'">联网搜索</text>
+					<xq-switch v-model="webSearch" size="small" custom-class="ai-chat__switch" />
+				</view>
+			</view>
+
+			<view class="ai-chat__input-wrap">
+				<view class="ai-chat__tools">
+					<view class="ai-chat__tool" @click="onPickImage">
+						<xq-icon name="add-circle" :size="22" color="contentColor" />
+					</view>
+					<view class="ai-chat__tool" @click="onVoice">
+						<xq-icon :name="recording ? 'mic-off' : 'mic'" :size="22" :color="recording ? 'error' : 'contentColor'" />
+					</view>
+				</view>
+				<xq-textarea
+					v-model="draft"
+					class="ai-chat__input"
+					border="surround"
+					placeholder="给 AI 助手发消息"
+					:autosize="{ minRows: 1, maxRows: 5 }"
+					confirm-type="send"
+					:cursor-spacing="20"
+					@confirm="onSend"
+				/>
+				<view :class="sendClass" @click="onSend">
+					<xq-icon name="arrow-up" :size="18" color="#ffffff" />
+				</view>
+			</view>
+
+			<view v-if="attachments.length > 0" class="ai-chat__attach">
+				<view v-for="(file, index) in attachments" :key="file" class="ai-chat__attach-item">
+					<xq-icon name="image" :size="14" color="primary" />
+					<text class="ai-chat__attach-text">{{ file }}</text>
+					<xq-icon name="close" :size="12" color="tipsColor" @click="onRemoveAttach(index)" />
+				</view>
+			</view>
+		</view>
+
+		<!-- 模型切换 -->
+		<xq-popup v-model:show="showModel" mode="bottom" border-radius="16" :safe-area-inset-bottom="true">
+			<view class="ai-chat__sheet">
+				<text class="ai-chat__sheet-title">选择模型</text>
+				<view v-for="model in models" :key="model.id" class="ai-chat__model" @click="onPickModel(model.id)">
+					<view class="ai-chat__model-logo">
+						<xq-icon :name="model.icon" :size="18" color="primary" />
+					</view>
+					<view class="ai-chat__model-col">
+						<text class="ai-chat__model-name">{{ model.name }}</text>
+						<text class="ai-chat__model-desc">{{ model.desc }}</text>
+					</view>
+					<xq-icon v-if="model.id === currentModelId" name="check" :size="18" color="primary" />
+				</view>
+			</view>
+		</xq-popup>
+
+		<!-- 历史会话：左侧抽屉 -->
+		<xq-popup v-model:show="showHistory" mode="left" length="82%" :safe-area-inset-bottom="true">
+			<view class="ai-chat__drawer">
+				<view class="ai-chat__drawer-head">
+					<text class="ai-chat__drawer-title">历史会话</text>
+					<view class="ai-chat__drawer-new" @click="onNewChat">
+						<xq-icon name="plus" :size="16" color="primary" />
+						<text class="ai-chat__drawer-new-text">新建对话</text>
+					</view>
+				</view>
+			<scroll-view class="ai-chat__drawer-list" scroll-y>
+				<view v-for="session in sessions" :key="session.id" :class="sessionClass(session.id)" @click="onSwitchSession(session.id)">
+					<xq-icon name="message" :size="16" :color="session.id === currentSessionId ? 'primary' : 'tipsColor'" />
+					<view class="ai-chat__session-col">
+						<text :class="sessionTitleClass(session.id)">{{ session.title }}</text>
+						<text class="ai-chat__session-meta">{{ session.messages.length }} 条对话</text>
+					</view>
+					<xq-icon name="delete" :size="14" color="tipsColor" @click.stop="onDeleteSession(session.id)" />
+				</view>
+			</scroll-view>
+			</view>
+		</xq-popup>
+
+		<xq-toast global />
+	</view>
+</template>
+
+<script setup lang="ts">
+	/**
+	 * AI 对话模板：大模型对话的整页手机模板。
+	 *
+	 * 结构：顶栏（历史会话 / 模型切换 / 新建）+ 消息 scroll-view（flex:1）+ 底部输入区。
+	 * AI 回复用组件库自带的 parseMarkdown + xq-md-inline 渲染，支持标题 / 列表 / 代码块 / 引用。
+	 *
+	 * 回复内容为本地模拟的流式输出（定时逐字追加），不依赖真实接口。
+	 * 接真实模型时，只需替换 requestReply()：把 SSE / 流式请求的每个分片 push 进 onChunk。
+	 */
+	import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+	import { parseMarkdown } from '@/uni_modules/xq-ui/libs/function/markdown'
+	import type { MdNode } from '@/uni_modules/xq-ui/libs/function/markdown'
+	import { setClipboardData } from '@/uni_modules/xq-ui/libs/function/clipboard'
+	import { useToast } from '@/uni_modules/xq-ui'
+
+	const toast = useToast()
+
+	// ---------- 类型 ----------
+	type Role = 'user' | 'assistant'
+
+	/** 联网搜索的参考来源 */
+	interface ChatSource {
+		index: number
+		title: string
+		site: string
+	}
+
+	/** 一条对话消息 */
+	interface ChatMessage {
+		id: string
+		role: Role
+		content: string
+		/** 深度思考过程；空串表示没有 */
+		thinking: string
+		/** 正在流式输出 */
+		streaming: boolean
+		/** 参考来源；仅联网搜索开启时的 AI 消息有值 */
+		sources: ChatSource[]
+		/** 用户反馈：1 赞同 / -1 反对 / 0 未评价 */
+		feedback: number
+	}
+
+	/** 一个会话 */
+	interface ChatSession {
+		id: string
+		title: string
+		messages: ChatMessage[]
+	}
+
+	/** 可切换的模型 */
+	interface ChatModel {
+		id: string
+		name: string
+		desc: string
+		icon: string
+	}
+
+	/** 推荐提问 */
+	interface ChatPrompt {
+		icon: string
+		text: string
+	}
+
+	// ---------- 静态数据 ----------
+	/** 模型清单：接真实服务时从接口拉取 */
+	const models: ChatModel[] = [
+		{ id: 'general', name: '通用大模型', desc: '综合能力均衡，适合日常问答', icon: 'smart-toy' },
+		{ id: 'reasoner', name: '推理增强模型', desc: '数学、代码与复杂推理更强', icon: 'insights' },
+		{ id: 'fast', name: '极速模型', desc: '响应更快，适合简单任务', icon: 'rocket' },
+	]
+
+	/** 空会话时的推荐提问 */
+	const prompts: ChatPrompt[] = [
+		{ icon: 'edit', text: '帮我写一份周报总结' },
+		{ icon: 'code', text: '解释一下闭包的概念' },
+		{ icon: 'translate', text: '把这段话翻译成英文' },
+		{ icon: 'bulb', text: '给创业项目起 5 个名字' },
+	]
+
+	/** 模拟回复：按下标轮换，覆盖不同的 Markdown 块 */
+	const MOCK_REPLIES: string[] = [
+		[
+			'好的，这是一个**闭包**的简要解释：\n',
+			'\n> 闭包是函数与其词法作用域的组合，内层函数可以访问外层函数的变量。\n',
+			'\n## 核心要点\n',
+			'\n- 函数可以「记住」定义时的作用域\n',
+			'- 即使外层函数已经返回，变量依然存活\n',
+			'- 常用于**私有变量**与**回调函数**\n',
+			'\n## 示例\n',
+			'\n```ts\n',
+			'function counter() {\n',
+			'  let count = 0\n',
+			'  return () => ++count\n',
+			'}\n',
+			'\n',
+			'const next = counter()\n',
+			'next() // 1\n',
+			'next() // 2\n',
+			'```\n',
+			'\n每次调用 `next()` 都会修改同一个 `count`，这就是闭包在起作用。\n',
+		].join(''),
+		[
+			'下面是一份周报的**结构模板**，按实际情况替换内容即可：\n',
+			'\n| 板块 | 内容 |\n',
+			'| --- | --- |\n',
+			'| 本周完成 | 列出 2 ~ 3 项主要产出 |\n',
+			'| 进行中 | 当前进度与预计完成时间 |\n',
+			'| 问题与风险 | 需要协调的资源或阻塞点 |\n',
+			'| 下周计划 | 下一步要做的事情 |\n',
+			'\n### 写作建议\n',
+			'\n1. 用**结果**而不是动作来描述，例如「转化率提升 8%」优于「做了活动」\n',
+			'2. 每项控制在 1 ~ 2 行，先说结论再补细节\n',
+			'3. 风险要写清需要谁、在什么时间前给什么支持\n',
+		].join(''),
+		[
+			'这是个很有意思的需求，给你 5 个方向不同的名字：\n',
+			'\n- **星河**：适合科技、航天或数据类项目\n',
+			'- **拾光**：适合影像、记录或生活方式类产品\n',
+			'- **知野**：适合知识、教育或内容社区\n',
+			'- **跃迁**：适合效率工具或成长类产品\n',
+			'- **原野**：适合户外、自然或健康类品牌\n',
+			'\n如果你告诉我项目的**方向**和**目标用户**，我可以再给一批更贴合的。\n',
+		].join(''),
+	]
+
+	/** 深度思考的模拟过程文案 */
+	const MOCK_THINKING =
+		'先确认用户想解决的核心问题，再拆成「是什么、为什么、怎么用」三层。' +
+		'用户没有给出背景，按入门读者处理：先给一句话定义，再用一个最小示例说明，最后点出常见用途。' +
+		'示例选计数器，因为它最能体现「外层变量被记住」这一特征。'
+
+	/** 联网搜索的模拟来源 */
+	const MOCK_SOURCES: ChatSource[] = [
+		{ index: 1, title: '闭包的概念与应用场景', site: 'developer.example.com' },
+		{ index: 2, title: 'JavaScript 作用域与词法环境', site: 'docs.example.org' },
+		{ index: 3, title: '一文搞懂闭包：从原理到实践', site: 'blog.example.net' },
+	]
+
+	// ---------- 状态 ----------
+	/** 消息 id 自增序号；必须在初始会话构造之前声明（初始化时会调用 newMessage） */
+	let nextId = 1
+	let streamTimer: ReturnType<typeof setInterval> | null = null
+	/** 模拟回复轮询游标：每次请求取下一条，与消息数解耦 */
+	let replyCursor = 0
+
+	/** 会话列表：首个会话作为初始会话 */
+	const sessions = ref<ChatSession[]>([
+		{ id: 's1', title: '新对话', messages: [] },
+		{
+			id: 's2',
+			title: '解释一下闭包的概念',
+			messages: [
+				newMessage('user', '解释一下闭包的概念'),
+				Object.assign(newMessage('assistant', MOCK_REPLIES[0]), { thinking: MOCK_THINKING, sources: MOCK_SOURCES.slice(0, 2) }),
+			],
+		},
+	])
+	const currentSessionId = ref<string>('s1')
+	const currentModelId = ref<string>('general')
+
+	const draft = ref<string>('')
+	const deepThinking = ref<boolean>(false)
+	const webSearch = ref<boolean>(false)
+	const attachments = ref<string[]>([])
+	const recording = ref<boolean>(false)
+
+	const showModel = ref<boolean>(false)
+	const showHistory = ref<boolean>(false)
+
+	/** 已展开的深度思考消息 id */
+	const expanded = ref<string[]>([])
+	/** scroll-into-view 锚点；先置空再赋值，保证连续发送时也能再次触发滚动 */
+	const scrollInto = ref<string>('')
+
+	// ---------- 工具 ----------
+	/** 构造一条消息；assistant 消息默认进入流式输出态 */
+	function newMessage(role: Role, content: string): ChatMessage {
+		const id = `m${nextId++}`
+		return {
+			id,
+			role,
+			content,
+			thinking: '',
+			streaming: role === 'assistant',
+			sources: [],
+			feedback: 0,
+		}
+	}
+
+	// ---------- 派生状态 ----------
+	const currentSession = computed<ChatSession | undefined>(() => {
+		return sessions.value.find((item) => item.id === currentSessionId.value)
+	})
+
+	const messages = computed<ChatMessage[]>(() => currentSession.value?.messages ?? [])
+
+	const currentModel = computed<ChatModel>(() => {
+		return models.find((item) => item.id === currentModelId.value) ?? models[0]
+	})
+
+	/** 输入为空且不在输出中时发送按钮置灰 */
+	const canSend = computed<boolean>(() => draft.value.trim() !== '' && !streaming.value)
+
+	const streaming = computed<boolean>(() => messages.value.some((item) => item.streaming))
+
+	const sendClass = computed<string>(() => {
+		return canSend.value ? 'ai-chat__send ai-chat__send--on' : 'ai-chat__send'
+	})
+
+	// ---------- 视图辅助 ----------
+	const rowClass = (item: ChatMessage): string => {
+		return item.role === 'user' ? 'ai-chat__row ai-chat__row--user' : 'ai-chat__row'
+	}
+
+	const bubbleClass = (item: ChatMessage): string => {
+		return item.role === 'user' ? 'ai-chat__bubble ai-chat__bubble--user' : 'ai-chat__bubble'
+	}
+
+	/** 解析 Markdown；输出完成后结果不再变化 */
+	const mdBlocks = (item: ChatMessage): MdNode[] => {
+		return parseMarkdown(item.content)
+	}
+
+	/** 标题按层级区分字号：h1 ~ h2 大号，h3 ~ h4 中号，其余与正文接近 */
+	const headingClass = (level: number): string => {
+		if (level <= 2) return 'ai-chat__md-h ai-chat__md-h--lg'
+		if (level <= 4) return 'ai-chat__md-h ai-chat__md-h--md'
+		return 'ai-chat__md-h ai-chat__md-h--sm'
+	}
+
+	const expandedThinking = (id: string): boolean => expanded.value.indexOf(id) !== -1
+
+	const thinkingLabel = (item: ChatMessage): string => {
+		return item.streaming && item.content === '' ? '正在深度思考…' : '已深度思考'
+	}
+
+	const sessionClass = (id: string): string => {
+		return id === currentSessionId.value ? 'ai-chat__session ai-chat__session--on' : 'ai-chat__session'
+	}
+
+	const sessionTitleClass = (id: string): string => {
+		return id === currentSessionId.value ? 'ai-chat__session-title ai-chat__session-title--on' : 'ai-chat__session-title'
+	}
+
+	/** 滚到底部锚点 */
+	const scrollToBottom = (): void => {
+		scrollInto.value = ''
+		nextTick(() => {
+			scrollInto.value = 'aiChatAnchor'
+		})
+	}
+
+	// ---------- 交互 ----------
+	const toggleThinking = (id: string): void => {
+		const list = expanded.value.slice()
+		const index = list.indexOf(id)
+		if (index === -1) {
+			list.push(id)
+		} else {
+			list.splice(index, 1)
+		}
+		expanded.value = list
+	}
+
+	/** 停止当前流式输出 */
+	const stopStream = (): void => {
+		if (streamTimer !== null) {
+			clearInterval(streamTimer)
+			streamTimer = null
+		}
+		messages.value.forEach((item) => {
+			item.streaming = false
+		})
+	}
+
+	/**
+	 * 请求回复（模拟流式）。
+	 * 接真实模型时替换本函数：每个流式分片调用 onChunk(文本)，结束时调用 onDone()。
+	 */
+	const requestReply = (message: ChatMessage, full: string, onDone: () => void): void => {
+		let cursor = 0
+		streamTimer = setInterval(() => {
+			if (cursor >= full.length) {
+				stopStream()
+				onDone()
+				return
+			}
+			// 每次追加 3 个字符，模拟打字机效果
+			message.content += full.substring(cursor, cursor + 3)
+			cursor += 3
+			scrollToBottom()
+		}, 24)
+	}
+
+	/** 发送一条消息并请求 AI 回复 */
+	const sendMessage = (text: string): void => {
+		const session = currentSession.value
+		if (session == null || streaming.value) return
+		const content = text.trim()
+		if (content === '') return
+
+		// 首条消息作为会话标题
+		if (session.messages.length === 0) {
+			session.title = content.length > 16 ? `${content.substring(0, 16)}…` : content
+		}
+		session.messages.push(newMessage('user', content))
+		attachments.value = []
+		scrollToBottom()
+
+		const reply = newMessage('assistant', '')
+		if (deepThinking.value) reply.thinking = MOCK_THINKING
+		if (webSearch.value) reply.sources = MOCK_SOURCES.slice()
+		session.messages.push(reply)
+
+		const full = MOCK_REPLIES[replyCursor % MOCK_REPLIES.length]
+		replyCursor++
+		requestReply(reply, full, () => scrollToBottom())
+		scrollToBottom()
+	}
+
+	const onSend = (): void => {
+		const text = draft.value
+		draft.value = ''
+		sendMessage(text)
+	}
+
+	const onPrompt = (index: number): void => {
+		sendMessage(prompts[index].text)
+	}
+
+	/** 撤回上一条回复并重新生成 */
+	const onRegenerate = (index: number): void => {
+		if (streaming.value) return
+		const session = currentSession.value
+		if (session == null) return
+		const previous = session.messages[index]
+		session.messages.splice(index, 1)
+		const reply = newMessage('assistant', '')
+		reply.thinking = previous.thinking
+		reply.sources = previous.sources.slice()
+		session.messages.push(reply)
+		const full = MOCK_REPLIES[replyCursor % MOCK_REPLIES.length]
+		replyCursor++
+		requestReply(reply, full, () => scrollToBottom())
+	}
+
+	const onFeedback = (item: ChatMessage, value: number): void => {
+		item.feedback = item.feedback === value ? 0 : value
+		toast.show(value === 1 ? '感谢你的认可' : '已记录你的反馈')
+	}
+
+	const onCopy = (text: string): void => {
+		setClipboardData(text)
+	}
+
+	const onNewChat = (): void => {
+		stopStream()
+		const id = `s${Date.now()}`
+		sessions.value.unshift({ id, title: '新对话', messages: [] })
+		currentSessionId.value = id
+		showHistory.value = false
+		scrollToBottom()
+	}
+
+	const onSwitchSession = (id: string): void => {
+		stopStream()
+		currentSessionId.value = id
+		showHistory.value = false
+		scrollToBottom()
+	}
+
+	const onDeleteSession = (id: string): void => {
+		if (sessions.value.length === 1) {
+			toast.show('至少保留一个会话')
+			return
+		}
+		stopStream()
+		const index = sessions.value.findIndex((item) => item.id === id)
+		if (index === -1) return
+		sessions.value.splice(index, 1)
+		if (currentSessionId.value === id) {
+			currentSessionId.value = sessions.value[0].id
+		}
+	}
+
+	const onPickModel = (id: string): void => {
+		currentModelId.value = id
+		showModel.value = false
+		toast.show(`已切换到 ${currentModel.value.name}`)
+	}
+
+	/** 选择图片：这里只做演示，直接加入附件列表 */
+	const onPickImage = (): void => {
+		attachments.value.push(`图片_${attachments.value.length + 1}.jpg`)
+	}
+
+	const onRemoveAttach = (index: number): void => {
+		attachments.value.splice(index, 1)
+	}
+
+	/** 语音输入：演示用，切换录音态 */
+	const onVoice = (): void => {
+		recording.value = !recording.value
+		toast.show(recording.value ? '开始录音…再次点击结束' : '录音结束')
+	}
+
+	onBeforeUnmount(() => {
+		stopStream()
+	})
+</script>
+
+<style lang="scss">
+	/* 整页：纵向 flex，消息区 flex:1 占满，输入区固定在底部 */
+	.ai-chat {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+
+	/* 顶栏 */
+	.ai-chat__nav {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		height: 44px;
+		padding: 0 12px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.ai-chat__nav-btn {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 36px;
+		height: 36px;
+	}
+
+	.ai-chat__nav-title {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 4px 10px;
+	}
+
+	.ai-chat__nav-title-text {
+		font-size: var(--xq-font-size-lg, 16px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	/* 消息区 */
+	.ai-chat__body {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+	}
+
+	.ai-chat__list {
+		flex: 1;
+	}
+
+	.ai-chat__list-inner {
+		display: flex;
+		flex-direction: column;
+		padding: 16px 12px;
+	}
+
+	/* 空会话 */
+	.ai-chat__empty {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 48px 16px 24px 16px;
+	}
+
+	.ai-chat__empty-logo {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 64px;
+		height: 64px;
+		border-radius: 20px;
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.ai-chat__empty-title {
+		margin-top: 16px;
+		font-size: var(--xq-font-size-xl, 18px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.ai-chat__empty-desc {
+		margin-top: 8px;
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.6;
+		color: var(--xq-text-color-tips, #909399);
+		text-align: center;
+	}
+
+	.ai-chat__prompt {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		align-self: stretch;
+		margin-top: 10px;
+		padding: 12px;
+		border-radius: var(--xq-border-radius-lg, 10px);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.ai-chat__prompt-text {
+		margin-left: 8px;
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 1.5;
+		color: var(--xq-text-color, #303133);
+	}
+
+	/* 消息行：头像 + 内容列 */
+	.ai-chat__row {
+		display: flex;
+		flex-direction: row;
+		align-items: flex-start;
+		margin-bottom: 20px;
+	}
+
+	.ai-chat__col {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+		margin-left: 10px;
+	}
+
+	/* 气泡：AI 消息无底色，用户消息靠右 + 主色浅底 */
+	.ai-chat__bubble {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.ai-chat__bubble--user {
+		align-items: flex-end;
+	}
+
+	.ai-chat__user-text {
+		max-width: 100%;
+		padding: 10px 14px;
+		border-radius: 12px;
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 1.6;
+		color: var(--xq-text-color, #303133);
+		background-color: var(--xq-color-primary-light, #eaf2ff);
+		word-break: break-all;
+	}
+
+	.ai-chat__md {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.ai-chat__md-p {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		margin-bottom: 10px;
+	}
+
+	.ai-chat__md-h {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		margin-bottom: 8px;
+	}
+
+	/* 标题层级：通过 xq-md-inline 的组件级变量放大字号 */
+	.ai-chat__md-h--lg {
+		margin-top: 4px;
+		--xq-md-inline-font-size: 18px;
+		--xq-md-inline-line-height: 1.5;
+	}
+
+	.ai-chat__md-h--md {
+		--xq-md-inline-font-size: 16px;
+		--xq-md-inline-line-height: 1.5;
+	}
+
+	.ai-chat__md-h--sm {
+		margin-bottom: 6px;
+		--xq-md-inline-font-size: 14px;
+		--xq-md-inline-line-height: 1.6;
+	}
+
+	.ai-chat__md-table-scroll {
+		width: 100%;
+		margin-bottom: 10px;
+	}
+
+	.ai-chat__md-table {
+		display: flex;
+		flex-direction: column;
+		border-width: 1px;
+		border-style: solid;
+		border-color: var(--xq-border-color-light, #ebeef5);
+		border-radius: var(--xq-border-radius-base, 6px);
+		overflow: hidden;
+	}
+
+	.ai-chat__md-tr {
+		display: flex;
+		flex-direction: row;
+		border-bottom-width: 1px;
+		border-bottom-style: solid;
+		border-bottom-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.ai-chat__md-tr--head {
+		background-color: var(--xq-color-primary-light, #eaf2ff);
+	}
+
+	.ai-chat__md-td {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		min-width: 96px;
+		padding: 8px 10px;
+	}
+
+	.ai-chat__md-li {
+		display: flex;
+		flex-direction: row;
+		align-items: flex-start;
+		margin-bottom: 6px;
+	}
+
+	.ai-chat__md-marker {
+		width: 20px;
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 25px;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.ai-chat__md-li-body {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.ai-chat__md-code {
+		width: 100%;
+		margin-bottom: 10px;
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color-gray-dark, #2f343c);
+	}
+
+	.ai-chat__md-code-head {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: 6px 12px;
+	}
+
+	.ai-chat__md-lang {
+		font-size: var(--xq-font-size-xs, 10px);
+		color: rgba(255, 255, 255, 0.5);
+	}
+
+	.ai-chat__md-copy {
+		font-size: var(--xq-font-size-xs, 10px);
+		color: rgba(255, 255, 255, 0.8);
+	}
+
+	.ai-chat__md-code-text {
+		padding: 0 12px 12px 12px;
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.6;
+		color: #d4d4d4;
+		font-family: Menlo, Consolas, monospace;
+		white-space: pre;
+	}
+
+	.ai-chat__md-quote {
+		display: flex;
+		flex-direction: column;
+		padding: 8px 12px;
+		margin-bottom: 10px;
+		border-left-width: 3px;
+		border-left-style: solid;
+		border-left-color: var(--xq-color-primary, #4080ff);
+		border-radius: 0 var(--xq-border-radius-base, 6px) var(--xq-border-radius-base, 6px) 0;
+		background-color: var(--xq-color-primary-light, #eaf2ff);
+	}
+
+	.ai-chat__md-hr {
+		height: 1px;
+		margin: 8px 0 12px 0;
+		background-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.ai-chat__cursor {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		height: 20px;
+	}
+
+	/* 深度思考：可折叠块 */
+	.ai-chat__thinking {
+		display: flex;
+		flex-direction: column;
+		padding: 8px 10px;
+		margin-bottom: 10px;
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.ai-chat__thinking-head {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.ai-chat__thinking-title {
+		margin-left: 6px;
+		margin-right: 4px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.ai-chat__thinking-body {
+		margin-top: 8px;
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.7;
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	/* 参考来源 */
+	.ai-chat__sources {
+		display: flex;
+		flex-direction: column;
+		margin-bottom: 10px;
+		padding: 10px 12px;
+		border-radius: var(--xq-border-radius-base, 6px);
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.ai-chat__label {
+		margin-bottom: 8px;
+		font-size: var(--xq-font-size-xs, 10px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.ai-chat__source {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 8px;
+	}
+
+	.ai-chat__source-index {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 18px;
+		height: 18px;
+		border-radius: 9px;
+		background-color: var(--xq-color-primary-light, #eaf2ff);
+	}
+
+	.ai-chat__source-index-text {
+		font-size: var(--xq-font-size-xs, 10px);
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.ai-chat__source-col {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+		margin-left: 8px;
+	}
+
+	.ai-chat__source-title {
+		font-size: var(--xq-font-size-sm, 12px);
+		line-height: 1.4;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.ai-chat__source-site {
+		margin-top: 2px;
+		font-size: var(--xq-font-size-xs, 10px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	/* 操作栏 */
+	.ai-chat__actions {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.ai-chat__action {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-right: 16px;
+	}
+
+	.ai-chat__action-text {
+		margin-left: 4px;
+		font-size: var(--xq-font-size-xs, 10px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.ai-chat__anchor {
+		height: 1px;
+	}
+
+	/* 输入区 */
+	.ai-chat__footer {
+		display: flex;
+		flex-direction: column;
+		padding: 8px 12px 12px 12px;
+		background-color: var(--xq-bg-color-white, #ffffff);
+		border-top-width: 1px;
+		border-top-style: solid;
+		border-top-color: var(--xq-border-color-light, #ebeef5);
+	}
+
+	.ai-chat__toggles {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-bottom: 8px;
+	}
+
+	.ai-chat__toggle {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-right: 16px;
+	}
+
+	.ai-chat__toggle-text {
+		margin-left: 4px;
+		margin-right: 6px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	.ai-chat__toggle-text--on {
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.ai-chat__switch {
+		margin-left: 0;
+	}
+
+	.ai-chat__input-wrap {
+		display: flex;
+		flex-direction: row;
+		align-items: flex-end;
+	}
+
+	.ai-chat__tools {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-right: 6px;
+	}
+
+	.ai-chat__tool {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 32px;
+		height: 32px;
+	}
+
+	.ai-chat__input {
+		flex: 1;
+	}
+
+	.ai-chat__send {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 36px;
+		height: 36px;
+		margin-left: 8px;
+		border-radius: 18px;
+		background-color: var(--xq-color-primary-disabled, #a0c4ff);
+	}
+
+	.ai-chat__send--on {
+		background-color: var(--xq-color-primary, #4080ff);
+	}
+
+	.ai-chat__attach {
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
+		margin-top: 8px;
+	}
+
+	.ai-chat__attach-item {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin-right: 8px;
+		margin-top: 4px;
+		padding: 4px 8px;
+		border-radius: var(--xq-border-radius-round, 999px);
+		background-color: var(--xq-bg-color-gray-light, #f1f1f1);
+	}
+
+	.ai-chat__attach-text {
+		margin-left: 4px;
+		margin-right: 4px;
+		font-size: var(--xq-font-size-xs, 10px);
+		color: var(--xq-text-color-content, #606266);
+	}
+
+	/* 模型切换弹层 */
+	.ai-chat__sheet {
+		display: flex;
+		flex-direction: column;
+		padding: 16px;
+	}
+
+	.ai-chat__sheet-title {
+		margin-bottom: 12px;
+		font-size: var(--xq-font-size-lg, 16px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.ai-chat__model {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		padding: 12px 0;
+	}
+
+	.ai-chat__model-logo {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 36px;
+		height: 36px;
+		border-radius: var(--xq-border-radius-lg, 10px);
+		background-color: var(--xq-color-primary-light, #eaf2ff);
+	}
+
+	.ai-chat__model-col {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+		margin-left: 10px;
+	}
+
+	.ai-chat__model-name {
+		font-size: var(--xq-font-size-base, 14px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.ai-chat__model-desc {
+		margin-top: 2px;
+		font-size: var(--xq-font-size-xs, 10px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+
+	/* 历史会话抽屉 */
+	.ai-chat__drawer {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+		background-color: var(--xq-bg-color-white, #ffffff);
+	}
+
+	.ai-chat__drawer-head {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		padding: 16px;
+	}
+
+	.ai-chat__drawer-title {
+		font-size: var(--xq-font-size-lg, 16px);
+		font-weight: bold;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.ai-chat__drawer-new {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+	}
+
+	.ai-chat__drawer-new-text {
+		margin-left: 4px;
+		font-size: var(--xq-font-size-sm, 12px);
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.ai-chat__drawer-list {
+		flex: 1;
+	}
+
+	.ai-chat__session {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		margin: 0 12px 8px 12px;
+		padding: 12px;
+		border-radius: var(--xq-border-radius-lg, 10px);
+	}
+
+	.ai-chat__session--on {
+		background-color: var(--xq-color-primary-light, #eaf2ff);
+	}
+
+	.ai-chat__session-col {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+		margin-left: 10px;
+	}
+
+	.ai-chat__session-title {
+		font-size: var(--xq-font-size-base, 14px);
+		line-height: 1.4;
+		color: var(--xq-text-color, #303133);
+	}
+
+	.ai-chat__session-title--on {
+		color: var(--xq-color-primary, #4080ff);
+	}
+
+	.ai-chat__session-meta {
+		margin-top: 2px;
+		font-size: var(--xq-font-size-xs, 10px);
+		color: var(--xq-text-color-tips, #909399);
+	}
+</style>

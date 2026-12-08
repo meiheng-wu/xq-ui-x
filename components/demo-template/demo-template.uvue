@@ -5,6 +5,16 @@
 			<text class="demo-template__hero-desc">整页级别的模板示例：布局、交互、数据都按真实业务组织，可以直接拿去改。</text>
 		</view>
 
+		<demo-section title="AI 对话" description="大模型对话整页模板：消息流 + 深度思考 + 联网搜索 + 模型切换">
+			<view class="demo-template__item" @click="go('/pages/template/ai-chat')">
+				<view class="demo-template__tag">
+					<text class="demo-template__tag-text">模板</text>
+				</view>
+				<text class="demo-template__title">AI 对话 Chat</text>
+				<text class="demo-template__desc">气泡消息、Markdown 回复、流式输出、历史会话抽屉。</text>
+			</view>
+		</demo-section>
+
 		<demo-section title="数据看板" description="统计卡片 + 趋势 + 快捷入口">
 			<view class="demo-template__item" @click="go('/pages/scenes/dashboard')">
 				<view class="demo-template__tag">

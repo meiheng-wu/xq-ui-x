@@ -1,0 +1,24 @@
+<template>
+	<view class="xq-page" :class="xqThemeRootClass" :style="xqThemeRootStyle">
+		<demo-ai-chat />
+	</view>
+</template>
+
+<script setup lang="ts">
+	/**
+	 * AI 对话模板页：手机端大模型对话页面。
+	 * 页面只负责挂载，内容见 components/demo-ai-chat/demo-ai-chat.uvue。
+	 * 对话页自己管理滚动，所以根节点不用 scroll-view，只做 flex:1 容器。
+	 */
+	import { useTheme } from '@/uni_modules/xq-ui'
+	const { rootClass: xqThemeRootClass, cssText: xqThemeRootStyle } = useTheme()
+</script>
+
+<style lang="scss">
+	.xq-page {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		background-color: var(--xq-bg-color, #f3f4f6);
+	}
+</style>
