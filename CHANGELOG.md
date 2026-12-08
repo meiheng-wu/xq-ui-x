@@ -6,6 +6,16 @@
 
 <!-- xq-ui:library-start -->
 
+## Unreleased
+
+### 🐛 修复
+
+- **H5 暗黑模式导航栏与搜索框亮斑修复**：H5 端 `pages.json` 的 `@navBgColor` / `@navTxtStyle`（theme.json 引用）在编译期被框架以内联样式固化到 `.uni-page-head`（亮色白底黑字），切暗黑后不随主题，页面顶部出现白色导航条——theme/index.scss WEB 段新增 `:deep(.uni-page-head)` 覆盖（`--xq-bg-color-white` 背景 + `--xq-text-color` 前景，`!important` 压过非 important 内联样式，变量继承自 body 上的主题块）。示例工程首页 `demo-home` 搜索框的原生 `<input>` 未设背景（Web 端 UA 默认白底），暗色胶囊内形成白色亮斑——补 `background-color: transparent`。亮色回归验证：导航栏白底深字、搜索胶囊白底均与原表现一致
+
+### 📝 文档
+
+- 修复 `common/docs.ts` 数据结构损坏：`config-provider` 条目缺闭合 `},`，`swipe-action` / `swipe-action-group` / `loadmore` 等其后全部条目被整体吞进上一对象（TS2353 多余属性报错；运行时 `getDoc('swipe-action')` 等取不到数据，演示端 demo-api 与文档站对应 API 表不渲染）；`poster` 条目末尾多一层 `},` 一并补齐。115 个文档键恢复完整
+
 ## 0.1.1（2026-12-05）
 
 ### ✨ 新增
@@ -119,6 +129,22 @@
 ## 演示工程（不随组件库发布）
 
 > 以下为仓库内演示工程 / 示例应用自身的变更，不属于 `uni_modules/xq-ui` 组件库，不会同步到插件根目录 `changelog.md`。
+
+### Unreleased
+
+#### 🧹 调整
+
+- 演示首页隐藏 IdcardUpload 身份证上传入口：`common/components.config.ts` 移除清单条目（首页列表与搜索不再出现），`pages.json` 注销 `pages/componentsA/idcardUpload` 页面注册。组件库 `xq-idcard-upload` 组件与演示页文件保留，仅演示应用不展示，不影响组件库发布物
+
+#### 📝 文档
+
+- **文档链路补齐**（`docs/COMPONENTS.md` / 文档站 / 演示页三处）：
+  - `docs/COMPONENTS.md` 补 4 个详写章节：`xq-virtual-list`（示例 + 全量 Props / Events / Slots / Expose 表 + 使用约束）、`xq-poster`、`xq-idcard-upload`、`xq-file-preview` / `xq-file-viewer` / `xq-md-inline` 三合一章节；目录索引同步
+  - 修复 `demo-auto-complete` 的 `<demo-api name="auto-complete">` 键名不匹配（docs.ts 键为 `autoComplete`），API 表此前整表不渲染
+  - `demo-avatar` / `demo-file-preview` / `demo-swipe-action` 演示页补齐合并子件 API 表：`avatarGroup` / `fileViewer` + `mdInline` / `swipe-action-group`（`common/docs.ts` 115 个文档键全部有演示页渲染承载）
+  - 文档站 `demo-routes.ts` 补 `poster` 演示路由（此前手机壳占位）；重新生成 `examples.json`（106 组件 / 820 段用法代码）并同步 `vendor` 数据快照
+  - 修复文档站 `tools.ts` 工具条目语法损坏（`icon-names` 条目起始行结构错乱致 TS1136 编译失败）与 `DocLayout` 组件 API 数据键匹配：路由键为 kebab-case（`auto-complete`）而 `docs.ts` 键为 camelCase（`autoComplete`）时精确匹配落空——补 kebab→camel 归一兜底（与 `getExamples` 同策略），`auto-complete` / `virtual-list` 文档页 API 表恢复正常渲染（115 个侧边栏键全部可解析）
+  - README 组件总览表补 `idcard-upload` / `swipe-action`（+group）/ `tree-table` / `virtual-list`，演示页口径更新为 99 页
 
 ### 0.1.1（2026-12-05）
 

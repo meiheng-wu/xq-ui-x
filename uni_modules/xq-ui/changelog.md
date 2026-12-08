@@ -1,6 +1,16 @@
 # 更新日志
 
 
+## Unreleased
+
+### 🐛 修复
+
+- **H5 暗黑模式导航栏与搜索框亮斑修复**：H5 端 `pages.json` 的 `@navBgColor` / `@navTxtStyle`（theme.json 引用）在编译期被框架以内联样式固化到 `.uni-page-head`（亮色白底黑字），切暗黑后不随主题，页面顶部出现白色导航条——theme/index.scss WEB 段新增 `:deep(.uni-page-head)` 覆盖（`--xq-bg-color-white` 背景 + `--xq-text-color` 前景，`!important` 压过非 important 内联样式，变量继承自 body 上的主题块）。示例工程首页 `demo-home` 搜索框的原生 `<input>` 未设背景（Web 端 UA 默认白底），暗色胶囊内形成白色亮斑——补 `background-color: transparent`。亮色回归验证：导航栏白底深字、搜索胶囊白底均与原表现一致
+
+### 📝 文档
+
+- 修复 `common/docs.ts` 数据结构损坏：`config-provider` 条目缺闭合 `},`，`swipe-action` / `swipe-action-group` / `loadmore` 等其后全部条目被整体吞进上一对象（TS2353 多余属性报错；运行时 `getDoc('swipe-action')` 等取不到数据，演示端 demo-api 与文档站对应 API 表不渲染）；`poster` 条目末尾多一层 `},` 一并补齐。115 个文档键恢复完整
+
 ## 0.1.1（2026-12-05）
 
 ### ✨ 新增
